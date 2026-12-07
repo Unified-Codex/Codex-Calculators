@@ -1,0 +1,9 @@
+<div class="calc-choice-item">
+<button type="button" class="tool-drag-handle" data-drag-tool="{{id}}" title="Drag to reorder; use arrow keys to move" aria-label="Reorder {{title}}; drag or use arrow keys" aria-keyshortcuts="ArrowUp ArrowDown">⠿</button>
+<button type="button" class="calc-choice" data-open-calculator="{{id}}" aria-label="{{title}}">
+{{icon}}
+<span class="choice-title" id="calcChoiceTitle-{{id}}">{{title}}</span>
+<span class="choice-description"{{descriptionId}}>{{description}}</span>
+</button>
+<div class="tool-card-actions"><label class="default-tool-label"><input type="checkbox" data-default-tool="{{id}}" aria-labelledby="calcChoiceTitle-{{id}} defaultText-{{id}}"> <span id="defaultText-{{id}}">Set as default page</span></label><button type="button" class="tool-hide-button" data-hide-tool="{{id}}" aria-label="Hide {{title}} tool">Hide Tool</button></div>
+</div>

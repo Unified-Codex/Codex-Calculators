@@ -1,0 +1,22 @@
+<main id="dropsApp" aria-labelledby="ddTitle">
+  <div class="dd-shell">
+    <div class="dd-top">{{shortBack}}<div class="dd-status" id="ddStatus" role="status" aria-live="polite">Loading drop data…</div></div>
+    <header class="dd-head"><span class="dd-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="3" y="4" width="26" height="24" rx="4"/><path d="M9 10h14M9 16h7M9 22h10"/><circle cx="23" cy="21" r="3.5"/></svg></span><div><h1 id="ddTitle">Drop Database</h1><p>Search Warframe's official PC drop tables.</p></div></header>
+    <section class="dd-search-panel" aria-label="Search and filter drop tables">
+      <label class="dd-label" for="ddSearch">Find an item, mission, relic, or enemy</label>
+      <div class="dd-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="ddSearch" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. Intensify, Hydron, Axi, Gauss…"><button id="ddClear" type="button" title="Clear search" aria-label="Clear search">×</button></div>
+      <div class="dd-controls">
+        <label class="dd-control"><span>Search within</span><select id="ddScope"><option value="all">Items and sources</option><option value="item">Item names only</option><option value="source">Sources only</option></select></label>
+        <label class="dd-control"><span>Sort results</span><select id="ddSort"><option value="relevance">Best match</option><option value="high">Highest known chance</option><option value="low">Lowest known chance</option><option value="name">Item name A–Z</option></select></label>
+        <label class="dd-control"><span>Minimum chance</span><select id="ddMinimum"><option value="0">Any chance</option><option value="1">At least 1%</option><option value="5">At least 5%</option><option value="10">At least 10%</option><option value="25">At least 25%</option><option value="50">At least 50%</option></select></label>
+      </div>
+      <div class="dd-chips" id="ddCategories" role="group" aria-label="Reward category filter"></div>
+    </section>
+    <div class="dd-overview" aria-label="Database summary"><div><strong id="ddRows">—</strong><span>Drop entries</span></div><div><strong id="ddSources">—</strong><span>Unique sources</span></div><div><strong id="ddUpdated">—</strong><span>DE source update</span></div></div>
+    <div class="dd-results-head"><div><h2>Search results</h2><p id="ddResultCount" aria-live="polite">Searching the database…</p></div><button class="dd-refresh" id="ddRefresh" type="button">Check for updates</button></div>
+    <p class="dd-tip">Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.</p>
+    <div id="ddResults" class="dd-results" aria-live="off"><div class="dd-empty">Loading the official drop data…</div></div>
+    <button id="ddMore" class="dd-more" type="button" hidden>Show more results</button>
+    <footer class="dd-footer"><p><strong>Official data source: Digital Extremes.</strong> <a href="https://warframe-web-assets.nyc3.cdn.digitaloceanspaces.com/uploads/cms/hnfvc0o3jnfvc873njb03enrf56.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">View Digital Extremes' original Warframe drop tables</a>.</p><p id="ddDetails">Daily GitHub Actions checks plus browser refresh and offline fallback. Source data is published by DE, which notes that its tables may not include every game system or hotfix.</p><small id="ddMirrorCredit">Data may be normalized using the <a href="https://github.com/WFCD/warframe-drop-data" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Warframe Community Developers parser</a> when the local copy has not yet been refreshed.</small></footer>
+  </div>
+</main>

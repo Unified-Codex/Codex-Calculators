@@ -1,0 +1,112 @@
+<main id="rivenApp">
+{{back}}
+
+<!-- Shared language selector is on the homepage only. -->
+<h1>Riven Stat Range Calculator</h1>
+<p class="sub">Pick the weapon type, riven layout and stats to see the exact roll range for each stat.</p>
+
+
+<section class="panel">
+ <div style="margin-bottom:18px">
+  <label class="lbl" for="wn">Weapon name (optional, fills in the weapon type)</label>
+  <div id="rivenWeaponPicker">
+   <input type="text" id="wn" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rivenWeaponOptions" placeholder="Start typing, e.g. Soma Prime" autocomplete="off" autocapitalize="off" spellcheck="false">
+   <button type="button" id="rivenWeaponToggle" aria-label="Show weapons" aria-expanded="false" aria-controls="rivenWeaponOptions"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 6 5 5 5-5"/></svg></button>
+   <ul id="rivenWeaponOptions" class="cl" role="listbox" aria-label="Weapon name" hidden></ul>
+  </div>
+  <div class="chip" id="wc"></div>
+ </div>
+ <div class="row">
+  <div><span class="lbl">Weapon type</span><div class="seg" id="wt"></div></div>
+  <div><span class="lbl">Riven layout</span><div class="seg" id="cfg"></div></div>
+ </div>
+ </section>
+
+<section class="panel">
+ <div class="sh riven-stats-header"><span class="lbl" style="margin:0">Stats on the riven</span>
+  <div id="rivenRankControl"><span class="lbl" id="rivenRankLabel">Riven rank</span><div class="seg" id="rivenRankButtons" role="group" aria-labelledby="rivenRankLabel"><button type="button" data-riven-rank="0" aria-pressed="false">R0</button><button type="button" data-riven-rank="8" aria-pressed="true">R8</button></div></div>
+  <button type="button" class="ghost" id="ca">Clear All</button>
+ </div>
+ <div class="slots" id="slots"></div>
+ <div class="tool-actions" aria-label="Configuration tools"><button type="button" class="ghost" id="copyStatsBtn">Copy Stats</button><button type="button" class="ghost" id="saveSetupBtn">Save Setup</button><button type="button" class="ghost" id="loadSetupBtn">Load Saved</button><button type="button" class="ghost" id="shareSetupBtn">Copy Riven Code</button></div><p class="m" id="toolStatus" role="status" aria-live="polite"></p>
+ <div class="spw"><button type="button" class="spb" id="rollCostOpen">Calculate Roll Cost</button><button type="button" class="import-url-btn" id="importRivenUrlBtn">Import Riven Code</button><button type="button" class="spb" id="spb" aria-expanded="false" aria-controls="spp">View Spliced Stats Combos</button></div>
+</section>
+
+<div id="weakpointInfoOverlay" class="weakpoint-info-overlay" hidden role="presentation">
+ <section class="weakpoint-info-dialog" role="dialog" aria-modal="true" aria-labelledby="weakpointInfoTitle" tabindex="-1">
+  <div class="weakpoint-info-header"><h2 id="weakpointInfoTitle">How Does Weakpoint Damage Work?</h2><button type="button" id="weakpointInfoClose" aria-label="Close">✕</button></div>
+  <div class="weakpoint-info-copy">
+   <p>Weakpoint damage is an often misunderstood stat in Warframe. For one, <strong>“Weakpoint Damage” does NOT mean “Base damage but only for weakpoints.”</strong> What it actually does is increase the typical 3x weakpoint (“Headshot”) multiplier. This stat is NOT a replacement for Base Damage.</p>
+   <p>Weakpoint mods such as Acuity, the Pain Points augment for the Athodai, and Rivens all display percentage increases, for example “+237% Weakpoint Damage.” This is misleading if interpreted as a percentage of the existing multiplier. When Acuity says +350%, it does <strong>not</strong> mean 4.5 × 3 = 13.5x. Instead, the bonus adds 3.5x to the weakpoint multiplier, which would increase a 3x multiplier to 6.5x.</p>
+   <p>However, on weakpoints that also count as headshots, these bonuses are applied at <strong>1.5x</strong> their listed values. Acuity's +350% thus contributes +5.25x and raises a typical 3x weakpoint multiplier to <strong>8.25x</strong>.</p>
+   <p>This also means +600% from Athodai's Pain Points contributes +9x on a headshot weakpoint, taking a typical 3x multiplier to <strong>12x</strong>.</p>
+   <p>Weakpoint Damage on Rivens works the same way: a listed +320% contributes 3.2 × 1.5 = 4.8x, for a total <strong>7.8x</strong> on a normal 3x headshot weakpoint. That makes Weakpoint Damage Rivens exceptionally powerful, especially because they do not have Acuity's Multishot restriction.</p>
+   <p>The 1.5x bonus applies when the weakpoint is also a headshot, which is common on humanoid enemies but not universal. For non-headshot weakpoints, the listed bonus applies at <strong>1.0x</strong> instead. Some enemies also have different starting weakpoint multipliers.</p>
+   <p>Have any questions about other unusual game math? Drop by the <a href="https://discord.com/invite/unifiedcodex" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Discord</a> or <a href="https://www.twitch.tv/unified_codex" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">livestreams</a> and feel free to ask!</p>
+  </div>
+ </section>
+</div>
+<div id="rollCostOverlay" class="roll-overlay" hidden role="presentation">
+ <section class="roll-dialog" role="dialog" aria-modal="true" aria-labelledby="rollTitle" tabindex="-1">
+  <div class="roll-header"><h2 id="rollTitle">Calculate Roll Cost</h2><div class="roll-header-actions"><button type="button" id="rollClear" class="ghost">Clear Stats</button><button type="button" id="rollCostClose" class="ghost" aria-label="Close">✕</button></div></div>
+  <p class="m" id="rollIntro">Select the target layout and any acceptable stats for each slot. No checked stats means any stat is acceptable in that slot.</p>
+  <div class="roll-controls"><label><span id="rollLayoutLabel">Desired layout</span><select id="rollLayout"><option value="2/0">2 positive / 0 negative</option><option value="2/1">2 positive / 1 negative</option><option value="3/0">3 positive / 0 negative</option><option value="3/1">3 positive / 1 negative</option></select></label><label><span id="rollCyclesLabel">Current cycles</span><input id="rollCycles" type="number" min="0" max="100000" value="10" inputmode="numeric"></label><label><span id="rollBudgetLabel">Kuva budget</span><input id="rollBudget" type="number" min="0" max="100000000000" placeholder="Optional" inputmode="numeric"></label></div>
+  <div class="roll-slot-grid" id="rollSlots"></div>
+  <details class="roll-ip"><summary id="rollIPTitle">Manually adjust eligible physical damage stats (Impact / Puncture / Slash)</summary><p class="m" id="rollIPInfo">If you believe your weapon cannot roll a particular physical damage stat, check its box to remove it from the RNG pool. Variant inheritance and exceptions exist. Verified restrictions are automatically applied; manual choices only affect this estimate.</p><p id="rollIPExample" class="m roll-ip-example">For example, Verglas Rivens are <strong>not able</strong> to roll Impact, Puncture, or Slash.</p><div id="rollIPChecks" class="roll-ips"><label><input type="checkbox" value="Impact Damage"> <span>Exclude Impact</span></label><label><input type="checkbox" value="Puncture Damage"> <span>Exclude Puncture</span></label><label><input type="checkbox" value="Slash Damage"> <span>Exclude Slash</span></label></div></details>
+  <button type="button" class="spb" id="rollCompute">Calculate expected Kuva</button>
+  <div id="rollOutput" class="roll-output" role="status" aria-live="polite"></div>
+ </section>
+</div>
+<section class="explain" id="spp" hidden style="margin:-4px 0 16px">
+<h2>Spliced stat combinations</h2>
+<p class="m">A Riven Splicer consumes two matching stats on one riven and replaces them with the spliced stat plus one random stat. Only one spliced stat can be on a riven. Where a stat lists more than one recipe, either pair works.</p>
+<div class="seg" id="spf" style="margin:10px 0 12px"></div>
+<div class="spg" id="spg"></div>
+<p class="m" id="spn" style="font-size:.82rem"></p>
+</section>
+
+<div class="res" id="res"></div>
+<button type="button" class="xbtn alt" id="bb" aria-expanded="false" aria-controls="bp">Show Base Stat Values<i>&#9662;</i></button>
+<section class="explain" id="bp" hidden>
+<h2>Base stat values</h2>
+<p class="m">Switch between positive and negative ranges, then pick a weapon category to see its base values and roll ranges for every riven layout.</p>
+<div class="seg" id="bm" style="margin:10px 0 8px"></div>
+<div class="seg" id="bf" style="margin:0 0 12px"></div>
+<div class="tw"><table id="bt"></table></div>
+<p class="m" id="bn" style="font-size:.82rem"></p>
+</section>
+<button type="button" class="xbtn" id="xb" aria-expanded="false" aria-controls="xp">How Do Rivens Work?<i>&#9662;</i></button>
+<section class="explain" id="xp" hidden>
+<h2>The whole formula</h2>
+<div class="fm" dir="auto">Final value = base value × layout multiplier × roll</div>
+<p>Every riven stat is these three numbers multiplied together. Only the roll is random.</p>
+
+<h2>Step 1: Base value</h2>
+<p>Each stat has a base value that depends on the weapon category. Rifle damage is 198%, rifle critical chance is about 180%, and so on. Shotguns, pistols, archguns and melee weapons each have their own base values, and some stats only exist on certain categories. The full list is in the Show Base Stat Values table.</p>
+
+<h2>Step 2: Layout multiplier</h2>
+<p>How many positive and negative stats the riven has changes how strong each stat is. The multiplier is the same for every positive stat on the riven, and the negative stat has its own value.</p>
+<div class="tw"><table>
+<tr><th>Layout</th><th>Positive</th><th>Negative</th><th>What it means</th></tr>
+<tr><td>2 pos, 0 neg</td><td class="g">0.99</td><td class="m">none</td><td>Each stat is at 99% of base value</td></tr>
+<tr><td>2 pos, 1 neg</td><td class="g">1.2375</td><td class="r">-0.495</td><td>Each stat is boosted to 123.75% of base value</td></tr>
+<tr><td>3 pos, 0 neg</td><td class="g">0.75</td><td class="m">none</td><td>Each stat is 75% of base value</td></tr>
+<tr><td>3 pos, 1 neg</td><td class="g">0.9375</td><td class="r">-0.75</td><td>Each stat is at 93.75% of base value</td></tr>
+</table></div>
+<p>Adding a negative boosts every positive by 25% compared to the same riven without one: 0.99 × 1.25 = 1.2375 and 0.75 × 1.25 = 0.9375.</p>
+
+<h2>Step 3: The random roll</h2>
+<p>Each stat rolls between 90% and 110% of its value, independently. That is where the min and max you see in the calculator come from: multiply by 0.9 for the lowest roll and by 1.1 for the highest.</p>
+
+<h2>Putting it together</h2>
+<p>Take the stat's base value for your weapon category, multiply by the layout multiplier to get the center value, then apply the 0.9 to 1.1 roll for the low and high ends.</p>
+
+<h2>Worked example</h2>
+<p>A rifle riven with 3 positive and 1 negative stat.</p>
+<p><b>Positive: damage (198% base)</b></p>
+<div class="fm" dir="ltr">198 × 0.9375 = 185.6% center<br>Low roll: 185.6 × 0.9 = 167.1%<br>High roll: 185.6 × 1.1 = 204.2%</div>
+<p><b>Negative: a stat with a 108% base</b></p>
+<div class="fm" dir="ltr">108 × -0.75 = -81% center<br>Low roll: -81 × 0.9 = -72.9%<br>High roll: -81 × 1.1 = -89.1%</div>
+<p class="m">The negative uses its own value from the layout table, which is why it has a separate multiplier from the positives.</p>
+</section>
+</main>

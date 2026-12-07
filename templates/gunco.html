@@ -1,0 +1,13 @@
+<main id="guncoApp" aria-labelledby="guncoTitle">
+<div class="gunco-shell">
+<div class="gunco-top">{{back}}<span class="gunco-edition">38.0.12</span></div>
+<div class="gunco-intro"><div><h1 id="guncoTitle">Galvanized Gunco Chart</h1><p class="gunco-lead" id="guncoSubtitle">Find how a weapon's hits and projectiles interact with Galvanized and Condition Overload damage bonuses.</p></div><span class="gunco-total" id="guncoTotal">—</span></div>
+<section class="gunco-filter-panel" aria-label="GunCO search and filters">
+<label for="guncoSearch" id="guncoSearchLabel">Search weapons and stances</label>
+<div class="gunco-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg><input id="guncoSearch" type="search" placeholder="Type a weapon name (e.g. Acceltra, Cernos)..." autocomplete="off" spellcheck="false" aria-controls="guncoResults"><button type="button" id="guncoClear" aria-label="Clear search" hidden>×</button></div>
+<div id="guncoFilters" class="gunco-filters" role="group" aria-label="Filter weapon class"></div>
+<div class="gunco-legend"><span><i class="gunco-dot gunco-add"></i><b id="guncoAddText">Adds</b></span><span><i class="gunco-dot gunco-mult"></i><b id="guncoMultText">Multiplies</b></span><span><i class="gunco-dot gunco-other"></i><b id="guncoOtherText">Other / untested</b></span></div>
+</section>
+<section class="gunco-results-section" aria-label="GunCO data" id="guncoResults"><div class="gunco-results-top"><h2 id="guncoResultsHeading">Weapon interactions</h2><span id="guncoCount" role="status" aria-live="polite">—</span></div><div id="guncoResultsBody"></div><button type="button" id="guncoMore" hidden>Show more weapons</button><p class="gunco-noresults" id="guncoEmpty" hidden>No weapons matched that search.</p></section>
+<footer class="gunco-footer"><p>All credit to <a href="https://docs.google.com/spreadsheets/d/1ryemX4Y2vWy9LjuJ355bWVNuBhzLaHTTFqPeTNto9RA/edit?pli=1&amp;gid=883121879#gid=883121879" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Rainy</a> for compiling this Gunco data</p><small>Based on version 38.0.12 Gunco Sheet</small><p id="guncoSourceNote" class="gunco-source-note">Data and notes are reproduced from the source sheet; values marked untested or unknown have not been inferred.</p></footer>
+</div></main>

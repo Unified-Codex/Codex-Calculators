@@ -1,0 +1,36 @@
+<main id="weeklyApp" aria-labelledby="weeklyAppTitle">
+  <div class="weekly-top">
+    {{back}}
+    
+  </div>
+  <section class="weekly-head">
+    <h1 id="weeklyAppTitle">Weekly Tracker</h1>
+    <p class="weekly-subtitle" data-wt="Mark each activity as you complete it. Progress is saved on this device and automatically clears when Warframe starts a new week.">Mark each activity as you complete it. Progress is saved on this device and automatically clears when Warframe starts a new week.</p>
+    <div class="weekly-overview">
+      <div><div class="weekly-count" id="weeklyTotal" aria-live="polite">0 / 0 completed</div><div class="weekly-progress-track" aria-hidden="true"><span class="weekly-progress-fill" id="weeklyProgressFill"></span></div></div>
+      <div class="weekly-reset"><span data-wt="Next weekly reset">Next weekly reset</span><strong class="weekly-timer" id="weeklyCountdown" role="timer">--:--:--</strong><span id="weeklyResetDate">Monday 00:00 UTC</span></div>
+    </div>
+    <p class="weekly-note" data-wt="Warframe resets Monday 00:00 UTC. The countdown above shows your selected timezone; no account connection is required.">Warframe resets Monday 00:00 UTC. The countdown above shows your selected timezone; no account connection is required.</p>
+  </section>
+  <div class="weekly-controls">
+    <div class="weekly-filters" role="group" aria-label="Filter weekly tasks">
+      <button type="button" class="weekly-filter" data-weekly-filter="all" aria-pressed="true" data-wt="All">All</button>
+      <button type="button" class="weekly-filter" data-weekly-filter="remaining" aria-pressed="false" data-wt="Remaining">Remaining</button>
+      <button type="button" class="weekly-filter" data-weekly-filter="done" aria-pressed="false" data-wt="Completed">Completed</button>
+    </div>
+    <button type="button" class="weekly-action" id="weeklyClear" data-wt="Clear this week's checks">Clear this week's checks</button>
+  </div>
+  <section class="pulse-card" aria-labelledby="weeklyPulseTitle">
+    <div class="pulse-head"><span class="pulse-title" id="weeklyPulseTitle" data-wt="Shared Search Pulses">Shared Search Pulses</span><span class="pulse-used" id="weeklyPulseCount">0 / 5</span></div>
+    <div class="pulse-track" aria-hidden="true"><span class="pulse-fill" id="weeklyPulseFill"></span></div>
+    <p class="pulse-desc" data-wt="You get 5 each week. One Netracell costs 1; unlocking Elite Deep or Elite Temporal Archimedea costs 2 each. The tracker prevents spending more than 5.">You get 5 each week. One Netracell costs 1; unlocking Elite Deep or Elite Temporal Archimedea costs 2 each. The tracker prevents spending more than 5.</p>
+  </section>
+  <p class="weekly-msg" id="weeklyMessage" role="status" aria-live="polite"></p>
+  <div id="weeklyList"></div>
+  <p class="weekly-footer" data-wt="This checklist tracks your own progress, not game account completion. Some activities need quests or standing. Conclave resets on Friday UTC, separately from normal weeklies. Baro Ki'Teer appears every other Friday, so he is not a weekly reset task.">This checklist tracks your own progress, not game account completion. Some activities need quests or standing. Conclave resets on Friday UTC, separately from normal weeklies. Baro Ki'Teer appears every other Friday, so he is not a weekly reset task.</p>
+  <details class="weekly-hidden-panel" id="weeklyHiddenPanel">
+    <summary><span class="weekly-hidden-title" data-wt="Hidden">Hidden</span><span class="weekly-hidden-count" id="weeklyHiddenCount" aria-live="polite">0</span></summary>
+    <p class="weekly-hidden-note" data-wt="Hidden weeklies do not count toward the completion total. Your progress and spent Search Pulses are preserved.">Hidden weeklies do not count toward the completion total. Your progress and spent Search Pulses are preserved.</p>
+    <div id="weeklyHiddenList"></div>
+  </details>
+</main>

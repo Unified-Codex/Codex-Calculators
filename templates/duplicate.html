@@ -1,0 +1,57 @@
+<main id="duplicateApp" aria-labelledby="duplicateAppTitle">
+  <div class="dupe-utilities">
+    {{back}}
+    
+  </div>
+  <section class="dupe-panel">
+    <div class="dupe-accent" aria-hidden="true"></div>
+    <div class="dupe-content">
+      <h1 id="duplicateAppTitle">Melee Duplicate</h1>
+      <p class="dupe-subtitle">At exactly 100% Crit Chance, every hit is a yellow crit that triggers Melee Duplicate. Going above 100% turns some yellows into harder-hitting orange crits that do not trigger a duplicate.</p>
+      <p class="dupe-subtitle">However, stronger orange crits—including on duplicate hits—can outweigh the missed procs. Find the Crit Chance that gives the highest average damage for your Critical Multiplier.</p>
+      <form id="duplicateCalculatorForm" novalidate>
+        <label class="dupe-input-label" for="duplicateCritMultiplier">Critical Multiplier</label>
+        <div class="dupe-entry-row">
+          <div class="dupe-entry-wrap"><input id="duplicateCritMultiplier" type="number" inputmode="decimal" min="0" step="any" value="3.0" required aria-describedby="duplicateInputError"><span class="dupe-unit" aria-hidden="true">×</span></div>
+          <button class="dupe-submit" type="submit">Calculate</button>
+        </div>
+        <p class="dupe-error" id="duplicateInputError" role="alert"></p>
+      </form>
+      <div class="dupe-divider"></div>
+      <p class="dupe-results-label">Calculated results</p>
+      <div class="dupe-results" aria-live="polite" aria-atomic="true">
+        <div class="dupe-result"><span class="dupe-result-label">Optimal Crit Chance</span><strong id="duplicateOptimalCC" class="dupe-result-value">—</strong></div>
+        <div class="dupe-result"><span class="dupe-result-label">Expected Damage</span><strong id="duplicateExpectedDamage" class="dupe-result-value">—</strong></div>
+      </div>
+      <section class="dupe-build" id="dupeBuild" aria-labelledby="dupeBuildHeading">
+        <h2 id="dupeBuildHeading">Find Your Critical Chance</h2>
+        <div class="dupe-fields dupe-core-fields">
+          <label>Weapon base Critical Chance (%)<input id="dupeBase" type="number" min="0" step="any" value="25" inputmode="decimal"></label>
+          <label>Riven Critical Chance (%)<input id="dupeRiven" type="number" step="any" value="0" inputmode="decimal"></label>
+          <label>Combo multiplier<select id="dupeCombo"></select></label>
+        </div>
+        <div class="dupe-selectors">
+          <details class="dupe-multi" id="dupeModMenu"><summary>What mods will your build use? <span id="dupeModsCount" hidden></span></summary>
+            <div class="dupe-menu-items">
+              <label><input type="checkbox" id="dupeBloodRush"> Blood Rush</label>
+              <label><input type="checkbox" id="dupeGalvSteel" data-steel> Galvanized Steel</label>
+              <label><input type="checkbox" id="dupeTrueSteel" data-steel> True Steel</label>
+              <label><input type="checkbox" id="dupeSacSteel" data-steel> Sacrificial Steel</label>
+              <label class="dupe-sub-option"><input type="checkbox" id="dupeSacSet"> Sacrificial set bonus</label>
+            </div>
+          </details>
+          <details class="dupe-multi" id="dupeArcMenu"><summary>What arcanes will your build use? <span id="dupeArcsCount" hidden></span></summary>
+            <div class="dupe-menu-items">
+              <label><input type="checkbox" id="dupeAvenger"> Arcane Avenger (+45% flat)</label>
+              <label><input type="checkbox" id="dupeHotShot"> Arcane Hot Shot (+300% at maximum stacks)</label>
+            </div>
+          </details>
+        </div>
+        <div class="dupe-current" id="dupeCurrent" aria-live="polite"></div>
+        <details class="dupe-combinations" id="dupeCombinations"><summary>Closest critical chance for normal &amp; heavy attacks <span id="dupeCombinationCount"></span></summary>
+          <div class="dupe-opt-results" id="dupeRankResults"></div>
+        </details>
+      </section>
+    </div>
+  </section>
+</main>

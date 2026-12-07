@@ -1,0 +1,52 @@
+<main id="relicApp" aria-labelledby="relicAppTitle">
+  <div class="relic-utilities">
+    {{back}}
+    
+  </div>
+  <header class="relic-intro">
+    <h1 id="relicAppTitle" data-relic-i18n="title">Relic Probability Calculator</h1>
+    <p data-relic-i18n="subtitle">Find your odds of getting a specific relic reward, then compare opening your squad's matching relics all at once versus one at a time.</p>
+  </header>
+  <section class="relic-panel" aria-labelledby="relicSetupTitle">
+    <h2 id="relicSetupTitle" data-relic-i18n="setup">Drop chance calculator</h2>
+    <div class="relic-fields">
+      <label><span data-relic-i18n="rarity">Target reward rarity</span><select id="relicRarity"><option value="rare" data-relic-option="rare">Rare · Gold (1 item)</option><option value="uncommon" data-relic-option="uncommon">Uncommon · Silver (each item)</option><option value="common" data-relic-option="common">Common · Bronze (each item)</option></select></label>
+      <label><span data-relic-i18n="refine">Relic refinement</span><select id="relicRefinement"><option value="intact" data-relic-option="intact">Intact · 0 Traces</option><option value="exceptional" data-relic-option="exceptional">Exceptional · 25 Traces</option><option value="flawless" data-relic-option="flawless">Flawless · 50 Traces</option><option value="radiant" data-relic-option="radiant" selected>Radiant · 100 Traces</option></select></label>
+      <label><span data-relic-i18n="squad">Squad size</span><select id="relicSquad"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select></label>
+      <label><span data-relic-i18n="runs">Missions / runs</span><input id="relicRuns" type="number" inputmode="numeric" min="1" max="999" step="1" value="1"></label>
+    </div>
+    <p class="relic-help" data-relic-i18n="conditions">The drop calculator assumes everyone brings the same target relic at the selected refinement and chooses the target reward whenever it appears.</p>
+    <div class="relic-metrics" aria-live="polite">
+      <div class="relic-metric"><span data-relic-i18n="perrelic">Target chance per relic</span><strong id="relicIndividual">10.0%</strong></div>
+      <div class="relic-metric"><span data-relic-i18n="oneRun">At least one, this squad run</span><strong id="relicSingle">34.39%</strong></div>
+      <div class="relic-metric"><span data-relic-i18n="overall">At least one, across all runs</span><strong id="relicTotal">34.39%</strong></div>
+      <div class="relic-metric"><span data-relic-i18n="expected">Expected target copies per player</span><strong id="relicExpected">0.3439</strong></div>
+    </div>
+    <div class="relic-summary" id="relicSummary" aria-live="polite"></div>
+  </section>
+  <section class="relic-panel relic-comparison" aria-labelledby="relicStaggerTitle">
+    <div class="relic-headline"><div><h2 id="relicStaggerTitle" data-relic-i18n="stagger">Relic Staggering vs. Radshare</h2></div></div>
+    <p class="relic-help" data-relic-i18n="budget">Fair comparison: each squad member owns ONE copy of the same target relic. The squad uses exactly the same number of target relics in both strategies. Staggering requires extra filler relics.</p>
+    <div class="relic-versus">
+      <article class="relic-strategy">
+        <div class="relic-strategy-heading"><span class="relic-strategy-icon">⚡</span><h3 data-relic-i18n="all">All at once · Radshare</h3></div>
+        <p data-relic-i18n="allDesc">Everyone cracks the same target relic together every round. Best when you want the drop as fast as possible, but simultaneous target drops are wasted because each player can pick only one reward per mission.</p>
+        <div class="relic-numberline"><span data-relic-i18n="missions">Missions needed</span><strong>1</strong></div>
+        <div class="relic-numberline"><span data-relic-i18n="copyAvg">Expected target copies / player</span><strong id="relicTogetherAvg">0.3439</strong></div>
+        <div class="relic-numberline"><span data-relic-i18n="copyMax">Maximum copies / player</span><strong id="relicTogetherMax">1</strong></div>
+        <div class="relic-meter" role="img" aria-label="Expected target copies in simultaneous opening"><span id="relicTogetherBar"></span></div>
+      </article>
+      <article class="relic-strategy">
+        <div class="relic-strategy-heading"><span class="relic-strategy-icon">🔁</span><h3 data-relic-i18n="staggerTitle">One at a time · Stagger</h3></div>
+        <p data-relic-i18n="staggerDesc">Only one player uses the target relic each round, while everyone else brings filler (&quot;trash&quot;) relics. This maximizes potential copies from scarce target relics: with {s} players, staggering can yield up to {s} target copies per player instead of just one when opened all at once. Best for maximizing potential profit from those relics, at the cost of up to {s}× as many missions and extra filler relics.</p>
+        <div class="relic-numberline"><span data-relic-i18n="missions">Missions needed</span><strong id="relicStaggerRuns">4</strong></div>
+        <div class="relic-numberline"><span data-relic-i18n="copyAvg">Expected target copies / player</span><strong id="relicStaggerAvg">0.4000</strong></div>
+        <div class="relic-numberline"><span data-relic-i18n="copyMax">Maximum copies / player</span><strong id="relicStaggerMax">4</strong></div>
+        <div class="relic-meter" role="img" aria-label="Expected target copies from staggered opening"><span id="relicStaggerBar"></span></div>
+      </article>
+    </div>
+    <div class="relic-takeaway" id="relicTakeaway" aria-live="polite"></div>
+    <div class="relic-facts"><div><span data-relic-i18n="twoPlus">Chance 2+ target rolls occur in the batch</span><strong id="relicOverlap">5.23%</strong></div><div><span data-relic-i18n="first">Chance of at least one target (either method)</span><strong id="relicBothChance">34.39%</strong></div><div><span data-relic-i18n="filler">Extra filler relics for staggering</span><strong id="relicFillers">12</strong></div></div>
+    <p class="relic-sources"><span data-relic-i18n="source">Drop rates and mechanics:</span> <a href="https://wiki.warframe.com/w/Relic" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Warframe Wiki · Void Relics</a></p>
+  </section>
+</main>

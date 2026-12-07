@@ -1,64 +1,48 @@
-name: Verify translations and tool registration
-
+name: Calculator release checks
 on:
   push:
-    branches: [main]
-    paths:
-      - index.html
-      - 'tools/**'
-      - 'i18n/**'
-      - 'js/**'
-      - 'data/*.js'
-      - .github/workflows/verify-translations.yml
+    branches: [main, 'codex/**', 'release/**']
   pull_request:
-    paths:
-      - index.html
-      - 'tools/**'
-      - 'i18n/**'
-      - 'js/**'
-      - 'data/*.js'
-      - .github/workflows/verify-translations.yml
   workflow_dispatch:
-
 permissions:
   contents: read
-
+concurrency:
+  group: calculator-checks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
-      - name: Verify every registered tool and supported language
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run check
+      - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/browser.mjs
+      - run: npm run production
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
+      - name: Confirm public release
+        env:
+          SITE: ${{ steps.publish.outputs.page_url }}
         run: |
-          python3 - <<'PY'
-          import json, re
-          from pathlib import Path
-          html=Path('index.html').read_text(encoding='utf-8')
-          locales={'es','pt','fr','ru','de','it','pl','zh','ja','ar'}
-          known={'calculatorHome','rivenApp','duplicateApp','weeklyApp','relicApp','nightwaveApp','circuitApp','coinApp','guncoApp','loadoutApp','teshinApp','dropsApp'}
-          mains=set(re.findall(r'<main\s+id="([^"]+)"',html))
-          unknown=mains-known
-          if unknown:
-              raise SystemExit(f'New tools require a full 11-language translation review before deployment: {sorted(unknown)}')
-          if missing:=known-mains:
-              raise SystemExit(f'Existing tool views missing: {sorted(missing)}')
-          packs={p.stem:json.loads(p.read_text(encoding='utf-8').split(' = ',1)[1].strip().rstrip(';')) for p in Path('i18n/locales').glob('*.js')}
-          for name in ('CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS'):
-              data={lang:pack[name] for lang,pack in packs.items() if name in pack}
-              if set(data)!=locales:raise SystemExit(f'{name}: missing/extra locales {sorted(set(data)^locales)}')
-              keys=set(next(iter(data.values())))
-              if not keys:raise SystemExit(f'{name}: no keys')
-              for lang,phrases in data.items():
-                  if set(phrases)!=keys or any(not isinstance(v,str) or not v.strip() for v in phrases.values()):
-                      raise SystemExit(f'{name}: missing or empty translations in {lang}')
-              print(f'{name}: {len(keys)} keys × {len(locales)} languages')
-          # Independent tool resolvers must use the same homepage language preference.
-          html+=''.join(p.read_text(encoding='utf-8') for folder in ('js','tools','data','i18n') for p in Path(folder).rglob('*.js'))
-          if html.count('navigator.language')>2:
-              raise SystemExit('Independent navigator.language resolver detected: use window.codexResolvedLanguage')
-          for name in ('Tombfinger','Catchmoon','Gaze','Rattleguts','Sporelacer','Vermisplicer'):
-              for typ in ('primary','secondary'):
-                  if f'"{name} ({typ})"' not in html:raise SystemExit(f'Missing Kitgun variant: {name} ({typ})')
-          print('Translation coverage, registration, and Kitgun sanity checks passed')
-          PY
+          curl -fsSL --retry 4 "${SITE%/}/version.js?check=$GITHUB_SHA" | grep CODEX_VERSION

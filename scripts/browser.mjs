@@ -1,0 +1,95 @@
+// Run against a disposable HTTP origin with the same subpath as GitHub Pages.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const dir=process.argv.includes('--dist')?path.join(root,'dist'):root;
+const registry=JSON.parse(fs.readFileSync(path.join(root,'tools.json'),'utf8'));
+const prefix='/Codex-Calculators/';
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.json':'application/json'};
+const server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  const p=path.resolve(dir,url.pathname.slice(prefix.length)||'index.html');
+  if(!url.pathname.startsWith(prefix)||!p.startsWith(path.resolve(dir)+path.sep)||!fs.statSync(p,{throwIfNoEntry:false})?.isFile()){
+    res.writeHead(404);res.end();return;
+  }
+  res.setHeader('Content-Type',types[path.extname(p)]||'application/octet-stream');
+  res.end(fs.readFileSync(p));
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const url='http://127.0.0.1:'+server.address().port+prefix;
+const browser=await chromium.launch();
+try {
+  for(const width of [1440,393]){
+    const ctx=await browser.newContext({viewport:{width,height:900},locale:'en-US',reducedMotion:'reduce'});
+    const page=await ctx.newPage(),errors=[];
+    page.setDefaultTimeout(10000);
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
+    await ctx.route('https://**',route=>route.abort());
+    await page.goto(url);
+    const $=s=>page.locator(s);
+    const wait=fn=>page.waitForFunction(fn);
+    async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
+    await welcome();
+    assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
+    assert.equal(await $('script[src*="guncoData.js"]').count(),0);
+    const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    assert(await overflow()<=2,'Homepage overflow at '+width);
+    await page.evaluate(async()=>{
+      for(const icon of document.querySelectorAll('.choice-icon-mask')){
+        const mask=getComputedStyle(icon).maskImage;
+        if(!mask.startsWith('url(')||!icon.offsetWidth)throw Error('Missing card mask');
+        const img=new Image();img.src=mask.slice(5,-2);await img.decode();
+        if(!img.naturalWidth)throw Error(img.src);
+      }
+    });
+    for(const lang of ['es','fr','de','it','pl','zh','ru','ja','ar','pt','en','auto']){
+      await $('#rivenLanguage').selectOption(lang);
+      await page.waitForFunction(l=>document.documentElement.lang.split('-')[0]===l,lang==='auto'?'en':lang);
+    }
+    const enter=async id=>{
+      await $('[data-open-calculator="'+id+'"]').click();
+      await $('#'+id+'App:not([aria-busy])').waitFor({state:'visible'});
+      assert.equal(await $('#'+id+'App progress').count(),0,id);
+      assert(await overflow()<=3,id+' horizontal overflow at '+width);
+    };
+    for(const id of Object.keys(registry)){
+      console.log(width,id);
+      await enter(id);
+      switch(id){
+        case 'riven':
+          await $('#rivenRankButtons').getByText('R0',{exact:true}).click();
+          assert.match(await $('#res').innerText(),/16\.9%/);
+          await $('#rivenRankButtons').getByText('R8',{exact:true}).click();
+          assert.match(await $('#res').innerText(),/185\.6%/);
+          await $('#rollCostOpen').click();await $('#rollCostClose').click();break;
+        case 'weekly': await $('#weeklyList .weekly-check').first().waitFor({state:'attached'});break;
+        case 'duplicate':
+          await $('#duplicateCritMultiplier').fill('2');await $('#duplicateCritMultiplier').press('Enter');
+          await wait(()=>document.querySelector('#duplicateExpectedDamage').textContent.includes('4.00'));break;
+        case 'relic':
+          await $('#relicRuns').fill('2');await wait(()=>document.querySelector('#relicTotal').textContent.includes('56.95'));break;
+        case 'circuit': await wait(()=>document.querySelector('#circuitWeekCards').children.length>0);break;
+        case 'coin':
+          await $('#coinFlipTen').click();await $('#coinSummary').waitFor({state:'visible'});
+          await page.evaluate(()=>Promise.all([...document.querySelectorAll('#coinDisc img')].map(i=>i.decode())));break;
+        case 'gunco':await wait(()=>document.querySelector('#guncoResultsBody').children.length>0);break;
+        case 'loadout':await $('#lrRollAll').click();await wait(()=>document.querySelector('#lrSlotGrid').children.length>0);break;
+        case 'nightwave':await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);break;
+        case 'teshin':await wait(()=>document.querySelector('#teshinWeeks').children.length>0);break;
+        case 'drops':await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));break;
+      }
+      await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
+    }
+    await $('[data-default-tool="relic"]').check();
+    await wait(()=>!!navigator.serviceWorker.controller);
+    await ctx.setOffline(true);await page.reload();await welcome();
+    await $('#relicApp:not([aria-busy])').waitFor({state:'visible'});
+    await $('#relicRuns').fill('2');await wait(()=>document.querySelector('#relicTotal').textContent.includes('56.95'));
+    assert.deepEqual(errors,[]);await ctx.close();
+  }
+}finally{await browser.close();server.close()}

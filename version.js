@@ -1,2 +1,2 @@
-// Shared by the page and service worker. Change this value for each release.
-self.CODEX_VERSION = "6.22.1";
+// Change only this release number, then run node scripts/build.mjs.
+self.CODEX_VERSION = "6.23";

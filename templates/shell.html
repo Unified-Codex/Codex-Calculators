@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="same-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12111c">
+<meta name="riven-version" content="{{version}}">
+<script src="./version.js"></script>
+<script>document.querySelector('meta[name="riven-version"]').content=self.CODEX_VERSION;</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Codex Calcs">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<title>Codex Calcs | Warframe Tools & Circuit Calendar</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="./js/registry.js"></script>
+<script id="calculatorRouteBoot" src="./js/calculatorRouteBoot.js"></script>
+<link rel="stylesheet" href="./css/base.css">
+<link rel="stylesheet" href="./css/damage-icons.css">
+<link rel="stylesheet" href="./css/combined-icons.css">
+<link rel="stylesheet" href="./css/themes.css">
+<link rel="stylesheet" href="./css/critical-icons.css">
+<link rel="stylesheet" href="./css/stat-icons.css">
+<link rel="stylesheet" href="./css/riven.css">
+<link rel="stylesheet" href="./css/dialogs.css">
+<link rel="stylesheet" href="./css/hub.css">
+<script id="rivenShareVisitGuard" src="./js/rivenShareVisitGuard.js"></script>
+<script id="goatcounterConfig" src="./js/goatcounterConfig.js"></script>
+<script data-goatcounter="https://unified-codex.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<link rel="stylesheet" id="arabicBidiFix" href="./css/arabicBidiFix.css"><link rel="stylesheet" id="coinTossStyle" href="./css/coinTossStyle.css">
+<link rel="stylesheet" id="feedbackStyle" href="./css/feedbackStyle.css">
+<link rel="stylesheet" id="aiDisclaimerStyles" href="./css/aiDisclaimerStyles.css">
+<link rel="stylesheet" id="homeToolPersonalizationStyles" href="./css/homeToolPersonalizationStyles.css">
+<link rel="stylesheet" id="nightwaveStyles" href="./css/nightwaveStyles.css">
+<link rel="stylesheet" id="v6FixedToolLayouts" href="./css/v6FixedToolLayouts.css"><link rel="stylesheet" id="dupeCritCompactStyles" href="./css/dupeCritCompactStyles.css">
+<link rel="stylesheet" id="codexGlobalSelectorStyles" href="./css/codexGlobalSelectorStyles.css">
+<link rel="stylesheet" id="codexTimezoneSearchStyles" href="./css/codexTimezoneSearchStyles.css">
+<link rel="stylesheet" id="codexGuncoStyles" href="./css/codexGuncoStyles.css">
+<link rel="stylesheet" id="teshinToolStyles" href="./css/teshinToolStyles.css">
+<link rel="stylesheet" id="loadoutRandomizerStyle" href="./css/loadoutRandomizerStyle.css">
+<link rel="stylesheet" id="rivenControlStyles" href="./css/rivenControlStyles.css">
+</head>
+<body>
+{{view:home}}
+<div class="version-overlay" id="aiDisclaimerDialog" role="dialog" aria-modal="true" aria-labelledby="aiDisclaimerTitle" hidden>
+  <div class="version-dialog ai-disclaimer-dialog">
+    <div class="patch-header"><h2 id="aiDisclaimerTitle">AI Disclaimer</h2><button type="button" class="version-close patch-header-close" id="aiDisclaimerClose" aria-label="Close">×</button></div>
+    <div class="ai-disclaimer-copy">
+      <p>This site was made with the assistance of AI, as I do not have the coding expertise to create a site like this myself. I know some of you may be unhappy about that, so I want to make it clear that it is not a secret I am trying to keep. My only goal is to help the Warframe community enjoy the game and play more efficiently. I hope you find these tools useful regardless of how they were created.</p>
+      <p>Furthermore, the factual basis and formulas behind the calculators are provided and vetted by me. For example, the Riven formulas (Category Base Values × Layout Multiplier × Global 1.2× Disposition × Variance Range of 0.9 to 1.1) come from my own work. I mainly used AI to create the graphical interface—turning these formulas into input fields, buttons, and other interactive elements—and to help translate the site into languages other than English. Since professional linguists have not reviewed those translations, there may be errors. I would rather offer imperfect but usable translations than none at all, which would limit the site to English speakers. Please keep sharing your feedback so we can continue improving!</p>
+      <p>Additionally, I will NEVER charge money to use this site, and I will NEVER run ads on it. This is strictly a passion project to provide useful tools to the community.</p>
+    </div>
+  </div>
+</div>
+<div id="feedbackDialog" class="feedback-overlay" role="presentation" hidden>
+  <section class="feedback-panel" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle" aria-describedby="feedbackIntro">
+    <div class="feedback-head"><h2 id="feedbackTitle">Submit Feedback</h2><button class="feedback-close" id="feedbackClose" type="button" aria-label="Close">×</button></div>
+    <p id="feedbackIntro">Suggestions, bugs, or general feedback.</p>
+    <form id="feedbackForm" novalidate>
+      <label for="feedbackCategory" id="feedbackCategoryLabel">Category</label>
+      <select id="feedbackCategory" required><option value="general">General Feedback</option><option value="bug">Bug Report</option><option value="feature">Feature Suggestion</option></select>
+      <label for="feedbackMessage" id="feedbackMessageLabel">Message</label>
+      <textarea id="feedbackMessage" rows="5" required minlength="5" maxlength="1500" placeholder="Write your feedback here..."></textarea>
+      <input class="feedback-honeypot" id="feedbackWebsite" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div id="feedbackTurnstile" class="feedback-turnstile" aria-label="Spam verification"></div>
+      <div class="feedback-meta"><small id="feedbackCount">0 / 1500</small><span role="status" aria-live="polite" id="feedbackStatus"></span></div>
+      <button class="feedback-send" id="feedbackSend" type="submit">Send Feedback</button>
+    </form>
+  </section>
+</div>
+
+{{views}}
+<div class="version-overlay" id="offlineInstallOverlay" role="dialog" aria-modal="true" aria-labelledby="offlineInstallTitle" aria-describedby="offlineInstallMessage" hidden>
+  <div class="version-dialog">
+    <h2 id="offlineInstallTitle">Install Codex Calcs</h2>
+    <p id="offlineInstallMessage">Add Codex Calcs to your home screen to use all four Warframe tools offline after the first online load.</p>
+    <ol id="offlineInstallSteps" class="offline-install-guide"></ol>
+    <p id="offlineInstallNote" class="m" style="font-size:.86rem">The calculator checks for updates when you reconnect. Internet is needed for external links and any future online-only features.</p>
+    <button type="button" class="version-close" id="offlineInstallClose">Close</button>
+  </div>
+</div>
+<div id="pwaUpdateNotice" role="status" aria-live="polite" hidden>
+  <div><strong>A calculator update is ready.</strong> Refresh to use the latest version; your locally saved setups will stay on this device.</div>
+  <div class="pwa-update-actions"><button type="button" id="pwaUpdateLater">Later</button><button type="button" id="pwaUpdateNow">Update Now</button></div>
+</div>
+<div class="version-overlay" id="versionPopup" role="dialog" aria-modal="true" aria-labelledby="versionTitle" hidden>
+  <div class="version-dialog">
+    <div class="patch-header">
+      <h2 id="versionTitle">Patch Notes</h2>
+      <div class="patch-header-actions">
+        <span class="vc" id="vc" role="group" title="Total Visits (GoatCounter; updates may be delayed)" aria-label="Total Visits (GoatCounter; updates may be delayed)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2.2a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></svg><b id="vcn" aria-live="polite">—</b></span>
+        <button type="button" class="version-close patch-header-close" id="versionClose" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div class="patch-search-bar">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+      <input type="search" id="patchSearch" autocomplete="off" spellcheck="false" aria-label="Search patch notes by version or keyword" placeholder="Search version or keyword…">
+    </div>
+    <div id="patchNotesBrowse">
+      <div id="patchNotesList"></div>
+      <button type="button" class="older-notes-toggle" id="olderNotesToggle" aria-expanded="false" aria-controls="olderPatchNotes">Read Older Patchnotes</button>
+      <div id="olderPatchNotes" hidden></div>
+    </div>
+    <div id="patchSearchResults" hidden></div>
+    <div id="patchSearchStatus" role="status" aria-live="polite" hidden></div>
+    <div class="patch-meta-footer">
+      <span><strong>First Released:</strong> <time id="patchFirstReleasedDate" datetime="2026-10">October 2026</time></span>
+      <span><strong>Current Version:</strong> <span id="patchCurrentVersion"></span></span>
+    </div>
+  </div>
+</div>
+<div class="version-overlay" id="shareWelcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="shareWelcomeTitle" aria-describedby="shareWelcomeMessage" hidden>
+  <div class="version-dialog">
+    <div class="share-heading">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M12 8v8M4.5 5.5l4-2 3.5 4-4 2zM15.5 16.5l4-2 2 4-4 2zM3 16l3-3 4 3-3 4z"/></svg>
+      <h2 id="shareWelcomeTitle">Welcome, Tenno!</h2>
+    </div>
+    <div class="share-message" id="shareWelcomeMessage">
+      <p>I hope this collection of tools helps you out in your Warframe journey, be sure to send this website link to other Tenno so they can use it as well! Have any feedback on the site? Let me know by submitting it directly with the <a href="#" id="shareFeedbackLink">Submit Feedback</a> button.</p>
+    </div>
+    <label class="share-check"><input type="checkbox" id="shareNeverAgain" checked><span>Do not show again</span></label>
+    <p class="share-status" id="shareWelcomeStatus" role="status" aria-live="polite"></p>
+    <div class="share-actions">
+      <button type="button" id="shareCopyLink">Copy website link</button>
+      <button type="button" id="shareWelcomeClose" class="primary">Continue to homepage</button>
+    </div>
+  </div>
+</div>
+<div class="version-overlay" id="setupOverlay" hidden>
+  <section class="setup-dialog" role="dialog" aria-modal="true" aria-labelledby="setupDialogTitle" aria-describedby="setupDialogMessage">
+    <h2 id="setupDialogTitle">Saved Configurations</h2>
+    <p id="setupDialogMessage"></p>
+    <div id="setupDialogContent"></div>
+    <div class="dialog-actions" id="setupDialogActions"></div>
+  </section>
+</div>
+
+<script src="./js/version-display.js"></script>
+<script id="codexTimezoneController" src="./js/codexTimezoneController.js"></script>
+<script id="rivenDisplayTranslations" src="./i18n/rivenDisplayTranslations.js"></script>
+<script id="rivenPatchTranslation" src="./i18n/rivenPatchTranslation.js"></script>
+<script src="./data/riven-stats-and-weapons.js"></script>
+<script src="./tools/riven/stats.js"></script>
+<script src="./tools/riven/grades.js"></script>
+<script src="./tools/riven/render.js"></script>
+<script src="./js/themes.js"></script>
+<script src="./tools/riven/options.js"></script>
+<script src="./i18n/equipment.js"></script>
+<script src="./tools/riven.js"></script>
+<script src="./tools/riven/saved.js"></script>
+<script src="./tools/riven/export.js"></script>
+<script src="./tools/riven/dialog.js"></script>
+<script src="./tools/riven/codes.js"></script>
+<script src="./tools/riven/restore.js"></script>
+<script src="./tools/riven/picker.js"></script>
+<script src="./tools/riven/tables.js"></script>
+<script src="./js/offline.js"></script>
+
+<script type="application/json" id="patchNotesData"></script>
+<script src="./data/patchNotesData.js"></script>
+
+<script id="patchNotesRenderer" src="./js/patchNotesRenderer.js"></script>
+
+<script id="siteVisitsCounter" src="./js/siteVisitsCounter.js"></script>
+
+<script src="./i18n/locales/ar.js"></script>
+<script src="./i18n/locales/es.js"></script>
+<script src="./i18n/locales/pt.js"></script>
+<script src="./i18n/locales/fr.js"></script>
+<script src="./i18n/locales/ru.js"></script>
+<script src="./i18n/locales/de.js"></script>
+<script src="./i18n/locales/it.js"></script>
+<script src="./i18n/locales/pl.js"></script>
+<script src="./i18n/locales/zh.js"></script>
+<script src="./i18n/locales/ja.js"></script>
+<script src="./i18n/riven_long_extra.js"></script>
+<script src="./i18n/weekly_launch_translations.js"></script>
+<script src="./i18n/gunco_home_translations.js"></script>
+<script src="./i18n/codex_game_terms.js"></script>
+<script id="rivenI18n" src="./i18n/rivenI18n.js"></script>
+<script id="guncoData" type="application/json"></script>
+
+
+
+<script src="./js/tool-loader.js"></script>
+<script src="./i18n/tools/nightwave.js"></script>
+<script src="./tools/nightwave.js"></script>
+<script id="calculatorRouter" src="./js/calculatorRouter.js"></script>
+<script id="homeToolPersonalizationScript" src="./js/homeToolPersonalizationScript.js"></script>
+
+
+
+<script id="shareWelcomeController" src="./js/shareWelcomeController.js"></script>
+
+
+
+
+
+<script id="feedbackScript" src="./js/feedbackScript.js"></script>
+
+<script id="weakpointExplanationLogic" src="./js/weakpointExplanationLogic.js"></script>
+<script id="aiDisclaimerLogic" src="./js/aiDisclaimerLogic.js"></script>
+<script id="aiDisclaimerTranslations" src="./i18n/aiDisclaimerTranslations.js"></script>
+<script type="application/json" id="lrStarterCatalog"></script>
+
+
+
+
+
+
+</body>
+</html>

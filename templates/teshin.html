@@ -1,0 +1,23 @@
+<main id="teshinApp" aria-labelledby="teshinTitle">
+  <div class="teshin-shell">
+    <div class="teshin-top">{{back}}<span id="teshinTimezone" class="teshin-zone"></span></div>
+    <div class="teshin-head"><div><h1 id="teshinTitle">Steel Path Honors</h1><p id="teshinSubtitle">Teshin’s eight-week reward rotation. Weekly reset: Monday 00:00 UTC.</p></div><span class="teshin-cycle-tag" id="teshinCycleTag">8-week rotation</span></div>
+    <div class="teshin-feature-grid">
+      <section class="teshin-feature teshin-now" aria-labelledby="teshinCurrentHeading">
+        <div class="teshin-feature-head"><h2 id="teshinCurrentHeading">This week's reward</h2><span id="teshinWeekNumber" class="teshin-week-tag">—</span></div>
+        <div class="teshin-feature-main"><span class="teshin-symbol" aria-hidden="true"><span class="steel-essence-art"></span></span><h3 id="teshinCurrentName">—</h3><div class="teshin-essence"><strong id="teshinCurrentCost">—</strong><span id="teshinEssenceLabel">Steel Essence</span></div></div>
+        <div class="teshin-feature-bottom"><label class="teshin-purchased"><input type="checkbox" id="teshinPurchased"><span id="teshinPurchasedLabel">Mark as purchased this week</span></label><span id="teshinCurrentDates" class="teshin-feature-date">—</span></div>
+      </section>
+      <section class="teshin-feature teshin-up-next" aria-labelledby="teshinNextHeading">
+        <div class="teshin-feature-head"><h2 id="teshinNextHeading">Next week's reward</h2></div>
+        <div class="teshin-feature-main"><h3 id="teshinNextName">—</h3><div class="teshin-essence"><strong id="teshinNextCost">—</strong><span id="teshinNextEssenceLabel">Steel Essence</span></div></div>
+        <div class="teshin-reset"><span id="teshinResetLabel">Rotation changes in</span><strong id="teshinCountdown" aria-label="Time until next weekly reset">—</strong><small id="teshinResetDate">—</small></div>
+      </section>
+    </div>
+    <section class="teshin-schedule" aria-labelledby="teshinScheduleTitle">
+      <div class="teshin-schedule-head"><div><h2 id="teshinScheduleTitle">Eight-week schedule</h2><p id="teshinScheduleDesc">Current week and the next seven rewards</p></div><span id="teshinNextUmbra" class="teshin-umbra"></span></div>
+      <div id="teshinWeeks" class="teshin-weeks" aria-live="polite"></div>
+    </section>
+    <footer class="teshin-footer"><p id="teshinNote">One featured reward may be purchased per week. Purchase tracking stays on this device and resets with the weekly offering.</p><p><a href="https://wiki.warframe.com/w/The_Steel_Path" target="_blank" rel="noopener noreferrer" id="teshinSourceLink">Warframe Wiki · The Steel Path</a></p></footer>
+  </div>
+</main>

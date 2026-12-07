@@ -4,7 +4,7 @@ const KEYS={hidden:'codex-hidden-tools-v1',order:'codex-tool-order-v1',default:'
 const grid=document.querySelector('#calculatorHome .calc-choice-grid');
 const section=document.getElementById('hiddenToolsSection');
 if(!grid||!section)return;
-const valid=['riven','duplicate','weekly','relic','circuit','coin','nightwave','gunco','loadout','teshin','drops'];
+const valid=Object.keys(window.codexTools);
 const cards=new Map([...grid.querySelectorAll('.calc-choice-item')].map(card=>[card.querySelector('[data-open-calculator]')?.dataset.openCalculator,card]));
 const count=document.getElementById('hiddenToolsCount'),toggle=document.getElementById('hiddenToolsToggle'),list=document.getElementById('hiddenToolsList'),items=document.getElementById('hiddenToolsItems');
 let hidden=[],order=[...valid],expanded=false;

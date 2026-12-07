@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const KEY='codex-tools-default-page-v1';
-  const supported=['riven','duplicate','weekly','relic','circuit','coin','nightwave','gunco','loadout','teshin','drops'];
+  const supported=Object.keys(window.codexTools);
   const defaults=[...document.querySelectorAll('[data-default-tool]')];
   const rivenLang=document.getElementById('rivenLanguage');
   function saved(){try{const value=localStorage.getItem(KEY);return supported.includes(value)?value:null;}catch(e){return null;}}
@@ -11,7 +11,8 @@
   function show(view){
     if(view!=='home'&&!supported.includes(view))return;
     document.documentElement.setAttribute('data-calculator-view',view);
-    document.title=view==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':view==='riven'?'Riven Stat Range Calculator':view==='duplicate'?'Melee Duplicate Calculator':view==='relic'?'Relic Probability | Codex Calcs':view==='circuit'?'Circuit Rotation Calendar | Codex Calcs':view==='coin'?'Coin Toss | Codex Calcs':view==='nightwave'?'Nightwave Rank ETA | Codex Calcs':view==='gunco'?'Galvanized Gunco Chart | Codex Calcs':view==='loadout'?'Loadout Randomizer | Codex Calcs':view==='teshin'?'Steel Path Honors | Codex Calcs':view==='drops'?'Drop Database | Codex Calcs':'Weekly Tracker | Codex Calcs';
+    document.title=view==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':window.codexTools[view].pageTitle;
+    if(view!=='home')window.loadCodexTool(view);
     window.scrollTo(0,0);
     document.dispatchEvent(new CustomEvent('calculator-view-change',{detail:{view}}));
   }

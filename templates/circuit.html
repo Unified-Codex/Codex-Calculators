@@ -1,0 +1,32 @@
+<main id="circuitApp" aria-labelledby="circuitAppTitle">
+  <div class="circuit-top">
+    {{back}}
+    
+  </div>
+  <header class="circuit-head">
+    <h1 id="circuitAppTitle" data-circuit-t="title">Circuit Rotation Calendar</h1>
+    <p data-circuit-t="subtitle" class="circuit-subtitle">Plan ahead for Warframe blueprints or Incarnon Genesis adapters. Rotations advance automatically each Monday at 00:00 UTC, even offline.</p>
+    <div class="circuit-paths" role="group" aria-label="Circuit path">
+      <button type="button" data-circuit-path="normal" aria-pressed="false"><span data-circuit-t="normal">Normal Circuit</span><small data-circuit-t="normalHint">Warframe rewards</small></button>
+      <button type="button" data-circuit-path="steel" aria-pressed="true"><span data-circuit-t="steel">Steel Path Circuit</span><small data-circuit-t="steelHint">Incarnon Genesis</small></button>
+    </div>
+    <p class="circuit-path-note" id="circuitPathNote" aria-live="polite"></p>
+  </header>
+  <section class="circuit-current circuit-panel" aria-labelledby="circuitCurrentTitle">
+    <div class="circuit-current-head"><div><span class="circuit-tag" data-circuit-t="current">CURRENT WEEK</span><h2 id="circuitCurrentTitle">—</h2></div><div class="circuit-reset"><span data-circuit-t="nextReset">Next reset</span><strong id="circuitTimer" role="timer">—</strong><small id="circuitResetWhen"></small></div></div>
+    <div class="circuit-current-items" id="circuitCurrentItems"></div>
+  </section>
+  <section class="circuit-panel circuit-lookup" aria-label="Find your next reward">
+    <div class="circuit-panel-heading"><h2 data-circuit-t="findReward">Find a reward</h2><span class="circuit-pill" id="circuitWantedCount">0</span></div>
+    <div class="circuit-lookup-row"><label for="circuitRewardSelect" data-circuit-t="selectReward">Choose a Warframe or adapter</label><select id="circuitRewardSelect"></select></div>
+    <div id="circuitNextReward" role="status" aria-live="polite" class="circuit-next-reward"></div>
+    <p class="circuit-explainer" data-circuit-t="wishlistTip">Tap ☆ beside a reward to save it to your wishlist on this device. Starred rewards are highlighted in the calendar.</p>
+  </section>
+  <section class="circuit-calendar" aria-labelledby="circuitCalendarTitle">
+    <div class="circuit-calendar-bar"><div><h2 id="circuitCalendarTitle" data-circuit-t="upcoming">Upcoming rotations</h2><p id="circuitCalendarWindow" class="circuit-muted"></p></div>
+      <div class="circuit-nav"><button type="button" id="circuitPrevious" aria-label="Previous weeks">←</button><button type="button" id="circuitToday" data-circuit-t="thisWeek">This week</button><button type="button" id="circuitNext" aria-label="Next weeks">→</button></div>
+    </div>
+    <div class="circuit-rotation-grid" id="circuitWeekCards"></div>
+  </section>
+  <p class="circuit-footnote"><span data-circuit-t="sourceIntro">Schedule checked against October 2026 Circuit rotations. Predictions use a fixed cycle; Digital Extremes can change the rotation with an update.</span> <a href="https://wiki.warframe.com/w/The_Circuit" target="_blank" rel="noopener noreferrer" data-circuit-t="sourceLink" referrerpolicy="no-referrer">Circuit reference</a></p>
+</main>

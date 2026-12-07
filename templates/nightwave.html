@@ -1,0 +1,18 @@
+<main id="nightwaveApp" aria-labelledby="nightwaveTitle">
+  <div class="nightwave-top">{{back}}</div>
+  <h1 id="nightwaveTitle">Nightwave Rank ETA</h1>
+  <p class="nw-subtitle" id="nwSubtitle">Earliest estimated target date when completing all available Nightwave acts.</p>
+  <div class="nightwave-grid">
+   <section class="nightwave-card"><h2 id="nwProgressTitle">Rank Progress</h2>
+     <label><span id="nwCurrentRankLabel">Current Rank</span><small id="nwCurrentRankHint">0 = new season</small><input type="number" id="nwCurrentRank" value="0" min="0" max="30" step="1"></label>
+     <label><span id="nwProgressLabel">Progress to Next Rank</span><small id="nwProgressHint">Standing: 0–9999</small><input type="number" id="nwProgress" value="0" min="0" max="9999" step="1"></label>
+     <label><span id="nwTargetRankLabel">Target Rank</span><input type="number" id="nwTargetRank" value="30" min="0" max="30" step="1"></label>
+   </section>
+   <section class="nightwave-card"><h2 id="nwWeekTitle">Current Week</h2>
+     <label><span id="nwWeekliesLabel">Weeklies Left</span><small id="nwWeekliesHint">Uncompleted standard acts</small><input type="number" id="nwWeeklies" value="5" min="0" max="10" step="1"></label>
+     <label><span id="nwElitesLabel">Elite Weeklies Left</span><input type="number" id="nwElites" value="2" min="0" max="5" step="1"></label>
+   </section>
+  </div>
+  <button type="button" class="nw-calculate" id="nwCalculate">Calculate ETA</button>
+  <div id="nwResult" role="status" aria-live="polite" hidden></div>
+</main>
