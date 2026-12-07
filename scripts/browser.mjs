@@ -54,6 +54,7 @@ try {
     const enter=async id=>{
       await $('[data-open-calculator="'+id+'"]').click();
       await $('#'+id+'App:not([aria-busy])').waitFor({state:'visible'});
+      assert.equal(await $('#'+id+'App > button').filter({hasText:'↻ ' + registry[id].title}).count(),0,'Failed to load '+id);
       assert.equal(await $('#'+id+'App progress').count(),0,id);
       assert(await overflow()<=3,id+' horizontal overflow at '+width);
     };
@@ -85,6 +86,9 @@ try {
       }
       await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
     }
+    await page.goto(url+'?tool=loadout');
+    await $('#loadoutApp:not([aria-busy]) #lrSlotGrid > *').first().waitFor({state:'visible'});
+    await $('#loadoutApp [data-calc-back]').click();
     await $('[data-default-tool="relic"]').check();
     await wait(()=>!!navigator.serviceWorker.controller);
     await ctx.setOffline(true);await page.reload();await welcome();

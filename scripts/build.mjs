@@ -52,7 +52,7 @@ for(const p of [...core].filter(p=>p.includes('.css?'))){
   }
 }
 const optional=['./','./data/loadouts.json','./data/drops.json'];
-const worker=read('templates/sw.js').replace(/const OPTIONAL_ASSETS=.*?;/,'const OPTIONAL_ASSETS='+JSON.stringify(optional)+';')
+const worker=read('templates/sw.js').replace('/*OPTIONAL*/[]',JSON.stringify(optional))
   .replace('/*ASSETS*/[]',JSON.stringify([...core].sort(),null,2));
 output('sw.js',worker);
 console.log(version,ids.length+' tools',core.size+' cached dependencies');
