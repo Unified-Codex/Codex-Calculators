@@ -1,0 +1,26 @@
+
+#feedbackDialog[hidden]{display:none!important}
+.feedback-overlay{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;background:rgba(0,0,0,.72);padding:18px;overflow-y:auto}
+.feedback-panel{width:min(100%,490px);max-height:calc(100dvh - 30px);overflow:auto;box-sizing:border-box;padding:22px;border:1px solid var(--line);border-radius:17px;background:var(--panel,#22232a);color:var(--text,#fff);box-shadow:0 22px 90px rgba(0,0,0,.5);font-family:inherit}
+.feedback-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.feedback-head h2{margin:0;font-size:1.4rem}.feedback-close{border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-size:24px;width:39px;height:39px;cursor:pointer}
+#feedbackIntro{font-size:.9rem;color:var(--mute);margin:5px 0 17px}.feedback-panel form{display:flex;flex-direction:column;gap:9px}.feedback-panel label{font-size:.9rem;font-weight:700}.feedback-panel select,.feedback-panel textarea{box-sizing:border-box;width:100%;padding:11px 12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;font:inherit}.feedback-panel textarea{resize:vertical;min-height:110px}.feedback-panel select:focus-visible,.feedback-panel textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.feedback-meta{min-height:26px;display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--mute);font-size:.8rem}.feedback-meta [role=status]{text-align:right}.feedback-meta .feedback-error{color:#ff9999}.feedback-meta .feedback-success{color:#8de0ae}.feedback-send{font:inherit;font-weight:750;padding:12px;border:1px solid var(--acc);background:var(--acc);color:var(--bg,#16151b);border-radius:10px;cursor:pointer}.feedback-send:disabled{opacity:.55;cursor:wait}
+.feedback-honeypot{position:absolute!important;left:-9999px!important;opacity:0!important;width:1px!important;height:1px!important}
+/* Consistent high-contrast feedback action across all palettes, including Wally. */
+#calculatorHome .home-actions #feedbackOpen{
+  font-family:inherit;font-size:1rem;font-weight:800;line-height:1.35;
+  letter-spacing:.012em;color:#fff;
+  background:color-mix(in srgb,var(--acc) 18%,#151b27);
+  border:1px solid color-mix(in srgb,var(--acc) 74%,#e5e7eb);
+  text-shadow:0 1px 1px rgba(0,0,0,.35);
+  min-height:48px;cursor:pointer;
+}
+#calculatorHome .home-actions #feedbackOpen:hover{
+  background:color-mix(in srgb,var(--acc) 28%,#151b27);
+}
+#calculatorHome .home-actions #feedbackOpen:focus-visible{
+  outline:3px solid var(--acc);outline-offset:3px;
+}
+@media(max-width:620px){#calculatorHome .home-actions #feedbackOpen{font-size:1rem;min-height:48px}}
+.feedback-turnstile{min-height:42px;display:flex;align-items:center;justify-content:center;margin:6px 0}.feedback-cooldown{font-weight:700;color:var(--mute)}
+@media(max-width:600px){.feedback-overlay{align-items:center}.feedback-panel{padding:17px}}

@@ -1,0 +1,214 @@
+document.getElementById('patchNotesData').textContent = JSON.stringify([
+ {
+  "version": "6.21.6",
+  "content": "Removed the raw HTML download button from the homepage."
+ },
+ {
+  "version": "6.21.5",
+  "content": "Aligned English, Brazilian Portuguese and Russian terminology with Warframe’s localization, including Riven stats, relic refinement, weekly resources and shop rewards. Added in-game weapon names to the Riven search, Circuit Calendar and GunCO chart."
+ },
+ {
+  "version": "6.21.4",
+  "content": "Fixed the Riven weapon picker, corrected Coda Bubonico to Shotgun, grouped all Primary and Secondary Kitguns, and added R0/R8 stat views. Selecting a stat on the opposite side now moves it there. Fixed mobile menu overlap and aligned Relic Probability with the site language."
+ },
+ {
+  "version": "6.21.3",
+  "content": "Fixed Auto language detection across tools, expanded translation coverage for the Loadout Randomizer and Drop Database in all 11 languages, restored Primary and Secondary Kitgun entries, and corrected mobile theme menu layering. Added translation checks for new tools."
+ },
+ {
+  "version": "6.21.2",
+  "content": "Audited drop-rate comparisons: conditional-only enemy chances no longer masquerade as overall odds in sorting, minimum filters, or probability bars. Added importer regression safeguards and preserved the published full database during updates."
+ },
+ {
+  "version": "6.21.1",
+  "content": "Corrected Drop Database source names and enemy drop calculations across DE categories, kept table chances and conditional odds separate, repaired filter layout, and hardened the daily parser and WFCD fallback."
+ },
+ {
+  "version": "6.21",
+  "content": "Added Drop Database with searchable official DE drop tables, mission rotations, bounty stages, relic refinements, enemy drop details, daily GitHub Actions refresh and browser/offline fallback."
+ },
+ {
+  "version": "6.20.3",
+  "content": "Moved the Loadout Randomizer WFCD data credit to the page footer so it no longer competes with Back to Tools."
+ },
+ {
+  "version": "6.20.2",
+  "content": "Steel Path Honors now uses the original Steel Essence artwork, with theme-matched tinting."
+ },
+ {
+  "version": "6.20",
+  "content": "Added Steel Path Honors: Teshin’s eight-week weekly reward rotation, Steel Essence prices, upcoming dates and countdown in your chosen timezone, and a locally saved weekly purchased checkbox."
+ },
+ {
+  "version": "6.19.2",
+  "content": "Corrected Sirius & Orion in the Loadout Randomizer, including the daily catalog updater and saved equipment names."
+ },
+ {
+  "version": "6.19.1",
+  "content": "Moved the Loadout Randomizer’s surprise modifier reroll button into the Active Challenges box."
+ },
+ {
+  "version": "6.19",
+  "content": "Loadout Randomizer: Surprise Modifiers now roll exactly one challenge, Incarnon challenges require an equipped compatible weapon, and equipment variants are grouped by family for rolls and exclusions. Updated the daily catalog refresh to use the same grouping."
+ },
+ {
+  "version": "6.18",
+  "content": "Added Loadout Randomizer with independently rollable Warframes, weapons, companions and Archguns; saved equipment exclusions, optional challenge modifiers, and automatic daily equipment catalog updates."
+ },
+ {
+  "version": "6.17",
+  "content": "Made the homepage timezone selector searchable by city or region, with keyboard navigation and saved selections."
+ },
+ {
+  "version": "6.16",
+  "content": "Added the searchable Galvanized Gunco Chart from Rainy’s 38.0.12 sheet, a global timezone selector with automatic detection, and a single homepage language selector. Corrected theme dropdown positioning and displayed reset times in the selected timezone."
+ },
+ {
+  "version": "6.15",
+  "content": "Browser Back and Forward buttons now navigate between the homepage and calculators without leaving Codex Calcs."
+ },
+ {
+  "version": "6.1",
+  "content": "Clarified how Weakpoint Damage affects headshot multipliers. Added red 1.5× adjusted Riven ranges for headshot weakpoints and a detailed explanation of weakpoint bonuses and exceptions."
+ },
+ {
+  "version": "6.0",
+  "content": "Added the Riven Roll Cost Calculator with flexible target stats, Kuva budget and locking/splicing comparisons. Expanded Melee Duplicate with live normal/heavy critical chance comparisons and an Auto Optimize mod-combination finder."
+ },
+ {
+  "version": "5.5.9",
+  "content": "Updated the Coin Toss homepage icon to match the Lotus coin face."
+ },
+ {
+  "version": "5.5.9",
+  "content": "Security and privacy review: restricted referrer information on outbound requests and hardened tool-label rendering."
+ },
+ {
+  "version": "5.5.5",
+  "content": "Completed homepage tool-card translations across all 11 languages and added translation coverage checks for new tools."
+ },
+ {
+  "version": "5.5.4",
+  "content": "Nightwave Rank ETA now defaults to target Rank 30."
+ },
+ {
+  "version": "5.5.3",
+  "content": "Fixed Relic Probability displaying 100% for non-guaranteed drops, including at high run counts. Improved numerical stability for extremely small failure chances."
+ },
+ {
+  "version": "5.5",
+  "content": "Added the Nightwave Rank ETA calculator with themed interface and multilingual support."
+ },
+ {
+  "version": "5.4.7",
+  "content": "Numbered Steel Path Circuit rotation weeks 1–9 instead of I and A–H."
+ },
+ {
+  "version": "5.4.5",
+  "content": "Updated the first-visit welcome on the homepage with a direct feedback link."
+ },
+ {
+  "version": "5.4.4",
+  "content": "Added hideable and reorderable homepage tools with saved layout preferences."
+ },
+ {
+  "version": "5.4.1",
+  "content": "Improved homepage Submit Feedback button contrast and readability across themes."
+ },
+ {
+  "version": "5.4",
+  "content": "Added homepage feedback with a 10-minute cooldown, server-side rate limiting and bot verification."
+ },
+ {
+  "version": "5.3.3",
+  "content": "Improved Coin Toss face rotation and landing consistency across browsers. Replaced the homepage globe with a Lotus coin icon."
+ },
+ {
+  "version": "5.3",
+  "content": "Added Coin Toss with the Lotus/Natah coin, animated single flips, Flip ×10 results and Quick Mode. Removed decorative tool eyebrow labels."
+ },
+ {
+  "version": "5.2.5",
+  "content": "Isolated patch-note data and rendering from calculator initialization. Added malformed-note fallback and release validation."
+ },
+ {
+  "version": "5.2.4",
+  "content": "Fixed Riven Calculator initialization after the patch-note cleanup. Added the Unified Codex favicon and refreshed Rivens, Melee Duplicate, and Relic Probability icons."
+ },
+ {
+  "version": "5.2",
+  "content": "Added the Circuit Rotation Calendar as a new Warframe Tool. Switch between Normal Circuit and Steel Path Circuit, check future rotations, search for a reward’s next appearance, and keep a saved wishlist."
+ },
+ {
+  "version": "5.1",
+  "content": "Localization overhaul. Cross-checked public Warframe text where available, corrected Riven stat terminology and weekly resource names, and expanded translation coverage across the toolset."
+ },
+ {
+  "version": "5.0",
+  "content": "Codex Calcs became a multi-tool Warframe site. Added the shared homepage hub, homepage downloads/support links, per-tool default-page selection, and mobile-friendly theme handling for Rivens, Melee Duplicate, Weekly Tracker, and Relic Probability."
+ },
+ {
+  "version": "4.9",
+  "content": "Added Relic Probability. Calculate rare drop odds, compare Radshares with Relic Staggering, and use the streamlined result cards and updated site links."
+ },
+ {
+  "version": "4.8",
+  "content": "Added Weekly Tracker. Track weeklies, vendors, shared Search Pulses, hidden entries, and later checklist/data refinements including resource audits and Cryokey cleanup."
+ },
+ {
+  "version": "4.7",
+  "content": "Added Show Grade Ranges to Riven results, then refined the tables with S-to-F ordering and roll-range-capped F/S endpoints."
+ },
+ {
+  "version": "4.6",
+  "content": "Merged Melee Duplicate into the site and introduced the first tool-selection homepage."
+ },
+ {
+  "version": "4.5",
+  "content": "Added the first-time share prompt, renamed the counter to Total Visits, and refined the patch-notes header tools."
+ },
+ {
+  "version": "4.4",
+  "content": "Moved the site-view counter into Patch Notes and cleaned up the patch-note header layout."
+ },
+ {
+  "version": "4.3",
+  "content": "Expanded localization across the calculator, including dynamic UI, formula explanations, spliced stats, and translated result text."
+ },
+ {
+  "version": "4.2",
+  "content": "Added browser-language detection plus a manual Language selector with saved preferences."
+ },
+ {
+  "version": "4.1",
+  "content": "Redesigned Patch Notes with tiered release grouping, nested history, version/keyword search, and later update-check refinements."
+ },
+ {
+  "version": "4.0",
+  "content": "Introduced the Riven code system, replacing long shared URLs with short identity tags that also work offline."
+ },
+ {
+  "version": "3.6",
+  "content": "Added offline/PWA support, versioned HTML downloads, home-screen installation, themed Copy Stats cards, and update/visit-counter improvements."
+ },
+ {
+  "version": "3.5",
+  "content": "<span class=\"void-whisper\"><em>The V̸o̴i̵d̶...... it <span class=\"void-redact\">█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴</span>......and then it laughed</em></span><br>Wallys Domain Theme added, use at your own risk"
+ },
+ {
+  "version": "3.3",
+  "content": "Overhauled sharing and Copy Stats. Added the Riven-style copied card, improved shared-link/import validation, fixed melee and bow display edge cases, and refined Wally’s Domain styling."
+ },
+ {
+  "version": "3.2",
+  "content": "Added Save/Load, shareable setup links, Import Riven URL, and forced refresh handling for imported builds."
+ },
+ {
+  "version": "3.1",
+  "content": "Improved mobile layout and added the original Scroll/Compact mobile viewing options."
+ },
+ {
+  "version": "3.0",
+  "content": "Launched the calculator as a website with automatic updates, top-bar actions, and a faster way to share the tool."
+ }
+]);

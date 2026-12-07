@@ -1,19 +1,95 @@
-/* Riven Calculator offline app. Bump CACHE_VERSION on each public release.
- * Offline HTML must be cached even when a nonessential icon fails to load. */
-const CACHE_VERSION='v6.21.6';
+importScripts('./version.js');
+const CACHE_VERSION='v'+self.CODEX_VERSION;
 const SHELL_CACHE=`riven-calculator-shell-${CACHE_VERSION}-share-once-v1`;
 const FONT_CACHE='riven-calculator-google-fonts-v1';
 const APP_INDEX=new URL('./index.html',self.registration.scope).href;
 const APP_ORIGIN=new URL(self.registration.scope).origin;
 const OPTIONAL_ASSETS=['./','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon-32.png','./tool-riven.png','./tool-duplicate.png','./tool-relic.png','./tool-nightwave.png','./data/loadouts.json','./data/drops.json'];
 
+const CORE=[
+  "./assets/void.png",
+  "./assets/steel-essence.webp",
+  "./assets/riven.png",
+  "./assets/duplicate.png",
+  "./assets/relic.png",
+  "./assets/lotus.webp",
+  "./assets/natah.webp",
+  "./version.js",
+  "./js/calculatorRouteBoot.js",
+  "./css/base.css",
+  "./css/damage-icons.css",
+  "./css/combined-icons.css",
+  "./css/themes.css",
+  "./css/critical-icons.css",
+  "./css/stat-icons.css",
+  "./css/riven.css",
+  "./css/dialogs.css",
+  "./css/hub.css",
+  "./js/rivenShareVisitGuard.js",
+  "./js/goatcounterConfig.js",
+  "./css/arabicBidiFix.css",
+  "./css/coinTossStyle.css",
+  "./css/feedbackStyle.css",
+  "./css/aiDisclaimerStyles.css",
+  "./css/homeToolPersonalizationStyles.css",
+  "./css/nightwaveStyles.css",
+  "./css/v6FixedToolLayouts.css",
+  "./css/dupeCritCompactStyles.css",
+  "./css/codexGlobalSelectorStyles.css",
+  "./css/codexTimezoneSearchStyles.css",
+  "./css/codexGuncoStyles.css",
+  "./css/teshinToolStyles.css",
+  "./css/loadoutRandomizerStyle.css",
+  "./css/rivenControlStyles.css",
+  "./js/codexTimezoneController.js",
+  "./i18n/rivenDisplayTranslations.js",
+  "./i18n/rivenPatchTranslation.js",
+  "./data/riven-stats-and-weapons.js",
+  "./i18n/equipment.js",
+  "./tools/riven.js",
+  "./tools/roll-cost.js",
+  "./data/patchNotesData.js",
+  "./js/patchNotesRenderer.js",
+  "./js/siteVisitsCounter.js",
+  "./i18n/locales/ar.js",
+  "./i18n/locales/es.js",
+  "./i18n/locales/pt.js",
+  "./i18n/locales/fr.js",
+  "./i18n/locales/ru.js",
+  "./i18n/locales/de.js",
+  "./i18n/locales/it.js",
+  "./i18n/locales/pl.js",
+  "./i18n/locales/zh.js",
+  "./i18n/locales/ja.js",
+  "./i18n/rivenI18n.js",
+  "./data/guncoData.js",
+  "./tools/gunco.js",
+  "./js/calculatorRouter.js",
+  "./js/homeToolPersonalizationScript.js",
+  "./tools/duplicate.js",
+  "./tools/duplicate-crit.js",
+  "./js/shareWelcomeController.js",
+  "./tools/weekly.js",
+  "./tools/relic.js",
+  "./tools/circuit.js",
+  "./tools/coin.js",
+  "./js/feedbackScript.js",
+  "./tools/nightwave.js",
+  "./js/weakpointExplanationLogic.js",
+  "./js/aiDisclaimerLogic.js",
+  "./i18n/aiDisclaimerTranslations.js",
+  "./data/lrStarterCatalog.js",
+  "./tools/loadout.js",
+  "./tools/teshin.js",
+  "./tools/drops.js",
+  "./js/version-display.js"
+];
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
-  // A single successful navigation is sufficient for a fully functional offline
-  // calculator. Never make this dependent on manifest or icon availability.
   const response=await fetch(new Request(APP_INDEX,{cache:'reload'}));
   if(!response.ok)throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
   await cache.put(APP_INDEX,response);
+  await cache.addAll(CORE.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
   // A missing optional asset must not abort service-worker installation.
   await Promise.allSettled(OPTIONAL_ASSETS.map(async path=>{
     const url=new URL(path,self.registration.scope).href;
@@ -111,6 +187,7 @@ self.addEventListener('fetch',event=>{
   }
   if(url.origin!==APP_ORIGIN||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
   if(url.pathname===new URL('./data/loadouts.json',self.registration.scope).pathname||url.pathname===new URL('./data/drops.json',self.registration.scope).pathname){event.respondWith(serveEquipmentCatalog(req));return;}
+  if(url.searchParams.has('_release_check'))return;
   if(req.mode==='navigate')event.respondWith(servePage(req));
   else event.respondWith(serveShellAsset(req));
 });

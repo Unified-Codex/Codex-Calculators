@@ -1,0 +1,9 @@
+
+// New visitors always see the hub. Only an explicit per-tool opt-in skips it.
+(function(){
+  var route='home';
+  try{var saved=localStorage.getItem('codex-tools-default-page-v1');
+    if(['riven','duplicate','weekly','relic','circuit','coin','nightwave','gunco','loadout','teshin','drops'].includes(saved)){var hidden=JSON.parse(localStorage.getItem('codex-hidden-tools-v1')||'[]');if(!Array.isArray(hidden)||!hidden.includes(saved))route=saved;else localStorage.removeItem('codex-tools-default-page-v1');}
+  }catch(e){} // Storage can be disabled (private / hardened browsers).
+  document.documentElement.setAttribute('data-calculator-view',route);
+})();

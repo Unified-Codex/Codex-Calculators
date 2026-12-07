@@ -1,0 +1,6 @@
+
+.dupe-crit-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 14px;margin:14px 0}
+.dupe-crit-options .dupe-crit-check{display:flex;align-items:center;gap:8px;font-size:.9rem;line-height:1.35;padding:9px 10px;border:1px solid var(--border,rgba(140,150,165,.25));border-radius:9px;background:rgba(127,127,127,.045);cursor:pointer}
+.dupe-crit-options .dupe-crit-check input{accent-color:var(--acc,#70c7bd);flex-shrink:0}
+.dupe-crit-options .dupe-crit-extra{font-size:.9rem;display:flex;align-items:center;gap:8px;justify-content:space-between;padding:5px 9px}
+.dupe-crit-options .dupe-crit-extra input{width:95px;max-width:42%;padding:7px}

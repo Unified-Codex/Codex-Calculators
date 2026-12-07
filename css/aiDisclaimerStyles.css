@@ -1,0 +1,8 @@
+
+#calculatorHome .ai-disclaimer-footer{text-align:center;padding:20px 10px 5px}
+#calculatorHome .ai-disclaimer-footer button{background:none;border:0;color:var(--mute);font:inherit;font-size:.78rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 10px}
+#calculatorHome .ai-disclaimer-footer button:hover,#calculatorHome .ai-disclaimer-footer button:focus-visible{color:var(--acc)}
+#aiDisclaimerDialog .ai-disclaimer-dialog{max-width:720px;max-height:min(86vh,900px);overflow-y:auto}
+#aiDisclaimerDialog .ai-disclaimer-copy{line-height:1.7;font-size:.94rem;color:var(--text)}
+#aiDisclaimerDialog .ai-disclaimer-copy p{margin:15px 0}
+#aiDisclaimerDialog .patch-header{align-items:center}

@@ -1,0 +1,92 @@
+
+(()=>{'use strict';
+  const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
+  const open=document.getElementById('feedbackOpen'),dialog=document.getElementById('feedbackDialog');
+  const close=document.getElementById('feedbackClose'),form=document.getElementById('feedbackForm');
+  const message=document.getElementById('feedbackMessage'),category=document.getElementById('feedbackCategory');
+  const send=document.getElementById('feedbackSend'),status=document.getElementById('feedbackStatus');
+  const count=document.getElementById('feedbackCount'),website=document.getElementById('feedbackWebsite');
+  if(!open||!dialog)return;
+  const labels={
+    en:['Submit Feedback','Suggestions, bugs, or general feedback.','Category','Message','Write your feedback here...','Send Feedback','Sending...','Thank you! Feedback sent.','Could not send feedback. Try again.','Please enter 5–1500 characters.','Please wait before sending another message.','General Feedback','Bug Report','Feature Suggestion'],
+    es:['Enviar comentarios','Sugerencias, errores o comentarios.','Categoría','Mensaje','Escribe tus comentarios aquí...','Enviar','Enviando...','¡Gracias! Enviado.','No se pudo enviar. Inténtalo de nuevo.','Escribe entre 5 y 1500 caracteres.','Espera antes de enviar otro mensaje.','Comentarios generales','Informar de un error','Sugerir función'],
+    pt:['Enviar feedback','Sugestões, erros ou comentários.','Categoria','Mensagem','Escreva seu feedback aqui...','Enviar feedback','Enviando...','Obrigado! Enviado.','Não foi possível enviar. Tente novamente.','Escreva entre 5 e 1500 caracteres.','Aguarde antes de enviar outra mensagem.','Feedback geral','Relatar erro','Sugerir recurso'],
+    fr:['Envoyer un avis','Suggestions, bugs ou commentaires.','Catégorie','Message','Écrivez votre avis ici...','Envoyer','Envoi...','Merci ! Message envoyé.','Envoi impossible. Réessayez.','Saisissez entre 5 et 1 500 caractères.','Attendez avant un nouvel envoi.','Avis général','Signaler un bug','Suggérer une fonction'],
+    de:['Feedback senden','Vorschläge, Fehler oder allgemeines Feedback.','Kategorie','Nachricht','Feedback hier eingeben...','Feedback senden','Wird gesendet...','Danke! Gesendet.','Senden fehlgeschlagen. Erneut versuchen.','Bitte 5–1500 Zeichen eingeben.','Bitte vor dem nächsten Senden warten.','Allgemeines Feedback','Fehler melden','Funktion vorschlagen'],
+    it:['Invia feedback','Suggerimenti, bug o commenti.','Categoria','Messaggio','Scrivi qui il feedback...','Invia','Invio...','Grazie! Inviato.','Invio non riuscito. Riprova.','Inserisci da 5 a 1500 caratteri.','Attendi prima di inviare un altro messaggio.','Feedback generale','Segnala bug','Suggerisci funzione'],
+    pl:['Wyślij opinię','Sugestie, błędy i uwagi.','Kategoria','Wiadomość','Wpisz opinię...','Wyślij','Wysyłanie...','Dziękujemy! Wysłano.','Nie udało się wysłać. Spróbuj ponownie.','Wpisz od 5 do 1500 znaków.','Poczekaj przed kolejną wiadomością.','Ogólna opinia','Zgłoszenie błędu','Propozycja funkcji'],
+    ru:['Отправить отзыв','Предложения, ошибки или отзывы.','Категория','Сообщение','Напишите отзыв...','Отправить','Отправка...','Спасибо! Отправлено.','Не удалось отправить. Повторите попытку.','Введите от 5 до 1500 символов.','Подождите перед следующей отправкой.','Общий отзыв','Сообщить об ошибке','Предложить функцию'],
+    zh:['提交反馈','建议、错误报告或其他反馈。','类别','内容','在这里输入反馈...','发送反馈','发送中...','谢谢！反馈已发送。','发送失败，请重试。','请输入 5–1500 个字符。','请稍后再发送。','一般反馈','报告错误','功能建议'],
+    ja:['フィードバックを送信','提案・不具合・その他のご意見。','種類','内容','フィードバックを入力...','送信','送信中...','送信しました。ありがとうございます。','送信できませんでした。再度お試しください。','5～1500文字で入力してください。','次の送信までお待ちください。','一般的な意見','不具合報告','機能の提案'],
+    ar:['إرسال ملاحظات','اقتراحات أو أخطاء أو ملاحظات عامة.','الفئة','الرسالة','اكتب ملاحظاتك هنا...','إرسال','جارٍ الإرسال...','شكرًا! تم الإرسال.','تعذر الإرسال. حاول مجددًا.','اكتب من 5 إلى 1500 حرف.','انتظر قبل إرسال رسالة أخرى.','ملاحظات عامة','الإبلاغ عن خطأ','اقتراح ميزة']
+  };
+  // Public Turnstile site key: replace this placeholder with your own site key.
+  // NEVER put the private Turnstile secret or Discord webhook in this HTML.
+  const TURNSTILE_SITE_KEY='0x4AAAAAAFrQ4WlGDyUr2wgm';
+  const COOLDOWN_MS=10*60*1000;
+  const STORAGE_KEY='codex-feedback-next-allowed-v1';
+  let sending=false,lastFocus=null,widgetId=null,challengeToken='',expiry=0;
+  try{expiry=Number(localStorage.getItem(STORAGE_KEY))||0;}catch{}
+  const verifySlot=document.getElementById('feedbackTurnstile');
+  const language=()=>{const select=document.getElementById('rivenLanguage');let code=select?.value||'auto';if(code==='auto')code=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';code=code.toLowerCase().split('-')[0];return labels[code]||labels.en;};
+  const configured=()=>TURNSTILE_SITE_KEY!=='REPLACE_WITH_TURNSTILE_SITE_KEY';
+  function timeLeft(){return Math.max(0,Math.ceil((expiry-Date.now())/1000));}
+  function fmt(sec){return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
+  function updateButton(){
+    const sec=timeLeft();send.disabled=sending||sec>0||!configured();
+    if(sending){send.textContent=language()[6];return;}
+    if(sec>0){send.textContent=`${language()[10]} (${fmt(sec)})`;return;}
+    send.textContent=configured()?language()[5]:'Verification setup required';
+  }
+  function localize(){const L=language();open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();}
+  function feedback(text,ok=false){status.textContent=text;status.className=ok?'feedback-success':'feedback-error';}
+  function mountChallenge(){
+    if(!configured()){verifySlot.textContent='Spam verification is not configured yet.';return;}
+    if(widgetId!==null)return;
+    const render=()=>{
+      if(widgetId!==null||!window.turnstile)return;
+      widgetId=window.turnstile.render(verifySlot,{
+        sitekey:TURNSTILE_SITE_KEY,theme:'auto',
+        callback(token){challengeToken=token;},
+        'expired-callback'(){challengeToken='';},
+        'error-callback'(){challengeToken='';}
+      });
+    };
+    if(window.turnstile){render();return;}
+    if(!document.getElementById('codexTurnstileApi')){
+      const el=document.createElement('script');el.id='codexTurnstileApi';
+      el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      el.async=true;el.onload=render;el.onerror=()=>feedback('Could not load spam verification.');
+      document.head.appendChild(el);
+    }else{const poll=setInterval(()=>{if(window.turnstile){clearInterval(poll);render();}},250);setTimeout(()=>clearInterval(poll),10000);}
+  }
+  function show(){lastFocus=document.activeElement;localize();dialog.hidden=false;feedback('');mountChallenge();updateButton();message.focus();}
+  function hide(){if(sending)return;dialog.hidden=true;lastFocus?.focus?.();}
+  open.addEventListener('click',show);close.addEventListener('click',hide);
+  dialog.addEventListener('click',event=>{if(event.target===dialog)hide();});
+  document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+  message.addEventListener('input',()=>{count.textContent=`${message.value.length} / 1500`;feedback('');});
+  document.getElementById('rivenLanguage')?.addEventListener('change',localize);
+  setInterval(()=>{if(!dialog.hidden||timeLeft()>0)updateButton();},1000);
+  window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(sending)return;
+    const L=language();const body=message.value.trim();
+    if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(L[9]);return;}
+    if(timeLeft()>0){feedback(`${L[10]} (${fmt(timeLeft())})`);updateButton();return;}
+    if(!challengeToken){feedback('Complete spam verification before submitting.');return;}
+    sending=true;updateButton();feedback('');
+    try{
+      const ctrl=new AbortController();const timeout=setTimeout(()=>ctrl.abort(),15000);
+      let result;
+      try{result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});}finally{clearTimeout(timeout);}
+      const answer=await result.json().catch(()=>({}));
+      if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(`${L[10]} (${fmt(timeLeft())})`);return;}
+      if(!result.ok||answer.success!==true)throw new Error('Submission failed');
+      expiry=Date.now()+COOLDOWN_MS;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{}
+      form.reset();count.textContent='0 / 1500';feedback(L[7],true);
+    }catch(error){feedback(L[8]);console.error('Feedback delivery failed',error);}
+    finally{sending=false;challengeToken='';if(widgetId!==null&&window.turnstile)window.turnstile.reset(widgetId);updateButton();}
+  });
+  localize();
+})();

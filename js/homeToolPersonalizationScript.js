@@ -1,0 +1,149 @@
+
+(()=>{'use strict';
+const KEYS={hidden:'codex-hidden-tools-v1',order:'codex-tool-order-v1',default:'codex-tools-default-page-v1'};
+const grid=document.querySelector('#calculatorHome .calc-choice-grid');
+const section=document.getElementById('hiddenToolsSection');
+if(!grid||!section)return;
+const valid=['riven','duplicate','weekly','relic','circuit','coin','nightwave','gunco','loadout','teshin','drops'];
+const cards=new Map([...grid.querySelectorAll('.calc-choice-item')].map(card=>[card.querySelector('[data-open-calculator]')?.dataset.openCalculator,card]));
+const count=document.getElementById('hiddenToolsCount'),toggle=document.getElementById('hiddenToolsToggle'),list=document.getElementById('hiddenToolsList'),items=document.getElementById('hiddenToolsItems');
+let hidden=[],order=[...valid],expanded=false;
+function read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
+function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+const storedHidden=read(KEYS.hidden),storedOrder=read(KEYS.order);
+if(Array.isArray(storedHidden))hidden=valid.filter(id=>storedHidden.includes(id));
+if(Array.isArray(storedOrder))order=[...new Set([...storedOrder.filter(id=>valid.includes(id)),...valid])];
+function name(id){return cards.get(id)?.querySelector('.choice-title')?.textContent?.trim()||id;}
+function resetDefaultIfHidden(){try{const selected=localStorage.getItem(KEYS.default);if(hidden.includes(selected)){localStorage.removeItem(KEYS.default);document.querySelectorAll('[data-default-tool]').forEach(el=>el.checked=false);}}catch{}}
+function render(){
+ resetDefaultIfHidden();
+ order.forEach(id=>{const card=cards.get(id);if(!card)return;card.hidden=hidden.includes(id);grid.appendChild(card);});
+ section.hidden=hidden.length===0;count.textContent=String(hidden.length);
+ list.hidden=!expanded;toggle.setAttribute('aria-expanded',String(expanded));document.getElementById('hiddenToolsChevron').textContent=expanded?'▴':'▾';
+ items.replaceChildren();
+ order.filter(id=>hidden.includes(id)).forEach(id=>{const row=document.createElement('div');row.className='hidden-tool-row';const label=document.createElement('span');label.textContent=name(id);const show=document.createElement('button');show.type='button';show.textContent='Show Tool';show.setAttribute('aria-label','Show '+name(id));show.addEventListener('click',()=>{hidden=hidden.filter(x=>x!==id);save(KEYS.hidden,hidden);render();});row.append(label,show);items.append(row);});
+}
+function setOrderFromVisible(){const visible=[...grid.querySelectorAll('.calc-choice-item:not([hidden])')].map(e=>e.querySelector('[data-open-calculator]').dataset.openCalculator);let i=0;order=order.map(id=>hidden.includes(id)?id:visible[i++]);save(KEYS.order,order);}
+for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListener('click',()=>{const id=btn.dataset.hideTool;if(!hidden.includes(id)){hidden.push(id);save(KEYS.hidden,hidden);render();}});
+toggle.addEventListener('click',()=>{expanded=!expanded;render();});
+document.getElementById('showAllTools').addEventListener('click',()=>{hidden=[];save(KEYS.hidden,hidden);expanded=false;render();});
+let drag=null, frame=0, autoScroll=0;
+const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const shownCards=()=>[...grid.querySelectorAll('.calc-choice-item:not([hidden])')];
+function animateReflow(mutation){
+ // Capture where cards are ACTUALLY being painted, then stop earlier animations
+ // before changing layout. Otherwise the next move measures animated positions
+ // and repeatedly reverses the previous move.
+ const visible=shownCards();
+ const before=new Map(visible.map(card=>[card,card.getBoundingClientRect()]));
+ for(const card of visible)card.getAnimations().filter(a=>a.id==='codex-reorder').forEach(a=>a.cancel());
+ mutation();
+ if(reduced())return;
+ for(const card of shownCards()){
+  if(drag&&card===drag.card)continue;
+  const prev=before.get(card);if(!prev)continue;
+  const now=card.getBoundingClientRect();const dx=prev.left-now.left,dy=prev.top-now.top;
+  if(Math.abs(dx)+Math.abs(dy)<.5)continue;
+  const a=card.animate([{transform:`translate(${dx}px, ${dy}px)`},{transform:'translate(0, 0)'}],{duration:230,easing:'cubic-bezier(.22,.75,.28,1)'});
+  a.id='codex-reorder';
+ }
+}
+function shiftOrder(card, before){
+ if(card===before)return;
+ animateReflow(()=>grid.insertBefore(card,before));
+}
+function dragMove(x,y){
+ if(!drag)return;
+ drag.x=x;drag.y=y;
+ if(!frame)frame=requestAnimationFrame(()=>{
+  frame=0;if(!drag)return;
+  const d=drag;
+  if(!d.started&&Math.hypot(d.x-d.startX,d.y-d.startY)<5)return;
+  if(!d.started){
+   d.started=true;
+   // Freeze the grid's slot geometry before any card starts animating.
+   const initial=shownCards();
+   d.slots=initial.map(card=>{const r=card.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
+   d.slotIndex=initial.indexOf(d.card);
+   d.lastShift=-Infinity;
+   const r=d.card.getBoundingClientRect();
+   d.ghost=d.card.cloneNode(true);
+   d.ghost.classList.add('tool-drag-preview');d.ghost.removeAttribute('hidden');
+   Object.assign(d.ghost.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:'0',zIndex:'2147483000',pointerEvents:'none',boxSizing:'border-box',transform:'translate3d(0,0,0)',transition:'none'});
+   document.body.appendChild(d.ghost);
+   d.card.classList.add('tool-drag-placeholder');
+   d.ghostLeft=r.left;d.ghostTop=r.top;
+  }
+  const dx=d.x-d.startX,dy=d.y-d.startY;
+  d.ghost.style.transform=`translate3d(${dx}px,${dy}px,0)`;
+  // The target slots are captured when dragging STARTS. Do NOT derive targets
+  // from the moving, animated cards: that creates a feedback loop/flicker.
+  if(!d.slots?.length)return;
+  let bestIndex=d.slotIndex,bestDistance=Infinity;
+  for(let i=0;i<d.slots.length;i++){
+   const slot=d.slots[i];
+   const distance=(d.x-slot.x)**2+(d.y-slot.y)**2;
+   if(distance<bestDistance){bestDistance=distance;bestIndex=i;}
+  }
+  if(bestIndex===d.slotIndex)return;
+  const active=d.slots[d.slotIndex];
+  const activeDistance=(d.x-active.x)**2+(d.y-active.y)**2;
+  // Require a definite advantage before changing insertion slots. Briefly
+  // lock after a move to avoid ping-pong on a row/column boundary.
+  if(activeDistance-bestDistance<Math.pow(26,2)||performance.now()-d.lastShift<110)return;
+  const items=shownCards();
+  const oldIndex=items.indexOf(d.card);
+  const targetIndex=Math.min(bestIndex,items.length-1);
+  if(oldIndex===targetIndex){d.slotIndex=targetIndex;return;}
+  const others=items.filter(card=>card!==d.card);
+  const target=others[targetIndex]||null;
+  animateReflow(()=>grid.insertBefore(d.card,target));
+  d.slotIndex=targetIndex;
+  d.lastShift=performance.now();
+ });
+}
+function endDrag(cancelled=false){
+ const d=drag;if(!d)return;drag=null;
+ cancelAnimationFrame(frame);frame=0;cancelAnimationFrame(autoScroll);autoScroll=0;
+ document.body.classList.remove('tool-sort-active');
+ if(d.ghost){
+  const destination=d.card.getBoundingClientRect();
+  const x=destination.left-d.ghostLeft,y=destination.top-d.ghostTop;
+  const animation=d.ghost.animate([{transform:d.ghost.style.transform},{transform:`translate3d(${x}px,${y}px,0)`,opacity:.9}],{duration:reduced()?0:150,easing:'ease-out'});
+  animation.finished.catch(()=>{}).then(()=>d.ghost.remove());
+  if(!cancelled)setOrderFromVisible();
+ }
+ d.card.classList.remove('tool-drag-placeholder');
+ if(cancelled&&d.started)render();
+}
+for(const handle of document.querySelectorAll('[data-drag-tool]')){
+ handle.addEventListener('pointerdown',e=>{
+  if(e.button!==0||drag)return;
+  const card=cards.get(handle.dataset.dragTool);if(!card||card.hidden)return;
+  drag={card,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,started:false,ghost:null};
+  document.body.classList.add('tool-sort-active');if(!autoScroll)autoScroll=requestAnimationFrame(scrollLoop);e.preventDefault();
+ });
+ handle.addEventListener('keydown',e=>{
+  if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();const card=cards.get(handle.dataset.dragTool),visible=shownCards(),idx=visible.indexOf(card);
+  const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+  const delta=e.key==='ArrowUp'?-cols:e.key==='ArrowDown'?cols:e.key==='ArrowLeft'?-1:1;
+  const destination=Math.max(0,Math.min(visible.length-1,idx+delta));
+  if(idx===destination)return;
+  const other=visible[destination];
+  animateReflow(()=>grid.insertBefore(card,destination<idx?other:other.nextSibling));
+  setOrderFromVisible();handle.focus();
+  handle.setAttribute('aria-label','Move '+name(handle.dataset.dragTool)+', position '+(destination+1)+' of '+visible.length);
+ });
+}
+window.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){dragMove(e.clientX,e.clientY);e.preventDefault();}},{passive:false});
+window.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)endDrag();});
+window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)endDrag(true);});
+window.addEventListener('blur',()=>endDrag(true));
+// Scroll the page smoothly if the pointer approaches the viewport edges.
+function scrollLoop(){
+ if(drag&&drag.started){const edge=85,y=drag.y,h=innerHeight;const amount=y<edge?-Math.min(14,(edge-y)*.16):y>h-edge?Math.min(14,(y-(h-edge))*.16):0;if(amount){window.scrollBy(0,amount);dragMove(drag.x,drag.y);}}
+ if(drag)autoScroll=requestAnimationFrame(scrollLoop);else autoScroll=0;
+}
+render();
+})();

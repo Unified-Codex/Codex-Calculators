@@ -1,0 +1,22 @@
+
+#calculatorHome .calc-topline{position:relative;z-index:60;flex-wrap:wrap;justify-content:flex-start;gap:10px 14px}
+#calculatorHome .calc-topline>.tm{margin-inline-end:auto}
+#calculatorHome .calc-topline .tm ul{
+  inset-inline-start:0;inset-inline-end:auto;
+  max-width:min(260px,calc(100vw - 32px));max-height:min(65dvh,420px);
+  overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere
+}
+#calculatorHome .calc-topline .calc-lang-box{white-space:nowrap}
+#calculatorHome .codex-zone-box select{max-width:205px}
+@media(max-width:620px){
+  #calculatorHome .calc-topline{display:grid;grid-template-columns:auto minmax(0,1fr)}
+  #calculatorHome .calc-topline>.tm{position:static;margin:0}
+  #calculatorHome .calc-topline #tb{min-height:44px}
+  #calculatorHome .calc-topline .tm ul{top:calc(100% + 6px);z-index:80}
+  #calculatorHome .calc-topline .calc-lang-box{justify-content:space-between;min-width:0}
+  #calculatorHome .calc-topline select{min-width:0;max-width:100%;width:100%}
+  #calculatorHome .calc-topline .codex-zone-box{grid-column:1/-1}
+  #calculatorHome .calc-topline .codex-zone-picker{width:100%}
+  #calculatorHome .calc-topline .codex-zone-results{width:100%}
+  #calculatorHome .calc-topline .tm li{min-height:44px}
+}

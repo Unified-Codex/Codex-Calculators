@@ -1,0 +1,70 @@
+
+
+/* Exact Steel Essence artwork, embedded so the single-file HTML download works offline.
+   Theme tint follows --acc without replacing the original render or flattening its details. */
+.steel-essence-art{
+  --steel-essence-image: url("../assets/steel-essence.webp");
+  display:block;position:relative;width:34px;height:34px;flex:none;
+  background-image:var(--steel-essence-image);background-size:contain;background-repeat:no-repeat;background-position:center;
+  isolation:isolate;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 40%,transparent));
+}
+.steel-essence-art::after{
+  content:"";position:absolute;inset:0;background-color:var(--acc);
+  -webkit-mask-image:var(--steel-essence-image);mask-image:var(--steel-essence-image);
+  -webkit-mask-size:contain;mask-size:contain;
+  -webkit-mask-position:center;mask-position:center;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  mix-blend-mode:color;opacity:.70;pointer-events:none;
+}
+#calculatorHome .calc-choice[data-open-calculator="teshin"] .choice-icon .steel-essence-art{width:39px;height:39px}
+#teshinApp .teshin-symbol .steel-essence-art{width:72px;height:72px}
+
+#teshinApp{max-width:none;min-height:100dvh;padding:18px max(14px,2vw) 55px;color:var(--text)}
+#teshinApp .teshin-shell{max-width:1210px;margin:0 auto}
+#teshinApp .teshin-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:23px;flex-wrap:wrap}
+#teshinApp .teshin-zone{color:var(--mute);font-size:.76rem;font-weight:700;border:1px solid var(--line);border-radius:100px;padding:7px 12px;background:var(--panel)}
+#teshinApp .teshin-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+#teshinApp h1{margin:0 0 6px;padding:0;font-size:clamp(1.7rem,4vw,2.45rem);letter-spacing:-.025em}
+#teshinApp .teshin-head p{margin:0;color:var(--mute);font-size:.94rem;line-height:1.5}
+#teshinApp .teshin-cycle-tag,#teshinApp .teshin-week-tag{font-size:.72rem;font-weight:800;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--acc) 38%,var(--line));border-radius:999px;padding:6px 10px;white-space:nowrap}
+#teshinApp .teshin-feature-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;align-items:stretch}
+#teshinApp .teshin-feature{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:17px}
+#teshinApp .teshin-now{border-color:color-mix(in srgb,var(--acc) 64%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 10%,var(--panel)),var(--panel) 55%)}
+#teshinApp .teshin-feature-head{display:flex;justify-content:space-between;align-items:center;gap:9px}
+#teshinApp .teshin-feature-head h2{font-size:.86rem;color:var(--mute);font-weight:800;margin:0}
+#teshinApp .teshin-feature-main{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:11px;flex:1}
+#teshinApp .teshin-feature-main h3{font-size:clamp(1.25rem,2.9vw,1.9rem);letter-spacing:-.02em;line-height:1.23;margin:0;font-weight:750;overflow-wrap:anywhere}
+#teshinApp .teshin-symbol svg{width:34px;height:34px;color:var(--acc);fill:none;display:block}
+#calculatorHome .calc-choice[data-open-calculator="teshin"] .choice-icon svg{width:29px;height:29px}
+#teshinApp .teshin-essence{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#teshinApp .teshin-essence strong{font-size:1.5rem;font-variant-numeric:tabular-nums;color:var(--acc)}
+#teshinApp .teshin-essence span{font-weight:700;color:var(--mute);font-size:.85rem}
+#teshinApp .teshin-feature-bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:15px}
+#teshinApp .teshin-purchased{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-size:.82rem;font-weight:750}
+#teshinApp .teshin-purchased input{width:17px;height:17px;accent-color:var(--acc);cursor:pointer}
+#teshinApp .teshin-feature-date{font-size:.73rem;color:var(--mute);font-variant-numeric:tabular-nums}
+#teshinApp .teshin-reset{border-top:1px solid var(--line);padding-top:13px;display:flex;flex-direction:column;gap:5px}
+#teshinApp .teshin-reset span{font-size:.79rem;font-weight:750;color:var(--mute)}
+#teshinApp .teshin-reset strong{font-size:clamp(1.35rem,2.7vw,1.8rem);line-height:1.2;letter-spacing:.01em;font-variant-numeric:tabular-nums;color:var(--text)}
+#teshinApp .teshin-reset small{color:var(--mute);font-size:.78rem}
+#teshinApp .teshin-schedule{margin-top:26px}
+#teshinApp .teshin-schedule-head{display:flex;align-items:flex-end;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:13px}
+#teshinApp .teshin-schedule-head h2{font-size:1.17rem;margin:0 0 4px}
+#teshinApp .teshin-schedule-head p{margin:0;color:var(--mute);font-size:.82rem}
+#teshinApp .teshin-umbra{color:var(--acc);font-size:.77rem;font-weight:750}
+#teshinApp .teshin-weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+#teshinApp .teshin-week{min-width:0;display:flex;flex-direction:column;gap:8px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+#teshinApp .teshin-week.current{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+#teshinApp .teshin-week.next{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+#teshinApp .teshin-week-header{font-size:.73rem;color:var(--mute);font-weight:750;display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+#teshinApp .teshin-week-header b{color:var(--acc);font-size:.69rem}
+#teshinApp .teshin-week-name{font-size:.95rem;font-weight:800;line-height:1.4;flex:1;overflow-wrap:anywhere}
+#teshinApp .teshin-week-price{font-size:.8rem;color:var(--mute)}
+#teshinApp .teshin-week-price strong{font-size:1rem;color:var(--acc);margin-right:4px}
+#teshinApp .teshin-week-date{font-size:.73rem;color:var(--mute);border-top:1px solid var(--line);padding-top:9px;margin-top:3px}
+#teshinApp .teshin-footer{margin:25px 0 0;padding:17px 0 0;border-top:1px solid var(--line)}
+#teshinApp .teshin-footer p{font-size:.76rem;color:var(--mute);margin:0 0 7px;line-height:1.6}
+#teshinApp .teshin-footer a{color:var(--acc);font-weight:750;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:790px){#teshinApp .teshin-weeks{grid-template-columns:repeat(2,minmax(0,1fr))}#teshinApp .teshin-feature-grid{grid-template-columns:1fr 1fr}#teshinApp .teshin-feature{padding:17px}}
+@media(max-width:590px){#teshinApp{padding:14px 13px 43px}#teshinApp .teshin-feature-grid{grid-template-columns:1fr}#teshinApp .teshin-feature{gap:14px}#teshinApp .teshin-head{margin-bottom:15px}#teshinApp .teshin-weeks{gap:9px}#teshinApp .teshin-week{padding:12px}#teshinApp .teshin-week-name{font-size:.9rem}#teshinApp .teshin-feature-main h3{font-size:1.55rem}}
+@media(max-width:340px){#teshinApp .teshin-weeks{grid-template-columns:1fr}}

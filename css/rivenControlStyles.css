@@ -1,0 +1,27 @@
+
+#rivenWeaponPicker{position:relative}
+#rivenWeaponPicker:focus-within,.cb:focus-within{z-index:21}
+#wn{padding-inline-end:50px}
+#rivenWeaponToggle{
+  position:absolute;inset-inline-end:1px;top:1px;bottom:1px;width:43px;padding:0;
+  border:0;border-inline-start:1px solid var(--line);border-radius:0 8px 8px 0;
+  background:transparent;color:var(--text);cursor:pointer;display:grid;place-items:center
+}
+[dir="rtl"] #rivenWeaponToggle{border-radius:8px 0 0 8px}
+#rivenWeaponToggle svg{width:16px;height:16px}
+#rivenWeaponToggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+#rivenWeaponOptions,.cb>.cl{overscroll-behavior:contain}
+#rivenWeaponOptions{max-height:min(310px,45dvh,var(--weapon-menu-height,310px))}
+#rivenWeaponOptions .weapon-empty{color:var(--mute);padding:9px 10px}
+#rivenWeaponOptions .weapon-category{color:var(--mute);font-size:.82em;text-align:end}
+#rivenWeaponOptions li[role="option"]{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#rivenWeaponOptions li:hover .weapon-category,#rivenWeaponOptions li.act .weapon-category{color:inherit}
+#rivenApp .cl li:hover:not(.dis),#rivenApp .cl li.act{color:var(--accfg)}
+#rivenRankControl{display:flex;align-items:center;gap:8px}
+#rivenRankControl .lbl{margin:0}
+#rivenRankButtons button{flex:0 0 auto;min-width:46px}
+#rivenApp .riven-stats-header{flex-wrap:wrap;gap:8px}
+@media(max-width:620px){
+  #wn{min-height:46px}
+  #rivenWeaponOptions li[role="option"],#rivenApp .cb>.cl li{min-height:44px}
+}

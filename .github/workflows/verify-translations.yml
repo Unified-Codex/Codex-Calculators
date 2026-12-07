@@ -5,10 +5,18 @@ on:
     branches: [main]
     paths:
       - index.html
+      - 'tools/**'
+      - 'i18n/**'
+      - 'js/**'
+      - 'data/*.js'
       - .github/workflows/verify-translations.yml
   pull_request:
     paths:
       - index.html
+      - 'tools/**'
+      - 'i18n/**'
+      - 'js/**'
+      - 'data/*.js'
       - .github/workflows/verify-translations.yml
   workflow_dispatch:
 
@@ -35,10 +43,9 @@ jobs:
               raise SystemExit(f'New tools require a full 11-language translation review before deployment: {sorted(unknown)}')
           if missing:=known-mains:
               raise SystemExit(f'Existing tool views missing: {sorted(missing)}')
+          packs={p.stem:json.loads(p.read_text(encoding='utf-8').split(' = ',1)[1].strip().rstrip(';')) for p in Path('i18n/locales').glob('*.js')}
           for name in ('CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS'):
-              match=re.search(r'const '+name+r'=(\{.*?\});\s*for\(',html,re.S)
-              if not match: raise SystemExit(f'Localization dictionary missing: {name}')
-              data=json.loads(match.group(1))
+              data={lang:pack[name] for lang,pack in packs.items() if name in pack}
               if set(data)!=locales:raise SystemExit(f'{name}: missing/extra locales {sorted(set(data)^locales)}')
               keys=set(next(iter(data.values())))
               if not keys:raise SystemExit(f'{name}: no keys')
@@ -47,6 +54,7 @@ jobs:
                       raise SystemExit(f'{name}: missing or empty translations in {lang}')
               print(f'{name}: {len(keys)} keys × {len(locales)} languages')
           # Independent tool resolvers must use the same homepage language preference.
+          html+=''.join(p.read_text(encoding='utf-8') for folder in ('js','tools','data','i18n') for p in Path(folder).rglob('*.js'))
           if html.count('navigator.language')>2:
               raise SystemExit('Independent navigator.language resolver detected: use window.codexResolvedLanguage')
           for name in ('Tombfinger','Catchmoon','Gaze','Rattleguts','Sporelacer','Vermisplicer'):
