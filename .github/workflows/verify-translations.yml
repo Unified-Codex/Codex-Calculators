@@ -87,14 +87,6 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - name: Select the tested Actions artifact as the Pages source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mode=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
-          if [ "$mode" = legacy ]; then
-            gh api --method PUT "repos/$GITHUB_REPOSITORY/pages" -f build_type=workflow
-          fi
       - id: publish
         uses: actions/deploy-pages@v4
       - name: Confirm public release
