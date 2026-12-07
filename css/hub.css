@@ -278,3 +278,9 @@ a.upd.patreon svg{fill:currentColor}
 .weakpoint-info-copy{line-height:1.65}
 .weakpoint-info-copy p{margin:0 0 1em}
 .weakpoint-info-copy a{color:#eac06a}
+
+.calc-choice[data-open-calculator="riven"] .choice-icon-mask{--icon-art:url("../assets/riven.png")}
+.calc-choice[data-open-calculator="duplicate"] .choice-icon-mask{--icon-art:url("../assets/duplicate.png")}
+.calc-choice[data-open-calculator="relic"] .choice-icon-mask{--icon-art:url("../tool-relic.png")}
+.calc-choice[data-open-calculator="coin"] .choice-icon-mask{--icon-art:url("../assets/relic.png")}
+.calc-choice[data-open-calculator="nightwave"] .choice-icon-mask{--icon-art:url("../tool-nightwave.png")}

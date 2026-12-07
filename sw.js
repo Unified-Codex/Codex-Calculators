@@ -4,9 +4,11 @@ const SHELL_CACHE=`riven-calculator-shell-${CACHE_VERSION}-share-once-v1`;
 const FONT_CACHE='riven-calculator-google-fonts-v1';
 const APP_INDEX=new URL('./index.html',self.registration.scope).href;
 const APP_ORIGIN=new URL(self.registration.scope).origin;
-const OPTIONAL_ASSETS=['./','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon-32.png','./tool-riven.png','./tool-duplicate.png','./tool-relic.png','./tool-nightwave.png','./data/loadouts.json','./data/drops.json'];
+const OPTIONAL_ASSETS=['./','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./favicon-32.png','./tool-riven.png','./tool-duplicate.png','./data/loadouts.json','./data/drops.json'];
 
 const CORE=[
+  "./tool-nightwave.png",
+  "./tool-relic.png",
   "./assets/void.png",
   "./assets/steel-essence.webp",
   "./assets/riven.png",
