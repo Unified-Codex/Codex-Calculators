@@ -1,28 +1,35 @@
 
 /* Searchable timezone picker; shares the site's existing palette tokens. */
-#calculatorHome .codex-zone-box{position:relative;min-width:0;z-index:50}
-#calculatorHome .codex-zone-box>label{flex:none;cursor:pointer}
-#calculatorHome .codex-zone-picker{position:relative;min-width:0;width:230px;max-width:100%}
-#calculatorHome .codex-zone-field{display:flex;align-items:stretch;position:relative;min-width:0}
-#calculatorHome #codexTimezoneSearch{box-sizing:border-box;display:block;min-width:0;width:100%;height:36px;padding:7px 37px 7px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:.84rem;font-weight:500;outline:none;text-overflow:ellipsis;direction:ltr;text-align:left}
-#calculatorHome #codexTimezoneSearch::placeholder{color:var(--mute);opacity:.85}
-#calculatorHome #codexTimezoneSearch:focus-visible,#calculatorHome .codex-zone-picker:focus-within #codexTimezoneSearch{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 18%,transparent)}
-#calculatorHome .codex-zone-toggle{position:absolute;right:1px;top:1px;bottom:1px;width:33px;border:0;border-left:1px solid var(--line);border-radius:0 8px 8px 0;background:transparent;color:var(--mute);display:grid;place-items:center;cursor:pointer;padding:8px}
-#calculatorHome .codex-zone-toggle:hover{color:var(--acc)}
-#calculatorHome .codex-zone-toggle svg{width:13px;height:13px;transition:transform .15s ease}
-#calculatorHome .codex-zone-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
-#calculatorHome .codex-zone-results{position:absolute;top:calc(100% + 5px);left:0;box-sizing:border-box;width:min(350px,calc(100vw - 24px));max-height:min(360px,55dvh);overflow:auto;overscroll-behavior:contain;background:var(--panel2);color:var(--text);border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.36);border-radius:12px;padding:5px;z-index:70;direction:ltr;text-align:left}
-#calculatorHome .codex-zone-results[hidden]{display:none}
-#calculatorHome .codex-zone-option{box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:transparent;color:var(--text);border-radius:8px;text-align:left;padding:9px 11px;font:inherit;font-size:.84rem;cursor:pointer;line-height:1.3;min-height:39px}
-#calculatorHome .codex-zone-option:hover,#calculatorHome .codex-zone-option.codex-zone-active{background:var(--acc);color:var(--accfg)}
-#calculatorHome .codex-zone-option[aria-selected="true"]{font-weight:700}
-#calculatorHome .codex-zone-option:not(.codex-zone-active)[aria-selected="true"]{color:var(--acc)}
-#calculatorHome .codex-zone-option .codex-zone-selected{font-size:.69rem;letter-spacing:.02em;white-space:nowrap;opacity:.85}
-#calculatorHome .codex-zone-option:hover .codex-zone-selected,#calculatorHome .codex-zone-option.codex-zone-active .codex-zone-selected{color:inherit}
-#calculatorHome .codex-zone-empty,#calculatorHome .codex-zone-hint{padding:10px 11px;font-size:.77rem;color:var(--mute);line-height:1.45}
-#calculatorHome .codex-zone-hint{border-top:1px solid var(--line)}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-box{position:relative;min-width:0;z-index:50}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-box>label{flex:none;cursor:pointer}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-picker{position:relative;min-width:0;width:230px;max-width:100%}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-field{display:flex;align-items:stretch;position:relative;min-width:0}
+:is(#calculatorHome,#arbitrationsApp) :is(#codexTimezoneSearch,#arbCompareSearch){box-sizing:border-box;display:block;min-width:0;width:100%;height:36px;padding:7px 37px 7px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-family:inherit;font-size:.84rem;font-weight:500;outline:none;text-overflow:ellipsis;direction:ltr;text-align:left}
+:is(#calculatorHome,#arbitrationsApp) :is(#codexTimezoneSearch,#arbCompareSearch)::placeholder{color:var(--mute);opacity:.85}
+:is(#calculatorHome,#arbitrationsApp) :is(#codexTimezoneSearch,#arbCompareSearch):focus-visible,:is(#calculatorHome,#arbitrationsApp) .codex-zone-picker:focus-within :is(#codexTimezoneSearch,#arbCompareSearch){border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 18%,transparent)}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-toggle{position:absolute;right:1px;top:1px;bottom:1px;width:33px;border:0;border-left:1px solid var(--line);border-radius:0 8px 8px 0;background:transparent;color:var(--mute);display:grid;place-items:center;cursor:pointer;padding:8px}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-toggle:hover{color:var(--acc)}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-toggle svg{width:13px;height:13px;transition:transform .15s ease}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-results{position:absolute;top:calc(100% + 5px);left:0;box-sizing:border-box;width:min(350px,calc(100vw - 24px));max-height:min(360px,55dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--panel2);color:var(--text);border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.36);border-radius:12px;padding:5px;z-index:70;direction:ltr;text-align:left}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-results[hidden]{display:none}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-option{box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere;border:0;background:transparent;color:var(--text);border-radius:8px;text-align:left;padding:9px 11px;font:inherit;font-size:.84rem;cursor:pointer;line-height:1.3;min-height:39px}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-option:hover,:is(#calculatorHome,#arbitrationsApp) .codex-zone-option.codex-zone-active{background:var(--acc);color:var(--accfg)}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-option[aria-selected="true"]{font-weight:700}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-option:not(.codex-zone-active)[aria-selected="true"]{color:var(--acc)}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-option .codex-zone-selected{font-size:.69rem;letter-spacing:.02em;white-space:nowrap;opacity:.85}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-option:hover .codex-zone-selected,:is(#calculatorHome,#arbitrationsApp) .codex-zone-option.codex-zone-active .codex-zone-selected{color:inherit}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-empty,:is(#calculatorHome,#arbitrationsApp) .codex-zone-hint{padding:10px 11px;font-size:.77rem;color:var(--mute);line-height:1.45}
+:is(#calculatorHome,#arbitrationsApp) .codex-zone-hint{border-top:1px solid var(--line)}
 @media(max-width:620px){
-  #calculatorHome #codexTimezoneSearch{height:44px;font-size:16px}
-  #calculatorHome .codex-zone-toggle{width:42px}
-  #calculatorHome #codexTimezoneSearch{padding-right:46px}
+  :is(#calculatorHome,#arbitrationsApp) :is(#codexTimezoneSearch,#arbCompareSearch){height:44px;font-size:16px}
+  :is(#calculatorHome,#arbitrationsApp) .codex-zone-toggle{width:42px}
+  :is(#calculatorHome,#arbitrationsApp) :is(#codexTimezoneSearch,#arbCompareSearch){padding-right:46px}
 }
+
+#arbitrationsApp #arbZonePicker{flex:1 1 220px}
+#arbitrationsApp #arbCompareToggle{position:absolute;padding:8px;background:transparent;border:0;border-inline-start:1px solid var(--line)}
+#arbitrationsApp #arbCompareSearch{height:42px;padding-right:44px}
+#arbitrationsApp #arbCompareResults button{background:transparent;border:0;color:var(--text)}
+#arbitrationsApp #arbCompareResults button:is(:hover,.codex-zone-active){background:var(--acc);color:var(--accfg)}
+.codex-zone-option>span:first-child{min-width:0;overflow-wrap:anywhere}

@@ -24,12 +24,13 @@ if(!set.has(pref)){zones.push({value:pref,label:human(pref),major:true});set.add
 // Keep the hidden select as the canonical preference for older integrations.
 for(const item of zones){const option=document.createElement('option');option.value=item.value;option.textContent=item.label;chooser.append(option)}
 chooser.value=pref;
-let matches=[];let active=-1;let isOpen=false;
-const current=()=>zones.find(z=>z.value===pref)||zones[0];
-function reflect(){field.value=current().label;field.title=current().label;chooser.value=pref}
 function zone(){return pref==='auto'?browser:pref}
 function format(date,options={},language){let loc=language||document.documentElement.lang||'en';if(loc==='zh')loc='zh-CN';if(loc==='pt')loc='pt-BR';const opts={...options,timeZone:zone()};try{return new Intl.DateTimeFormat(loc,opts).format(new Date(date))}catch{return new Date(date).toUTCString()}}
 window.codexTime={zone,format,detected:browser};
+function bindPicker({chooser,field,picker,results,toggle,zones,pref,commit}){
+let matches=[];let active=-1;let isOpen=false;
+const current=()=>zones.find(z=>z.value===pref)||zones[0];
+function reflect(){field.value=current().label;field.title=current().label;chooser.value=pref}
 function place(){
   if(!isOpen)return;
   results.style.left='0px';
@@ -61,7 +62,7 @@ function render(query=''){
   for(let i=0;i<shown.length;i++){
     const item=shown[i];
     const btn=document.createElement('button');
-    btn.type='button';btn.className='codex-zone-option';btn.role='option';btn.id='codexZoneOption'+i;
+    btn.type='button';btn.className='codex-zone-option';btn.role='option';btn.id=field.id+'Option'+i;
     btn.dataset.index=String(i);btn.dataset.zone=item.value;
     btn.setAttribute('aria-selected',String(item.value===pref));
     const name=document.createElement('span');name.textContent=item.label;btn.append(name);
@@ -77,7 +78,7 @@ function render(query=''){
 function open(query=''){
   if(!isOpen){
     document.dispatchEvent(new Event('codex-timezone-open'));
-    isOpen=true;results.hidden=false;field.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');
+    isOpen=true;results.scrollTop=0;results.hidden=false;field.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');
   }
   render(query);
 }
@@ -89,14 +90,13 @@ function close(restore=true){
   if(restore)reflect();
 }
 function choose(value){
-  if(!set.has(value)||!valid(value))return;
+  if(!zones.some(z=>z.value===value))return;
   const changed=value!==pref;
-  pref=value;try{localStorage.setItem(KEY,pref)}catch{}
-  close(false);reflect();field.focus({preventScroll:true});
-  if(changed)document.dispatchEvent(new Event('codex-timezone-change'));
+  pref=value;field.focus({preventScroll:true});close(false);reflect();
+  if(changed)commit(value);
 }
-field.addEventListener('focus',()=>{open();field.select()});
-field.addEventListener('click',()=>{if(!isOpen)open()});
+field.addEventListener('focus',()=>{field.value='';open()});
+field.addEventListener('click',()=>{if(!isOpen){field.value='';open()}});
 field.addEventListener('input',()=>open(field.value));
 field.addEventListener('keydown',event=>{
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
@@ -118,6 +118,22 @@ results.addEventListener('click',event=>{const item=event.target.closest('[data-
 document.addEventListener('pointerdown',event=>{if(isOpen&&!picker.contains(event.target))close()});
 field.addEventListener('blur',()=>{queueMicrotask(()=>{if(!picker.contains(document.activeElement))close()})});
 window.addEventListener('resize',place);
-chooser.addEventListener('change',()=>{if(set.has(chooser.value))choose(chooser.value)});
+chooser.addEventListener('change',()=>choose(chooser.value));
 reflect();
+return (value,label,hint)=>{
+  zones[0].label=label;field.placeholder=hint;
+  pref=zones.some(z=>z.value===value)?value:zones[0].value;
+  close();reflect();
+};
+}
+bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
+  pref=value;try{localStorage.setItem(KEY,pref)}catch{}
+  document.dispatchEvent(new Event('codex-timezone-change'));
+}});
+window.codexTime.bindComparison=(picker,commit)=>{
+  const chooser=picker.querySelector('select');
+  const options=[{value:'',label:'',major:true},...zones.slice(1)];
+  chooser.replaceChildren(...options.map(z=>new Option(z.label,z.value)));
+  return bindPicker({chooser,picker,field:picker.querySelector('input'),results:picker.querySelector('[role=listbox]'),toggle:picker.querySelector('button'),zones:options,pref:'',commit});
+};
 })();

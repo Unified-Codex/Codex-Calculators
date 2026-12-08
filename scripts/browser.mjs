@@ -61,6 +61,13 @@ try {
     const wait=fn=>page.waitForFunction(fn);
     async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
     await welcome();
+    const zoneInput=$('#codexTimezoneSearch');
+    await zoneInput.click();
+    assert.equal(await zoneInput.inputValue(),'');
+    await zoneInput.fill('new york');await zoneInput.press('Enter');
+    assert.equal(await $('#codexTimezone').inputValue(),'America/New_York');
+    await zoneInput.fill('auto');await zoneInput.press('Enter');
+    assert.equal(await $('#codexTimezone').inputValue(),'auto');
     assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
     assert.equal(await $('script[src*="guncoData.js"]').count(),0);
     const palettes=[...new Set([...fs.readFileSync(path.join(root,'css/themes.css'),'utf8').matchAll(/data-pal="([^"]+)"/g)].map(m=>m[1]))];
@@ -193,6 +200,23 @@ try {
           assert.equal(await $('#arbRows .ar-rank').first().innerText(),'?');
           await $('#arbRows .ar-star').first().click();
           await wait(()=>document.querySelector('#arbNext').textContent.includes('Terrorem'));
+          const findFav=$('#arbFavorite');
+          await findFav.fill('defense');
+          assert((await $('#arbMatches').innerText()).includes('Tyana Pass'));
+          await findFav.fill('Jupiter');
+          assert((await $('#arbMatches').innerText()).includes('Callisto'));
+          await findFav.fill('tyana');await findFav.press('Enter');
+          const tyana=$('#arbNext article').filter({hasText:'Tyana Pass'}),terra=$('#arbNext article').filter({hasText:'Terrorem'});
+          await terra.locator('select').selectOption('orokin');
+          await tyana.locator('select').selectOption({value:''});
+          await $('#arbAudio').selectOption('void');
+          assert.equal(await terra.locator('select').inputValue(),'orokin');
+          assert(await tyana.locator('.ar-tone button').isDisabled());
+          await ctx.grantPermissions(['clipboard-read','clipboard-write']);
+          await terra.locator('.ar-copy').click();
+          await wait(()=>[...document.querySelectorAll('#arbNext .ar-copy')].some(b=>b.textContent==='Copied'));
+          const copied=await page.evaluate(()=>navigator.clipboard.readText());
+          assert(copied.includes('Terrorem')&&!copied.includes('Tyana Pass')&&copied.startsWith('<t:'));
           await $('#arbRows input').first().check();
           await $('#arbView').selectOption('plan');
           assert.equal(await $('#arbRows article').count(),1);
@@ -201,7 +225,12 @@ try {
           assert.equal(await $('#arbRows .ar-rank').first().innerText(),'F');
           await $('#arbGrade').selectOption({value:''});
           assert.equal(await $('#arbMatrix input:checked').count(),0);
-          await $('#arbCompare').selectOption('UTC');
+          await $('#arbCompareSearch').fill('Tokyo');
+          await $('#arbCompareSearch').press('Enter');
+          assert.equal(await $('#arbCompare').inputValue(),'Asia/Tokyo');
+          assert.equal(await $('#codexTimezone').inputValue(),'auto');
+          await $('#arbCompareSearch').fill('UTC');await $('#arbCompareSearch').press('Enter');
+          assert.equal(await $('#arbCompare').inputValue(),'UTC');
           assert(await overflow()<=3,'Arbitration filter overflow');
           await $('#arbFiltersLabel').click();
           await $('#arbRefresh').click();
@@ -309,6 +338,8 @@ try {
     await enter('arbitrations');
     await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
     assert((await $('#arbNext').innerText()).includes('Terrorem'));
+    assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
+    assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');
     assert.deepEqual(errors,[]);
     }catch(error){
       fs.mkdirSync('test-results',{recursive:true});

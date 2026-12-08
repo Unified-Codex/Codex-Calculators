@@ -19,7 +19,7 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbNow .ar-place b{font-size:1.24rem}
 #arbitrationsApp time{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;font-weight:700;color:var(--pos)}
 #arbNow time{font-size:1.32rem}
-#arbNext{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:10px;margin:14px 0}
+#arbNext{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:10px;margin:14px 0}
 #arbNext article{border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--panel2)}
 #arbNext article small{margin:5px 0}
 #arbitrationsApp .ar-controls,#arbitrationsApp .ar-actions{justify-content:flex-start;margin:12px 0;font-size:.93rem}
@@ -67,7 +67,6 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
  #arbitrationsApp .ar-when small{display:inline;margin-inline-start:7px}
  #arbitrationsApp .ar-controls label{flex:1 1 145px}
  #arbitrationsApp .ar-controls input[type=time]{max-width:43%}
- #arbNext{grid-template-columns:repeat(2,minmax(0,1fr))}
  #arbitrationsApp .ar-actions button{flex:1 1 auto}
  #arbitrationsApp #arbCount{width:100%}
 }
@@ -75,9 +74,19 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbitrationsApp .ar-favorites{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:12px;max-width:860px}
 #arbitrationsApp .ar-favorites label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
 #arbitrationsApp .ar-favorites select{width:100%}
-#arbitrationsApp .ar-favorites :is(select,button){box-sizing:border-box;height:44px}
+#arbitrationsApp .ar-favorites :is(input,select,button){box-sizing:border-box;height:44px}
 @media(max-width:600px){
  #arbitrationsApp .ar-favorites{grid-template-columns:minmax(0,1fr) auto}
  #arbitrationsApp .ar-favorites label:first-child{grid-column:1/-1}
  #arbitrationsApp .ar-favorites button{max-width:42vw;height:auto;min-height:44px}
 }
+
+#arbMatches{max-height:16rem;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;margin-bottom:10px}
+#arbMatches .ar-add{display:block;width:100%;text-align:start;border-color:transparent}
+#arbMatches .ar-add:is(:hover,:focus-visible){background:var(--panel2);border-color:var(--acc)}
+#arbNext:empty{display:none}
+#arbNext article{min-width:0;display:flex;flex-direction:column}
+#arbNext .ar-tone{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:auto;padding-top:12px}
+#arbNext .ar-tone :is(select,button),#arbNext .ar-copy{font-size:.9rem;padding:8px}
+#arbNext .ar-copy{width:100%;margin-top:7px}
+@media(max-width:700px){#arbNext{grid-template-columns:minmax(0,1fr)}}

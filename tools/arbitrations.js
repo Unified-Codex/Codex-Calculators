@@ -6,6 +6,9 @@ const grades=['S','A','B','C','D','F','?'],key='codex-arbitrations-v1';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const prefs=read(key,{}),favorites=new Set(prefs.favorites||[]),plan=new Set(prefs.plan||[]);
 const overrides=prefs.grades||{},hidden=new Set(prefs.hidden||[]);
+const tones=new Map(prefs.tones||[]);
+const toneFor=id=>tones.get(id)??sound;
+const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
 const audio=window.createFissureAudio();
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt,minuteFmt;
 const selected=new Set();
@@ -16,7 +19,7 @@ const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.
 const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
-const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,sound,...filters(),compare:$('Compare').value}))}catch{$('Message').textContent=words[41]}};
+const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}))}catch{$('Message').textContent=words[41]}};
 const filters=()=>({hidden:[...hidden],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=n=>overrides[n.id]||n.grade;
@@ -36,7 +39,7 @@ function names(){
     const [node,planet,type]=[a,b,c].map(k=>text[k]);
     // Public exports carry a single default faction for mixed and rotating missions.
     const faction=id==='SolNode450'?'Grineer + Corpus':tile==='Zariman Ten Zero'?words[50]:text[d];
-    return {id,node,planet,type,faction,grade,tile,family,i,search:norm([node,planet,type,faction,tile,...[a,b,c,d].map(k=>labels.en[k])].join(' '))};
+    return {id,node,planet,type,faction,grade,tile,family,i,search:norm([id,node,planet,type,faction,tile,...[a,b,c,d].map(k=>labels.en[k])].join(' '))};
   });
 }
 function editor(){
@@ -44,20 +47,24 @@ function editor(){
   opt('Grade',[['',words[36]+' · '+rankName(n.grade)],...grades.map(g=>[g,rankName(g)])],overrides[n.id]||'');
   $('Hidden').checked=hidden.has(n.id);
 }
+const reflectComparison=window.codexTime.bindComparison($('ZonePicker'),()=>{formatters();change()});
+let comparisonReady=false;
 function configure(){
   const c=filters(),compare=$('Compare').value;
   lang=window.codexResolvedLanguage?.()||'en';words=(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|');
   names();
   for(const [id,i] of Object.entries({Title:0,Refresh:5,Targets:8,FavoriteLabel:9,AudioLabel:10,Test:12,AlertNote:13,Schedule:14,FiltersLabel:19,ExcludeLabel:25,HiddenLabel:26,CompareLabel:27,Reset:28,PlanAll:29,Copy:30,Clear:31,More:33,Forecast:2,Rankings:37,Credit:38}))$(id).textContent=words[i];
-  for(const [id,i] of Object.entries({Search:15,Favorite:9,Audio:10,Days:16,View:14,From:39,Until:40,Node:44,Grade:43,Compare:27}))$(id).setAttribute('aria-label',words[i]);
+  for(const [id,i] of Object.entries({Search:15,Favorite:9,Audio:10,Days:16,View:14,From:39,Until:40,Node:44,Grade:43,CompareSearch:27,CompareToggle:27,CompareResults:27}))$(id).setAttribute('aria-label',words[i]);
   $('Search').placeholder=words[15];
   opt('Days',[1,3,7,30,60,90].map(d=>[d,d+' '+words[16]]),c.days||prefs.days||30);
   opt('View',[['all',words[17]],['fav','★ '+words[8]],['plan',words[18]]],$('View').value||'all');
-  opt('Audio',[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']],sound);
+  opt('Audio',choices(),sound);
+  $('Favorite').placeholder=words[15];
+  $('AudioLabel').textContent=words[10]+' · '+words[36];
   const sorted=[...items].sort((a,b)=>a.node.localeCompare(b.node,lang)).map(n=>[n.i,n.node+' · '+n.planet]);
-  opt('Node',sorted,$('Node').value||sorted[0][0]);opt('Favorite',[['',words[46]],...sorted],'');
-  const zones=Intl.supportedValuesOf?.('timeZone')||['America/New_York','Europe/London','Asia/Tokyo'];
-  opt('Compare',[['',words[41]],...['UTC',...zones].map(z=>[z,z.replaceAll('_',' ')])],compare||prefs.compare||'');
+  opt('Node',sorted,$('Node').value||sorted[0][0]);
+  reflectComparison(comparisonReady?compare:prefs.compare||'',words[41],words[27]);
+  comparisonReady=true;
   $('Test').disabled=!sound;editor();matrix();formatters();if(inView())render();
 }
 function matrix(){
@@ -83,7 +90,7 @@ function resetFilters(){
 function change(){limit=48;save();render()}
 function toggle(set,id){if(set.has(id))set.delete(id);else set.add(id)}
 function star(n){
-  const yes=favorites.has(n.id),b=button(yes?'★':'☆',words[yes?49:9]+' · '+n.node,()=>{toggle(favorites,n.id);if(sound)audio.unlock();change()},'ar-star');
+  const yes=favorites.has(n.id),b=button(yes?'★':'☆',words[yes?49:9]+' · '+n.node,()=>{toggle(favorites,n.id);if(!favorites.has(n.id))tones.delete(n.id);else if(toneFor(n.id))audio.unlock();change()},'ar-star');
   b.setAttribute('aria-pressed',String(yes));return b;
 }
 function row(r){
@@ -99,28 +106,68 @@ function row(r){
   box.onchange=()=>{toggle(plan,r.key);save();render()};
   card.append(star(n),when,place,type,badge,box);return card;
 }
-function upcoming(t){
-  const upcoming=all.filter(r=>r.epoch>t),next=$('Next');next.replaceChildren();
-  const entries=[...favorites].map(id=>upcoming.find(r=>r.id===id)).filter(Boolean).sort((a,b)=>a.epoch-b.epoch);
-  if(!entries.length)next.append(el('small',!favorites.size?'☆ '+words[9]:words[34]));
-  for(const r of entries){
-    const n=items[r.index],card=el('article'),top=el('div',null,'ar-line'),time=el('time');time.dataset.epoch=r.epoch;
-    top.append(el('b',n.node),star(n));card.append(top,el('small',n.type+' · '+n.planet),el('small',dateFmt.format(moment(r.epoch))+' · '+timeFmt.format(moment(r.epoch))),time);
-    next.append(card);
-  }
-}
-function schedule(t){
-  const host=$('Rows'),frame=document.createDocumentFragment(),query=norm($('Search').value).trim().replace(/\bdefence\b/g,'defense'),terms=query.split(/\s+/),view=$('View').value;
-  const end=t+Number($('Days').value)*86400;
+function searchTest(value){
+  const query=norm(value).trim().replace(/\bdefence\b/g,'defense'),terms=query.split(/\s+/);
   // A full mission name targets its type, including variants for base types.
   const mission=items.find(n=>norm(n.type)===query||norm(labels.en[nodes[n.i][3]])===query);
   const familySearch=mission&&['Defense','Survival'].includes(labels.en[nodes[mission.i][3]]);
+  if(mission)return familySearch?n=>n.family===mission.family:n=>nodes[n.i][3]===nodes[mission.i][3];
+  return n=>terms.every(q=>n.search.includes(q));
+}
+function searchFavorites(){
+  const field=$('Favorite'),host=$('Matches');
+  host.replaceChildren();host.hidden=!field.value.trim();
+  if(host.hidden)return;
+  const matches=searchTest(field.value);
+  const results=items.filter(n=>!favorites.has(n.id)&&matches(n)).sort((a,b)=>a.node.localeCompare(b.node,lang));
+  if(!results.length)host.append(el('small',words[34]));
+  for(const n of results){
+    const add=button('',words[9]+' · '+n.node+' · '+n.planet+' · '+n.type,()=>{
+      favorites.add(n.id);if(toneFor(n.id))audio.unlock();
+      field.value='';change();field.focus();
+    },'ar-add');
+    add.append(el('b','☆ '+n.node+' · '+n.planet),el('small',n.type+' · '+n.faction+' · '+n.tile));
+    host.append(add);
+  }
+  host.scrollTop=0;
+}
+function upcoming(t){
+  const next=$('Next'),first=new Map();
+  next.replaceChildren();
+  for(const r of all)if(r.epoch>t&&favorites.has(r.id)&&!first.has(r.id))first.set(r.id,r);
+  const entries=items.filter(n=>favorites.has(n.id)).sort((a,b)=>(first.get(a.id)?.epoch??Infinity)-(first.get(b.id)?.epoch??Infinity));
+  for(const n of entries){
+    const r=first.get(n.id),card=el('article'),top=el('div',null,'ar-line');
+    top.append(el('b',n.node),star(n));card.append(top,el('small',n.type+' · '+n.planet));
+    if(r){
+      const time=el('time');time.dataset.epoch=r.epoch;
+      card.append(el('small',dateFmt.format(moment(r.epoch))+' · '+timeFmt.format(moment(r.epoch))),time);
+    }else card.append(el('small',words[42]));
+    const controls=el('div',null,'ar-tone'),select=el('select');
+    select.setAttribute('aria-label',words[10]+' · '+n.node);
+    select.add(new Option(words[36]+' · '+choices().find(([v])=>v===sound)?.[1],'default'));
+    for(const [id,label] of choices())select.add(new Option(label,id));
+    select.value=tones.get(n.id)??'default';
+    const preview=button(words[12],words[12]+' · '+n.node,()=>audio.play(toneFor(n.id),55));
+    preview.disabled=!toneFor(n.id);
+    select.onchange=()=>{
+      if(select.value==='default')tones.delete(n.id);else tones.set(n.id,select.value);
+      preview.disabled=!toneFor(n.id);audio.stop();if(!preview.disabled)audio.play(toneFor(n.id),55);save();
+    };
+    const copy=button(words[30],words[30]+' · '+n.node,()=>copyText(discord(r),copy),'ar-copy');
+    copy.disabled=!r;
+    controls.append(select,preview);card.append(controls,copy);next.append(card);
+  }
+}
+function schedule(t){
+  const host=$('Rows'),frame=document.createDocumentFragment(),matchesSearch=searchTest($('Search').value),view=$('View').value;
+  const end=t+Number($('Days').value)*86400;
   const matches=all.filter(r=>{
     const n=items[r.index];
     if(view==='plan')return plan.has(r.key);
     if(r.epoch>=end||hidden.has(n.id)||view==='fav'&&!favorites.has(n.id))return false;
     if(selected.size&&!selected.has(nodes[n.i][3]+':'+rank(n)))return false;
-    if(mission ? (familySearch ? n.family!==mission.family : nodes[n.i][3]!==nodes[mission.i][3]) : !terms.every(q=>n.search.includes(q)))return false;
+    if(!matchesSearch(n))return false;
     return !$('Exclude').checked||!engine.excluded(minuteFmt.format(moment(r.epoch)),$('From').value,$('Until').value);
   });
   visible=matches.slice(0,limit);
@@ -148,11 +195,12 @@ function render(){
   if(current){
     const timer=el('time');timer.dataset.epoch=current.epoch+3600;
     head.append(el('small',words[6]+' · '+words[2]),timer);$('Now').append(row(current));
-    if(inView()&&sound&&favorites.has(current.id)&&audio.ready()&&lastAlert!==current.key){
-      lastAlert=current.key;audio.play(sound,55);try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
+    const alertTone=toneFor(current.id);
+    if(inView()&&alertTone&&favorites.has(current.id)&&audio.ready()&&lastAlert!==current.key){
+      lastAlert=current.key;audio.play(alertTone,55);try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
     }
   }else head.append(el('small',words[42]));
-  upcoming(t);schedule(t);countdown();
+  searchFavorites();upcoming(t);schedule(t);countdown();
 }
 function countdown(){
   const t=now();
@@ -174,7 +222,7 @@ async function sync(force=false){
 }
 function visibility(){
   clearInterval(clockTimer);
-  if(!inView()||document.hidden&&!sound)return;
+  if(!inView()||document.hidden&&![...favorites].some(toneFor))return;
   formatters();render();void sync();
   clockTimer=setInterval(()=>{if(renderHour!==Math.floor(now()/3600)){render();void sync()}else countdown()},1000);
 }
@@ -182,11 +230,17 @@ function discord(r){
   const n=items[r.index];
   return '<t:'+r.epoch+':F> (<t:'+r.epoch+':R>) — '+n.node+' ('+n.planet+') · '+n.type+' · '+n.faction+' · '+n.tile+' · '+rankName(rank(n));
 }
-$('Copy').onclick=async()=>{
-  const text=all.filter(r=>plan.has(r.key)).map(discord).join('\n');
-  try{await navigator.clipboard.writeText(text);$('Message').textContent=words[32];setTimeout(()=>$('Message').textContent='',2500)}
-  catch{$('Manual').hidden=false;$('Manual').value=text;$('Manual').select()}
-};
+async function copyText(text,target){
+  const label=target.textContent;
+  try{
+    await navigator.clipboard.writeText(text);
+    target.textContent=words[32];target.disabled=true;
+    setTimeout(()=>{target.textContent=label;target.disabled=target===$('Copy')&&!plan.size},1600);
+  }catch{
+    const box=$('Manual');box.hidden=false;box.value=text;box.focus();box.select();
+  }
+}
+$('Copy').onclick=()=>copyText(all.filter(r=>plan.has(r.key)).map(discord).join('\n'),$('Copy'));
 $('PlanAll').onclick=()=>{for(const r of visible)plan.add(r.key);change()};
 $('Clear').onclick=()=>{plan.clear();$('Manual').hidden=true;change()};
 $('More').onclick=()=>{limit+=48;schedule(now())};
@@ -195,9 +249,20 @@ $('Reset').onclick=resetFilters;
 on('Node',editor);
 on('Grade',()=>{const n=items[+$('Node').value];if($('Grade').value)overrides[n.id]=$('Grade').value;else delete overrides[n.id];matrix();change()});
 on('Hidden',()=>{toggle(hidden,items[+$('Node').value].id);change()});
-on('Favorite',()=>{if($('Favorite').value==='')return;favorites.add(items[+$('Favorite').value].id);$('Favorite').value='';change()});
-on('Compare',()=>{formatters();change()});
-on('Audio',()=>{sound=$('Audio').value;$('Test').disabled=!sound;audio.stop();if(sound)audio.play(sound,55);save()});
+$('Favorite').oninput=searchFavorites;
+$('Favorite').onkeydown=e=>{
+  const first=$('Matches').querySelector('button');
+  if(e.key==='Escape'){$('Favorite').value='';searchFavorites()}
+  if(first&&e.key==='ArrowDown'){e.preventDefault();first.focus()}
+  if(first&&e.key==='Enter'){e.preventDefault();first.click()}
+};
+$('Matches').onkeydown=e=>{
+  if(e.key==='Escape'){$('Favorite').value='';searchFavorites();$('Favorite').focus()}
+  if(e.key==='ArrowDown'){e.preventDefault();e.target.nextElementSibling?.focus()}
+  if(e.key==='ArrowUp'){e.preventDefault();(e.target.previousElementSibling||$('Favorite')).focus()}
+};
+
+on('Audio',()=>{sound=$('Audio').value;$('Test').disabled=!sound;audio.stop();if(sound)audio.play(sound,55);save();upcoming(now());countdown()});
 $('Test').onclick=()=>{if(sound)audio.play(sound,55)};
 for(const field of ['Days','View','Exclude','From','Until'])on(field,change);
 $('Search').oninput=change;

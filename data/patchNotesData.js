@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.5",
+  "content": "Search Arbitration favorites by node, planet or mission. Set a sound and copy the next Discord timestamp for each favorite. Search timezones from the hub or tracker.",
+  "translations": {
+    "es": "Busca favoritos de Arbitrajes por nodo, planeta o misión. Elige el sonido y copia la próxima hora para Discord por favorito. Busca zonas horarias en el inicio y el rastreador.",
+    "pt": "Busque favoritos de Arbitragens por nodo, planeta ou missão. Escolha o som e copie o próximo horário para o Discord por favorito. Pesquise fusos na página inicial e no rastreador.",
+    "fr": "Recherchez vos Arbitrages favoris par nœud, planète ou mission. Choisissez un son et copiez le prochain horaire Discord par favori. Recherche de fuseaux sur l’accueil et le suivi.",
+    "de": "Suche Favoriten nach Knoten, Planet oder Mission. Wähle pro Favorit einen Ton und kopiere die nächste Zeit für Discord. Zeitzonensuche auf Startseite und im Tracker.",
+    "it": "Cerca i preferiti per nodo, pianeta o missione. Scegli un suono e copia il prossimo orario per Discord per ogni preferito. Cerca fusi orari nella home e nel tracker.",
+    "pl": "Wyszukuj ulubione Arbitraże według węzła, planety lub misji. Ustaw dźwięk i skopiuj najbliższy termin na Discorda dla każdego z nich. Szukaj stref czasowych na stronie głównej i w trackerze.",
+    "ru": "Ищите избранные Арбитражи по узлу, планете или миссии. Выбирайте звук и копируйте время каждого в Discord. Добавлен поиск часовых поясов на главной и в трекере.",
+    "zh": "按节点、星球或任务搜索仲裁收藏。为各收藏设置提示音并复制下次任务的 Discord 时间戳。首页和追踪器均可搜索时区。",
+    "ja": "ノード、惑星、ミッションで仲裁のお気に入りを検索。個別の通知音を設定し、次回の時刻をDiscord用にコピーできます。ホームとトラッカーでタイムゾーンを検索できます。",
+    "ar": "ابحث في التحكيمات بالعقدة أو الكوكب أو المهمة، واختر صوتًا وانسخ الموعد القادم لديسكورد لكل مفضلة. ابحث عن المناطق الزمنية في الصفحة الرئيسية والمتتبع."
+  }
+},
+{
   "version": "6.25.4",
   "content": "Arbitrations now show only upcoming favorites. Removed profiles and presets, aligned the sound controls and made grade selections start empty on each page load.",
   "translations": {
