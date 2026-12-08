@@ -33,7 +33,6 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbMatrix td,#arbMatrix th{text-align:center;padding:4px;min-width:32px;border-bottom:1px solid var(--line);font-size:.88rem}
 #arbMatrix th:first-child{text-align:start}
 #arbMatrix input{cursor:pointer}
-#arbMatrix .ar-unused{color:var(--mute);opacity:.45}
 #arbRows h3{font-size:.96rem;margin:19px 0 8px;color:var(--acc)}
 #arbitrationsApp .ar-row{display:grid;grid-template-columns:35px minmax(115px,1fr) minmax(0,1.5fr) minmax(0,1.6fr) 40px 26px;align-items:center;gap:12px;border:1px solid var(--line);padding:12px 14px;border-radius:12px;background:var(--panel);margin:6px 0}
 #arbitrationsApp .ar-row.is-fav{border-inline-start:3px solid var(--ar-gold)}
@@ -47,6 +46,14 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbMore{width:100%;margin-top:12px}
 #arbitrationsApp footer{margin-top:32px;border-top:1px solid var(--line);padding-top:17px}
 #arbitrationsApp footer div{margin:6px 0}
+@media(min-width:1200px){
+ #arbitrationsApp{max-width:1800px;padding-inline:clamp(20px,2.5vw,48px)}
+ #arbitrationsApp .ar-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(460px,1fr);grid-template-rows:auto 1fr;column-gap:24px;align-items:start}
+ #arbitrationsApp .ar-query,#arbitrationsApp .ar-results{grid-column:1;min-width:0}
+ #arbitrationsApp #arbFilters{grid-area:1/2/3/3;min-width:0;margin-top:24px}
+ #arbMatrix :is(th,td){padding:4px 2px}
+ #arbMatrix input{margin:3px}
+}
 @media(max-width:700px){
  #arbitrationsApp{padding:14px 12px 64px}
  #arbitrationsApp .ar-panel,#arbNow{padding:12px}

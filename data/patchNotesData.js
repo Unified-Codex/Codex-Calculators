@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.3",
+  "content": "Arbitrations now start with all grades unchecked. Search by mission type and filter beside the schedule on desktop.",
+  "translations": {
+    "es": "Los Arbitrajes empiezan sin rangos marcados. Busca por tipo de misión y filtra junto al calendario en escritorio.",
+    "pt": "As Arbitragens começam sem categorias marcadas. Pesquise pelo tipo de missão e filtre ao lado da agenda no computador.",
+    "fr": "Arbitrages : aucun rang coché par défaut, recherche par type de mission et filtres à côté du calendrier sur ordinateur.",
+    "de": "Schiedsgerichte starten ohne Rangwahl. Suche nach Missionstyp und filtere am PC neben dem Zeitplan.",
+    "it": "Arbitrati senza gradi preselezionati. Cerca per tipo di missione e usa i filtri accanto al calendario su desktop.",
+    "pl": "Arbitraże domyślnie nie mają zaznaczonych ocen. Szukaj według typu misji i filtruj obok harmonogramu na komputerze.",
+    "ru": "В Арбитражах по умолчанию сняты все галочки. Добавлен поиск по типу миссии, а на ПК фильтры расположены рядом с расписанием.",
+    "zh": "仲裁默认不勾选任何评级。可按任务类型搜索，桌面版筛选栏位于日程右侧。",
+    "ja": "仲裁のランクは初期状態ですべて未選択です。ミッションタイプで検索でき、PCでは予定表の横にフィルターが表示されます。",
+    "ar": "تبدأ التحكيمات دون تحديد أي رتبة. ابحث بنوع المهمة واستخدم المرشحات بجوار الجدول على الكمبيوتر."
+  }
+},
+{
   "version": "6.25.2",
   "content": "Arbitration filters now show only grades assigned to each mission type, including your custom grades.",
   "translations": {

@@ -8,8 +8,11 @@
       <label><span id="arbAudioLabel"></span><select id="arbAudio"></select></label><button id="arbTest" type="button"></button></div>
     <small id="arbAlertNote"></small>
   </section>
+  <div class="ar-layout">
+  <div class="ar-query">
   <div class="ar-line ar-head"><h2 id="arbSchedule"></h2><span id="arbZone"></span></div>
   <div class="ar-line ar-controls"><input id="arbSearch" type="search" maxlength="100" autocomplete="off"><select id="arbDays"></select><select id="arbView"></select></div>
+  </div>
   <details class="ar-panel" id="arbFilters"><summary id="arbFiltersLabel"></summary>
     <div class="ar-line ar-controls"><select id="arbPreset"></select><input id="arbProfile" maxlength="28"><button type="button" id="arbSave"></button><button type="button" id="arbRemove"></button></div>
     <div id="arbMatrix"></div>
@@ -17,10 +20,13 @@
     <div class="ar-line ar-controls"><select id="arbNode"></select><select id="arbGrade"></select><label><input type="checkbox" id="arbHidden"><span id="arbHiddenLabel"></span></label></div>
     <div class="ar-line ar-controls"><label><span id="arbCompareLabel"></span><select id="arbCompare"></select></label><button id="arbReset" type="button"></button></div>
   </details>
+  <div class="ar-results">
   <div class="ar-line ar-actions"><span id="arbCount"></span><button id="arbPlanAll" type="button"></button><button type="button" id="arbCopy"></button><button type="button" id="arbClear"></button></div>
   <div id="arbMessage" role="status"></div><textarea id="arbManual" readonly hidden></textarea>
   <div id="arbRows"></div>
   <button id="arbMore" type="button" hidden></button>
+  </div>
+  </div>
   <footer><div><span id="arbForecast"></span> · <a href="https://browse.wf/about" target="_blank" rel="noopener noreferrer">browse.wf</a> · <a href="https://github.com/calamity-inc/warframe-public-export-plus" target="_blank" rel="noopener noreferrer">Calamity, Inc. + AMelonInsideLemon</a></div>
     <div><span id="arbRankings"></span> · <a href="https://arbi.guide/" target="_blank" rel="noopener noreferrer">Arbitration Goons</a> · <a id="arbDiscord" href="https://discord.gg/arbitrations" target="_blank" rel="noopener noreferrer">Arbitration Goons Discord ↗</a></div>
     <div id="arbCredit"></div>

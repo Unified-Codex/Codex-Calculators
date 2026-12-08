@@ -8,7 +8,14 @@ const prefs=read(key,{}),favorites=new Set(prefs.favorites||[]),plan=new Set(pre
 const profiles=new Map(prefs.profiles||[]),overrides=prefs.grades||{},hidden=new Set(prefs.hidden||[]);
 const audio=window.createFissureAudio();
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt,minuteFmt;
-let excluded=new Set(prefs.exclude||[]),watch=prefs.watch||'fav',sound=prefs.sound||'',lastAlert=read(key+'-heard','');
+const gradeKeys=new Set(nodes.flatMap(n=>grades.map(g=>n[3]+':'+g)));
+function selections(f){
+  if(Array.isArray(f.include))return new Set(f.include.filter(k=>gradeKeys.has(k)));
+  // Older named profiles stored the inverse of the checked cells.
+  const omitted=new Set(f.exclude||[]);
+  return new Set(omitted.size?[...gradeKeys].filter(k=>!omitted.has(k)):[]);
+}
+let selected=selections({include:prefs.include}),watch=prefs.watch||'fav',sound=prefs.sound||'',lastAlert=read(key+'-heard','');
 const now=()=>Math.floor(Date.now()/1000);
 const inView=()=>document.documentElement.dataset.calculatorView==='arbitrations';
 const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(klass)e.className=klass;return e};
@@ -16,7 +23,7 @@ const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],profiles:[...profiles],grades:overrides,watch,sound,...filters(),compare:$('Compare').value}))}catch{$('Message').textContent=words[41]}};
-const filters=()=>({hidden:[...hidden],exclude:[...excluded],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
+const filters=()=>({hidden:[...hidden],include:[...selected],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;
@@ -67,27 +74,20 @@ function matrix(){
   const table=el('table'),head=el('tr');head.append(el('th',words[43]));
   for(const g of grades){const h=el('th',g);h.title=rankName(g);head.append(h)}
   table.append(head);
-  const available=new Map();
-  for(const n of items){
-    const i=nodes[n.i][3];
-    if(!available.has(i))available.set(i,{type:n.type,used:new Set()});
-    available.get(i).used.add(rank(n));
-  }
-  for(const [i,{type,used}] of available){
+  for(const [i,type] of new Map(items.map(n=>[nodes[n.i][3],n.type]))){
     const tr=el('tr');tr.append(el('th',type));
     for(const g of grades){
-      if(!used.has(g)){tr.append(el('td','–','ar-unused'));continue}
-      const td=el('td'),input=el('input'),id=i+':'+g;input.type='checkbox';input.checked=!excluded.has(id);
+      const td=el('td'),input=el('input'),id=i+':'+g;input.type='checkbox';input.checked=selected.has(id);
       input.setAttribute('aria-label',type+' · '+rankName(g));
-      input.onchange=()=>{if(input.checked)excluded.delete(id);else excluded.add(id);change()};td.append(input);tr.append(td);
+      input.onchange=()=>{if(input.checked)selected.add(id);else selected.delete(id);change()};td.append(input);tr.append(td);
     }
     table.append(tr);
   }
-  $('Matrix').replaceChildren(table,el('small','? = '+words[35]));
+  $('Matrix').replaceChildren(table,el('small','? = '+words[35]+' · '+words[51]));
 }
 function setFilters(f){
   hidden.clear();for(const id of f.hidden||[])hidden.add(id);editor();
-  excluded=new Set(f.exclude||[]);$('Exclude').checked=!!f.quiet;$('From').value=f.from||'22:00';$('Until').value=f.until||'06:00';
+  selected=selections(f);$('Exclude').checked=!!f.quiet;$('From').value=f.from||'22:00';$('Until').value=f.until||'06:00';
   $('Search').value=f.q||'';$('Days').value=f.days||30;matrix();change();
 }
 function change(){limit=48;save();render()}
@@ -120,13 +120,17 @@ function upcoming(t){
   }
 }
 function schedule(t){
-  const host=$('Rows'),frame=document.createDocumentFragment(),terms=norm($('Search').value).trim().split(/\s+/),view=$('View').value;
+  const host=$('Rows'),frame=document.createDocumentFragment(),query=norm($('Search').value).trim().replace(/\bdefence\b/g,'defense'),terms=query.split(/\s+/),view=$('View').value;
   const end=t+Number($('Days').value)*86400;
+  // A full mission name targets its type, including variants for base types.
+  const mission=items.find(n=>norm(n.type)===query||norm(labels.en[nodes[n.i][3]])===query);
+  const familySearch=mission&&['Defense','Survival'].includes(labels.en[nodes[mission.i][3]]);
   const matches=all.filter(r=>{
     const n=items[r.index];
     if(view==='plan')return plan.has(r.key);
     if(r.epoch>=end||hidden.has(n.id)||view==='fav'&&!favorites.has(n.id))return false;
-    if(excluded.has(nodes[n.i][3]+':'+rank(n))||!terms.every(q=>n.search.includes(q)))return false;
+    if(selected.size&&!selected.has(nodes[n.i][3]+':'+rank(n)))return false;
+    if(mission ? (familySearch ? n.family!==mission.family : nodes[n.i][3]!==nodes[mission.i][3]) : !terms.every(q=>n.search.includes(q)))return false;
     return !$('Exclude').checked||!engine.excluded(minuteFmt.format(moment(r.epoch)),$('From').value,$('Until').value);
   });
   visible=matches.slice(0,limit);
@@ -204,8 +208,11 @@ on('Preset',()=>{
   const value=$('Preset').value;
   if(value.startsWith('p:')){const name=value.slice(2);$('Profile').value=name;setFilters(profiles.get(name));return}
   if(!value)return;
-  excluded.clear();
-  for(const n of items)for(const g of grades)if(value==='none'||value==='top'&&!['SURVIVAL','ARTIFACT'].includes(n.family)&&!(['DEFENSE','TERRITORY'].includes(n.family)&&['S','A'].includes(g)))excluded.add(nodes[n.i][3]+':'+g);
+  selected.clear();
+  for(const n of items)for(const g of grades){
+    const suggested=['SURVIVAL','ARTIFACT'].includes(n.family)||(['DEFENSE','TERRITORY'].includes(n.family)&&['S','A'].includes(g));
+    if(value==='all'||value==='top'&&suggested)selected.add(nodes[n.i][3]+':'+g);
+  }
   matrix();change();
 });
 on('Node',editor);
@@ -224,5 +231,6 @@ document.addEventListener('visibilitychange',visibility);
 document.addEventListener('codex-language-changed',configure);
 document.addEventListener('codex-timezone-change',()=>{formatters();render()});
 window.addEventListener('online',()=>{if(inView())void sync()});
+$('Filters').open=matchMedia('(min-width: 1200px)').matches;
 configure();visibility();
 })();
