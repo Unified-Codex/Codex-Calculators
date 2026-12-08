@@ -7,7 +7,13 @@ jobs:
     steps:
       - run: |
           node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto';
           for(const page of ['Clem/Quotes','Ordis/Quotes','The_Man_in_the_Wall/Quotes','Cephalon_Simaris/Quotes']){
-           const r=await fetch('https://wiki.warframe.com/w/'+page,{headers:{'User-Agent':'CodexCalculators/1.0 (https://github.com/Unified-Codex/Codex-Calculators)'}});const s=await r.text();console.log(page,r.status,s.length,[...s.matchAll(/(?:src|href)="([^"]+\.(?:ogg|mp3|wav)(?:\?[^"]*)?)"/gi)].map(m=>m[1]).slice(0,3));let i=s.search(/(?:volume off|show me what you|hey kiddo|grakata!)/i);if(i>0)console.log(s.slice(i-380,i+100))
+           const r=await fetch('https://wiki.warframe.com/w/'+page);let s=await r.text(),seen=new Set();
+           for(let part of s.split('<li>')){
+           let quote=part.split('<dl>')[0].replace(/<[^>]*>/g,'').trim(),path=part.match(/src="(\/images\/transcoded\/[^"]+\.mp3\?[^"]+)"/)?.[1];
+           if(!path||quote.length>105||!(/^(?:["“])?(?:Clem[!.?"]|Grakata|Hey kiddo|Sorry! Ordis will play|Hunter, do you think|HUNTER!|Operator,? did you hear|Operator,? the system needs you|Excellent armaments)/i.test(quote))||seen.size>=3||seen.has(quote))continue;
+           seen.add(quote);let x=await fetch('https://wiki.warframe.com'+path);let b=Buffer.from(await x.arrayBuffer());console.log(JSON.stringify([page,quote,path,x.status,b.length,createHash('sha256').update(b).digest('hex'),b.subarray(0,4).toString('hex')]))
+           }
           }
           JS
