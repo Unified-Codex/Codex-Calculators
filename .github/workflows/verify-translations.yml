@@ -7,11 +7,8 @@ jobs:
     steps:
       - run: |
           node --input-type=module <<'JS'
-          await Promise.all(['https://api.tenno.tools/worldstate/pc/arbitrations','https://api.warframestat.us/pc/arbitration','https://arbi.wf.wiki/','https://warframehub.com','https://browse.wf/arbys.txt','https://raw.githubusercontent.com/calamity-inc/browse.wf/senpai/arbys.txt','https://oracle.browse.wf/worldState.min.json'].map(async url=>{try{
-          const r=await fetch(url,{signal:AbortSignal.timeout(16000),headers:{Origin:'https://unified-codex.github.io'}}),s=await r.text();console.log(url,r.status,r.headers.get('access-control-allow-origin'),s.length);
-          if(url.includes('arbys.txt')){const now=Date.now()/1000;console.log(url,s.trim().split('\n').filter(l=>Math.abs(Number(l.split(',')[0])-now)<5400), (await import('node:crypto')).createHash('sha256').update(s.trim()).digest('hex'))}
-          else if(url.includes('oracle')) console.log('raw keys',Object.keys(JSON.parse(s)).filter(k=>/arb|elite|alert/i.test(k)));
-          else if(url.includes('api.'))console.log(url,s.slice(0,800));
-          else{const scripts=[...s.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]);console.log(url,scripts.slice(-8));for(let p of scripts.filter(x=>x.startsWith('/assets/')||x.startsWith('/_next/static/chunks/app/')).slice(-5)){const code=await (await fetch(new URL(p,url))).text();console.log(p,code.match(/.{0,42}(?:arbys\.txt|\/api\/arbi|\/api\/rotation|arbitration\.json|arbys\.json|\/api\/schedule).{0,55}/gi)?.slice(-5))}}
-          }catch(e){console.log(url,e.message)}}))
+          let base='https://arbi.wf.wiki',s=await(await fetch(base)).text();for(let [,p] of s.matchAll(/<script[^>]+src="([^"]+)"/g)){
+          if(!p.startsWith('/_next/'))continue;let code=await(await fetch(base+p)).text();
+          const hits=code.match(/.{0,40}(?:arbys|arbitration\/|\/api\/|\.json["']|\.txt["']|SolNode25|browse\.wf|\.csv["']).{0,65}/gi);
+          if(hits)console.log(p,hits.slice(0,12))}
           JS
