@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.8",
+  "content": "Arbitrations start with Recommended Basics. Save custom grade filters or copy your edits into a new config. The site follows your light or dark preference until you choose a theme.",
+  "translations": {
+    "es": "Los Arbitrajes empiezan con la configuración básica recomendada. Guarda filtros personalizados o copia los cambios en otra configuración. El sitio usa el modo claro u oscuro del sistema hasta que elijas un tema.",
+    "pt": "Arbitragens começam com o básico recomendado. Salve filtros personalizados ou copie alterações para outra configuração. O site segue o modo claro ou escuro até você escolher um tema.",
+    "fr": "Les Arbitrages utilisent les réglages recommandés. Enregistrez vos filtres ou copiez les modifications dans une nouvelle configuration. Le site suit le mode clair ou sombre jusqu’au choix d’un thème.",
+    "de": "Schiedsgerichte starten mit empfohlenen Filtern. Speichere eigene Filter oder Änderungen als neue Konfiguration. Bis zur Designauswahl gilt der helle oder dunkle Systemmodus.",
+    "it": "Gli Arbitrati usano le impostazioni consigliate. Salva filtri personalizzati o copia le modifiche in una nuova configurazione. Il sito segue la modalità chiara o scura finché non scegli un tema.",
+    "pl": "Arbitraże zaczynają od zalecanych ustawień. Zapisz własne filtry lub skopiuj zmiany do nowej konfiguracji. Strona używa trybu jasnego lub ciemnego do czasu wybrania motywu.",
+    "ru": "Арбитражи открываются с рекомендуемыми фильтрами. Сохраняйте фильтры или копируйте изменения в новую конфигурацию. До выбора темы сайт следует системному режиму.",
+    "zh": "仲裁默认使用推荐基础配置。可保存自定义评级筛选或将修改另存为新配置。选择主题前，网站跟随系统的浅色或深色模式。",
+    "ja": "仲裁はおすすめの基本設定で開始します。独自のフィルターや変更内容を新しい設定として保存できます。テーマを選ぶまでは端末のライト・ダーク設定に従います。",
+    "ar": "تبدأ التحكيمات بالإعدادات الموصى بها. احفظ مرشحاتك أو انسخ التغييرات إلى إعداد جديد. يتبع الموقع الوضع الفاتح أو الداكن حتى تختار سمة."
+  }
+},
+{
   "version": "6.25.6",
   "content": "Timezone menus show one location per UTC offset. Search by name to choose another city.",
   "translations": {

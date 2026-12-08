@@ -91,3 +91,8 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbNext .ar-tone :is(select,button),#arbNext .ar-copy{font-size:.9rem;padding:8px}
 #arbNext .ar-copy{width:100%;margin-top:7px}
 @media(max-width:700px){#arbNext{grid-template-columns:minmax(0,1fr)}}
+
+#arbitrationsApp #arbNewConfig{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel));font-weight:700}
+#arbitrationsApp #arbConfig{flex-basis:200px}
+#arbitrationsApp #arbNameForm{border-inline-start:3px solid var(--acc);padding-inline-start:12px}
+#arbitrationsApp #arbConfigError{color:var(--acc)}

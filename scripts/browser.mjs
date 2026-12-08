@@ -24,7 +24,7 @@ const url='http://127.0.0.1:'+server.address().port+prefix;
 const browser=await chromium.launch();
 try {
   for(const width of [1440,393]){
-    const ctx=await browser.newContext({viewport:{width,height:900},locale:'en-US',reducedMotion:'reduce'});
+    const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===1440?'dark':'light',locale:'en-US',reducedMotion:'reduce'});
     await ctx.tracing.start({screenshots:true,snapshots:true});
     try{
     const page=await ctx.newPage(),errors=[];
@@ -61,6 +61,8 @@ try {
     const wait=fn=>page.waitForFunction(fn);
     async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
     await welcome();
+    assert.equal(await $('html').getAttribute('data-pal'),width===1440?'wally':'lotus');
+    await $('#tb').click();await $('#tl [data-k="gold"]').click();
     const zoneInput=$('#codexTimezoneSearch');
     await zoneInput.click();
     assert.equal(await zoneInput.inputValue(),'');
@@ -116,6 +118,7 @@ try {
     assert.equal(await $('script[src*="tools/drops.js"],script[src*="tools/loadout.js"]').count(),0);
     await ctx.setOffline(true);
     await page.reload();await welcome();
+    assert.equal(await $('html').getAttribute('data-pal'),'gold');
     await $('[data-open-calculator="drops"]').click();
     await $('#ddSearch').fill('Calda Toroid');
     await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
@@ -192,16 +195,32 @@ try {
           if(!desktop)await $('#arbFiltersLabel').click();
           else assert((await panel.boundingBox()).x>(await $('#arbRows').boundingBox()).x);
           assert.equal(await grid.count(),91);
+          const config=$('#arbConfig'),newConfig=$('#arbNewConfig'),nameField=$('#arbConfigName');
+          const checked=()=>$('#arbMatrix input:checked').evaluateAll(boxes=>boxes.map(box=>box.getAttribute('aria-label')).sort());
+          const basics=['Defense','Interception'].flatMap(type=>['S','A','B','C'].map(g=>type+' · '+g)).concat('Mirror Defense · S').sort();
+          assert.deepEqual(await checked(),basics);
+          assert.equal(await config.inputValue(),'basic');
+          await config.selectOption('create');await nameField.fill('Mirror');await nameField.press('Enter');
           assert.equal(await $('#arbMatrix input:checked').count(),0);
           const total=await rows.count();
           assert(total>0);
           const mirror=$('#arbMatrix tr').filter({hasText:'Mirror Defense'}).locator('input').first();
           await mirror.check();
           assert.deepEqual([...new Set(await $('#arbRows .ar-place b').allTextContents())],['Tyana Pass']);
+          await $('#arbSaveConfig').click();
+          assert.equal(await config.inputValue(),'c:Mirror');
           await mirror.uncheck();
+          assert(await newConfig.isVisible());
           assert.equal(await rows.count(),total);
+          await mirror.check();assert(await newConfig.isHidden());
+          await grid.first().check();await newConfig.click();await nameField.fill('Pair');await $('#arbConfirmName').click();
+          assert.equal((await checked()).length,2);
+          await config.selectOption('c:Mirror');assert.deepEqual(await checked(),['Mirror Defense · S']);
+          await config.selectOption('all');
           await grid.first().check();
           await $('#arbReset').click();
+          assert.deepEqual(await checked(),basics);
+          await config.selectOption('all');
           assert.equal(await $('#arbMatrix input:checked').count(),0);
           assert.equal(await rows.count(),total);
           await $('#arbSearch').fill('dEfEnSe');
@@ -251,6 +270,7 @@ try {
           await $('#arbCompareSearch').fill('UTC');await $('#arbCompareSearch').press('Enter');
           assert.equal(await $('#arbCompare').inputValue(),'UTC');
           assert(await overflow()<=3,'Arbitration filter overflow');
+          await config.selectOption('c:Pair');
           await $('#arbFiltersLabel').click();
           await $('#arbRefresh').click();
           await wait(()=>document.querySelector('#arbStatus').textContent.includes('Saved'));
@@ -356,6 +376,8 @@ try {
     await $('#dropsApp [data-calc-back]').click();
     await enter('arbitrations');
     await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
+    assert.equal(await $('#arbConfig').inputValue(),'c:Pair');
+    assert.equal(await $('#arbMatrix input:checked').count(),2);
     assert((await $('#arbNext').innerText()).includes('Terrorem'));
     assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
     assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');

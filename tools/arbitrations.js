@@ -11,7 +11,16 @@ const toneFor=id=>tones.get(id)??sound;
 const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
 const audio=window.createFissureAudio();
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt,minuteFmt;
-const selected=new Set();
+const recommended=new Set(),configKey=key+'-configs';
+for(const n of nodes){
+  const type=labels.en[n[3]];
+  const allowed=['Interception','Defense'].includes(type)?['S','A','B','C']:type==='Mirror Defense'?['S']:[];
+  for(const grade of allowed)recommended.add(n[3]+':'+grade);
+}
+const savedConfigs=read(configKey,{}),configs=new Map(savedConfigs.entries||[]);
+let active=configs.has(savedConfigs.active)?savedConfigs.active:'basic',draft='',copying=false;
+const baseline=()=>active==='basic'?recommended:new Set(configs.get(active)||[]);
+let selected=new Set(baseline());
 let sound=prefs.sound||'',lastAlert=read(key+'-heard','');
 const now=()=>Math.floor(Date.now()/1000);
 const inView=()=>document.documentElement.dataset.calculatorView==='arbitrations';
@@ -65,8 +74,64 @@ function configure(){
   opt('Node',sorted,$('Node').value||sorted[0][0]);
   reflectComparison(comparisonReady?compare:prefs.compare||'',words[41],words[27]);
   comparisonReady=true;
-  $('Test').disabled=!sound;editor();matrix();formatters();if(inView())render();
+  $('Test').disabled=!sound;editor();configOptions();matrix();formatters();if(inView())render();
 }
+function configOptions(){
+  const options=[['basic',words[52]],['all',words[17]],...Array.from(configs.keys(),id=>[id,id.slice(2)])];
+  if(draft)options.push(['draft',draft]);
+  options.push(['create',words[53]]);
+  opt('Config',options,active);
+  $('Config').setAttribute('aria-label',words[19]);
+  $('NewConfig').textContent=words[55];$('SaveConfig').textContent=words[23];
+  $('NameLabel').textContent=words[54];$('CancelName').textContent=words[56];
+  $('ConfirmName').textContent=copying?words[23]:words[57];
+  updateConfig();
+}
+function updateConfig(){
+  const original=baseline(),dirty=original.size!==selected.size||[...selected].some(k=>!original.has(k));
+  $('NewConfig').hidden=!!draft||!dirty||!$('NameForm').hidden;
+  $('SaveConfig').hidden=!draft||!$('NameForm').hidden;
+}
+function persistConfigs(next,id){
+  try{localStorage.setItem(configKey,JSON.stringify({entries:[...next],active:id}));return true}
+  catch{$('ConfigError').textContent=words[59];return false}
+}
+function closeName(){
+  $('NameForm').hidden=true;$('ConfigName').value='';$('ConfigError').textContent='';
+  $('Config').value=active;updateConfig();
+}
+function askName(copy){
+  copying=copy;$('NameForm').hidden=false;$('ConfigName').value='';$('ConfigError').textContent='';
+  $('ConfirmName').textContent=copy?words[23]:words[57];updateConfig();$('ConfigName').focus();
+}
+function loadConfig(id){
+  active=id;draft='';selected=new Set(baseline());closeName();
+  persistConfigs(configs,id);configOptions();matrix();change();
+}
+function saveConfig(name){
+  const id='c:'+name,next=new Map(configs);
+  next.set(id,[...selected]);
+  if(!persistConfigs(next,id))return;
+  configs.set(id,next.get(id));active=id;draft='';closeName();configOptions();$('Config').focus();
+}
+on('Config',()=>{
+  const id=$('Config').value;
+  if(id==='create')askName(false);else loadConfig(id);
+});
+$('NewConfig').onclick=()=>askName(true);
+$('CancelName').onclick=closeName;
+$('NameForm').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeName();$('Config').focus()}};
+$('NameForm').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('ConfigName').value.trim();
+  if(!name){$('ConfigName').focus();return}
+  if(Array.from($('Config').options).some(o=>o.text.trim().toLowerCase()===name.toLowerCase())){
+    $('ConfigError').textContent=words[58];$('ConfigName').focus();return;
+  }
+  if(copying){saveConfig(name);return}
+  draft=name;active='draft';selected.clear();closeName();configOptions();matrix();change();
+};
+$('SaveConfig').onclick=()=>{if(draft)saveConfig(draft)};
 function matrix(){
   const table=el('table'),head=el('tr');head.append(el('th',words[43]));
   for(const g of grades){const h=el('th',g);h.title=rankName(g);head.append(h)}
@@ -76,16 +141,16 @@ function matrix(){
     for(const g of grades){
       const td=el('td'),input=el('input'),id=i+':'+g;input.type='checkbox';input.checked=selected.has(id);
       input.setAttribute('aria-label',type+' · '+rankName(g));
-      input.onchange=()=>{if(input.checked)selected.add(id);else selected.delete(id);change()};td.append(input);tr.append(td);
+      input.onchange=()=>{if(input.checked)selected.add(id);else selected.delete(id);updateConfig();change()};td.append(input);tr.append(td);
     }
     table.append(tr);
   }
   $('Matrix').replaceChildren(table,el('small','? = '+words[35]+' · '+words[51]));
 }
 function resetFilters(){
-  hidden.clear();selected.clear();editor();
+  hidden.clear();editor();
   $('View').value='all';$('Exclude').checked=false;$('From').value='22:00';$('Until').value='06:00';
-  $('Search').value='';$('Days').value=30;matrix();change();
+  $('Search').value='';$('Days').value=30;loadConfig('basic');
 }
 function change(){limit=48;save();render()}
 function toggle(set,id){if(set.has(id))set.delete(id);else set.add(id)}

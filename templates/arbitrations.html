@@ -15,6 +15,18 @@
   <div class="ar-line ar-controls"><input id="arbSearch" type="search" maxlength="100" autocomplete="off"><select id="arbDays"></select><select id="arbView"></select></div>
   </div>
   <details class="ar-panel" id="arbFilters"><summary id="arbFiltersLabel"></summary>
+    <div class="ar-line ar-controls">
+      <select id="arbConfig"></select>
+      <button type="button" id="arbNewConfig" hidden></button>
+      <button type="button" id="arbSaveConfig" hidden></button>
+    </div>
+    <form id="arbNameForm" hidden>
+      <label for="arbConfigName" id="arbNameLabel"></label>
+      <div class="ar-line ar-controls"><input id="arbConfigName" maxlength="40" autocomplete="off" required>
+        <button id="arbConfirmName" type="submit"></button><button type="button" id="arbCancelName"></button>
+      </div>
+    </form>
+    <small id="arbConfigError" role="status"></small>
     <div id="arbMatrix"></div>
     <div class="ar-line ar-controls"><label><input id="arbExclude" type="checkbox"><span id="arbExcludeLabel"></span></label><input type="time" id="arbFrom" value="22:00">–<input type="time" id="arbUntil" value="06:00"></div>
     <div class="ar-line ar-controls"><select id="arbNode"></select><select id="arbGrade"></select><label><input type="checkbox" id="arbHidden"><span id="arbHiddenLabel"></span></label></div>
