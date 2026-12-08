@@ -64,6 +64,18 @@ try {
     const zoneInput=$('#codexTimezoneSearch');
     await zoneInput.click();
     assert.equal(await zoneInput.inputValue(),'');
+    const checkOffsets=async selector=>{
+      const labels=await $(selector+' [role=option]').allTextContents();
+      const offsets=labels.slice(1).map(text=>text.match(/^\(UTC[+-]\d\d:\d\d\)/)?.[0]);
+      assert(offsets.length>30&&offsets.every(Boolean));
+      assert.equal(new Set(offsets).size,offsets.length);
+      assert(labels.some(text=>text.startsWith('(UTC-10:00) Honolulu')));
+    };
+    await checkOffsets('#codexTimezoneResults');
+    await zoneInput.fill('UTC-10:00');
+    assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
+    await zoneInput.fill('Tahiti');
+    assert.equal(await $('#codexTimezoneResults [data-zone="Pacific/Tahiti"]').count(),1);
     await zoneInput.fill('Buenos Aires');
     assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
     assert((await $('#codexTimezoneResults').innerText()).includes('Buenos Aires, Argentina'));
@@ -228,6 +240,8 @@ try {
           assert.equal(await $('#arbRows .ar-rank').first().innerText(),'F');
           await $('#arbGrade').selectOption({value:''});
           assert.equal(await $('#arbMatrix input:checked').count(),0);
+          await $('#arbCompareSearch').click();
+          await checkOffsets('#arbCompareResults');
           await $('#arbCompareSearch').fill('Tokyo');
           await $('#arbCompareSearch').press('Enter');
           assert.equal(await $('#arbCompare').inputValue(),'Asia/Tokyo');

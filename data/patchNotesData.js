@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.6",
+  "content": "Timezone menus show one location per UTC offset. Search by name to choose another city.",
+  "translations": {
+    "es": "Los menús muestran una ubicación por desfase UTC. Busca otra ciudad por nombre.",
+    "pt": "Os menus mostram um local por diferença de horário UTC. Pesquise outra cidade pelo nome.",
+    "fr": "Les menus affichent un lieu par décalage UTC. Recherchez une autre ville par son nom.",
+    "de": "Pro UTC-Abweichung wird ein Ort angezeigt. Andere Städte sind per Namenssuche verfügbar.",
+    "it": "Un solo luogo per ogni scarto UTC. Cerca altre città per nome.",
+    "pl": "Lista pokazuje jedno miejsce na każde przesunięcie UTC. Inne miasta znajdziesz po nazwie.",
+    "ru": "Для каждого смещения UTC показан один город. Остальные можно найти по названию.",
+    "zh": "每个 UTC 偏移量仅显示一个地点，其他城市可按名称搜索。",
+    "ja": "UTCオフセットごとに1つの地域を表示します。他の都市は名前で検索できます。",
+    "ar": "تعرض القوائم موقعًا واحدًا لكل فرق توقيت عن UTC. ابحث بالاسم لاختيار مدينة أخرى."
+  }
+},
+{
   "version": "6.25.5",
   "content": "Search Arbitration favorites by node, planet or mission. Set a sound and copy the next Discord timestamp for each favorite. Search timezones from the hub or tracker.",
   "translations": {

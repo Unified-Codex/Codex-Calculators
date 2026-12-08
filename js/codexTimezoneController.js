@@ -465,6 +465,29 @@ pref=resolve(pref)||'auto';
 list.sort((a,b)=>a.delta-b.delta||a.city.localeCompare(b.city));
 const browserId=resolve(browser),detected=list.find(z=>z.value===browserId);
 const zones=[{value:'auto',label:'Auto ('+(detected?.city||browser)+')'},...list];
+// Pick one familiar location per current offset. Keep the full catalog for named
+// searches and saved values, since matching offsets can diverge with daylight saving.
+const preferred=[
+  'UTC','Pacific/Honolulu','Pacific/Pago_Pago','America/Anchorage',
+  'America/Los_Angeles','America/Denver','America/Chicago','America/New_York',
+  'America/Halifax','America/St_Johns','America/Argentina/Buenos_Aires',
+  'America/Noronha','Atlantic/Cape_Verde','Europe/London','Europe/Paris',
+  'Europe/Athens','Europe/Moscow','Asia/Dubai','Asia/Kabul','Asia/Karachi',
+  'Asia/Kolkata','Asia/Kathmandu','Asia/Dhaka','Asia/Yangon','Asia/Bangkok',
+  'Asia/Singapore','Asia/Tokyo','Australia/Adelaide','Australia/Sydney',
+  'Pacific/Auckland','Pacific/Chatham','Pacific/Kiritimati',
+  'America/Phoenix','Pacific/Pitcairn','America/Puerto_Rico','Europe/Berlin',
+  'Africa/Johannesburg','Australia/Darwin','Australia/Brisbane','Pacific/Noumea',
+  'Pacific/Fiji','Pacific/Tongatapu','Pacific/Marquesas','Pacific/Gambier'
+];
+function representatives(items){
+  const groups=new Map();
+  for(const item of items){
+    const old=groups.get(item.delta),priority=preferred.indexOf(item.id);
+    if(!old||priority>=0&&(preferred.indexOf(old.id)<0||priority<preferred.indexOf(old.id)))groups.set(item.delta,item);
+  }
+  return [...groups.values()];
+}
 // Keep the hidden select as the canonical preference for older integrations.
 chooser.replaceChildren();
 for(const item of zones){const option=document.createElement('option');option.value=item.value;option.textContent=item.label;chooser.append(option)}
@@ -499,7 +522,8 @@ function render(query=''){
   const raw=query.trim().toLowerCase().replace('−','-').replace(/^gmt([+-])/,'utc$1');
   const search=/^utc[+-]/.test(raw)?raw.replace(/^utc([+-])(\d)(?=:|$)/,'utc$10$2'):normal(raw);
   matches=zones.filter(z=>matchZone(z,search));
-  if(search){matches.sort((a,b)=>{
+  if(!search||/^utc[+-]/.test(search))matches=representatives(matches);
+  else{matches.sort((a,b)=>{
     const rank=z=>{const city=normal(z.city);return z.value.toLowerCase()===search?0:city===search?1:city.startsWith(search)?2:alias[z.value]?.split(' ').includes(search)?3:4};
     return rank(a)-rank(b)||a.label.localeCompare(b.label);
   })}
