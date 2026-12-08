@@ -35,7 +35,9 @@ jobs:
           key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      - run: node scripts/browser.mjs
+      - run: node scripts/browser.mjs --tool arbitrations --metrics
+      - run: node scripts/browser.mjs --tool drops --metrics
+      - run: node scripts/browser.mjs --metrics
       - run: node scripts/production.mjs
       - run: node scripts/browser.mjs --dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
