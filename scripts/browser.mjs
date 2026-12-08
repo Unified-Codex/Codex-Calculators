@@ -1,13 +1,23 @@
 // Run against a disposable HTTP origin with the same subpath as GitHub Pages.
-import {chromium} from 'playwright';
+import {parseArgs} from 'node:util';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const dir=process.argv.includes('--dist')?path.join(root,'dist'):root;
+const {values} = parseArgs({options: {dist: {type: 'boolean'}, tool: {type: 'string'}, metrics: {type: 'boolean'}}});
+const dir = values.dist ? path.join(root, 'dist') : root;
 const registry=JSON.parse(fs.readFileSync(path.join(root,'tools.json'),'utf8'));
+const toolIds = Object.keys(registry);
+if (values.tool && !Object.hasOwn(registry, values.tool)) {
+  console.error('Unknown tool: ' + values.tool + '. Choose ' + toolIds.join(', '));
+  process.exit(1);
+}
+const {chromium} = await import('playwright');
+const started = performance.now();
+const targets = values.tool ? [values.tool] : toolIds;
+const mode = values.dist ? 'dist' : 'source';
 const prefix='/Codex-Calculators/';
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.json':'application/json'};
 const server=http.createServer((req,res)=>{
@@ -21,9 +31,11 @@ const server=http.createServer((req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url='http://127.0.0.1:'+server.address().port+prefix;
-const browser=await chromium.launch();
+let browser;
 try {
+  browser = await chromium.launch();
   for(const width of [1440,393]){
+    let stage = 'setup';
     const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===1440?'dark':'light',locale:'en-US',reducedMotion:'reduce'});
     await ctx.tracing.start({screenshots:true,snapshots:true});
     try{
@@ -56,23 +68,25 @@ try {
       sample[3]={...sample[2],id:'3',isHard:true};
       return route.fulfill({json:sample.filter(m=>m.id!=='3'||fissureRequests===1),headers:{'access-control-allow-origin':'*'}});
     });
+    stage = 'homepage';
     await page.goto(url);
     const $=s=>page.locator(s);
     const wait=fn=>page.waitForFunction(fn);
     async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
     await welcome();
+    const checkOffsets = async selector => {
+      const labels = await $(selector+' [role=option]').allTextContents();
+      const offsets = labels.slice(1).map(text=>text.match(/^\(UTC[+-]\d\d:\d\d\)/)?.[0]);
+      assert(offsets.length>30&&offsets.every(Boolean));
+      assert.equal(new Set(offsets).size,offsets.length);
+      assert(labels.some(text=>text.startsWith('(UTC-10:00) Honolulu')));
+    };
+    if (!values.tool) {
     assert.equal(await $('html').getAttribute('data-pal'),width===1440?'wally':'lotus');
     await $('#tb').click();await $('#tl [data-k="gold"]').click();
     const zoneInput=$('#codexTimezoneSearch');
     await zoneInput.click();
     assert.equal(await zoneInput.inputValue(),'');
-    const checkOffsets=async selector=>{
-      const labels=await $(selector+' [role=option]').allTextContents();
-      const offsets=labels.slice(1).map(text=>text.match(/^\(UTC[+-]\d\d:\d\d\)/)?.[0]);
-      assert(offsets.length>30&&offsets.every(Boolean));
-      assert.equal(new Set(offsets).size,offsets.length);
-      assert(labels.some(text=>text.startsWith('(UTC-10:00) Honolulu')));
-    };
     await checkOffsets('#codexTimezoneResults');
     await zoneInput.fill('UTC-10:00');
     assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
@@ -110,6 +124,7 @@ try {
     },palettes);
     assert(colors>=3,'Vitus should follow the active palette');
     console.log('Vitus icon checked in',palettes.length+2,'themes');
+    stage = 'offline catalogs';
     // A new visitor who only opens the hub should have both complete catalogs.
     await page.waitForFunction(async()=>{
       const cache=await caches.open('codex-calcs-catalogs-v3');
@@ -132,8 +147,11 @@ try {
     await page.reload();await welcome();
     dropRequests=0;
     console.log(width,'hub-only offline catalogs passed');
+    }
     const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert(await overflow()<=2,'Homepage overflow at '+width);
+    if (!values.tool) {
+    stage = 'hub icons and languages';
     await page.evaluate(async()=>{
       for(const icon of document.querySelectorAll('.choice-icon-mask')){
         const mask=getComputedStyle(icon).maskImage;
@@ -146,6 +164,7 @@ try {
       await $('#rivenLanguage').selectOption(lang);
       await page.waitForFunction(l=>document.documentElement.lang.split('-')[0]===l,lang==='auto'?'en':lang);
     }
+    }
     const enter=async id=>{
       await $('[data-open-calculator="'+id+'"]').click();
       await $('#'+id+'App:not([aria-busy])').waitFor({state:'visible'});
@@ -153,8 +172,8 @@ try {
       assert.equal(await $('#'+id+'App progress').count(),0,id);
       assert(await overflow()<=3,id+' horizontal overflow at '+width);
     };
-    for(const id of Object.keys(registry)){
-      console.log(width,id);
+    for(const id of targets){
+      stage = id;
       if(id==='drops')assert.equal(dropRequests,0,'Catalog fetched before opening Drops');
       if(id==='fissures')assert.equal(fissureRequests,0);
       await enter(id);
@@ -349,6 +368,8 @@ try {
       }
       await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
     }
+    if (!values.tool) {
+    stage = 'routing and offline reload';
     await page.goto(url+'?tool=invalid&keep=1#test');
     await welcome();
     assert.equal(new URL(page.url()).search,'?keep=1');
@@ -381,12 +402,29 @@ try {
     assert((await $('#arbNext').innerText()).includes('Terrorem'));
     assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
     assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');
-    assert.deepEqual(errors,[]);
+    }
+    assert.equal(errors.length, 0, errors.slice(0, 3).join(' | '));
+    console.log(mode + ' ' + width + 'px · ' + (values.tool || targets.length + ' tools') + ' passed');
     }catch(error){
+      const trace = 'test-results/trace-' + mode + '-' + (values.tool || 'full') + '-' + width + '.zip';
       fs.mkdirSync('test-results',{recursive:true});
-      await ctx.tracing.stop({path:'test-results/trace-'+width+'.zip'});
-      throw error;
+      let traceStatus = trace;
+      try { await ctx.tracing.stop({path: trace}); }
+      catch { traceStatus = 'unavailable'; }
+      const detail = String(error.message || error).replace(/\s+/g, ' ').slice(0, 360);
+      const location = error.stack?.split('\n').find(line => /browser\.mjs:\d/.test(line));
+      console.error(mode + ' ' + width + 'px · ' + stage + ' · ' + detail);
+      if (location) console.error(location.trim());
+      console.error('Trace: ' + traceStatus);
+      process.exitCode = 1;
     }finally{await ctx.close()}
 
   }
-}finally{await browser.close();server.close()}
+ } finally {
+  await browser?.close();
+  server.close();
+}
+if (values.metrics) {
+  console.log(JSON.stringify({mode, target: values.tool || 'all', toolCount: targets.length,
+    viewports: [1440, 393], elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
+}

@@ -23,6 +23,13 @@ Read this first, including when using the GitHub connector without a checkout. T
 
 Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build outputs, along with css/bundle.css, build-assets.json and dist/. Rebuild them. Skip data/drops.json, data/loadouts.json, embedded artwork and generated files in routine searches. Keep full file contents, large patches and logs out of chat. Print short matches or summaries. For large GitHub responses filter inside the tool before returning text. Current source in GitHub takes precedence over old ZIPs.
 
+## Keep routine changes focused
+
+- Run `node scripts/context.mjs <tool|themes|timezone|translations|release>`. Start with the file that owns the behavior. Inspect matching lines before loading entire files.
+- For a tool fix, build and run `node scripts/browser.mjs --tool <id>`. Add `--dist` after building production to exercise the minified version. Full browser and release checks still run in CI.
+- Browser failures report the tool or test phase, viewport and trace path. Read the summary first and inspect traces only when needed.
+- Measure a representative change with `node scripts/context.mjs arbitrations --measure` and compare `node scripts/browser.mjs --metrics` with `node scripts/browser.mjs --tool arbitrations --metrics` against the same build. Source bytes are the upper bound if reading the entire listed set. Manifest bytes are actual default command output. For connector reads, count the UTF-8 bytes of the excerpts actually returned to the model. None of these metrics measure billing or usage limits.
+
 ## Editing rules
 
 - Keep the hub first unless the visitor chose a default or opened a supported route. Preserve existing storage keys, saved builds, shared URLs and the frozen RV1 code dictionary.
