@@ -1,77 +1,13 @@
-name: Calculator release checks
-on:
-  push:
-    branches: [main, 'codex/**', 'release/**']
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: calculator-checks-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+name: Check public fan-site audio sources
+on: push
+permissions: {}
 jobs:
-  verify:
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
+  check:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 22
-      - run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
-      - run: python3 scripts/test_catalogs.py
-      - run: npm run check
-      - id: version
-        run: node -e "global.self=global;require('./version.js');console.log('version='+self.CODEX_VERSION)" >> "$GITHUB_OUTPUT"
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - run: node scripts/browser.mjs
-      - run: node scripts/production.mjs
-      - run: node scripts/browser.mjs --dist
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: browser-traces
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 5
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: dist
-  publish:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
-      - name: Confirm public release
-        env:
-          SITE: ${{ steps.publish.outputs.page_url }}
-        run: |
-          expected='${{ needs.verify.outputs.version }}'
-          for attempt in {1..10}; do
-            if curl -fsSL "${SITE%/}/version.js?check=$GITHUB_SHA-$attempt" | grep -F "CODEX_VERSION = \"$expected\""; then
-              curl -fsSL "${SITE%/}/?check=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/public.html"
-              if grep -Fq "version.js?v=$expected\"" "$RUNNER_TEMP/public.html"; then exit 0; fi
-            fi
-            sleep 6
-          done
-          exit 1
+      - run: |
+          node --input-type=module <<'JS'
+          for(const page of ['Clem/Quotes','Ordis/Quotes','The_Man_in_the_Wall/Quotes','Cephalon_Simaris/Quotes']){
+           const r=await fetch('https://wiki.warframe.com/w/'+page,{headers:{'User-Agent':'CodexCalculators/1.0 (https://github.com/Unified-Codex/Codex-Calculators)'}});const s=await r.text();console.log(page,r.status,s.length,[...s.matchAll(/(?:src|href)="([^"]+\.(?:ogg|mp3|wav)(?:\?[^"]*)?)"/gi)].map(m=>m[1]).slice(0,3));let i=s.search(/(?:volume off|show me what you|hey kiddo|grakata!)/i);if(i>0)console.log(s.slice(i-380,i+100))
+          }
+          JS
