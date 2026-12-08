@@ -1,4 +1,4 @@
-name: Inspect public Void Storm flags
+name: Verify current storm identifiers
 on: push
 permissions: {}
 jobs:
@@ -7,10 +7,7 @@ jobs:
     steps:
       - run: |
           node --input-type=module <<'JS'
-          await Promise.all(['https://api.warframe.com/cdn/worldState.php','https://api.warframe.com/cdn/worldState.php?language=en','https://api.warframe.com/cdn/worldState.php?platform=pc','https://api.warframestat.us/pc/fissures?language=es','https://api.warframestat.us/pc/raw','https://content.warframe.com/dynamic/worldState.php','https://api.warframe.com/cdn/worldState.php?'].map(async url=>{
-            try{const r=await fetch(url,{signal:AbortSignal.timeout(14000)});let t=await r.text();console.log(url,r.status,r.headers.get('access-control-allow-origin'),t.length,t.slice(0,60));
-            let d=JSON.parse(t);if(Array.isArray(d)){console.log('sample',d[0],d.filter(x=>x.isStorm).map(x=>[x.node,x.isHard]));return}
-            console.log(url, Object.keys(d).filter(k=>/storm|mission|fissure/i.test(k)),JSON.stringify(d.VoidStorms?.[0]),JSON.stringify(d.VoidStorms?.map(x=>[x.Node,x.Hard,x.ActiveMissionTier,Object.keys(x).join('-')])).slice(0,1800))
-            }catch(e){console.log(url,e.message.slice(0,90))}
+          await Promise.all(['https://oracle.browse.wf/worldState.min.json','https://raw.githubusercontent.com/calamity-inc/warframe-worldstate-history/senpai/worldState.json','https://api.warframestat.us/pc/fissures','https://api.warframestat.us/pc/fissures?language=fr','https://api.warframestat.us/pc/fissures?language=de'].map(async url=>{
+            try{const r=await fetch(url,{signal:AbortSignal.timeout(12000)});const d=await r.json(); console.log(url,r.status,r.headers.get('access-control-allow-origin'),d.Time,JSON.stringify(d.VoidStorms?.map(x=>[x.Node,x._id.$oid,x.Hard,Object.keys(x).slice(-2)])||d.filter(x=>x.isStorm).map(x=>[x.id,x.node,x.isHard,x.tier,x.missionType])).slice(0,1550));}catch(e){console.log(url,e.message.slice(0,80))}
           }))
           JS
