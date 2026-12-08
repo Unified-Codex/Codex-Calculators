@@ -47,6 +47,8 @@ for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith
   }
 }
 for(const lang of ['en',...languages]){
+  const terms=context.window.codexMissionTerms[lang].split('|');
+  assert(terms.length===24&&terms.every(Boolean),lang+' mission labels');
   const words=context.window.codexFissures[lang];
   assert(words.length===21&&words.every(Boolean),lang+' fissure labels');
 }

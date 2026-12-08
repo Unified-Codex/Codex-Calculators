@@ -123,6 +123,11 @@ try {
         case 'nightwave':await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);break;
         case 'fissures':{
           await $('#fxRows article').first().waitFor();
+          await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='es';select.dispatchEvent(new Event('change',{bubbles:true}))});
+          await wait(()=>document.querySelector('#fxRows').textContent.includes('Captura'));
+          assert.equal(await $('#calcChoiceTitle-fissures').textContent(),'Fisuras del Vacío');
+          await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='auto';select.dispatchEvent(new Event('change',{bubbles:true}))});
+          await wait(()=>document.querySelector('#fxRows').textContent.includes('Capture'));
           for(let i=0;i<4;i++){
             await $('#fxModes button').nth(i).click();
             assert.equal(await $('#fxRows article').count(),1);

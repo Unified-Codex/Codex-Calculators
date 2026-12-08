@@ -9,7 +9,9 @@
   const lang=()=>window.codexResolvedLanguage?.()||'en';
   const clock=ms=>window.codexTime.format(ms,{hour:'numeric',minute:'2-digit'},lang());
   const element=(tag,label)=>{const el=document.createElement(tag);if(label!=null)el.textContent=label;return el};
-  const names=s=>window.rivenLongTranslate?.(s)||s;
+  const terms=window.codexMissionTerms,en=terms.en.split('|');
+  let vocabulary=new Map();
+  const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
   const group=m=>(m.isStorm?2:0)+(m.isHard?1:0);
   const live=(m,now)=>m.start<=now&&now<m.end;
   function normalize(data){
@@ -70,6 +72,9 @@
     status();counts(now);
   }
   function translate(){
+    const localized=(terms[lang()]||terms.en).split('|');
+    vocabulary=new Map(en.map((key,i)=>[key,localized[i]]));
+    vocabulary.set('Exterminate',vocabulary.get('Extermination'));
     words=window.codexFissures[lang()]||window.codexFissures.en;
     get('Title').textContent=words[0];refresh.textContent=words[6];
     get('TierLabel').textContent=words[7];get('SortLabel').textContent=words[9];
