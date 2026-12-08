@@ -31,7 +31,7 @@ jobs:
             if(await page.locator('#shareWelcomeClose').isVisible())await page.locator('#shareWelcomeClose').click();
             const live=await response;assert(live.ok());
             await page.waitForFunction(()=>document.querySelector('#arbStatus').textContent.startsWith('Updated'));
-            const data=await page.evaluate(()=>({text:document.querySelector('#arbNow').innerText,overflow:document.documentElement.scrollWidth-innerWidth,credit:document.querySelector('#arbDiscord').href,loaded:document.querySelectorAll('script[src*="/tools/fissures.js"]').length,rows:document.querySelectorAll('#arbRows article').length}));
+            const data=await page.evaluate(()=>({text:document.querySelector('#arbNow').innerText,overflow:document.documentElement.scrollWidth-innerWidth,credit:document.querySelector('#arbDiscord').href,loaded:[...document.scripts].filter(s=>s.src&&new URL(s.src).pathname==='/Codex-Calculators/tools/fissures.js').length,rows:document.querySelectorAll('#arbRows article').length}));
             console.log('Public Arbitration Tracker',JSON.stringify(data));assert.equal(data.loaded,0);assert(data.rows>0&&data.overflow<=3);assert.equal(data.credit,'https://discord.gg/arbitrations');
             const epoch=Math.floor(Date.now()/3600000)*3600;
             const id=(await live.text()).split('\n').find(l=>l.startsWith(epoch+',')).trim().split(',')[1];
