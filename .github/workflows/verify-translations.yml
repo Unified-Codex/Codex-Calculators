@@ -1,4 +1,4 @@
-name: Check public fissure formats
+name: Inspect public Void Storm flags
 on: push
 permissions: {}
 jobs:
@@ -7,11 +7,10 @@ jobs:
     steps:
       - run: |
           node --input-type=module <<'JS'
-          await Promise.all(['https://api.warframe.com/cdn/worldState.php','https://api.warframestat.us/pc/fissures','https://api.warframestat.us/pc/fissures?language=en','https://api.warframestat.us/pc/voidStorms','https://api.warframestat.us/pc','https://raw.githubusercontent.com/WFCD/warframe-worldstate-data/master/data/solNodes.json'].map(async url=>{
-            try{const r=await fetch(url,{headers:{Origin:'https://unified-codex.github.io'},signal:AbortSignal.timeout(15000)});const d=await r.json();console.log(url,r.status,r.headers.get('access-control-allow-origin'),r.headers.get('date'));
-            if(d.ActiveMissions)console.log(Object.keys(d).filter(k=>/storm|mission|fissure/i.test(k)));
-            if(url.includes('solNodes'))console.log(Object.entries(d).filter(([k])=>k.startsWith('CrewBattle')).slice(0,2));
-            for(const arr of [d.ActiveMissions,d.VoidStorms,d.fissures,Array.isArray(d)?d:null].filter(Array.isArray)){let m={};for(let a of arr)m[[a.Hard,a.isHard,a.isStorm,a.isSteelPath,!!a.ActiveMissionTier]]=a;console.log(url,arr.length,JSON.stringify(m).slice(0,2300))}
-            }catch(e){console.log(url,'error',e.message.slice(0,90))}
+          await Promise.all(['https://api.warframe.com/cdn/worldState.php','https://api.warframe.com/cdn/worldState.php?language=en','https://api.warframe.com/cdn/worldState.php?platform=pc','https://api.warframestat.us/pc/fissures?language=es','https://api.warframestat.us/pc/raw','https://content.warframe.com/dynamic/worldState.php','https://api.warframe.com/cdn/worldState.php?'].map(async url=>{
+            try{const r=await fetch(url,{signal:AbortSignal.timeout(14000)});let t=await r.text();console.log(url,r.status,r.headers.get('access-control-allow-origin'),t.length,t.slice(0,60));
+            let d=JSON.parse(t);if(Array.isArray(d)){console.log('sample',d[0],d.filter(x=>x.isStorm).map(x=>[x.node,x.isHard]));return}
+            console.log(url, Object.keys(d).filter(k=>/storm|mission|fissure/i.test(k)),JSON.stringify(d.VoidStorms?.[0]),JSON.stringify(d.VoidStorms?.map(x=>[x.Node,x.Hard,x.ActiveMissionTier,Object.keys(x).join('-')])).slice(0,1800))
+            }catch(e){console.log(url,e.message.slice(0,90))}
           }))
           JS
