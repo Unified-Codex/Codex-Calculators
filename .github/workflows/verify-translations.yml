@@ -4,78 +4,51 @@ on:
     branches: [main, 'codex/**', 'release/**']
   pull_request:
   workflow_dispatch:
-  workflow_run:
-    workflows: ['Refresh Loadout Randomizer catalog', 'Refresh official Warframe drop database']
-    types: [completed]
-    branches: [main]
 permissions:
   contents: read
 concurrency:
   group: calculator-checks-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   verify:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     outputs:
       version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
-      - name: Assemble a source-only release candidate
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        run: node scripts/build.mjs
+      - run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
+      - run: python3 scripts/test_catalogs.py
       - run: npm run check
       - id: version
         run: node -e "global.self=global;require('./version.js');console.log('version='+self.CODEX_VERSION)" >> "$GITHUB_OUTPUT"
-      - run: npm install --no-audit --no-fund --ignore-scripts
-      - uses: actions/cache@v4
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: browsers
         with:
           path: ~/.cache/ms-playwright
-          key: chromium-ubuntu24-${{ hashFiles('package.json') }}
+          key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - run: node scripts/browser.mjs
-      - run: npm run production
-      - uses: actions/upload-pages-artifact@v3
+      - run: node scripts/production.mjs
+      - run: node scripts/browser.mjs --dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: browser-traces
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: dist
-      - name: Save tested outputs for a source-only release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-shell
-          path: |
-            index.html
-            js/registry.js
-            sw.js
-  prepare:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-    needs: verify
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.sha }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: tested-shell
-      - name: Commit only tested generated files to the candidate branch
-        run: |
-          git add -- index.html js/registry.js sw.js
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Assemble tested calculator release"
-          git push origin "HEAD:$GITHUB_REF"
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
@@ -88,7 +61,7 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - id: publish
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       - name: Confirm public release
         env:
           SITE: ${{ steps.publish.outputs.page_url }}

@@ -3,18 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {transformSync} from 'esbuild';
-import {execFileSync} from 'node:child_process';
+import {packDrops} from './catalog.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
-execFileSync(process.execPath,['scripts/check.mjs'],{stdio:'inherit'});
-const sw=fs.readFileSync('sw.js','utf8');
-const list=new Set(['index.html','sw.js','version.js',...['CORE','OPTIONAL_ASSETS'].flatMap(k=>
-  JSON.parse(sw.split('const '+k+'=')[1].split(';')[0]).filter(x=>x!=='./').map(x=>x.split('?')[0].slice(2)))]);
+const list=JSON.parse(fs.readFileSync('build-assets.json','utf8'));
+fs.rmSync('dist',{recursive:true,force:true});
 let before=0,after=0;
 for(const file of list){
   if(path.isAbsolute(file)||file.includes('..'))throw Error(file);
   const output=path.join('dist',file);
   fs.mkdirSync(path.dirname(output),{recursive:true});
   let data=fs.readFileSync(file);before+=data.length;
+  if(file==='data/drops.json')data=Buffer.from(JSON.stringify(packDrops(JSON.parse(data))));
   const loader=path.extname(file).slice(1);
   if(['js','css'].includes(loader)&&file!=='version.js'){
     // Cross-file classic scripts use global names. Avoid identifier mangling.

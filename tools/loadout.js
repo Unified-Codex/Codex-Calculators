@@ -4,10 +4,8 @@
 const app=document.getElementById('loadoutApp');if(!app)return;
 const $=id=>document.getElementById(id);
 const CAT=['warframe','primary','secondary','melee','companion','archgun'];
-const SOURCE={warframe:['Warframes.json'],primary:['Primary.json'],secondary:['Secondary.json'],melee:['Melee.json'],companion:['Pets.json','Sentinels.json'],archgun:['Arch-Gun.json']};
 const MIN={warframe:50,primary:75,secondary:65,melee:90,companion:12,archgun:10};
 const KEY='codex-loadout-settings-v1',CATALOG_KEY='codex-loadout-catalog-v2',CHECK_KEY='codex-loadout-last-check-v1';
-const DAY=86400000, SOURCE_BASE='https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/';
 const MODS=[
  ['empty-frame','Must leave two EMPTY mod slots on Warframe'],
  ['no-rivens','No Rivens allowed'],
@@ -76,19 +74,6 @@ function validate(data,strict=true){if(!data||typeof data!=='object'||!data.cate
  result.categories[cat]=families;
  }return result;
 }
-function cleanUpstream(items,cat){const output=new Map();
- for(const i of items){if(!i||typeof i!=='object'||typeof i.name!=='string'||typeof i.uniqueName!=='string'||!i.uniqueName.startsWith('/Lotus/'))continue;
- const name=i.name.trim();if(name.length<2||name.length>90||/\b(blueprint|chassis|neuroptics|systems|receiver|barrel|stock|link|harness|carapace|skin|research|glyph|sigil)\b/i.test(name))continue;
- if(i.masterable===false||(i.codexSecret===true&&!i.wikiAvailable))continue;
- if(['None','Unarmed','Fists','Placeholder','Unknown'].includes(name))continue;
- if(cat==='warframe'&&i.type!=='Warframe')continue;
- if(['Exalted Weapon','Kitgun Component'].includes(i.type)||['Resources','Skins','Components','Mods'].includes(i.category))continue;
- const rel=i.releaseDate||(i.introduced&&i.introduced.date);
- if(typeof rel==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(rel)&&Date.parse(rel)>Date.now())continue;
- output.set(i.uniqueName,{id:i.uniqueName,name,prime:!!i.isPrime||name.endsWith(' Prime'),variant:name.startsWith('Kuva ')?'Kuva':name.startsWith('Tenet ')?'Tenet':name.startsWith('Coda ')?'Coda':''});
- }
- return [...output.values()];
-}
 function displayCatalog(data,origin){catalog=data;
  // Convert saved variant rolls to the corresponding family, including after a daily refresh.
  for(const cat of CAT){const previous=settings.rolls[cat];if(!previous)continue;const item=data.categories[cat].find(i=>familyKey(cat,i.name)===familyKey(cat,previous.name));settings.rolls[cat]=item?{name:item.name,id:item.id}:null;}
@@ -98,14 +83,8 @@ function displayCatalog(data,origin){catalog=data;
  setStatus(`${counts.toLocaleString()} equipment entries loaded (${origin}).${last?' Catalog: '+last+'.':''} Items update automatically when the source publishes them.`);
  renderSlots();renderMods();renderExcluded();
 }
-async function localCatalog(){const response=await fetch('./data/loadouts.json',{cache:'no-store'});if(!response.ok)throw Error('Local catalog unavailable');return validate(await response.json(),false);}
-async function directCatalog(){const results={};
- for(const cat of CAT){const entries=[];for(const filename of SOURCE[cat]){
- const r=await fetch(SOURCE_BASE+filename,{cache:'no-store'});if(!r.ok)throw Error('WFCD '+filename+': '+r.status);const data=await r.json();if(!Array.isArray(data))throw Error('Invalid upstream '+filename);entries.push(...data);
- }results[cat]=cleanUpstream(entries,cat);if(results[cat].length<MIN[cat])throw Error('Unexpected '+cat+' count: '+results[cat].length);
- }
- return validate({schema:1,source:'WFCD/warframe-items (live)',updated_at:new Date().toISOString(),categories:results},true);
-}
+async function localCatalog(){const response=await fetch('./data/loadouts.json',{cache:'no-cache'});if(!response.ok)throw Error('Local catalog unavailable');return validate(await response.json(),false);}
+const DAY=86400000;
 async function check(force=false){if(checking)return;checking=true;dom.refresh.disabled=true;
  try{
   if(!catalog){const previous=validate(parseJSON(saved(CATALOG_KEY)),false);if(previous)displayCatalog(previous,'saved copy');}
@@ -114,16 +93,9 @@ async function check(force=false){if(checking)return;checking=true;dom.refresh.d
   const due=force||!last||Date.now()-last>=DAY;
   if(!due&&catalog)return;
   setStatus(catalog?'Checking for updated equipment…':'Loading equipment database…');
-  try{fresh=await localCatalog();if(fresh){const oldDate=Date.parse(catalog?.updated_at||'')||0,newDate=Date.parse(fresh.updated_at)||0;
-   if(!catalog||newDate>=oldDate)displayCatalog(fresh,'daily GitHub catalog');}}
+  try{fresh=await localCatalog();if(fresh)displayCatalog(fresh,'daily GitHub catalog');}
   catch(e){console.info('Loadout local catalog not available',e.message);}
-  const catalogAge=Date.now()-(Date.parse(fresh?.updated_at||catalog?.updated_at||'')||0);
-  // Daily browser fallback: if the GitHub Action has not refreshed in 36 hours,
-  // retrieve and validate the official WFCD categories directly.
-  if(force||!catalog||catalogAge>36*3600000){
-   try{const live=await directCatalog();if(live){displayCatalog(live,'WFCD live data');fresh=live;}}
-   catch(e){if(!catalog)setStatus('Unable to download equipment. Connect to the internet and choose Check for New Equipment.');else setStatus('Using saved catalog — online update unavailable. '+e.message);}
-  }
+  if(!fresh){setStatus(catalog?'Using saved catalog - online update unavailable.':'Unable to download equipment. Connect to the internet and choose Check for New Equipment.');return;}
   if(catalog){setSaved(CATALOG_KEY,JSON.stringify(catalog));setSaved(CHECK_KEY,String(Date.now()));}
  }finally{checking=false;dom.refresh.disabled=false;}
 }

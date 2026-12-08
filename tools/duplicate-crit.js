@@ -13,9 +13,7 @@
  const fmt=value=>Number.isFinite(value)?value.toFixed(1)+'%':'—';
  const targetCrit=()=>{
   const mult=Number(critMulti.value);if(!Number.isFinite(mult)||mult<=0)return NaN;
-  let best=100,damage=-Infinity;
-  for(let i=100;i<=200;i++){const p=i/100,y=2-p,o=p-1,d=(y*mult+o*(2*mult-1))*(1+y);if(d>damage){damage=d;best=i}}
-  return best;
+  return window.CodexDuplicateMath.optimalChance(mult).bestChance*100;
  };
  const ranks={dupeBloodRush:10,dupeGalvSteel:10,dupeTrueSteel:5,dupeSacSteel:10};
  const mods=['dupeBloodRush',...steels],arcs=['dupeAvenger','dupeHotShot'];

@@ -13,7 +13,7 @@
     "description": "Find the crit chance that maximizes average damage with Melee Duplicate.",
     "pageTitle": "Melee Duplicate Calculator",
     "scripts": [
-      "tools/duplicate.js",
+      "js/calculator-math.js", "tools/duplicate.js",
       "tools/duplicate-crit.js"
     ]
   },
@@ -33,7 +33,7 @@
     "pageTitle": "Relic Probability | Codex Calcs",
     "scripts": [
       "i18n/tools/relic.js",
-      "tools/relic.js"
+      "js/calculator-math.js", "tools/relic.js"
     ]
   },
   "circuit": {
@@ -93,7 +93,7 @@
     "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
     "pageTitle": "Drop Database | Codex Calcs",
     "scripts": [
-      "tools/drops.js"
+      "i18n/tools/drops.js", "js/drop-codec.js", "tools/drops.js"
     ]
   }
 }

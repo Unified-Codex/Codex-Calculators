@@ -8,11 +8,16 @@
   function saved(){try{const value=localStorage.getItem(KEY);return supported.includes(value)?value:null;}catch(e){return null;}}
   function store(value){try{if(value)localStorage.setItem(KEY,value);else localStorage.removeItem(KEY);}catch(e){}}
   function syncDefault(){const current=saved();for(const input of defaults)input.checked=input.dataset.defaultTool===current;}
-  function show(view){
+  function show(view,focus=true){
     if(view!=='home'&&!supported.includes(view))return;
     document.documentElement.setAttribute('data-calculator-view',view);
     document.title=view==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':window.codexTools[view].pageTitle;
     if(view!=='home')window.loadCodexTool(view);
+    if(focus){
+      const main=document.getElementById(view==='home'?'calculatorHome':view+'App');
+      const target=main.querySelector('h1,h2')||main;
+      target.tabIndex=-1;target.focus({preventScroll:true});
+    }
     window.scrollTo(0,0);
     document.dispatchEvent(new CustomEvent('calculator-view-change',{detail:{view}}));
   }
@@ -27,7 +32,9 @@
   function navigate(view){
     if(view!=='home'&&!supported.includes(view))return;
     if(document.documentElement.getAttribute('data-calculator-view')===view)return;
-    history.pushState({codexTool:view},'',routeURL(view));
+    if(view==='home'&&history.state?.fromHub){history.back();return;}
+    const method=view==='home'?'replaceState':'pushState';
+    history[method]({codexTool:view,fromHub:view!=='home'},'',routeURL(view));
     show(view);
   }
   document.querySelectorAll('[data-open-calculator]').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.openCalculator)));
@@ -39,7 +46,7 @@
     show(view);
   });
   defaults.forEach(input=>input.addEventListener('change',()=>{
-    // A single optional default across all four tools; unchecking restores the hub.
+    // A single optional default across all tools; unchecking restores the hub.
     store(input.checked?input.dataset.defaultTool:null);
     syncDefault();
   }));
@@ -48,6 +55,6 @@
   // replaceState ensures Back from the first tool visit returns to this entry.
   const initialRoute=new URL(window.location.href).searchParams.get('tool');
   const initialView=supported.includes(initialRoute)?initialRoute:(document.documentElement.getAttribute('data-calculator-view')||'home');
-  history.replaceState({codexTool:initialView},'',window.location.href);
-  show(initialView);
+  history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&!supported.includes(initialRoute)?routeURL('home'):location.href);
+  show(initialView,false);
 })();

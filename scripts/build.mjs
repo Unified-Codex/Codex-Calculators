@@ -1,6 +1,7 @@
 // Run from any directory with Node 22+. No packages needed for GitHub Pages.
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -31,6 +32,14 @@ const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTit
 output('js/registry.js','// Generated from tools.json\nwindow.codexTools = '+JSON.stringify(registry)+';\n');
 const versioned = p => p+'?v='+version;
 let html = fill(template('shell'),{version,'view:home':fill(template('home'),{cards}),views});
+// Preserve cascade order and relative image paths. All local styles live in css/.
+const styles=[];
+html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{
+  styles.push(file);
+  return styles.length===1?'<link rel="stylesheet" href="./css/bundle.css">':'';
+});
+assert(styles.length);
+output('css/bundle.css',styles.map(read).join('\n'));
 html=html.replace(/(src|href)="(\.\/[^"?]+\.(?:js|css))"/g,(_,a,p)=>a+'="'+versioned(p)+'"');
 // Drop indentation without changing inline text, preformatted content or script bodies.
 html=html.split(/(<(?:pre|textarea|script)\b[^>]*>[\s\S]*?<\/(?:pre|textarea|script)>)/gi)
@@ -51,8 +60,12 @@ for(const p of [...core].filter(p=>p.includes('.css?'))){
     asset('./'+path.posix.normalize(path.posix.join(path.posix.dirname(file),m[1])));
   }
 }
-const optional=['./','./data/loadouts.json','./data/drops.json'];
-const worker=read('templates/sw.js').replace('/*OPTIONAL*/[]',JSON.stringify(optional))
-  .replace('/*ASSETS*/[]',JSON.stringify([...core].sort(),null,2));
+const files=[...core].sort();
+const paths=files.map(p=>p.split('?')[0].slice(2));
+const revisions=Object.fromEntries(paths.map(p=>[p,createHash('sha256').update(readBytes(p)).digest('hex').slice(0,24)]));
+function readBytes(p){return /\.(css|js|json)$/.test(p)?read(p):fs.readFileSync(p)}
+output('build-assets.json',JSON.stringify([...new Set(['index.html','sw.js','version.js','data/loadouts.json','data/drops.json',...paths])].sort(),null,2)+'\n');
+const worker=read('templates/sw.js').replace('/*REVISIONS*/{}',JSON.stringify(revisions))
+  .replace('/*ASSETS*/[]',JSON.stringify(files,null,2));
 output('sw.js',worker);
 console.log(version,ids.length+' tools',core.size+' cached dependencies');

@@ -6,9 +6,9 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && node scripts/browser.mjs",
-    "production": "node scripts/production.mjs && node scripts/browser.mjs --dist",
+    "check": "npm run build && node scripts/check.mjs",
+    "test": "npm run check && node scripts/browser.mjs",
+    "production": "npm run check && node scripts/production.mjs && node scripts/browser.mjs --dist",
     "release": "node scripts/release.mjs"
   },
   "devDependencies": {

@@ -7,7 +7,7 @@
   const box=document.getElementById('vc'),num=document.getElementById('vcn');
   if(!box||!num)return;
   const URL='https://unified-codex.goatcounter.com/counter/TOTAL.json';
-  const REFRESH=5*60*1000;
+  const REFRESH=60*60*1000;
   let lastCheck=0,shown=null,inFlight=false;
   const KEY='riven-calculator-public-views-v1';
   const MAX_CACHE_AGE=6*60*60*1000;

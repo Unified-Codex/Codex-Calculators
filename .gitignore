@@ -2,3 +2,9 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+/index.html
+/js/registry.js
+/sw.js
+/css/bundle.css
+/build-assets.json
+__pycache__/

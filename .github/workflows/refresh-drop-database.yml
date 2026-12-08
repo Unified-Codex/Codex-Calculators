@@ -3,10 +3,6 @@ on:
   schedule:
     - cron: '43 7 * * *'
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/refresh-drop-database.yml'
-      - 'scripts/build_drop_database.py'
 permissions:
   contents: write
 concurrency:
@@ -14,17 +10,25 @@ concurrency:
   cancel-in-progress: false
 jobs:
   refresh:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: true
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
       - name: Install HTML parser
         run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
       - name: Check Digital Extremes' official source and validate
         run: python3 scripts/build_drop_database.py
-      - name: Publish only valid changes
+      - run: npm run check
+      - id: commit
+        name: Commit only validated changes
         run: |
           git add data/drops.json
           if git diff --cached --quiet; then
@@ -34,4 +38,16 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update official Warframe drop data'
-          git push
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Test and publish the updated catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run verify-translations.yml --repo "$GITHUB_REPOSITORY" --ref main

@@ -12,7 +12,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from catalog_io import download, check_counts
 
 from bs4 import BeautifulSoup
 
@@ -194,7 +195,7 @@ def convert(html):
 
     # No generically named enemy may be introduced by the parser. Duplicate
     # official rows are retained: they can be distinct slots in a loot table.
-    counts = {g: sum(row[0] == g for row in records) for g in groups}
+    counts = {g: sum(row[0] == g for row in records) for g in sorted(groups)}
     if len(records) < 10000 or not {'Missions', 'Relics', 'Enemy Drops', 'Bounties'}.issubset(groups):
         raise ValueError(f'Official parser coverage incomplete: {len(records)} rows; {counts}')
     if any(row[1].lower() in SKIP_SOURCE for row in records):
@@ -205,21 +206,21 @@ def convert(html):
         'source': 'Digital Extremes official Warframe PC drop tables',
         'source_url': URL,
         'source_date': stamp.group(1) if stamp else '',
-        'source_hash': hashlib.sha256(html.encode()).hexdigest(),
+        'source_hash': hashlib.sha256(json.dumps(records, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(),
         'coverage': counts,
         'rows': records,
     }
 
 
 def main():
-    with urlopen(Request(URL, headers={'User-Agent': 'CodexCalcsOfficialDropDB/1.1'}), timeout=60) as response:
-        html = response.read(40000000).decode('utf-8', 'replace')
+    html = download(Request(URL, headers={'User-Agent': 'CodexCalcsOfficialDropDB/1.1'}), 60).decode('utf-8', 'replace')
     current = convert(html)
     old = json.loads(OUTPUT.read_text(encoding='utf-8')) if OUTPUT.exists() else {}
-    if old.get('schema') == current['schema'] and old.get('source_hash') == current['source_hash']:
+    check_counts(old.get('coverage', {}), current['coverage'])
+    if old.get('schema') == current['schema'] and old.get('rows') == current['rows']:
         print(f'Official tables unchanged ({len(current["rows"])} entries).')
         return
-    current['checked_at'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+    current['updated_at'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
     temp = OUTPUT.with_suffix('.tmp')
     temp.write_text(json.dumps(current, ensure_ascii=False, separators=(',', ':'))+'\n', encoding='utf-8')
     temp.replace(OUTPUT)

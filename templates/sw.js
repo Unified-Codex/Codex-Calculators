@@ -4,7 +4,9 @@ const SHELL_CACHE=`riven-calculator-shell-${CACHE_VERSION}-share-once-v1`;
 const FONT_CACHE='riven-calculator-google-fonts-v1';
 const APP_INDEX=new URL('./index.html',self.registration.scope).href;
 const APP_ORIGIN=new URL(self.registration.scope).origin;
-const OPTIONAL_ASSETS=/*OPTIONAL*/[];
+const REVISIONS=/*REVISIONS*/{};
+const CATALOG_CACHE='codex-calcs-catalogs-v3';
+const MARKER=new URL('./__revisions__',self.registration.scope).href;
 
 const CORE=/*ASSETS*/[];
 async function precacheCore(){
@@ -12,13 +14,18 @@ async function precacheCore(){
   const response=await fetch(new Request(APP_INDEX,{cache:'reload'}));
   if(!response.ok)throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
   await cache.put(APP_INDEX,response);
-  await cache.addAll(CORE.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
-  // A missing optional asset must not abort service-worker installation.
-  await Promise.allSettled(OPTIONAL_ASSETS.map(async path=>{
-    const url=new URL(path,self.registration.scope).href;
-    const result=await fetch(new Request(url,{cache:'reload'}));
-    if(result.ok)await cache.put(url,result);
+  const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE).reverse();
+  const prior=older.length?await caches.open(older[0]):null;
+  const marker=await prior?.match(MARKER);
+  const revisions=marker?await marker.json():{};
+  await Promise.all(CORE.map(async path=>{
+    const key=path.split('?')[0].slice(2),url=new URL(path,self.registration.scope).href;
+    const saved=prior&&revisions[key]===REVISIONS[key]?await prior.match(url,{ignoreSearch:true}):null;
+    const asset=saved||await fetch(url,{cache:'no-cache'});
+    if(!asset.ok)throw Error('Missing shell asset '+key);
+    await cache.put(url,asset);
   }));
+  await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
 }
 
 self.addEventListener('install',event=>{
@@ -80,9 +87,10 @@ async function serveEquipmentCatalog(request){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),4500);
   try{
-    const response=await fetch(request,{cache:'no-store',signal:controller.signal});
+    const response=await fetch(request,{cache:'no-cache',signal:controller.signal});
     if(!response.ok)throw new Error('Catalog unavailable');
-    try{const cache=await caches.open(SHELL_CACHE);await cache.put(request.url,response.clone());}catch(e){}
+    try{const cache=await caches.open(CATALOG_CACHE);await cache.put(request.url,response.clone());
+      if(request.url.endsWith('/data/drops.json'))await caches.delete('codex-drop-database-v2');}catch(e){}
     return response;
   }catch(e){
     return (await caches.match(request))||Response.error();

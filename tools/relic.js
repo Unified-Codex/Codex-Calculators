@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id), el=$('relicApp');
-const PROBS={rare:{intact:.02,exceptional:.04,flawless:.06,radiant:.10},uncommon:{intact:.11,exceptional:.13,flawless:.17,radiant:.20},common:{intact:.76/3,exceptional:.70/3,flawless:.60/3,radiant:.50/3}};
+const math=window.CodexRelicMath;
 const RATES={intact:0,exceptional:25,flawless:50,radiant:100};
 const FMT=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:4});
 // Never display 100% for a probabilistic event. IEEE-754 arithmetic can
@@ -15,7 +15,7 @@ const pct=(v,precision=2,guaranteed=false)=>{
 const safeInt=(v,fallback,min,max)=>{let x=Number(v);return Number.isFinite(x)?Math.max(min,Math.min(max,Math.trunc(x))):fallback};
 const KEY='codex-calcs-relic-settings-v1';
 const controls={rarity:$('relicRarity'),refine:$('relicRefinement'),squad:$('relicSquad'),runs:$('relicRuns')};
-try{const state=JSON.parse(localStorage.getItem(KEY)||'null');if(state){if(PROBS[state.rarity])controls.rarity.value=state.rarity;if(RATES[state.refine]!==undefined)controls.refine.value=state.refine;controls.squad.value=String(safeInt(state.squad,4,1,4));controls.runs.value=String(safeInt(state.runs,1,1,999));}}catch(e){}
+try{const state=JSON.parse(localStorage.getItem(KEY)||'null');if(state){if(math.perRelic(state.rarity,'intact'))controls.rarity.value=state.rarity;if(Object.hasOwn(RATES,state.refine))controls.refine.value=state.refine;controls.squad.value=String(safeInt(state.squad,4,1,4));controls.runs.value=String(safeInt(state.runs,1,1,999));}}catch(e){}
 const { BASE } = window.codex_relic_strings;
 /* Relic labels use their own dictionary and the shared site language. */
 const { I18N } = window.codex_relic_strings;
@@ -26,13 +26,15 @@ function updateLanguage(){el.querySelectorAll('[data-relic-i18n]:not([data-relic
 function update(){
  let rarity=controls.rarity.value,refine=controls.refine.value;
  let squad=safeInt(controls.squad.value,4,1,4),runs=safeInt(controls.runs.value,1,1,999);
- const p=PROBS[rarity]?.[refine]??.1;
- const squadChance=1-Math.pow(1-p,squad);
- const anyChance=-Math.expm1(squad*runs*Math.log1p(-p)); // Numerically stable near 100%; the display still honors non-guaranteed outcomes.
+ if(!math.perRelic(rarity,'intact'))rarity=controls.rarity.value='rare';
+ if(!Object.hasOwn(RATES,refine))refine=controls.refine.value='radiant';
+ const p=math.perRelic(rarity,refine);
+ const squadChance=math.squadChance(p,squad);
+ const anyChance=math.atLeastOne(p,squad,runs); // Numerically stable near 100%; the display still honors non-guaranteed outcomes.
  const avgRuns=runs*squadChance;
  // One matching relic per squad member: same chance of a first copy, different expected counts and mission totals.
- const staggerAvg=squad*p,shareAvg=squadChance;
- const extraChance=1-Math.pow(1-p,squad)-squad*p*Math.pow(1-p,squad-1);
+ const staggerAvg=math.staggerExpected(p,squad),shareAvg=squadChance;
+ const extraChance=math.overlapChance(p,squad);
  const fill=squad*(squad-1);
  $('relicIndividual').textContent=pct(p,2,p===1);
  $('relicSingle').textContent=pct(squadChance,2,p===1);
@@ -60,5 +62,5 @@ document.addEventListener('codex-language-changed',refresh);
 
 document.addEventListener('calculator-view-change',evt=>{if(evt.detail.view==='relic')refresh()});
 refresh();
-window.CodexRelicMath={perRelic:(rarity,refine)=>PROBS[rarity]?.[refine],squadChance:(p,s)=>1-(1-p)**s,atLeastOne:(p,s,r)=>1-(1-p)**(s*r),expectedCopies:(p,s,r)=>r*(1-(1-p)**s),staggerExpected:(p,s)=>s*p,overlapChance:(p,s)=>1-(1-p)**s-s*p*(1-p)**(s-1)};
+
 })();

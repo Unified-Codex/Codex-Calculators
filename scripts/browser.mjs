@@ -25,7 +25,12 @@ const browser=await chromium.launch();
 try {
   for(const width of [1440,393]){
     const ctx=await browser.newContext({viewport:{width,height:900},locale:'en-US',reducedMotion:'reduce'});
+    await ctx.tracing.start({screenshots:true,snapshots:true});
+    try{
     const page=await ctx.newPage(),errors=[];
+    let dropRequests=0;
+    page.on('request',r=>{if(r.url().endsWith('/data/drops.json'))dropRequests++});
+    page.on('console',m=>{if(m.type()==='error'&&/violates.*Content Security Policy/i.test(m.text()))errors.push(m.text())});
     page.setDefaultTimeout(10000);
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
@@ -60,6 +65,7 @@ try {
     };
     for(const id of Object.keys(registry)){
       console.log(width,id);
+      if(id==='drops')assert.equal(dropRequests,0,'Catalog fetched before opening Drops');
       await enter(id);
       switch(id){
         case 'riven':
@@ -82,7 +88,11 @@ try {
         case 'loadout':await $('#lrRollAll').click();await wait(()=>document.querySelector('#lrSlotGrid').children.length>0);break;
         case 'nightwave':await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);break;
         case 'teshin':await wait(()=>document.querySelector('#teshinWeeks').children.length>0);break;
-        case 'drops':await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));break;
+        case 'drops':await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
+          assert.equal(dropRequests,1);
+          await $('#ddSearch').fill('zzzzzz-no-result');
+          await wait(()=>document.querySelector('#ddMore').hidden&&document.querySelector('#ddResults .dd-empty'));
+          break;
       }
       await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
     }
@@ -94,6 +104,16 @@ try {
     await ctx.setOffline(true);await page.reload();await welcome();
     await $('#relicApp:not([aria-busy])').waitFor({state:'visible'});
     await $('#relicRuns').fill('2');await wait(()=>document.querySelector('#relicTotal').textContent.includes('56.95'));
-    assert.deepEqual(errors,[]);await ctx.close();
+    await $('#relicApp [data-calc-back]').click();
+    await enter('drops');
+    await $('#ddSearch').fill('Calda Toroid');
+    await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
+    assert.deepEqual(errors,[]);
+    }catch(error){
+      fs.mkdirSync('test-results',{recursive:true});
+      await ctx.tracing.stop({path:'test-results/trace-'+width+'.zip'});
+      throw error;
+    }finally{await ctx.close()}
+
   }
 }finally{await browser.close();server.close()}
