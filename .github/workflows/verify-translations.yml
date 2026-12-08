@@ -7,8 +7,6 @@ jobs:
     steps:
       - run: |
           node --input-type=module <<'JS'
-          let base='https://arbi.wf.wiki',s=await(await fetch(base)).text();for(let [,p] of s.matchAll(/<script[^>]+src="([^"]+)"/g)){
-          if(!p.startsWith('/_next/'))continue;let code=await(await fetch(base+p)).text();
-          const hits=code.match(/.{0,40}(?:arbys|arbitration\/|\/api\/|\.json["']|\.txt["']|SolNode25|browse\.wf|\.csv["']).{0,65}/gi);
-          if(hits)console.log(p,hits.slice(0,12))}
+          for(let file of ['arbys.schedule.v2.json','arbys.nodes.zh.json','tierlist.default.json']){
+          const r=await fetch('https://arbi.wf.wiki/data/'+file);let s=await r.text();console.log(file,r.status,s.length,s.slice(0,450),s.slice(-130));}
           JS
