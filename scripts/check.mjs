@@ -63,7 +63,7 @@ assert.equal(arb.nodes.filter(n=>n[5]==='?').length,47);
 assert([...arb.rotation].every(c=>arb.nodes[c.charCodeAt(0)-35]));
 for(const lang of ['en',...languages]){
   const labels=context.window.arbitrationWords[lang].split('|');
-  assert(labels.length===50&&labels.every(Boolean),lang+' Arbitration interface');
+  assert(labels.length===51&&labels.every(Boolean),lang+' Arbitration interface');
   for(const n of arb.nodes)assert(n.slice(1,5).every(i=>arb.labels[lang][i]),lang+' '+n[0]);
 }
 assert.equal(arbMath.rows(1796706000)[0].id,'SolNode87');

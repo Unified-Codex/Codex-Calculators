@@ -134,6 +134,8 @@ try {
           await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto')&&!document.querySelector('#arbRefresh').disabled);
           assert.equal(arbRequests,1);
           assert.equal(await $('#arbDiscord').getAttribute('href'),'https://discord.gg/arbitrations');
+          await $('#arbSearch').fill('Tyana Pass');
+          assert((await $('#arbRows').innerText()).includes('Grineer + Corpus'));
           await $('#arbSearch').fill('Terrorem');
           assert.equal(await $('#arbRows .ar-rank').first().innerText(),'?');
           await $('#arbRows .ar-star').first().click();
@@ -249,6 +251,10 @@ try {
     await enter('drops');
     await $('#ddSearch').fill('Calda Toroid');
     await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
+    await $('#dropsApp [data-calc-back]').click();
+    await enter('arbitrations');
+    await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
+    assert((await $('#arbNext').innerText()).includes('Terrorem'));
     assert.deepEqual(errors,[]);
     }catch(error){
       fs.mkdirSync('test-results',{recursive:true});

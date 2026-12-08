@@ -15,8 +15,8 @@ const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.
 const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
-const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],profiles:[...profiles],grades:overrides,hidden:[...hidden],watch,sound,...filters(),compare:$('Compare').value}))}catch{$('Message').textContent=words[41]}};
-const filters=()=>({exclude:[...excluded],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
+const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],profiles:[...profiles],grades:overrides,watch,sound,...filters(),compare:$('Compare').value}))}catch{$('Message').textContent=words[41]}};
+const filters=()=>({hidden:[...hidden],exclude:[...excluded],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;
@@ -32,7 +32,9 @@ function formatters(){
 function names(){
   const text=labels[lang]||labels.en;
   items=nodes.map(([id,a,b,c,d,grade,tile,family],i)=>{
-    const [node,planet,type,faction]=[a,b,c,d].map(k=>text[k]);
+    const [node,planet,type]=[a,b,c].map(k=>text[k]);
+    // Public exports carry a single default faction for mixed and rotating missions.
+    const faction=id==='SolNode450'?'Grineer + Corpus':tile==='Zariman Ten Zero'?words[50]:text[d];
     return {id,node,planet,type,faction,grade,tile,family,i,search:norm([node,planet,type,faction,tile,...[a,b,c,d].map(k=>labels.en[k])].join(' '))};
   });
 }
@@ -59,7 +61,7 @@ function configure(){
   opt('Node',sorted,$('Node').value||sorted[0][0]);opt('Favorite',[['',words[46]],...sorted],'');
   const zones=Intl.supportedValuesOf?.('timeZone')||['America/New_York','Europe/London','Asia/Tokyo'];
   opt('Compare',[['',words[41]],...['UTC',...zones].map(z=>[z,z.replaceAll('_',' ')])],compare||prefs.compare||'');
-  editor();profileOptions();matrix();formatters();render();
+  $('Test').disabled=!sound;editor();profileOptions();matrix();formatters();if(inView())render();
 }
 function matrix(){
   const table=el('table'),head=el('tr');head.append(el('th',words[43]));
@@ -77,6 +79,7 @@ function matrix(){
   $('Matrix').replaceChildren(table,el('small','? = '+words[35]));
 }
 function setFilters(f){
+  hidden.clear();for(const id of f.hidden||[])hidden.add(id);editor();
   excluded=new Set(f.exclude||[]);$('Exclude').checked=!!f.quiet;$('From').value=f.from||'22:00';$('Until').value=f.until||'06:00';
   $('Search').value=f.q||'';$('Days').value=f.days||30;matrix();change();
 }
@@ -132,11 +135,13 @@ function schedule(t){
   $('PlanAll').disabled=!visible.length;$('Copy').disabled=$('Clear').disabled=!plan.size;
 }
 function render(){
+  if(!inView())return;
   const t=now();renderHour=Math.floor(t/3600);
   all=engine.rows(t,cache);
   const available=new Set(all.map(r=>r.key));
   for(const k of plan)if(!available.has(k))plan.delete(k);
   const current=all.find(r=>r.epoch<=t&&t<r.epoch+3600),head=el('div',null,'ar-line');
+  $('Manual').hidden=true;
   $('Now').replaceChildren(head);$('Refresh').disabled=busy;
   $('Status').textContent=(cache?.checked&&!error?words[3]+' '+dateFmt.format(moment(cache.checked))+' '+timeFmt.format(moment(cache.checked)):words[4])+(busy?' …':'');
   if(current){
@@ -202,7 +207,7 @@ on('Hidden',()=>{toggle(hidden,items[+$('Node').value].id);change()});
 on('Favorite',()=>{if($('Favorite').value==='')return;favorites.add(items[+$('Favorite').value].id);$('Favorite').value='';watch=$('Watch').value='fav';change()});
 on('Watch',()=>{watch=$('Watch').value;change()});
 on('Compare',()=>{formatters();change()});
-on('Audio',()=>{sound=$('Audio').value;audio.stop();if(sound)audio.play(sound,55);save()});
+on('Audio',()=>{sound=$('Audio').value;$('Test').disabled=!sound;audio.stop();if(sound)audio.play(sound,55);save()});
 $('Test').onclick=()=>{if(sound)audio.play(sound,55)};
 for(const field of ['Days','View','Exclude','From','Until'])on(field,change);
 $('Search').oninput=change;
