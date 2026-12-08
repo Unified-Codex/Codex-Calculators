@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.4",
+  "content": "Arbitrations now show only upcoming favorites. Removed profiles and presets, aligned the sound controls and made grade selections start empty on each page load.",
+  "translations": {
+    "es": "Arbitrajes muestra solo los próximos favoritos en el panel superior. Se quitaron los perfiles y ajustes predefinidos, se alinearon los controles de sonido y los rangos se desmarcan al cargar.",
+    "pt": "O painel de Arbitragens mostra só os próximos favoritos. Perfis e predefinições removidos, controles de som alinhados e categorias desmarcadas ao carregar.",
+    "fr": "Arbitrages : seuls les favoris à venir apparaissent en haut. Profils et préréglages supprimés, commandes audio alignées et rangs décochés au chargement.",
+    "de": "Schiedsgerichte zeigen oben nur kommende Favoriten. Profile und Vorlagen wurden entfernt, Tonregler ausgerichtet und Ränge sind beim Laden abgewählt.",
+    "it": "Arbitrati: in alto solo i prossimi preferiti. Rimossi profili e preimpostazioni, allineati i controlli audio e deselezionati i gradi al caricamento.",
+    "pl": "Arbitraże pokazują u góry tylko nadchodzące ulubione misje. Usunięto profile i ustawienia wstępne, wyrównano opcje dźwięku. Oceny są odznaczone po wczytaniu.",
+    "ru": "Арбитражи: вверху только ближайшие избранные миссии. Убраны профили и шаблоны, выровнены настройки звука. При загрузке все ранги сняты.",
+    "zh": "仲裁顶部仅显示即将到来的收藏任务。移除配置和预设，对齐音效控件，加载时默认不勾选任何评级。",
+    "ja": "仲裁の上部にはお気に入りの次回予定のみを表示。プロフィールとプリセットを削除し、音声設定の位置を揃えました。読み込み時は全ランク未選択です。",
+    "ar": "تعرض لوحة التحكيمات المهام المفضلة القادمة فقط. أُزيلت الملفات والإعدادات المسبقة وحُوذيت عناصر الصوت، وتبدأ الرتب دون تحديد عند التحميل."
+  }
+},
+{
   "version": "6.25.3",
   "content": "Arbitrations now start with all grades unchecked. Search by mission type and filter beside the schedule on desktop.",
   "translations": {

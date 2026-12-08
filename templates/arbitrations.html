@@ -2,9 +2,9 @@
   <div class="ar-line">{{back}}<button type="button" id="arbRefresh">↻</button></div>
   <div class="ar-line ar-head"><h1 id="arbTitle">Arbitration Tracker</h1><span id="arbStatus" role="status"></span></div>
   <div id="arbNow"></div>
-  <section class="ar-panel"><div class="ar-line"><h2 id="arbTargets"></h2><select id="arbWatch"></select></div>
+  <section class="ar-panel"><h2 id="arbTargets"></h2>
     <div id="arbNext"></div>
-    <div class="ar-line ar-controls"><label><span id="arbFavoriteLabel"></span><select id="arbFavorite"></select></label>
+    <div class="ar-controls ar-favorites"><label><span id="arbFavoriteLabel"></span><select id="arbFavorite"></select></label>
       <label><span id="arbAudioLabel"></span><select id="arbAudio"></select></label><button id="arbTest" type="button"></button></div>
     <small id="arbAlertNote"></small>
   </section>
@@ -14,7 +14,6 @@
   <div class="ar-line ar-controls"><input id="arbSearch" type="search" maxlength="100" autocomplete="off"><select id="arbDays"></select><select id="arbView"></select></div>
   </div>
   <details class="ar-panel" id="arbFilters"><summary id="arbFiltersLabel"></summary>
-    <div class="ar-line ar-controls"><select id="arbPreset"></select><input id="arbProfile" maxlength="28"><button type="button" id="arbSave"></button><button type="button" id="arbRemove"></button></div>
     <div id="arbMatrix"></div>
     <div class="ar-line ar-controls"><label><input id="arbExclude" type="checkbox"><span id="arbExcludeLabel"></span></label><input type="time" id="arbFrom" value="22:00">–<input type="time" id="arbUntil" value="06:00"></div>
     <div class="ar-line ar-controls"><select id="arbNode"></select><select id="arbGrade"></select><label><input type="checkbox" id="arbHidden"><span id="arbHiddenLabel"></span></label></div>

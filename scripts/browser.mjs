@@ -157,6 +157,13 @@ try {
           await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto')&&!document.querySelector('#arbRefresh').disabled);
           assert.equal(arbRequests,1);
           assert.equal(await $('#arbDiscord').getAttribute('href'),'https://discord.gg/arbitrations');
+          assert.equal(await $('#arbPreset,#arbProfile,#arbSave,#arbRemove,#arbWatch').count(),0);
+          assert.equal(await $('#arbNext article').count(),0);
+          const [favoriteBox,audioBox,previewBox]=await Promise.all(['#arbFavorite','#arbAudio','#arbTest'].map(id=>$(id).boundingBox()));
+          assert.equal(audioBox.y,previewBox.y);
+          assert.equal(audioBox.height,previewBox.height);
+          if(width>=601)assert.equal(favoriteBox.y,audioBox.y);
+          else assert(favoriteBox.y<audioBox.y);
           const panel=$('#arbFilters'),grid=$('#arbMatrix input'),rows=$('#arbRows article');
           const desktop=width>=1200;
           assert.equal(await panel.evaluate(e=>e.open),desktop);
@@ -193,9 +200,6 @@ try {
           await $('#arbGrade').selectOption('F');
           assert.equal(await $('#arbRows .ar-rank').first().innerText(),'F');
           await $('#arbGrade').selectOption({value:''});
-          await $('#arbPreset').selectOption('all');
-          assert.equal(await $('#arbMatrix input:checked').count(),91);
-          await $('#arbPreset').selectOption('none');
           assert.equal(await $('#arbMatrix input:checked').count(),0);
           await $('#arbCompare').selectOption('UTC');
           assert(await overflow()<=3,'Arbitration filter overflow');

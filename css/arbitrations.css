@@ -71,3 +71,13 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
  #arbitrationsApp .ar-actions button{flex:1 1 auto}
  #arbitrationsApp #arbCount{width:100%}
 }
+
+#arbitrationsApp .ar-favorites{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:12px;max-width:860px}
+#arbitrationsApp .ar-favorites label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#arbitrationsApp .ar-favorites select{width:100%}
+#arbitrationsApp .ar-favorites :is(select,button){box-sizing:border-box;height:44px}
+@media(max-width:600px){
+ #arbitrationsApp .ar-favorites{grid-template-columns:minmax(0,1fr) auto}
+ #arbitrationsApp .ar-favorites label:first-child{grid-column:1/-1}
+ #arbitrationsApp .ar-favorites button{max-width:42vw;height:auto;min-height:44px}
+}
