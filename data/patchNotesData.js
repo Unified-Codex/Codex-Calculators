@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.1",
+  "content": "The Vitus Essence icon now follows your selected theme.",
+  "translations": {
+    "es": "El icono de esencia Vitus ahora se adapta al tema seleccionado.",
+    "pt": "O ícone de Essência Vitus agora acompanha o tema selecionado.",
+    "fr": "L’icône de l’Essence Vitus suit désormais le thème choisi.",
+    "de": "Das Vitus-Essenz-Symbol passt sich jetzt dem gewählten Design an.",
+    "it": "L’icona dell’Essenza Vitus ora segue il tema selezionato.",
+    "pl": "Ikona Esencji Vitus dostosowuje się do wybranego motywu.",
+    "ru": "Значок эссенции Витус теперь соответствует выбранной теме.",
+    "zh": "生息精华图标现已适配所选主题。",
+    "ja": "ビタス・エッセンスのアイコンが選択中のテーマに合わせて変化します。",
+    "ar": "تتبع أيقونة جوهر فيتوس الآن ألوان السمة المختارة."
+  }
+},
+{
   "version": "6.25",
   "content": "Arbitration Tracker — Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
   "translations": {

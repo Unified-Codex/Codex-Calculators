@@ -63,6 +63,29 @@ try {
     await welcome();
     assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
     assert.equal(await $('script[src*="guncoData.js"]').count(),0);
+    const palettes=[...new Set([...fs.readFileSync(path.join(root,'css/themes.css'),'utf8').matchAll(/data-pal="([^"]+)"/g)].map(m=>m[1]))];
+    const colors=await page.evaluate(palettes=>{
+      const html=document.documentElement,original=[html.dataset.theme,html.dataset.pal];
+      const icon=document.querySelector('[data-open-calculator="arbitrations"] .choice-icon');
+      const set=(theme,pal)=>{
+        if(theme)html.dataset.theme=theme;else delete html.dataset.theme;
+        if(pal)html.dataset.pal=pal;else delete html.dataset.pal;
+      };
+      const colors=new Set();
+      try{
+        for(const theme of ['light','dark',...palettes]){
+          set(theme==='light'?'light':'dark',palettes.includes(theme)?theme:null);
+          const accent=getComputedStyle(icon).color;
+          colors.add(accent);
+          for(const [selector,prop] of [['stop','stopColor'],['circle','fill'],['path','stroke']]){
+            for(const part of icon.querySelectorAll(selector))if(getComputedStyle(part)[prop]!==accent)throw Error('Vitus '+selector+' color mismatch in '+theme);
+          }
+        }
+      }finally{set(...original)}
+      return colors.size;
+    },palettes);
+    assert(colors>=3,'Vitus should follow the active palette');
+    console.log('Vitus icon checked in',palettes.length+2,'themes');
     // A new visitor who only opens the hub should have both complete catalogs.
     await page.waitForFunction(async()=>{
       const cache=await caches.open('codex-calcs-catalogs-v3');
