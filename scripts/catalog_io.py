@@ -11,6 +11,8 @@ def download(request, timeout, limit=40_000_000):
                 data = response.read(limit + 1)
                 if len(data) > limit:
                     raise ValueError('Unexpectedly large response')
+                if response.headers.get('Content-Length') and len(data) != int(response.headers['Content-Length']):
+                    raise OSError('Truncated response')
                 if response.status != 200 or not data:
                     raise OSError('Empty or unsuccessful response')
                 return data

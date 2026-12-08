@@ -1,4 +1,20 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
+{
+  "version": "6.23.1",
+  "content": "Drops and Loadouts download their catalogs on first use. Drop searches are faster, Melee Duplicate uses a more precise calculation, and Back returns to the tool list without an extra history entry.",
+  "translations": {
+    "es": "Las tablas de botín y los equipamientos se descargan al primer uso. Las búsquedas son más rápidas, el cálculo de Duplicado cuerpo a cuerpo es más preciso y Volver ya no duplica el historial.",
+    "pt": "Os dados de recompensas e equipamentos são baixados no primeiro uso. A busca ficou mais rápida, o cálculo de Duplicata Corpo a Corpo ganhou precisão e Voltar não duplica o histórico.",
+    "fr": "Les tables de butin et les équipements sont téléchargés à la première utilisation. La recherche est plus rapide, le calcul de Melee Duplicate est plus précis et Retour ne crée plus de doublon dans l’historique.",
+    "de": "Beute- und Ausrüstungsdaten werden beim ersten Aufruf geladen. Die Suche ist schneller, Melee Duplicate rechnet genauer und Zurück erzeugt keinen doppelten Verlaufseintrag.",
+    "it": "I dati di drop ed equipaggiamenti vengono scaricati al primo utilizzo. Ricerca più veloce, calcolo di Melee Duplicate più preciso e nessun doppione nella cronologia quando si torna indietro.",
+    "pl": "Dane nagród i wyposażenia są pobierane przy pierwszym użyciu. Wyszukiwanie jest szybsze, obliczenia Melee Duplicate są dokładniejsze, a powrót nie powiela historii.",
+    "ru": "Таблицы наград и снаряжения загружаются при первом использовании. Поиск ускорен, расчёт Melee Duplicate стал точнее, а возврат больше не создаёт лишнюю запись в истории.",
+    "zh": "掉落和配装数据在首次使用时下载。掉落搜索更快，近战复制计算更精确，返回工具列表不再产生多余的历史记录。",
+    "ja": "ドロップと装備のデータは初回使用時にダウンロードします。検索が高速化し、近接デュプリケートの計算精度が向上しました。戻る操作で履歴が重複しなくなりました。",
+    "ar": "تُنزّل جداول الغنائم والعتاد عند أول استخدام. أصبح البحث أسرع وحساب Melee Duplicate أدق، ولم تعد العودة إلى قائمة الأدوات تضيف سجلًا مكررًا."
+  }
+},
  {
   "version": "6.21.6",
   "content": "Removed the raw HTML download button from the homepage."

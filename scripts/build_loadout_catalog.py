@@ -69,7 +69,7 @@ def group_families(rows: list[dict], category: str) -> list[dict]:
         standalone_prime = single.casefold() in {'gotva prime', 'dakra prime', 'reaper prime'}
         label = fam['root'] if fam['base'] or len(names) > 1 or not (special_only or standalone_prime) else single
         result.append({'id': f"family:{category}:{fam['root'].casefold()}",
-                       'name': label, 'aliases': sorted((n for n in names if n != label), key=str.casefold)})
+                       'name': label, 'aliases': sorted((n for n in names if n != label), key=lambda n: (n.casefold(), n))})
     return sorted(result, key=lambda x: x['name'].casefold())
 
 def download_category(filename: str):

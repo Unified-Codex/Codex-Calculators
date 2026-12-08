@@ -51,6 +51,16 @@ const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
+const notesNode={};
+vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
+const notes=JSON.parse(notesNode.textContent);
+if(!read('version.js').includes('"'+notes[0].version+'"'))console.warn('The newest public patch note is '+notes[0].version);
+for(const n of notes)if(n.translations)assert.deepEqual(Object.keys(n.translations).sort(),languages);
+for(const lang of ['en',...languages]){
+  const labels=context.window.codexDropLabels[lang].split('|');
+  assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);
+}
+assert(html.includes('id="privacyNote"'));
 run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;
 assert.equal(expectedDamage(1,2),4);

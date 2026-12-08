@@ -96,6 +96,18 @@ try {
       }
       await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
     }
+    await page.goto(url+'?tool=invalid&keep=1#test');
+    await welcome();
+    assert.equal(new URL(page.url()).search,'?keep=1');
+    assert.equal(new URL(page.url()).hash,'#test');
+    await enter('relic');
+    await page.goBack();
+    await $('#calculatorHome').waitFor({state:'visible'});
+    await page.goForward();
+    await $('#relicApp').waitFor({state:'visible'});
+    await $('#relicApp [data-calc-back]').click();
+    await $('#calculatorHome').waitFor({state:'visible'});
+    assert.equal(new URL(page.url()).search,'?keep=1');
     await page.goto(url+'?tool=loadout');
     await $('#loadoutApp:not([aria-busy]) #lrSlotGrid > *').first().waitFor({state:'visible'});
     await $('#loadoutApp [data-calc-back]').click();

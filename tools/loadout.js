@@ -83,7 +83,7 @@ function displayCatalog(data,origin){catalog=data;
  setStatus(`${counts.toLocaleString()} equipment entries loaded (${origin}).${last?' Catalog: '+last+'.':''} Items update automatically when the source publishes them.`);
  renderSlots();renderMods();renderExcluded();
 }
-async function localCatalog(){const response=await fetch('./data/loadouts.json',{cache:'no-cache'});if(!response.ok)throw Error('Local catalog unavailable');return validate(await response.json(),false);}
+async function localCatalog(){const response=await fetch('./data/loadouts.json',{cache:'no-cache'});if(!response.ok)throw Error('Local catalog unavailable');return validate(await response.json(),true);}
 const DAY=86400000;
 async function check(force=false){if(checking)return;checking=true;dom.refresh.disabled=true;
  try{
