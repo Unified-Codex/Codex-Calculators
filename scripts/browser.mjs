@@ -222,6 +222,8 @@ try {
           assert((await $('#arbMatches').innerText()).includes('Callisto'));
           await findFav.fill('tyana');await findFav.press('Enter');
           const tyana=$('#arbNext article').filter({hasText:'Tyana Pass'}),terra=$('#arbNext article').filter({hasText:'Terrorem'});
+          assert.equal(await terra.locator('.ar-tone label').innerText(),'Alert sound');
+          assert(await terra.locator('.ar-tone label').evaluate(l=>l.control===l.parentElement.querySelector('select')));
           await terra.locator('select').selectOption('orokin');
           await tyana.locator('select').selectOption({value:''});
           await $('#arbAudio').selectOption('void');

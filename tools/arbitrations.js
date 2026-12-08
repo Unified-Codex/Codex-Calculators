@@ -144,7 +144,9 @@ function upcoming(t){
       card.append(el('small',dateFmt.format(moment(r.epoch))+' · '+timeFmt.format(moment(r.epoch))),time);
     }else card.append(el('small',words[42]));
     const controls=el('div',null,'ar-tone'),select=el('select');
-    select.setAttribute('aria-label',words[10]+' · '+n.node);
+    const label=el('label',words[46]);
+    select.id='arbTone-'+n.i;label.htmlFor=select.id;
+    select.setAttribute('aria-label',words[46]+' · '+n.node);
     select.add(new Option(words[36]+' · '+choices().find(([v])=>v===sound)?.[1],'default'));
     for(const [id,label] of choices())select.add(new Option(label,id));
     select.value=tones.get(n.id)??'default';
@@ -156,7 +158,7 @@ function upcoming(t){
     };
     const copy=button(words[30],words[30]+' · '+n.node,()=>copyText(discord(r),copy),'ar-copy');
     copy.disabled=!r;
-    controls.append(select,preview);card.append(controls,copy);next.append(card);
+    controls.append(label,select,preview);card.append(controls,copy);next.append(card);
   }
 }
 function schedule(t){
