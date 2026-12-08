@@ -33,6 +33,7 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbMatrix td,#arbMatrix th{text-align:center;padding:4px;min-width:32px;border-bottom:1px solid var(--line);font-size:.88rem}
 #arbMatrix th:first-child{text-align:start}
 #arbMatrix input{cursor:pointer}
+#arbMatrix .ar-unused{color:var(--mute);opacity:.45}
 #arbRows h3{font-size:.96rem;margin:19px 0 8px;color:var(--acc)}
 #arbitrationsApp .ar-row{display:grid;grid-template-columns:35px minmax(115px,1fr) minmax(0,1.5fr) minmax(0,1.6fr) 40px 26px;align-items:center;gap:12px;border:1px solid var(--line);padding:12px 14px;border-radius:12px;background:var(--panel);margin:6px 0}
 #arbitrationsApp .ar-row.is-fav{border-inline-start:3px solid var(--ar-gold)}

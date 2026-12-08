@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25.2",
+  "content": "Arbitration filters now show only grades assigned to each mission type, including your custom grades.",
+  "translations": {
+    "es": "Los filtros de Arbitrajes solo muestran los rangos asignados a cada tipo de misión, incluidos los personalizados.",
+    "pt": "Os filtros de Arbitragens mostram apenas as categorias atribuídas a cada tipo de missão, incluindo as personalizadas.",
+    "fr": "Les filtres des Arbitrages affichent uniquement les rangs attribués à chaque type de mission, y compris vos rangs personnalisés.",
+    "de": "Schiedsgericht-Filter zeigen nur die pro Missionstyp vergebenen Ränge einschließlich eigener Bewertungen.",
+    "it": "I filtri degli Arbitrati mostrano solo i gradi assegnati a ogni tipo di missione, inclusi quelli personalizzati.",
+    "pl": "Filtry Arbitraży pokazują tylko oceny przypisane do danego typu misji, w tym własne oceny.",
+    "ru": "Фильтры Арбитражей показывают только ранги, присвоенные каждому типу миссий, включая ваши оценки.",
+    "zh": "仲裁筛选仅显示各任务类型实际使用的评级，包括自定义评级。",
+    "ja": "仲裁フィルターには、カスタム評価を含め、各ミッションタイプに割り当てられた評価のみが表示されます。",
+    "ar": "تعرض مرشحات التحكيم التقييمات المخصصة لكل نوع من المهمات فقط، بما فيها تقييماتك الخاصة."
+  }
+},
+{
   "version": "6.25.1",
   "content": "The Vitus Essence icon now follows your selected theme.",
   "translations": {

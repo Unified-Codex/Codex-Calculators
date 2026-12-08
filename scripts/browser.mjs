@@ -167,9 +167,23 @@ try {
           await $('#arbView').selectOption('plan');
           assert.equal(await $('#arbRows article').count(),1);
           await $('#arbRows .ar-rank').first().click();
+          const matrixGrades=async type=>page.evaluate(type=>{
+            const table=document.querySelector('#arbMatrix table');
+            const row=[...table.rows].find(r=>r.cells[0].textContent===type);
+            return [...row.cells].flatMap((cell,i)=>cell.querySelector('input:checked')?[table.rows[0].cells[i].textContent]:[]);
+          },type);
+          assert.deepEqual(await matrixGrades('Survival'),['?']);
+          assert.deepEqual(await matrixGrades('Defense'),['A','B','C','D']);
+          assert.deepEqual(await matrixGrades('Mirror Defense'),['S']);
           await $('#arbGrade').selectOption('F');
+          assert.deepEqual(await matrixGrades('Survival'),['F','?']);
           assert.equal(await $('#arbRows .ar-rank').first().innerText(),'F');
           await $('#arbGrade').selectOption({value:''});
+          assert.deepEqual(await matrixGrades('Survival'),['?']);
+          await $('#arbPreset').selectOption('none');
+          assert.equal(await $('#arbMatrix input:checked').count(),0);
+          await $('#arbPreset').selectOption('all');
+          assert.deepEqual(await matrixGrades('Mirror Defense'),['S']);
           await $('#arbCompare').selectOption('UTC');
           assert(await overflow()<=3,'Arbitration filter overflow');
           await $('#arbFiltersLabel').click();

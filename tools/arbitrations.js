@@ -67,9 +67,16 @@ function matrix(){
   const table=el('table'),head=el('tr');head.append(el('th',words[43]));
   for(const g of grades){const h=el('th',g);h.title=rankName(g);head.append(h)}
   table.append(head);
-  for(const [type,i] of new Map(items.map(n=>[n.type,nodes[n.i][3]]))){
+  const available=new Map();
+  for(const n of items){
+    const i=nodes[n.i][3];
+    if(!available.has(i))available.set(i,{type:n.type,used:new Set()});
+    available.get(i).used.add(rank(n));
+  }
+  for(const [i,{type,used}] of available){
     const tr=el('tr');tr.append(el('th',type));
     for(const g of grades){
+      if(!used.has(g)){tr.append(el('td','–','ar-unused'));continue}
       const td=el('td'),input=el('input'),id=i+':'+g;input.type='checkbox';input.checked=!excluded.has(id);
       input.setAttribute('aria-label',type+' · '+rankName(g));
       input.onchange=()=>{if(input.checked)excluded.delete(id);else excluded.add(id);change()};td.append(input);tr.append(td);
@@ -202,7 +209,7 @@ on('Preset',()=>{
   matrix();change();
 });
 on('Node',editor);
-on('Grade',()=>{const n=items[+$('Node').value];if($('Grade').value)overrides[n.id]=$('Grade').value;else delete overrides[n.id];change()});
+on('Grade',()=>{const n=items[+$('Node').value];if($('Grade').value)overrides[n.id]=$('Grade').value;else delete overrides[n.id];matrix();change()});
 on('Hidden',()=>{toggle(hidden,items[+$('Node').value].id);change()});
 on('Favorite',()=>{if($('Favorite').value==='')return;favorites.add(items[+$('Favorite').value].id);$('Favorite').value='';watch=$('Watch').value='fav';change()});
 on('Watch',()=>{watch=$('Watch').value;change()});
