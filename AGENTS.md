@@ -38,6 +38,8 @@ Keep catalog downloads outside the startup path. js/offline.js schedules them af
 
 Void Fissures uses tools/fissures.js, css/fissures.css and i18n/tools/fissures.js. The latter registers hub strings before the shared translator starts. Both paths use one Railjack rotation and share one favorite per node. Keep non-Railjack modes separate. Use fixtures for deterministic browser tests. Favorites are keyed by path and node. Keep private audio in IndexedDB, use tools/fissure-audio.js for synthesized sounds and data/fissure-nodes.js only for suggestions.
 
+Arbitration Tracker is independent of Fissures. Use tools/arbitrations.js for UI and preferences, tools/arbitration-schedule.js for hourly parsing, data/arbitrations.js for the compact offline snapshot and i18n/tools/arbitrations.js for UI text. The shared audio factory is stateless. Preserve separate storage and the credits in templates/arbitrations.html. Unknown grades use ?, never an automatic F. See README for source checks.
+
 ## Release workflow
 
 1. Start on current main. Use node scripts/context.mjs <tool> for a focused file list. Read tools.json and the relevant source only. Data validators and packing live in scripts/catalog.mjs. The browser decoder is js/drop-codec.js. Shared formulas are in js/calculator-math.js.

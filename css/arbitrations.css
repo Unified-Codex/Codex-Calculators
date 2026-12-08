@@ -1,0 +1,65 @@
+html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!important}
+#arbitrationsApp{max-width:1100px;margin:auto;min-height:100dvh;padding:20px 18px 80px;overflow-wrap:anywhere;--ar-gold:color-mix(in srgb,#edae39 70%,var(--text))}
+#arbitrationsApp :is(h1,h2,h3,p){margin:0}
+#arbitrationsApp h1{font-size:clamp(1.55rem,4vw,2.2rem)}
+#arbitrationsApp h2{font-size:1.22rem}
+#arbitrationsApp :is(small,footer),#arbStatus,#arbZone,#arbCount{color:var(--mute);font-size:.86rem;line-height:1.55}
+#arbitrationsApp small{display:block}
+#arbitrationsApp .ar-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#arbitrationsApp .ar-head{margin:24px 0 14px}
+#arbitrationsApp :is(button:not(.calc-back),select,input:not([type=checkbox]),textarea){font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 12px;min-width:0;max-width:100%}
+#arbitrationsApp :is(button,select,summary,label){cursor:pointer}
+#arbitrationsApp input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px;flex:none}
+#arbitrationsApp :is(button,select):hover{border-color:var(--acc);color:var(--acc)}
+#arbitrationsApp button:disabled{opacity:.5;cursor:default}
+#arbitrationsApp :is(summary,a),#arbMessage{color:var(--acc)}
+#arbitrationsApp .ar-panel,#arbNow{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin:14px 0}
+#arbNow{background:linear-gradient(115deg,color-mix(in srgb,var(--acc) 13%,var(--panel)),var(--panel));border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+#arbNow .ar-row{background:transparent;border:none;padding:8px 0 0}
+#arbNow .ar-place b{font-size:1.24rem}
+#arbitrationsApp time{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;font-weight:700;color:var(--pos)}
+#arbNow time{font-size:1.32rem}
+#arbNext{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:10px;margin:14px 0}
+#arbNext article{border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--panel2)}
+#arbNext article small{margin:5px 0}
+#arbitrationsApp .ar-controls,#arbitrationsApp .ar-actions{justify-content:flex-start;margin:12px 0;font-size:.93rem}
+#arbitrationsApp label{display:flex;align-items:center;gap:7px;max-width:100%;min-width:0}
+#arbitrationsApp .ar-controls :is(input:not([type=checkbox]),select){flex:1 1 125px}
+#arbitrationsApp .ar-controls label{flex-wrap:wrap}
+#arbitrationsApp #arbSearch{flex:3 1 260px}
+#arbitrationsApp #arbAlertNote{margin-top:8px}
+#arbMatrix{overflow:auto;margin:12px 0}
+#arbMatrix table{border-collapse:collapse;width:100%}
+#arbMatrix td,#arbMatrix th{text-align:center;padding:4px;min-width:32px;border-bottom:1px solid var(--line);font-size:.88rem}
+#arbMatrix th:first-child{text-align:start}
+#arbMatrix input{cursor:pointer}
+#arbRows h3{font-size:.96rem;margin:19px 0 8px;color:var(--acc)}
+#arbitrationsApp .ar-row{display:grid;grid-template-columns:35px minmax(115px,1fr) minmax(0,1.5fr) minmax(0,1.6fr) 40px 26px;align-items:center;gap:12px;border:1px solid var(--line);padding:12px 14px;border-radius:12px;background:var(--panel);margin:6px 0}
+#arbitrationsApp .ar-row.is-fav{border-inline-start:3px solid var(--ar-gold)}
+#arbitrationsApp button.ar-star{background:transparent;border:none;font:1.5rem/1 sans-serif;padding:5px;color:var(--mute);min-height:36px}
+#arbitrationsApp button.ar-star[aria-pressed=true]{color:var(--ar-gold)}
+#arbitrationsApp button.ar-rank{font-weight:700;color:var(--acc);background:var(--panel2);padding:8px 3px}
+#arbitrationsApp button.ar-rank[data-grade=S]{color:var(--ar-gold)}
+#arbitrationsApp button.ar-rank[data-grade=A]{color:var(--pos)}
+#arbitrationsApp button.ar-rank[data-grade="?"]{color:var(--mute)}
+#arbManual{width:100%;min-height:100px}
+#arbMore{width:100%;margin-top:12px}
+#arbitrationsApp footer{margin-top:32px;border-top:1px solid var(--line);padding-top:17px}
+#arbitrationsApp footer div{margin:6px 0}
+@media(max-width:700px){
+ #arbitrationsApp{padding:14px 12px 64px}
+ #arbitrationsApp .ar-panel,#arbNow{padding:12px}
+ #arbitrationsApp .ar-row{grid-template-columns:31px minmax(0,1fr) 36px 23px;gap:5px 9px;padding:10px}
+ #arbitrationsApp .ar-when{grid-column:2/5;grid-row:1}
+ #arbitrationsApp .ar-place{grid-area:2/2/3/3}
+ #arbitrationsApp .ar-type{grid-area:3/2/4/5}
+ #arbitrationsApp .ar-rank{grid-area:2/3}
+ #arbitrationsApp .ar-star{grid-area:2/1}
+ #arbitrationsApp .ar-row input{grid-area:2/4}
+ #arbitrationsApp .ar-when small{display:inline;margin-inline-start:7px}
+ #arbitrationsApp .ar-controls label{flex:1 1 145px}
+ #arbitrationsApp .ar-controls input[type=time]{max-width:43%}
+ #arbNext{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #arbitrationsApp .ar-actions button{flex:1 1 auto}
+ #arbitrationsApp #arbCount{width:100%}
+}

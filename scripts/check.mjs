@@ -55,6 +55,25 @@ for(const lang of ['en',...languages]){
   assert(words.length===19&&words.every(Boolean),lang+' fissure labels');
 }
 assert.equal(registry.fissures.description,context.window.codexFissures.en[1]);
+run('data/arbitrations.js');run('tools/arbitration-schedule.js');
+const arb=context.window.arbitrationData,arbMath=context.window.arbitrationSchedule;
+assert.equal(arb.nodes.length,88);
+assert.equal(new Set(arb.nodes.map(n=>n[0])).size,88);
+assert.equal(arb.nodes.filter(n=>n[5]==='?').length,47);
+assert([...arb.rotation].every(c=>arb.nodes[c.charCodeAt(0)-35]));
+for(const lang of ['en',...languages]){
+  const labels=context.window.arbitrationWords[lang].split('|');
+  assert(labels.length===50&&labels.every(Boolean),lang+' Arbitration interface');
+  for(const n of arb.nodes)assert(n.slice(1,5).every(i=>arb.labels[lang][i]),lang+' '+n[0]);
+}
+assert.equal(arbMath.rows(1796706000)[0].id,'SolNode87');
+assert.equal(arbMath.rows(1796709599)[0].id,'SolNode87');
+assert.equal(arbMath.rows(1796709600)[0].id,'SolNode711');
+assert(arbMath.excluded('02:00','22:00','06:00'));
+assert(!arbMath.excluded('06:00','22:00','06:00'));
+assert.throws(()=>arbMath.parse('1796706000,SolNode87',1796706000));
+assert.throws(()=>arbMath.parse('1796706000,Unknown',1796706000));
+assert(html.includes('https://discord.gg/arbitrations'));
 run('data/riven-stats-and-weapons.js');run('tools/riven/stats.js');
 const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');

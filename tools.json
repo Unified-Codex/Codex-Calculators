@@ -103,5 +103,16 @@
     "scripts": ["i18n/tools/fissure-missions.js", "i18n/tools/fissure-favorites.js",
       "data/fissure-nodes.js", "tools/fissure-clips.js", "tools/fissure-audio.js",
       "tools/fissure-favorites.js", "tools/fissures.js"]
+  },
+  "arbitrations": {
+    "title": "Arbitration Tracker",
+    "description": "Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
+    "pageTitle": "Arbitration Tracker | Codex Calcs",
+    "scripts": [
+      "data/arbitrations.js",
+      "tools/arbitration-schedule.js",
+      "tools/fissure-audio.js",
+      "tools/arbitrations.js"
+    ]
   }
 }

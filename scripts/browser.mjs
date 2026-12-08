@@ -35,6 +35,14 @@ try {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
     await ctx.route('https://**',route=>route.abort());
+    let arbRequests=0;
+    await ctx.route('https://browse.wf/arbys.txt',route=>{
+      arbRequests++;
+      if(arbRequests>1)return route.abort();
+      const first=Math.floor(Date.now()/3600000)*3600;
+      const body=Array.from({length:91*24+1},(_,i)=>(first+i*3600)+','+['SolNode25','SolNode711','SolNode87','SolNode450'][i%4]).join('\n');
+      return route.fulfill({body,headers:{'access-control-allow-origin':'*'}});
+    });
     let fissureRequests=0;
     await ctx.route('https://api.warframestat.us/pc/fissures',route=>{
       fissureRequests++;
@@ -122,6 +130,32 @@ try {
         case 'gunco':await wait(()=>document.querySelector('#guncoResultsBody').children.length>0);break;
         case 'loadout':await $('#lrRollAll').click();await wait(()=>document.querySelector('#lrSlotGrid').children.length>0);break;
         case 'nightwave':await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);break;
+        case 'arbitrations':{
+          await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto')&&!document.querySelector('#arbRefresh').disabled);
+          assert.equal(arbRequests,1);
+          assert.equal(await $('#arbDiscord').getAttribute('href'),'https://discord.gg/arbitrations');
+          await $('#arbSearch').fill('Terrorem');
+          assert.equal(await $('#arbRows .ar-rank').first().innerText(),'?');
+          await $('#arbRows .ar-star').first().click();
+          await wait(()=>document.querySelector('#arbNext').textContent.includes('Terrorem'));
+          await $('#arbRows input').first().check();
+          await $('#arbView').selectOption('plan');
+          assert.equal(await $('#arbRows article').count(),1);
+          await $('#arbRows .ar-rank').first().click();
+          await $('#arbGrade').selectOption('F');
+          assert.equal(await $('#arbRows .ar-rank').first().innerText(),'F');
+          await $('#arbGrade').selectOption({value:''});
+          await $('#arbCompare').selectOption('UTC');
+          assert(await overflow()<=3,'Arbitration filter overflow');
+          await $('#arbFiltersLabel').click();
+          await $('#arbRefresh').click();
+          await wait(()=>document.querySelector('#arbStatus').textContent.includes('Saved'));
+          assert((await $('#arbNow').innerText()).includes('Callisto'));
+          await $('#arbClear').click();
+          await $('#arbSearch').fill('');
+          await $('#arbView').selectOption('all');
+          break;
+        }
         case 'fissures':{
           await $('#fxRows article').first().waitFor();
           await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='es';select.dispatchEvent(new Event('change',{bubbles:true}))});

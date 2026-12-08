@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.25",
+  "content": "Arbitration Tracker — Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
+  "translations": {
+    "es": "Seguimiento de Arbitrajes — Planifica Arbitrajes por hora, sigue tus nodos favoritos y comparte horarios en Discord.",
+    "pt": "Rastreador de Arbitragens — Planeje Arbitragens por hora, acompanhe nós favoritos e compartilhe no Discord.",
+    "fr": "Suivi des Arbitrages — Planifiez les Arbitrages horaires, suivez vos lieux favoris et partagez sur Discord.",
+    "de": "Schiedsgericht-Tracker — Plane stündliche Schiedsgerichte, verfolge Favoriten und teile Termine auf Discord.",
+    "it": "Monitor Arbitrati — Pianifica gli Arbitrati orari, segui i nodi preferiti e condividi gli orari su Discord.",
+    "pl": "Śledzenie Arbitraży — Planuj godzinne Arbitraże, śledź ulubione węzły i udostępniaj terminy na Discordzie.",
+    "ru": "Трекер Арбитражей — Планируйте Арбитражи по часам, следите за избранными узлами и делитесь расписанием в Discord.",
+    "zh": "仲裁追踪器 — 规划每小时的仲裁，追踪收藏节点并将时间表分享到 Discord。",
+    "ja": "仲裁トラッカー — 毎時の仲裁を計画し、お気に入りのノードを追跡してDiscordで共有。",
+    "ar": "متتبع التحكيم — خطط لمهام التحكيم كل ساعة وتابع العقد المفضلة وشارك الجدول على ديسكورد."
+  }
+},
+{
   "version": "6.24.1",
   "content": "Search and star fissure nodes, highlight live favorites and choose a sound or a personal clip. Base Path and Steel Path share the same Railjack Void Storms and timers.",
   "translations": {
