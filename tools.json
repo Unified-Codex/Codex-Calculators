@@ -100,6 +100,8 @@
     "title": "Void Fissures",
     "description": "Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
     "pageTitle": "Void Fissures | Codex Calcs",
-    "scripts": ["i18n/tools/fissure-missions.js", "tools/fissures.js"]
+    "scripts": ["i18n/tools/fissure-missions.js", "i18n/tools/fissure-favorites.js",
+      "data/fissure-nodes.js", "tools/fissure-clips.js", "tools/fissure-audio.js",
+      "tools/fissure-favorites.js", "tools/fissures.js"]
   }
 }

@@ -5,7 +5,7 @@
   const url='https://api.warframestat.us/pc/fissures';
   const tiers=['Lith','Meso','Neo','Axi','Requiem','Omnia'];
   let mode=0,missions=[],updated=0,failed=false,pending=null,timer=0,nextCheck=0,words;
-  const active=()=>document.documentElement.dataset.calculatorView==='fissures'&&!document.hidden;
+  const active=()=>document.documentElement.dataset.calculatorView==='fissures'&&(!document.hidden||favorites.armed());
   const lang=()=>window.codexResolvedLanguage?.()||'en';
   const clock=ms=>window.codexTime.format(ms,{hour:'numeric',minute:'2-digit'},lang());
   const element=(tag,label)=>{const el=document.createElement(tag);if(label!=null)el.textContent=label;return el};
@@ -38,22 +38,27 @@
       time.classList.toggle('fx-soon',seconds<=300);
     }
   }
+  const favorites=window.createFissureFavorites({get,group,names,render,visibility});
   let boundary=Infinity;
   function render(){
     const now=Date.now(),current=missions.filter(m=>live(m,now));
+    favorites.draw(current,mode,words);
+    if(!failed&&!pending&&active())favorites.check(current);
     boundary=Infinity;
     for(const m of missions)for(const t of [m.start,m.end])if(t>now)boundary=Math.min(boundary,t);
     const tagged=current.some(m=>group(m)===3);
     [...modes.children].forEach((b,i)=>{
       b.setAttribute('aria-pressed',String(i===mode));
       const n=current.filter(m=>group(m)===i).length;
-      b.replaceChildren(words[2+i],element('b',!updated||i===3&&!tagged?'—':n));
+      const marked=current.some(m=>group(m)===i&&favorites.watched(m));
+      b.classList.toggle('fx-watched',marked);
+      b.replaceChildren((marked?'★ ':'')+words[2+i],element('b',!updated||i===3&&!tagged?'—':n));
     });
     const note=get('Note');
     note.hidden=!updated||mode<2||tagged;
     note.textContent=note.hidden?'':words[mode===2?17:18];
-    const list=current.filter(m=>group(m)===mode&&(!tier.value||m.tier===tier.value));
-    list.sort((a,b)=>(sort.value==='tier'?(a.tierNum||99)-(b.tierNum||99):0)||a.end-b.end);
+    const list=current.filter(m=>group(m)===mode&&favorites.show(m)&&(!tier.value||m.tier===tier.value));
+    list.sort((a,b)=>Number(favorites.watched(b))-Number(favorites.watched(a))||(sort.value==='tier'?(a.tierNum||99)-(b.tierNum||99):0)||a.end-b.end);
     const fragment=document.createDocumentFragment();
     for(const m of list){
       const card=element('article'),where=element('div'),kind=element('div'),ends=element('div'),time=element('time');
@@ -64,7 +69,9 @@
       if(typeof m.enemy==='string')kind.append(element('small',names(m.enemy)));
       time.dataset.end=m.end;time.dateTime=new Date(m.end).toISOString();time.title=words[20];
       ends.append(time,element('small',words[19]+' '+clock(m.end)));
-      card.append(element('strong',m.tier),where,kind,ends);fragment.append(card);
+      const label=element('strong');label.append(favorites.star(m),m.tier);
+      card.classList.toggle('fx-watched',favorites.watched(m));
+      card.append(label,where,kind,ends);fragment.append(card);
     }
     if(!list.length&&updated&&!(mode===3&&!tagged))fragment.append(element('p',words[16]));
     rows.replaceChildren(fragment);
@@ -75,6 +82,7 @@
     const localized=(terms[lang()]||terms.en).split('|');
     vocabulary=new Map(en.map((key,i)=>[key,localized[i]]));
     vocabulary.set('Exterminate',vocabulary.get('Extermination'));
+    favorites.translate(lang());
     words=window.codexFissures[lang()]||window.codexFissures.en;
     get('Title').textContent=words[0];refresh.textContent=words[6];
     get('TierLabel').textContent=words[7];get('SortLabel').textContent=words[9];
@@ -102,6 +110,7 @@
     const now=Date.now();
     if(now>=boundary)render();else counts(now);
     if(now>=nextCheck)void update();
+    else if(!pending&&!failed&&favorites.armed())favorites.check(missions.filter(m=>live(m,now)));
   }
   function visibility(){
     if(!active()){
@@ -123,5 +132,5 @@
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',update);
   window.addEventListener('offline',()=>{failed=true;status()});
-  translate();visibility();
+  translate();void favorites.restore();visibility();
 })();

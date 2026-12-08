@@ -3,6 +3,28 @@
   <h1 id="fxTitle">Void Fissures</h1>
   <div class="fx-top"><span id="fxStatus" role="status"></span><span id="fxZone"></span></div>
   <div id="fxModes" role="group" aria-labelledby="fxTitle"></div>
+  <div class="fx-find">
+    <input type="search" id="fxSearch" autocomplete="off" maxlength="100">
+    <button id="fxSaved" type="button" aria-pressed="false"></button>
+  </div>
+  <div id="fxSuggestions" hidden></div>
+  <details id="fxAlerts">
+    <summary id="fxSummary"></summary>
+    <div class="fx-options">
+      <label><span id="fxSoundLabel"></span><select id="fxSound"></select></label>
+      <label><span id="fxVolumeLabel"></span><input id="fxVolume" type="range" min="1" max="100"></label>
+      <button id="fxPreview" type="button"></button>
+    </div>
+    <div class="fx-options">
+      <label class="fx-upload"><span id="fxUpload"></span><input type="file" id="fxFile" accept="audio/*"></label>
+      <button type="button" id="fxDelete" hidden></button>
+      <a href="https://wiki.warframe.com/w/Clem/Quotes" target="_blank" rel="noopener noreferrer">Clem ↗</a>
+      <a href="https://wiki.warframe.com/w/Ordis/Quotes" target="_blank" rel="noopener noreferrer">Ordis ↗</a>
+      <a href="https://wiki.warframe.com/w/The_Man_in_the_Wall/Quotes" target="_blank" rel="noopener noreferrer">Wally ↗</a>
+    </div>
+    <small id="fxPrivacy"></small>
+    <div id="fxAudioStatus" role="status"></div>
+  </details>
   <div class="fx-top"><label><span id="fxTierLabel">Relic tier</span> <select id="fxTier"></select></label>
     <label><span id="fxSortLabel">Sort</span> <select id="fxSort"></select></label></div>
   <p id="fxNote" hidden></p>

@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.24.1",
+  "content": "Search and star fissure nodes, highlight live favorites and choose a sound or a personal clip.",
+  "translations": {
+    "es": "Busca y marca nodos de fisura, destaca favoritos activos y elige un sonido o un audio propio.",
+    "pt": "Busque e favorite nós de fissuras, destaque os ativos e escolha um som ou áudio pessoal.",
+    "fr": "Recherchez des fissures, marquez vos favoris et choisissez un son ou votre propre extrait audio.",
+    "de": "Suche Void-Risse, markiere aktive Favoriten und wähle einen Ton oder eigenen Clip.",
+    "it": "Cerca e salva i nodi delle fratture, evidenzia i preferiti attivi e scegli un suono o un audio personale.",
+    "pl": "Wyszukuj i oznaczaj szczeliny, wyróżniaj aktywne ulubione i wybierz własny dźwięk.",
+    "ru": "Поиск и избранные узлы разрывов, подсветка активных миссий и выбор своего звука.",
+    "zh": "搜索并收藏裂缝节点，高亮当前活动的收藏，并选择提示音或个人音频。",
+    "ja": "亀裂ノードの検索とお気に入り登録、開催中の強調表示、通知音や自分の音声の選択に対応。",
+    "ar": "ابحث عن الشقوق وأضفها للمفضلة وميّز النشط منها واختر صوت تنبيه أو مقطعك الخاص."
+  }
+},
+{
   "version": "6.24",
   "content": "Void Fissures — Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
   "translations": {

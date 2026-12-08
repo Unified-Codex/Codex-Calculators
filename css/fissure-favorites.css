@@ -1,0 +1,29 @@
+#fissuresApp .fx-find{display:flex;align-items:stretch;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#fxSearch,#fxSaved,#fxAlerts button,#fxAlerts .fx-upload{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:10px;font:inherit;padding:10px 13px;cursor:pointer}
+#fxSearch{min-width:0;flex:1 1 220px;cursor:text}
+#fxSearch::placeholder{color:var(--mute)}
+#fxAlerts{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0 18px;color:var(--mute);font-size:.9rem}
+#fxAlerts summary{cursor:pointer;color:var(--acc);font-weight:600}
+#fxAlerts .fx-options{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+#fxAlerts input[type=range]{max-width:100%;accent-color:var(--acc)}
+#fxAlerts .fx-upload{position:relative;display:inline-flex;flex:none;overflow:hidden}
+#fxAlerts .fx-upload:focus-within{outline:2px solid var(--acc)}
+#fxFile{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#fxAlerts small{display:block;font-size:.85rem}
+#fxAudioStatus{color:var(--acc)}
+#fxSuggestions{max-height:220px;overflow:auto;padding:8px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+#fxSuggestions small{color:var(--mute)}
+#fxSuggestions>div{display:flex;align-items:center;gap:8px}
+#fissuresApp .fx-star{display:inline-grid;place-content:center;min-width:40px;min-height:42px;font:1.55rem/1 sans-serif;background:transparent;color:var(--mute);border:none;cursor:pointer;padding:0}
+#fxRows article>strong{display:flex;align-items:center;gap:4px}
+#fxRows article{grid-template-columns:minmax(135px,1.4fr) minmax(0,3fr) minmax(0,2.2fr) auto}
+#fissuresApp .fx-star[aria-pressed=true],#fissuresApp .fx-star:hover,#fxSaved[aria-pressed=true],#fxModes button.fx-watched b{color:color-mix(in srgb,#ffb72d 69%,var(--text))}
+#fxRows article.fx-watched,#fxSaved[aria-pressed=true]{border-color:color-mix(in srgb,#ffb72d 80%,var(--line));background:color-mix(in srgb,#ffb72d 11%,var(--panel))}
+#fxRows article.fx-watched{box-shadow:inset 3px 0 #e4a633}
+@media(max-width:680px){
+ #fxRows article{grid-template-columns:minmax(0,1fr) auto}
+ #fxRows article>strong{margin-inline-start:-8px}
+ #fxAlerts .fx-options label{min-width:130px}
+ #fxAlerts .fx-options label.fx-upload{min-width:0}
+ #fxSaved{flex:1 1 auto}
+}
