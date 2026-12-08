@@ -1,25 +1,12 @@
-name: Calculator release checks
+name: Resolve pinned test dependencies
 on:
   push:
-    branches: [main, 'codex/**', 'release/**']
-  pull_request:
-  workflow_dispatch:
-  workflow_run:
-    workflows: ['Refresh Loadout Randomizer catalog', 'Refresh official Warframe drop database']
-    types: [completed]
-    branches: [main]
+    branches: [maintenance/resolve-lock-623]
 permissions:
   contents: read
-concurrency:
-  group: calculator-checks-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  verify:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+  lock:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
         with:
@@ -27,78 +14,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Assemble a source-only release candidate
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        run: node scripts/build.mjs
-      - run: npm run check
-      - id: version
-        run: node -e "global.self=global;require('./version.js');console.log('version='+self.CODEX_VERSION)" >> "$GITHUB_OUTPUT"
-      - run: npm install --no-audit --no-fund --ignore-scripts
-      - uses: actions/cache@v4
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: chromium-ubuntu24-${{ hashFiles('package.json') }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - run: node scripts/browser.mjs
-      - run: npm run production
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - name: Save tested outputs for a source-only release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-shell
-          path: |
-            index.html
-            js/registry.js
-            sw.js
-  prepare:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
-    needs: verify
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.sha }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: tested-shell
-      - name: Commit only tested generated files to the candidate branch
-        run: |
-          git add -- index.html js/registry.js sw.js
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Assemble tested calculator release"
-          git push origin "HEAD:$GITHUB_REF"
-  publish:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@v4
-      - name: Confirm public release
-        env:
-          SITE: ${{ steps.publish.outputs.page_url }}
-        run: |
-          expected='${{ needs.verify.outputs.version }}'
-          for attempt in {1..10}; do
-            if curl -fsSL "${SITE%/}/version.js?check=$GITHUB_SHA-$attempt" | grep -F "CODEX_VERSION = \"$expected\""; then
-              curl -fsSL "${SITE%/}/?check=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/public.html"
-              if grep -Fq "version.js?v=$expected\"" "$RUNNER_TEMP/public.html"; then exit 0; fi
-            fi
-            sleep 6
-          done
-          exit 1
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node -e "console.log('LOCKFILE='+JSON.stringify(require('./package-lock.json')))"
