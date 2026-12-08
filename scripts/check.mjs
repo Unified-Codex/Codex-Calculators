@@ -46,6 +46,11 @@ for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith
     if(map.es && map.ar)for(const lang of languages)assert(map[lang],name+' '+key+' '+lang);
   }
 }
+for(const lang of ['en',...languages]){
+  const words=context.window.codexFissures[lang];
+  assert(words.length===21&&words.every(Boolean),lang+' fissure labels');
+}
+assert.equal(registry.fissures.description,context.window.codexFissures.en[1]);
 run('data/riven-stats-and-weapons.js');run('tools/riven/stats.js');
 const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');

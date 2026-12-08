@@ -95,5 +95,11 @@
     "scripts": [
       "i18n/tools/drops.js", "js/drop-codec.js", "tools/drops.js"
     ]
+  },
+  "fissures": {
+    "title": "Void Fissures",
+    "description": "Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
+    "pageTitle": "Void Fissures | Codex Calcs",
+    "scripts": ["tools/fissures.js"]
   }
 }

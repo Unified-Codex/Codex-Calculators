@@ -1,0 +1,122 @@
+(()=>{
+  'use strict';
+  const get=id=>document.getElementById('fx'+id);
+  const modes=get('Modes'),tier=get('Tier'),sort=get('Sort'),rows=get('Rows'),refresh=get('Refresh');
+  const url='https://api.warframestat.us/pc/fissures';
+  const tiers=['Lith','Meso','Neo','Axi','Requiem','Omnia'];
+  let mode=0,missions=[],updated=0,failed=false,pending=null,timer=0,nextCheck=0,words;
+  const active=()=>document.documentElement.dataset.calculatorView==='fissures'&&!document.hidden;
+  const lang=()=>window.codexResolvedLanguage?.()||'en';
+  const clock=ms=>window.codexTime.format(ms,{hour:'numeric',minute:'2-digit'},lang());
+  const element=(tag,label)=>{const el=document.createElement(tag);if(label!=null)el.textContent=label;return el};
+  const names=s=>window.rivenLongTranslate?.(s)||s;
+  const group=m=>(m.isStorm?2:0)+(m.isHard?1:0);
+  const live=(m,now)=>m.start<=now&&now<m.end;
+  function normalize(data){
+    if(!Array.isArray(data))throw Error('Expected missions');
+    const byId=new Map();
+    for(const m of data){
+      if(!m||typeof m.isStorm!=='boolean'||typeof m.isHard!=='boolean'||
+        !['id','tier','node','missionType'].every(k=>typeof m[k]==='string'&&m[k].trim()))continue;
+      const start=Date.parse(m.activation),end=Date.parse(m.expiry);
+      if(!(start<end))continue;
+      byId.set(m.id,{...m,start,end});
+    }
+    if(data.length&&!byId.size)throw Error('Invalid missions');
+    return [...byId.values()];
+  }
+  function status(){
+    get('Status').textContent=pending?words[12]:updated?(failed?words[14]:words[13])+' · '+clock(updated):words[15];
+    refresh.disabled=!!pending;
+  }
+  function counts(now){
+    for(const time of rows.querySelectorAll('time')){
+      const seconds=Math.max(0,Math.ceil((Number(time.dataset.end)-now)/1000));
+      time.textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+      time.classList.toggle('fx-soon',seconds<=300);
+    }
+  }
+  let boundary=Infinity;
+  function render(){
+    const now=Date.now(),current=missions.filter(m=>live(m,now));
+    boundary=Infinity;
+    for(const m of missions)for(const t of [m.start,m.end])if(t>now)boundary=Math.min(boundary,t);
+    const tagged=current.some(m=>group(m)===3);
+    [...modes.children].forEach((b,i)=>{
+      b.setAttribute('aria-pressed',String(i===mode));
+      const n=current.filter(m=>group(m)===i).length;
+      b.replaceChildren(words[2+i],element('b',!updated||i===3&&!tagged?'—':n));
+    });
+    const note=get('Note');
+    note.hidden=!updated||mode<2||tagged;
+    note.textContent=note.hidden?'':words[mode===2?17:18];
+    const list=current.filter(m=>group(m)===mode&&(!tier.value||m.tier===tier.value));
+    list.sort((a,b)=>(sort.value==='tier'?(a.tierNum||99)-(b.tierNum||99):0)||a.end-b.end);
+    const fragment=document.createDocumentFragment();
+    for(const m of list){
+      const card=element('article'),where=element('div'),kind=element('div'),ends=element('div'),time=element('time');
+      const node=m.node.match(/^(.+) \(([^()]+)\)$/);
+      where.append(element('b',node?node[1]:m.node));
+      if(node)where.append(element('small',names(node[2])));
+      kind.append(element('span',names(m.missionType)));
+      if(typeof m.enemy==='string')kind.append(element('small',names(m.enemy)));
+      time.dataset.end=m.end;time.dateTime=new Date(m.end).toISOString();time.title=words[20];
+      ends.append(time,element('small',words[19]+' '+clock(m.end)));
+      card.append(element('strong',m.tier),where,kind,ends);fragment.append(card);
+    }
+    if(!list.length&&updated&&!(mode===3&&!tagged))fragment.append(element('p',words[16]));
+    rows.replaceChildren(fragment);
+    get('Zone').textContent=window.codexTime.zone().replaceAll('_',' ');
+    status();counts(now);
+  }
+  function translate(){
+    words=window.codexFissures[lang()]||window.codexFissures.en;
+    get('Title').textContent=words[0];refresh.textContent=words[6];
+    get('TierLabel').textContent=words[7];get('SortLabel').textContent=words[9];
+    tier.options[0].textContent=words[8];sort.options[0].textContent=words[10];sort.options[1].textContent=words[11];
+    render();
+  }
+  async function update(){
+    if(pending||!active())return;
+    const controller=new AbortController();
+    pending=controller;status();
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+      if(!response.ok)throw Error('Feed unavailable');
+      const data=normalize(await response.json());
+      if(controller!==pending)return;
+      missions=data;updated=Date.now();failed=false;
+    }catch{if(controller===pending)failed=true}
+    finally{
+      clearTimeout(timeout);
+      if(controller===pending){pending=null;nextCheck=Date.now()+60000;render()}
+    }
+  }
+  function tick(){
+    const now=Date.now();
+    if(now>=boundary)render();else counts(now);
+    if(now>=nextCheck)void update();
+  }
+  function visibility(){
+    if(!active()){
+      clearInterval(timer);timer=0;
+      if(pending){pending.abort();pending=null;nextCheck=0}
+    }else if(!timer){render();tick();timer=setInterval(tick,1000)}
+  }
+  for(let i=0;i<4;i++){
+    const b=element('button');b.type='button';b.dataset.mode=i;
+    b.addEventListener('click',()=>{mode=i;render()});modes.append(b);
+  }
+  tier.add(new Option('',''));for(const t of tiers)tier.add(new Option(t,t));
+  sort.add(new Option('','tier'));sort.add(new Option('','expiry'));
+  tier.addEventListener('change',render);sort.addEventListener('change',render);
+  refresh.addEventListener('click',update);
+  document.addEventListener('calculator-view-change',visibility);
+  document.addEventListener('visibilitychange',visibility);
+  document.addEventListener('codex-language-changed',translate);
+  document.addEventListener('codex-timezone-change',render);
+  window.addEventListener('online',update);
+  window.addEventListener('offline',()=>{failed=true;status()});
+  translate();visibility();
+})();

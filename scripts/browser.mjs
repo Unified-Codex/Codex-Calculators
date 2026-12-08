@@ -35,6 +35,18 @@ try {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
     await ctx.route('https://**',route=>route.abort());
+    let fissureRequests=0;
+    await ctx.route('https://api.warframestat.us/pc/fissures',route=>{
+      fissureRequests++;
+      if(fissureRequests===3)return route.abort();
+      const sample=Array.from({length:6},(_,i)=>({
+        id:String(i),node:'Test '+i+' (Earth)',missionType:'Capture',enemy:'Grineer',
+        isHard:i%2===1,isStorm:i===2||i===3,tier:'Lith',tierNum:1,
+        activation:new Date(Date.now()+(i===5?60000:-60000)).toISOString(),
+        expiry:new Date(Date.now()+(i===4?-1000:1800000)).toISOString()
+      }));
+      return route.fulfill({json:sample.filter(m=>m.id!=='3'||fissureRequests===1),headers:{'access-control-allow-origin':'*'}});
+    });
     await page.goto(url);
     const $=s=>page.locator(s);
     const wait=fn=>page.waitForFunction(fn);
@@ -87,6 +99,7 @@ try {
     for(const id of Object.keys(registry)){
       console.log(width,id);
       if(id==='drops')assert.equal(dropRequests,0,'Catalog fetched before opening Drops');
+      if(id==='fissures')assert.equal(fissureRequests,0);
       await enter(id);
       switch(id){
         case 'riven':
@@ -108,6 +121,26 @@ try {
         case 'gunco':await wait(()=>document.querySelector('#guncoResultsBody').children.length>0);break;
         case 'loadout':await $('#lrRollAll').click();await wait(()=>document.querySelector('#lrSlotGrid').children.length>0);break;
         case 'nightwave':await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);break;
+        case 'fissures':{
+          await $('#fxRows article').first().waitFor();
+          for(let i=0;i<4;i++){
+            await $('#fxModes button').nth(i).click();
+            assert.equal(await $('#fxRows article').count(),1);
+            assert((await $('#fxRows').innerText()).includes('Test '+i));
+            assert.match(await $('#fxRows time').innerText(),/^[0-9]{2}:[0-9]{2}:[0-9]{2}$/);
+          }
+          await $('#fxTier').selectOption('Axi');assert.equal(await $('#fxRows article').count(),0);
+          await $('#fxTier').selectOption('');
+          await $('#fxRefresh').click();
+          await $('#fxNote').waitFor({state:'visible'});
+          assert.equal(await $('#fxRows article').count(),0);
+          await $('#fxModes button').nth(2).click();
+          await $('#fxRefresh').click();
+          await wait(()=>document.querySelector('#fxStatus').textContent.includes('Last known'));
+          assert.equal(await $('#fxRows article').count(),1);
+          assert(await overflow()<=3);
+          break;
+        }
         case 'teshin':await wait(()=>document.querySelector('#teshinWeeks').children.length>0);break;
         case 'drops':await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
           assert.equal(dropRequests,1);

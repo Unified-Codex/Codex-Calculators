@@ -16,6 +16,10 @@ Settings, saved builds and weekly progress use browser storage. The site uses Go
 
 The scheduled jobs read [Digital Extremes drop tables](https://www.warframe.com/droptables) and [WFCD equipment data](https://github.com/WFCD/warframe-items). Published tables may lag hotfixes. The production build packs drop rows losslessly. Data changes are independent of site versions.
 
+## 6.24
+
+Void Fissures checks the [WFCD feed](https://api.warframestat.us/pc/fissures) once per minute while visible. This sends a request to WarframeStat.us without credentials or a referrer. Only explicitly marked Steel Path storms appear in Steel Railjack. Without difficulty data, Base Railjack shows the unclassified rotation with a caveat. Live updates require a connection.
+
 ## 6.23.1
 
 On-demand catalogs, faster repeated searches, more precise Melee Duplicate results, improved navigation and offline caching. Releases now build from tested source with locked dependencies.

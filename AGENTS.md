@@ -36,6 +36,8 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 
 Keep catalog downloads outside the startup path. js/offline.js schedules them after load and templates/sw.js shares downloads with both tools. Test first use offline after visiting only the hub.
 
+Void Fissures uses tools/fissures.js, css/fissures.css and i18n/tools/fissures.js. The latter registers hub strings before the shared translator starts. Keep unmarked storms separate from confirmed Steel Path entries. Use fixtures for deterministic browser tests.
+
 ## Release workflow
 
 1. Start on current main. Use node scripts/context.mjs <tool> for a focused file list. Read tools.json and the relevant source only. Data validators and packing live in scripts/catalog.mjs. The browser decoder is js/drop-codec.js. Shared formulas are in js/calculator-math.js.

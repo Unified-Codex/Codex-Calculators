@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.24",
+  "content": "Void Fissures — Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
+  "translations": {
+    "es": "Fisuras del Vacío — Consulta fisuras y tormentas del Vacío por dificultad, era de reliquia y tiempo restante.",
+    "pt": "Fissuras do Void — Acompanhe fissuras e tempestades do Void por dificuldade, era da relíquia e tempo restante.",
+    "fr": "Fissures du Néant — Suivez les fissures et tempêtes du Néant par difficulté, ère de relique et temps restant.",
+    "de": "Void-Risse — Verfolge Risse und Void-Stürme nach Schwierigkeit, Relikt-Ära und Restzeit.",
+    "it": "Fratture Void — Segui fratture e Tempeste Void per difficoltà, era della Reliquia e tempo rimasto.",
+    "pl": "Szczeliny Pustki — Śledź szczeliny i burze Pustki według trudności, ery reliktu i pozostałego czasu.",
+    "ru": "Разрывы Бездны — Следите за разрывами и бурями Бездны по сложности, эре реликвии и оставшемуся времени.",
+    "zh": "虚空裂缝 — 按难度、遗物时代和剩余时间查看裂缝与虚空风暴。",
+    "ja": "Void亀裂 — 難易度、レリックの時代、残り時間ごとに亀裂とVoid嵐を確認。",
+    "ar": "شقوق الفويد — تتبّع الشقوق وعواصف الفويد حسب الصعوبة وفئة الأثر والوقت المتبقي."
+  }
+},
+{
   "version": "6.23.2",
   "content": "Drops and Loadouts now save their data automatically in the background for offline use.",
   "translations": {
