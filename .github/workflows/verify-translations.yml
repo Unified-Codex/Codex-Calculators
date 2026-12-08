@@ -1,17 +1,12 @@
-name: Verify Arbitration source coverage
+name: Check live Arbitration sources
 on: push
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  verify:
-    runs-on: ubuntu-latest
+  validate:
+    runs-on: ubuntu-24.04
     steps:
-      - run: |
-          node --input-type=module <<'JS'
-          let get=async u=>(await fetch(u)).json();const base='https://arbi.wf.wiki/data/',s=await get(base+'arbys.schedule.v2.json'),list=Object.values(s).find(x=>Array.isArray(x)&&x.length>1000);
-          const src=(await(await fetch('https://browse.wf/arbys.txt')).text()).trim().split('\n');let mismatch=[],matches=0;
-          for(const l of src){const [t,id]=l.trim().split(','),i=(+t-s.startTs)/s.stepSec;if(i<0||i>=list.length)continue;if(s.nodes[list[i]]!==id)mismatch.push([t,id,s.nodes[list[i]]]);else matches++}
-          console.log('compare',Object.keys(s),src.length,list.length,matches,mismatch.length,mismatch.slice(0,3));
-          const regions=await get('https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/senpai/ExportRegions.json'),cn=(await get(base+'arbys.nodes.zh.json')).nodes;
-          for(const key of ['missionType','faction','name','systemName'])console.log(key,s.nodes.filter(k=>regions[k]?.[key]!==cn[k]?.[key+(['name','systemName'].includes(key)?'Key':'')]).slice(0,15));
-          console.log('tiers',Object.entries((await get(base+'tierlist.default.json')).tierBuckets).map(([k,v])=>[k,v.length]));
-          JS
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: node scripts/verify-arbitrations.mjs
