@@ -52,7 +52,7 @@ for(const lang of ['en',...languages]){
   const terms=context.window.codexMissionTerms[lang].split('|');
   assert(terms.length===24&&terms.every(Boolean),lang+' mission labels');
   const words=context.window.codexFissures[lang];
-  assert(words.length===21&&words.every(Boolean),lang+' fissure labels');
+  assert(words.length===19&&words.every(Boolean),lang+' fissure labels');
 }
 assert.equal(registry.fissures.description,context.window.codexFissures.en[1]);
 run('data/riven-stats-and-weapons.js');run('tools/riven/stats.js');

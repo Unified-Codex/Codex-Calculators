@@ -1,18 +1,18 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
   "version": "6.24.1",
-  "content": "Search and star fissure nodes, highlight live favorites and choose a sound or a personal clip.",
+  "content": "Search and star fissure nodes, highlight live favorites and choose a sound or a personal clip. Base Path and Steel Path share the same Railjack Void Storms and timers.",
   "translations": {
-    "es": "Busca y marca nodos de fisura, destaca favoritos activos y elige un sonido o un audio propio.",
-    "pt": "Busque e favorite nós de fissuras, destaque os ativos e escolha um som ou áudio pessoal.",
-    "fr": "Recherchez des fissures, marquez vos favoris et choisissez un son ou votre propre extrait audio.",
-    "de": "Suche Void-Risse, markiere aktive Favoriten und wähle einen Ton oder eigenen Clip.",
-    "it": "Cerca e salva i nodi delle fratture, evidenzia i preferiti attivi e scegli un suono o un audio personale.",
-    "pl": "Wyszukuj i oznaczaj szczeliny, wyróżniaj aktywne ulubione i wybierz własny dźwięk.",
-    "ru": "Поиск и избранные узлы разрывов, подсветка активных миссий и выбор своего звука.",
-    "zh": "搜索并收藏裂缝节点，高亮当前活动的收藏，并选择提示音或个人音频。",
-    "ja": "亀裂ノードの検索とお気に入り登録、開催中の強調表示、通知音や自分の音声の選択に対応。",
-    "ar": "ابحث عن الشقوق وأضفها للمفضلة وميّز النشط منها واختر صوت تنبيه أو مقطعك الخاص."
+    "es": "Busca y marca nodos de fisura, destaca favoritos activos y elige un sonido o un audio propio. Las tormentas del Vacío de Railjack y sus horarios son iguales en la ruta normal y el Camino de Acero.",
+    "pt": "Busque e favorite nós de fissuras, destaque os ativos e escolha um som ou áudio pessoal. As tempestades do Void do Railjack e seus horários são iguais no modo normal e no Caminho de Aço.",
+    "fr": "Recherchez des fissures, marquez vos favoris et choisissez un son ou votre propre extrait audio. Les tempêtes du Néant du Railjack et leurs horaires sont identiques en mode normal et sur la Route de l’Acier.",
+    "de": "Suche Void-Risse, markiere aktive Favoriten und wähle einen Ton oder eigenen Clip. Auf dem normalen und dem Stählernen Pfad sind Railjack-Void-Stürme und Zeiten identisch.",
+    "it": "Cerca e salva i nodi delle fratture, evidenzia i preferiti attivi e scegli un suono o un audio personale. Le Tempeste Void Railjack e gli orari sono gli stessi nel percorso normale e nel Percorso d’Acciaio.",
+    "pl": "Wyszukuj i oznaczaj szczeliny, wyróżniaj aktywne ulubione i wybierz własny dźwięk. Zwykła i Stalowa Ścieżka mają te same burze Pustki Railjacka i czasy zakończenia.",
+    "ru": "Поиск и избранные узлы разрывов, подсветка активных миссий и выбор своего звука. Бури Бездны Рэйлджека и время их окончания совпадают на обычном и Стальном Пути.",
+    "zh": "搜索并收藏裂缝节点，高亮当前活动的收藏，并选择提示音或个人音频。 普通星图和钢铁之路的航道星舰虚空风暴任务和时间相同。",
+    "ja": "亀裂ノードの検索とお気に入り登録、開催中の強調表示、通知音や自分の音声の選択に対応。 通常と鋼の道のりではレールジャックのVoid嵐と終了時刻が共通です。",
+    "ar": "ابحث عن الشقوق وأضفها للمفضلة وميّز النشط منها واختر صوت تنبيه أو مقطعك الخاص. يشترك المساران العادي والفولاذي في عواصف الفويد نفسها وتوقيتاتها في ريلجاك."
   }
 },
 {

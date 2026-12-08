@@ -12,23 +12,25 @@
   const terms=window.codexMissionTerms,en=terms.en.split('|');
   let vocabulary=new Map();
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
-  const group=m=>(m.isStorm?2:0)+(m.isHard?1:0);
+  const group=m=>m.isStorm?2:m.isHard?1:0;
   const live=(m,now)=>m.start<=now&&now<m.end;
   function normalize(data){
     if(!Array.isArray(data))throw Error('Expected missions');
     const byId=new Map();
     for(const m of data){
-      if(!m||typeof m.isStorm!=='boolean'||typeof m.isHard!=='boolean'||
+      if(!m||typeof m.isStorm!=='boolean'||(!m.isStorm&&typeof m.isHard!=='boolean')||
         !['id','tier','node','missionType'].every(k=>typeof m[k]==='string'&&m[k].trim()))continue;
       const start=Date.parse(m.activation),end=Date.parse(m.expiry);
       if(!(start<end))continue;
-      byId.set(m.id,{...m,start,end});
+      // Difficulty variants of a single storm share one card and one alert.
+      const id=m.isStorm?JSON.stringify(['storm',m.node,m.tier,end]):m.id;
+      byId.set(id,{...m,id,start,end});
     }
     if(data.length&&!byId.size)throw Error('Invalid missions');
     return [...byId.values()];
   }
   function status(){
-    get('Status').textContent=pending?words[12]:updated?(failed?words[14]:words[13])+' · '+clock(updated):words[15];
+    get('Status').textContent=pending?words[11]:updated?(failed?words[13]:words[12])+' · '+clock(updated):words[14];
     refresh.disabled=!!pending;
   }
   function counts(now){
@@ -46,17 +48,16 @@
     if(!failed&&!pending&&active())favorites.check(current);
     boundary=Infinity;
     for(const m of missions)for(const t of [m.start,m.end])if(t>now)boundary=Math.min(boundary,t);
-    const tagged=current.some(m=>group(m)===3);
     [...modes.children].forEach((b,i)=>{
       b.setAttribute('aria-pressed',String(i===mode));
       const n=current.filter(m=>group(m)===i).length;
       const marked=current.some(m=>group(m)===i&&favorites.watched(m));
       b.classList.toggle('fx-watched',marked);
-      b.replaceChildren((marked?'★ ':'')+words[2+i],element('b',!updated||i===3&&!tagged?'—':n));
+      b.replaceChildren((marked?'★ ':'')+words[2+i],element('b',!updated?'—':n));
     });
     const note=get('Note');
-    note.hidden=!updated||mode<2||tagged;
-    note.textContent=note.hidden?'':words[mode===2?17:18];
+    note.hidden=mode!==2;
+    note.textContent=note.hidden?'':words[16];
     const list=current.filter(m=>group(m)===mode&&favorites.show(m)&&(!tier.value||m.tier===tier.value));
     list.sort((a,b)=>Number(favorites.watched(b))-Number(favorites.watched(a))||(sort.value==='tier'?(a.tierNum||99)-(b.tierNum||99):0)||a.end-b.end);
     const fragment=document.createDocumentFragment();
@@ -67,13 +68,13 @@
       if(node)where.append(element('small',names(node[2])));
       kind.append(element('span',names(m.missionType)));
       if(typeof m.enemy==='string')kind.append(element('small',names(m.enemy)));
-      time.dataset.end=m.end;time.dateTime=new Date(m.end).toISOString();time.title=words[20];
-      ends.append(time,element('small',words[19]+' '+clock(m.end)));
+      time.dataset.end=m.end;time.dateTime=new Date(m.end).toISOString();time.title=words[18];
+      ends.append(time,element('small',words[17]+' '+clock(m.end)));
       const label=element('strong');label.append(favorites.star(m),m.tier);
       card.classList.toggle('fx-watched',favorites.watched(m));
       card.append(label,where,kind,ends);fragment.append(card);
     }
-    if(!list.length&&updated&&!(mode===3&&!tagged))fragment.append(element('p',words[16]));
+    if(!list.length&&updated)fragment.append(element('p',words[15]));
     rows.replaceChildren(fragment);
     get('Zone').textContent=window.codexTime.zone().replaceAll('_',' ');
     status();counts(now);
@@ -84,9 +85,9 @@
     vocabulary.set('Exterminate',vocabulary.get('Extermination'));
     favorites.translate(lang());
     words=window.codexFissures[lang()]||window.codexFissures.en;
-    get('Title').textContent=words[0];refresh.textContent=words[6];
-    get('TierLabel').textContent=words[7];get('SortLabel').textContent=words[9];
-    tier.options[0].textContent=words[8];sort.options[0].textContent=words[10];sort.options[1].textContent=words[11];
+    get('Title').textContent=words[0];refresh.textContent=words[5];
+    get('TierLabel').textContent=words[6];get('SortLabel').textContent=words[8];
+    tier.options[0].textContent=words[7];sort.options[0].textContent=words[9];sort.options[1].textContent=words[10];
     render();
   }
   async function update(){
@@ -118,7 +119,7 @@
       if(pending){pending.abort();pending=null;nextCheck=0}
     }else if(!timer){render();tick();timer=setInterval(tick,1000)}
   }
-  for(let i=0;i<4;i++){
+  for(let i=0;i<3;i++){
     const b=element('button');b.type='button';b.dataset.mode=i;
     b.addEventListener('click',()=>{mode=i;render()});modes.append(b);
   }

@@ -7,7 +7,7 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
   const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const key=(mode,node)=>mode+'|'+normalize(node);
   if(Array.isArray(prefs.nodes))for(const item of prefs.nodes){
-    if([0,1,2,3].includes(item?.mode)&&typeof item.node==='string')favorites.set(key(item.mode,item.node),item);
+    if([0,1,2].includes(item?.mode)&&typeof item.node==='string')favorites.set(key(item.mode,item.node),item);
   }
   const watched=m=>favorites.has(key(group(m),m.node));
   const ids=['','void','sonar','orokin','surge','custom'];

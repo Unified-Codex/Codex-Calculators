@@ -45,6 +45,7 @@ try {
         activation:new Date(Date.now()+(i===5?60000:-60000)).toISOString(),
         expiry:new Date(Date.now()+(i===4?-1000:1800000)).toISOString()
       }));
+      sample[3]={...sample[2],id:'3',isHard:true};
       return route.fulfill({json:sample.filter(m=>m.id!=='3'||fissureRequests===1),headers:{'access-control-allow-origin':'*'}});
     });
     await page.goto(url);
@@ -161,7 +162,8 @@ try {
           assert(await $('#fxPreview').isDisabled());
           assert(await overflow()<=3);
           await $('#fxSummary').click();
-          for(let i=0;i<4;i++){
+          assert.equal(await $('#fxModes button').count(),3);
+          for(let i=0;i<3;i++){
             await $('#fxModes button').nth(i).click();
             assert.equal(await $('#fxRows article').count(),1);
             assert((await $('#fxRows').innerText()).includes('Test '+i));
@@ -169,10 +171,11 @@ try {
           }
           await $('#fxTier').selectOption('Axi');assert.equal(await $('#fxRows article').count(),0);
           await $('#fxTier').selectOption('');
+          assert((await $('#fxNote').innerText()).includes('share the same'));
+          await $('#fxRows .fx-star').click();
           await $('#fxRefresh').click();
-          await $('#fxNote').waitFor({state:'visible'});
-          assert.equal(await $('#fxRows article').count(),0);
-          await $('#fxModes button').nth(2).click();
+          await wait(()=>!document.querySelector('#fxRefresh').disabled);
+          assert.equal(await $('#fxRows article.fx-watched').count(),1);
           await $('#fxRefresh').click();
           await wait(()=>document.querySelector('#fxStatus').textContent.includes('Last known'));
           assert.equal(await $('#fxRows article').count(),1);

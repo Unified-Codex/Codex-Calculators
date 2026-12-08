@@ -22,7 +22,7 @@ Search the current mode or star a node for future rotations. Suggestions use [WF
 
 ## 6.24
 
-Void Fissures checks the [WFCD feed](https://api.warframestat.us/pc/fissures) once per minute while visible. This sends a request to WarframeStat.us without credentials or a referrer. Only explicitly marked Steel Path storms appear in Steel Railjack. Without difficulty data, Base Railjack shows the unclassified rotation with a caveat. Live updates require a connection.
+Void Fissures checks the [WFCD feed](https://api.warframestat.us/pc/fissures) once per minute while visible. This sends a request to WarframeStat.us without credentials or a referrer. Railjack shows the shared Void Storm rotation for both paths. Live updates require a connection.
 
 ## 6.23.1
 

@@ -2,7 +2,7 @@ html:not([data-calculator-view="fissures"]) #fissuresApp{display:none!important}
 #fissuresApp{max-width:980px;margin:auto;padding:20px 18px 72px;min-height:100dvh;overflow-wrap:anywhere}
 #fissuresApp h1{font-size:clamp(1.65rem,4vw,2.35rem);margin:26px 0 8px}
 #fissuresApp .fx-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--mute);font-size:.9rem}
-#fxModes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0 16px}
+#fxModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:22px 0 16px}
 #fxModes button,#fxRefresh,#fissuresApp select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;font:inherit;padding:10px 14px;cursor:pointer;max-width:100%}
 #fxModes button{font-weight:600;min-height:50px;padding:9px 7px}
 #fxModes button[aria-pressed=true],#fxModes button:hover,#fxRefresh:hover{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel))}
@@ -18,7 +18,8 @@ html:not([data-calculator-view="fissures"]) #fissuresApp{display:none!important}
 #fxRows time{direction:ltr;unicode-bidi:isolate;font-weight:700;font-size:1.14rem;color:var(--pos)}
 #fxRows time.fx-soon{color:var(--neg)}
 @media(max-width:680px){
- #fxModes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #fxModes button{font-size:.88rem;padding:8px 3px}
+ #fxModes b{display:block;margin:4px 0 0}
  #fxRows article{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:13px}
  #fxRows article>div:last-child{grid-area:1/2/4/3;max-width:115px}
  #fxRows article>div:nth-child(3){font-size:.9rem;color:var(--mute)}
