@@ -64,6 +64,9 @@ try {
     const zoneInput=$('#codexTimezoneSearch');
     await zoneInput.click();
     assert.equal(await zoneInput.inputValue(),'');
+    await zoneInput.fill('Buenos Aires');
+    assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
+    assert((await $('#codexTimezoneResults').innerText()).includes('Buenos Aires, Argentina'));
     await zoneInput.fill('new york');await zoneInput.press('Enter');
     assert.equal(await $('#codexTimezone').inputValue(),'America/New_York');
     await zoneInput.fill('auto');await zoneInput.press('Enter');

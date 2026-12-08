@@ -31,7 +31,7 @@ function formatters(){
   dateFmt=new Intl.DateTimeFormat(lang,{...date,timeZone:zone});
   minuteFmt=new Intl.DateTimeFormat('en-GB',{...clock,timeZone:zone,hourCycle:'h23'});
   compareFmt=$('Compare').value?new Intl.DateTimeFormat(lang,{...clock,weekday:'short',timeZone:$('Compare').value}):null;
-  $('Zone').textContent=zone.replaceAll('_',' ')+(compareFmt?' / '+$('Compare').value.replaceAll('_',' '):'');
+  $('Zone').textContent=window.codexTime.city(zone)+(compareFmt?' / '+window.codexTime.city($('Compare').value):'');
 }
 function names(){
   const text=labels[lang]||labels.en;
