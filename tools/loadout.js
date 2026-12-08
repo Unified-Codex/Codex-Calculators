@@ -83,7 +83,7 @@ function displayCatalog(data,origin){catalog=data;
  setStatus(`${counts.toLocaleString()} equipment entries loaded (${origin}).${last?' Catalog: '+last+'.':''} Items update automatically when the source publishes them.`);
  renderSlots();renderMods();renderExcluded();
 }
-async function localCatalog(){const response=await fetch('./data/loadouts.json',{cache:'no-cache'});if(!response.ok)throw Error('Local catalog unavailable');return validate(await response.json(),true);}
+async function localCatalog(force){const response=await fetch('./data/loadouts.json',{cache:force?'reload':'no-cache'});if(!response.ok)throw Error('Local catalog unavailable');return validate(await response.json(),true);}
 const DAY=86400000;
 async function check(force=false){if(checking)return;checking=true;dom.refresh.disabled=true;
  try{
@@ -93,7 +93,7 @@ async function check(force=false){if(checking)return;checking=true;dom.refresh.d
   const due=force||!last||Date.now()-last>=DAY;
   if(!due&&catalog)return;
   setStatus(catalog?'Checking for updated equipment…':'Loading equipment database…');
-  try{fresh=await localCatalog();if(fresh)displayCatalog(fresh,'daily GitHub catalog');}
+  try{fresh=await localCatalog(force);if(fresh)displayCatalog(fresh,'daily GitHub catalog');}
   catch(e){console.info('Loadout local catalog not available',e.message);}
   if(!fresh){setStatus(catalog?'Using saved catalog - online update unavailable.':'Unable to download equipment. Connect to the internet and choose Check for New Equipment.');return;}
   if(catalog){setSaved(CATALOG_KEY,JSON.stringify(catalog));setSaved(CHECK_KEY,String(Date.now()));}

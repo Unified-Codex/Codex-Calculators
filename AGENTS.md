@@ -34,6 +34,8 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 - For a new tool add a stable ID in tools.json, its template and icon, visibility styles, translated text, dependencies and browser assertions. Reuse the card and back controls. Register CSS in templates/shell.html. Tool scripts initialize once and handle later view, language and timezone changes. Riven startup handles imported links and Nightwave updates home labels, so both initialize early. Include new nonstandard offline assets in the build.
 - Keep patch notes concise and user facing. Preserve history. The version display is independent of notes. Never publish a new feature with the same cache version.
 
+Keep catalog downloads outside the startup path. js/offline.js schedules them after load and templates/sw.js shares downloads with both tools. Test first use offline after visiting only the hub.
+
 ## Release workflow
 
 1. Start on current main. Use node scripts/context.mjs <tool> for a focused file list. Read tools.json and the relevant source only. Data validators and packing live in scripts/catalog.mjs. The browser decoder is js/drop-codec.js. Shared formulas are in js/calculator-math.js.

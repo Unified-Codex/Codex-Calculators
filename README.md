@@ -8,7 +8,7 @@ Use Node 22 or newer. Run `npm run check` to build the local site and validate r
 
 ## Install and update
 
-Install through your browser's app menu or Add to Home Screen. Let the first online visit finish. Open Drops and Loadout Randomizer online once to cache their catalogs. Browser storage can be cleared or evicted. Accept the site's update prompt to activate a new release.
+Install through your browser's app menu or Add to Home Screen. Let the first online visit finish. After the first page loads, the app saves both catalogs in the background, even if you stay on the hub. Allow the downloads to finish before disconnecting. The app checks again after a day on the next online visit or when you request a refresh. Browser storage can be cleared or evicted. Accept the site's update prompt to activate a new release.
 
 ## Data and privacy
 

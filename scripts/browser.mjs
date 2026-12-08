@@ -42,6 +42,27 @@ try {
     await welcome();
     assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
     assert.equal(await $('script[src*="guncoData.js"]').count(),0);
+    // A new visitor who only opens the hub should have both complete catalogs.
+    await page.waitForFunction(async()=>{
+      const cache=await caches.open('codex-calcs-catalogs-v3');
+      return (await Promise.all(['drops','loadouts'].map(name=>cache.match(new URL('./data/'+name+'.json',location.href))))).every(Boolean);
+    },null,{timeout:25000});
+    assert.equal(await $('script[src*="tools/drops.js"],script[src*="tools/loadout.js"]').count(),0);
+    await ctx.setOffline(true);
+    await page.reload();await welcome();
+    await $('[data-open-calculator="drops"]').click();
+    await $('#ddSearch').fill('Calda Toroid');
+    await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
+    await $('#dropsApp [data-calc-back]').click();
+    await $('[data-open-calculator="loadout"]').click();
+    await wait(()=>JSON.parse(localStorage.getItem('codex-loadout-catalog-v2'))?.categories?.primary?.length>=75);
+    await $('#lrRollAll').click();
+    await $('#loadoutApp [data-calc-back]').click();
+    await $('#calculatorHome').waitFor({state:'visible'});
+    await ctx.setOffline(false);
+    await page.reload();await welcome();
+    dropRequests=0;
+    console.log(width,'hub-only offline catalogs passed');
     const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert(await overflow()<=2,'Homepage overflow at '+width);
     await page.evaluate(async()=>{

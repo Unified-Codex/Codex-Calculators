@@ -86,11 +86,11 @@ for(const id of ['ddScope','ddSort','ddMinimum'])$(id).addEventListener('change'
 $('ddClear').addEventListener('click',()=>{$('ddSearch').value='';search();$('ddSearch').focus();});
 $('ddMore').addEventListener('click',()=>{limit+=50;paint();});
 $('ddRefresh').addEventListener('click',()=>refresh(true));
-async function getJSON(url){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(url,{cache:'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}finally{clearTimeout(timer);}}
+async function getJSON(url,manual){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}finally{clearTimeout(timer);}}
 async function refresh(manual=false){
  if(busy||(!manual&&catalog&&Date.now()-lastCheck<86400000))return;
  busy=true;$('ddRefresh').disabled=true;setStatus(words[2]);
- try{display(window.decodeCodexDrops(await getJSON(LOCAL)));lastCheck=Date.now();}
+ try{display(window.decodeCodexDrops(await getJSON(LOCAL,manual)));lastCheck=Date.now();}
  catch{setStatus(words[catalog?13:3]);if(!catalog)$('ddResults').replaceChildren(el('div','dd-empty',words[3]));}
  finally{busy=false;$('ddRefresh').disabled=false;}
 }

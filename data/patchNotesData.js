@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.23.2",
+  "content": "Drops and Loadouts now save their data automatically in the background for offline use.",
+  "translations": {
+    "es": "Los datos de botín y equipamiento se guardan en segundo plano para su uso sin conexión.",
+    "pt": "Dados de recompensas e equipamentos são salvos em segundo plano para uso offline.",
+    "fr": "Les données de butin et d’équipement sont enregistrées en arrière-plan pour une utilisation hors ligne.",
+    "de": "Beute- und Ausrüstungsdaten werden im Hintergrund zur Offline-Nutzung gespeichert.",
+    "it": "I dati di drop ed equipaggiamento vengono salvati in background per l’uso offline.",
+    "pl": "Dane nagród i wyposażenia zapisują się w tle do użytku offline.",
+    "ru": "Таблицы наград и снаряжения сохраняются в фоновом режиме для работы без интернета.",
+    "zh": "掉落和配装数据会自动在后台保存，方便离线使用。",
+    "ja": "ドロップと装備のデータをバックグラウンドで自動保存し、オフラインでも使えるようにしました。",
+    "ar": "تُحفظ بيانات الغنائم والعتاد تلقائيًا في الخلفية للاستخدام دون اتصال."
+  }
+},
+{
   "version": "6.23.1",
   "content": "Drops and Loadouts download their catalogs on first use. Drop searches are faster, Melee Duplicate uses a more precise calculation, and Back returns to the tool list without an extra history entry.",
   "translations": {

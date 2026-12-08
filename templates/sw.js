@@ -40,6 +40,9 @@ self.addEventListener('activate',event=>{
   })());
 });
 self.addEventListener('message',event=>{
+  if(event.data?.type==='CACHE_CATALOGS'){
+    event.waitUntil(Promise.allSettled(catalogs.map(url=>catalogResponse(url,false,true))));
+  }
   if(event.data?.type==='SKIP_WAITING')self.skipWaiting();
   if(event.data?.type==='GET_VERSION')event.ports?.[0]?.postMessage({type:'RIVEN_SW_VERSION',version:CACHE_VERSION});
   if(event.data?.type==='CHECK_OFFLINE_READY'){
@@ -81,20 +84,40 @@ async function serveShellAsset(request){
     return response;
   }catch(error){return Response.error();}
 }
-// Data is refreshed by the daily GitHub Action. Do not serve an old
-// service-worker copy forever: network first, cached catalog when offline.
-async function serveEquipmentCatalog(request){
+// One shared transfer per catalog, whether requested by a tool or idle warm-up.
+const catalogs=['drops','loadouts'].map(name=>new URL('./data/'+name+'.json',self.registration.scope).href);
+const catalogRequests=new Map();
+async function catalogResponse(url,force=false,background=false){
+  const cache=await caches.open(CATALOG_CACHE).catch(()=>null);
+  const saved=await cache?.match(url).catch(()=>null);
+  const age=Date.now()-Number(saved?.headers.get('X-Codex-Cached-At'));
+  if(!force&&saved&&age>=0&&age<86400000)return saved;
+  if(!catalogRequests.has(url)){
+    const task=updateCatalog(url,cache,background).finally(()=>catalogRequests.delete(url));
+    catalogRequests.set(url,task);
+  }
+  try{return (await catalogRequests.get(url)).clone()}
+  catch{return saved||Response.error()}
+}
+async function updateCatalog(url,cache,background){
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),4500);
+  const timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch(request,{cache:'no-cache',signal:controller.signal});
-    if(!response.ok)throw new Error('Catalog unavailable');
-    try{const cache=await caches.open(CATALOG_CACHE);await cache.put(request.url,response.clone());
-      if(request.url.endsWith('/data/drops.json'))await caches.delete('codex-drop-database-v2');}catch(e){}
-    return response;
-  }catch(e){
-    return (await caches.match(request))||Response.error();
-  }finally{clearTimeout(timer);}
+    const response=await fetch(url,{cache:'no-cache',priority:background?'low':'auto',signal:controller.signal});
+    if(!response.ok)throw Error('Catalog unavailable');
+    const bytes=await response.arrayBuffer();
+    const data=JSON.parse(new TextDecoder().decode(bytes));
+    const valid=url.endsWith('/drops.json')
+      ? (data.schema===3?data.columns?.[0]:data.rows)?.length>=10000
+      : ['warframe','primary','secondary','melee','companion','archgun'].every(k=>data.categories?.[k]?.length);
+    if(!valid)throw Error('Invalid catalog');
+    const result=new Response(bytes,{headers:{'Content-Type':'application/json','X-Codex-Cached-At':String(Date.now())}});
+    if(cache)try{
+      await cache.put(url,result.clone());
+      if(url.endsWith('/drops.json'))await caches.delete('codex-drop-database-v2');
+    }catch{/* Storage quota must not block online use. */}
+    return result;
+  }finally{clearTimeout(timer)}
 }
 async function serveGoogleFont(request){
   const cache=await caches.open(FONT_CACHE);
@@ -117,7 +140,7 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(url.origin!==APP_ORIGIN||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
-  if(url.pathname===new URL('./data/loadouts.json',self.registration.scope).pathname||url.pathname===new URL('./data/drops.json',self.registration.scope).pathname){event.respondWith(serveEquipmentCatalog(req));return;}
+  if(catalogs.includes(url.href)){event.respondWith(catalogResponse(url.href,req.cache==='reload'));return;}
   if(url.searchParams.has('_release_check'))return;
   if(req.mode==='navigate')event.respondWith(servePage(req));
   else event.respondWith(serveShellAsset(req));
