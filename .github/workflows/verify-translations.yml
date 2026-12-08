@@ -1,13 +1,37 @@
-name: Verify current storm identifiers
+name: Smoke test public fissure tracker
 on: push
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: |
           node --input-type=module <<'JS'
-          await Promise.all(['https://oracle.browse.wf/worldState.min.json','https://raw.githubusercontent.com/calamity-inc/warframe-worldstate-history/senpai/worldState.json','https://api.warframestat.us/pc/fissures','https://api.warframestat.us/pc/fissures?language=fr','https://api.warframestat.us/pc/fissures?language=de'].map(async url=>{
-            try{const r=await fetch(url,{signal:AbortSignal.timeout(12000)});const d=await r.json(); console.log(url,r.status,r.headers.get('access-control-allow-origin'),d.Time,JSON.stringify(d.VoidStorms?.map(x=>[x.Node,x._id.$oid,x.Hard,Object.keys(x).slice(-2)])||d.filter(x=>x.isStorm).map(x=>[x.id,x.node,x.isHard,x.tier,x.missionType])).slice(0,1550));}catch(e){console.log(url,e.message.slice(0,80))}
-          }))
+          import {chromium} from 'playwright';
+          const base='https://unified-codex.github.io/Codex-Calculators/';
+          for(let i=0;i<30;i++){
+            if((await (await fetch(base+'version.js?smoke='+Date.now())).text()).includes('"6.24"'))break;
+            await new Promise(resolve=>setTimeout(resolve,6000));
+          }
+          const browser=await chromium.launch({channel:'chrome'});
+          try{
+            const page=await browser.newPage({viewport:{width:393,height:850}});
+            await page.route('https://**',r=>r.request().url().startsWith(base)||r.request().url().startsWith('https://api.warframestat.us/pc/fissures')?r.continue():r.abort());
+            page.on('pageerror',e=>console.log(e.message.slice(0,150)));
+            page.on('response',r=>{if(r.url().includes('warframestat'))console.log('Feed status',r.status())});
+            await page.goto(base+'?tool=fissures&smoke='+Date.now());
+            if(await page.locator('#shareWelcomeClose').isVisible())await page.locator('#shareWelcomeClose').click();
+            await page.locator('#fxRows article').first().waitFor({timeout:18000});
+            console.log('Live tabs',await page.locator('#fxModes button').allTextContents());
+            for(let i=0;i<4;i++){
+              await page.locator('#fxModes button').nth(i).click();
+              console.log('Mode',i,await page.locator('#fxRows article').count(),(await page.locator('#fxRows').innerText()).slice(0,75),await page.locator('#fxNote').isVisible());
+            }
+          }finally{await browser.close()}
           JS
