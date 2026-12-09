@@ -83,10 +83,20 @@
     return Object.entries(window.bountyRules[node]||{}).filter(([,tiers])=>!tier||tiers.includes(tier)).map(([id])=>id);
   }
   const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  function matchesSearch(row,query){
+    const words=fold(query).trim().split(/\s+/);
+    // In "Tent C", C identifies the tent. It must not match the C in Cetus.
+    if(row.tent){
+      const phrase=' '+words.join(' ')+' ';
+      const prefix=' '+fold(row.location.slice(0,-1));
+      if(['A','B','C'].some(id=>!row.tent.endsWith(id)&&phrase.includes(prefix+id.toLowerCase()+' ')))return false;
+    }
+    return words.every(s=>row.search.includes(s));
+  }
   function match(row,rule){
     return (!rule.board||rule.board===row.board)&&(!rule.path||row.path==='both'||rule.path===row.path)
       &&(!rule.tier||rule.tier===row.tier)&&(!rule.mission||rule.mission===row.mission||rule.mission===row.kind)
-      &&(!rule.task||rule.task===row.taskKey)&&(!rule.search||fold(rule.search).split(/\s+/).every(s=>row.search.includes(s)));
+      &&(!rule.task||rule.task===row.taskKey)&&(!rule.search||matchesSearch(row,rule.search));
   }
   function alertMatch(row,rule){
     return !!(rule.mission&&rule.tier&&(!row.taskKey||rule.task)&&match(row,rule));
