@@ -183,6 +183,14 @@ try {
           assert.match(await $('#res').innerText(),/16\.9%/);
           await $('#rivenRankButtons').getByText('R8',{exact:true}).click();
           assert.match(await $('#res').innerText(),/185\.6%/);
+          await $('#s0').fill('Gas Damage');
+          await $('#s0 + ul li').getByText('Gas Damage',{exact:true}).click();
+          assert.equal(await $('#s0').inputValue(),'Gas Damage');
+          await $('#s1').fill('Radiation Damage');
+          await $('#s1').press('Enter');
+          assert.equal(await $('#s0').inputValue(),'');
+          assert.equal(await $('#s1').inputValue(),'Radiation Damage');
+          assert.equal(await $('#rivenApp .splv').count(),1);
           await $('#rollCostOpen').click();await $('#rollCostClose').click();break;
         case 'weekly': await $('#weeklyList .weekly-check').first().waitFor({state:'attached'});break;
         case 'duplicate':

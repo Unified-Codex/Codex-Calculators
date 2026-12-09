@@ -10,10 +10,16 @@ function cb(d,k,v){
   const close=()=>{tipEl.hidden=true;ul.hidden=true;inp.setAttribute('aria-expanded','false');act=-1};
   const cfg=C[st.c],isNeg=k>=cfg.p;
   const sameSignSelections=()=>st.sel.filter((_,j)=>j!==k&&(j>=cfg.p)===isNeg);
+  const isSpliced=stat=>stat>=0&&SPLD.has(S[stat][0]);
   const pick=i=>{
-    if(!isSelectableStat(i,st.w,k,cfg,sameSignSelections()))return;
+    const replacesSplice=isSpliced(i);
+    const used=sameSignSelections().filter(stat=>!replacesSplice||stat===i||!isSpliced(stat));
+    if(!isSelectableStat(i,st.w,k,cfg,used))return;
     const opposite=st.sel.findIndex((stat,j)=>stat===i&&(j>=cfg.p)!==isNeg);
     if(opposite>=0)st.sel[opposite]=-1;
+    if(replacesSplice){
+      st.sel.forEach((stat,j)=>{if(j!==k&&isSpliced(stat))st.sel[j]=-1});
+    }
     st.sel[k]=i;
     tipEl.hidden=true;
     tipEl._p=false;
@@ -22,14 +28,19 @@ function cb(d,k,v){
   const mark=n=>{const a=en();a.forEach(x=>x.classList.remove('act'));if(a.length){act=(n+a.length)%a.length;a[act].classList.add('act');a[act].scrollIntoView({block:'nearest'})}};
   const show=q=>{
     const qt=q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const others=sameSignSelections(),hasS=countSelectedSpliced(others)>0;let L=(isNeg?ORDN:ORD).filter(i=>avail(i,st.w)&&!restrictedIPS(i)&&(!isNeg||!NONEG.has(S[i][0])));
+    const others=sameSignSelections();let L=(isNeg?ORDN:ORD).filter(i=>avail(i,st.w)&&!restrictedIPS(i)&&(!isNeg||!NONEG.has(S[i][0])));
     if(qt.length){
       const w=L.filter(i=>{const t=(S[i][0]+" "+rivenLabel(S[i][0])).toLowerCase().split(/[\s\/]+/);return qt.every(x=>t.some(y=>y.startsWith(x)))});
       L=w.length?w:L.filter(i=>(S[i][0]+" "+rivenLabel(S[i][0])).toLowerCase().includes(qt.join(' ')));
     }
     const unique=L.filter(i=>!others.includes(i)), duplicates=L.filter(i=>others.includes(i));
     L=[...unique,...duplicates];
-    ul.innerHTML=L.length?L.map(i=>{const sp=SPLD.has(S[i][0]),bad=sp&&i!==v&&hasS,dup=others.includes(i);const tip=dup?rivenUi('Stat already selected elsewhere'):bad?rivenUi('Only one Spliced stat allowed per riven'):'';return `<li data-i="${i}" class="${dup||bad?'dis':''}${bad?' bad':''}${sp&&!bad?' spl':''}${i===v?' cur':''}"${tip?` data-tip="${tip}"`:''}>${rivenLabel(S[i][0])}</li>`}).join(''):`<li class="dis">${rivenUi('No matching stats')}</li>`;
+    ul.innerHTML=L.length?L.map(i=>{
+      const duplicate=others.includes(i);
+      const classes=[duplicate?'dis':'',isSpliced(i)?'spl':'',i===v?'cur':''].filter(Boolean).join(' ');
+      const tip=duplicate?rivenUi('Stat already selected elsewhere'):'';
+      return `<li data-i="${i}" class="${classes}"${tip?` data-tip="${tip}"`:''}>${rivenLabel(S[i][0])}</li>`;
+    }).join(''):`<li class="dis">${rivenUi('No matching stats')}</li>`;
     act=-1;ul.hidden=false;inp.setAttribute('aria-expanded','true');
     const c=ul.querySelector('.cur');if(c&&!qt.length)c.scrollIntoView({block:'nearest'});
   };
