@@ -82,7 +82,10 @@ import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);
-if(!read('version.js').includes('"'+notes[0].version+'"'))console.warn('The newest public patch note is '+notes[0].version);
+const versionSource=read('version.js');
+const publicVersion=versionSource.match(/CODEX_DISPLAY_VERSION\s*=\s*"([\d.]+)"/)?.[1]
+  || versionSource.match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)?.[1];
+if(publicVersion!==notes[0].version)console.warn('The newest public patch note is '+notes[0].version);
 for(const n of notes)if(n.translations)assert.deepEqual(Object.keys(n.translations).sort(),languages);
 for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');

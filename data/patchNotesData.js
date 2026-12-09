@@ -1,162 +1,19 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
-  "version": "6.25.8",
-  "content": "Arbitrations start with Recommended Basics. Save custom grade filters or copy your edits into a new config. The site follows your light or dark preference until you choose a theme.",
+  "version": "6.5",
+  "releaseOrder": "6.25.10",
+  "content": "Void Fissures tracks active missions and shared Railjack Void Storms by difficulty, relic tier and time left. Star nodes for live highlights and sound alerts, including your own audio.<br><br>Arbitration Tracker shows the current hour and upcoming missions. Search by mission or node, save grade filters, set alerts for favorites and copy their times for Discord.<br><br>Riven splices now move to the new slot when you select a different spliced stat. Spliced result cards show their name and range in gold. Timezone menus are searchable, and the default theme follows your device.",
   "translations": {
-    "es": "Los Arbitrajes empiezan con la configuración básica recomendada. Guarda filtros personalizados o copia los cambios en otra configuración. El sitio usa el modo claro u oscuro del sistema hasta que elijas un tema.",
-    "pt": "Arbitragens começam com o básico recomendado. Salve filtros personalizados ou copie alterações para outra configuração. O site segue o modo claro ou escuro até você escolher um tema.",
-    "fr": "Les Arbitrages utilisent les réglages recommandés. Enregistrez vos filtres ou copiez les modifications dans une nouvelle configuration. Le site suit le mode clair ou sombre jusqu’au choix d’un thème.",
-    "de": "Schiedsgerichte starten mit empfohlenen Filtern. Speichere eigene Filter oder Änderungen als neue Konfiguration. Bis zur Designauswahl gilt der helle oder dunkle Systemmodus.",
-    "it": "Gli Arbitrati usano le impostazioni consigliate. Salva filtri personalizzati o copia le modifiche in una nuova configurazione. Il sito segue la modalità chiara o scura finché non scegli un tema.",
-    "pl": "Arbitraże zaczynają od zalecanych ustawień. Zapisz własne filtry lub skopiuj zmiany do nowej konfiguracji. Strona używa trybu jasnego lub ciemnego do czasu wybrania motywu.",
-    "ru": "Арбитражи открываются с рекомендуемыми фильтрами. Сохраняйте фильтры или копируйте изменения в новую конфигурацию. До выбора темы сайт следует системному режиму.",
-    "zh": "仲裁默认使用推荐基础配置。可保存自定义评级筛选或将修改另存为新配置。选择主题前，网站跟随系统的浅色或深色模式。",
-    "ja": "仲裁はおすすめの基本設定で開始します。独自のフィルターや変更内容を新しい設定として保存できます。テーマを選ぶまでは端末のライト・ダーク設定に従います。",
-    "ar": "تبدأ التحكيمات بالإعدادات الموصى بها. احفظ مرشحاتك أو انسخ التغييرات إلى إعداد جديد. يتبع الموقع الوضع الفاتح أو الداكن حتى تختار سمة."
-  }
-},
-{
-  "version": "6.25.6",
-  "content": "Timezone menus show one location per UTC offset. Search by name to choose another city.",
-  "translations": {
-    "es": "Los menús muestran una ubicación por desfase UTC. Busca otra ciudad por nombre.",
-    "pt": "Os menus mostram um local por diferença de horário UTC. Pesquise outra cidade pelo nome.",
-    "fr": "Les menus affichent un lieu par décalage UTC. Recherchez une autre ville par son nom.",
-    "de": "Pro UTC-Abweichung wird ein Ort angezeigt. Andere Städte sind per Namenssuche verfügbar.",
-    "it": "Un solo luogo per ogni scarto UTC. Cerca altre città per nome.",
-    "pl": "Lista pokazuje jedno miejsce na każde przesunięcie UTC. Inne miasta znajdziesz po nazwie.",
-    "ru": "Для каждого смещения UTC показан один город. Остальные можно найти по названию.",
-    "zh": "每个 UTC 偏移量仅显示一个地点，其他城市可按名称搜索。",
-    "ja": "UTCオフセットごとに1つの地域を表示します。他の都市は名前で検索できます。",
-    "ar": "تعرض القوائم موقعًا واحدًا لكل فرق توقيت عن UTC. ابحث بالاسم لاختيار مدينة أخرى."
-  }
-},
-{
-  "version": "6.25.5",
-  "content": "Search Arbitration favorites by node, planet or mission. Set a sound and copy the next Discord timestamp for each favorite. Search timezones from the hub or tracker.",
-  "translations": {
-    "es": "Busca favoritos de Arbitrajes por nodo, planeta o misión. Elige el sonido y copia la próxima hora para Discord por favorito. Busca zonas horarias en el inicio y el rastreador.",
-    "pt": "Busque favoritos de Arbitragens por nodo, planeta ou missão. Escolha o som e copie o próximo horário para o Discord por favorito. Pesquise fusos na página inicial e no rastreador.",
-    "fr": "Recherchez vos Arbitrages favoris par nœud, planète ou mission. Choisissez un son et copiez le prochain horaire Discord par favori. Recherche de fuseaux sur l’accueil et le suivi.",
-    "de": "Suche Favoriten nach Knoten, Planet oder Mission. Wähle pro Favorit einen Ton und kopiere die nächste Zeit für Discord. Zeitzonensuche auf Startseite und im Tracker.",
-    "it": "Cerca i preferiti per nodo, pianeta o missione. Scegli un suono e copia il prossimo orario per Discord per ogni preferito. Cerca fusi orari nella home e nel tracker.",
-    "pl": "Wyszukuj ulubione Arbitraże według węzła, planety lub misji. Ustaw dźwięk i skopiuj najbliższy termin na Discorda dla każdego z nich. Szukaj stref czasowych na stronie głównej i w trackerze.",
-    "ru": "Ищите избранные Арбитражи по узлу, планете или миссии. Выбирайте звук и копируйте время каждого в Discord. Добавлен поиск часовых поясов на главной и в трекере.",
-    "zh": "按节点、星球或任务搜索仲裁收藏。为各收藏设置提示音并复制下次任务的 Discord 时间戳。首页和追踪器均可搜索时区。",
-    "ja": "ノード、惑星、ミッションで仲裁のお気に入りを検索。個別の通知音を設定し、次回の時刻をDiscord用にコピーできます。ホームとトラッカーでタイムゾーンを検索できます。",
-    "ar": "ابحث في التحكيمات بالعقدة أو الكوكب أو المهمة، واختر صوتًا وانسخ الموعد القادم لديسكورد لكل مفضلة. ابحث عن المناطق الزمنية في الصفحة الرئيسية والمتتبع."
-  }
-},
-{
-  "version": "6.25.4",
-  "content": "Arbitrations now show only upcoming favorites. Removed profiles and presets, aligned the sound controls and made grade selections start empty on each page load.",
-  "translations": {
-    "es": "Arbitrajes muestra solo los próximos favoritos en el panel superior. Se quitaron los perfiles y ajustes predefinidos, se alinearon los controles de sonido y los rangos se desmarcan al cargar.",
-    "pt": "O painel de Arbitragens mostra só os próximos favoritos. Perfis e predefinições removidos, controles de som alinhados e categorias desmarcadas ao carregar.",
-    "fr": "Arbitrages : seuls les favoris à venir apparaissent en haut. Profils et préréglages supprimés, commandes audio alignées et rangs décochés au chargement.",
-    "de": "Schiedsgerichte zeigen oben nur kommende Favoriten. Profile und Vorlagen wurden entfernt, Tonregler ausgerichtet und Ränge sind beim Laden abgewählt.",
-    "it": "Arbitrati: in alto solo i prossimi preferiti. Rimossi profili e preimpostazioni, allineati i controlli audio e deselezionati i gradi al caricamento.",
-    "pl": "Arbitraże pokazują u góry tylko nadchodzące ulubione misje. Usunięto profile i ustawienia wstępne, wyrównano opcje dźwięku. Oceny są odznaczone po wczytaniu.",
-    "ru": "Арбитражи: вверху только ближайшие избранные миссии. Убраны профили и шаблоны, выровнены настройки звука. При загрузке все ранги сняты.",
-    "zh": "仲裁顶部仅显示即将到来的收藏任务。移除配置和预设，对齐音效控件，加载时默认不勾选任何评级。",
-    "ja": "仲裁の上部にはお気に入りの次回予定のみを表示。プロフィールとプリセットを削除し、音声設定の位置を揃えました。読み込み時は全ランク未選択です。",
-    "ar": "تعرض لوحة التحكيمات المهام المفضلة القادمة فقط. أُزيلت الملفات والإعدادات المسبقة وحُوذيت عناصر الصوت، وتبدأ الرتب دون تحديد عند التحميل."
-  }
-},
-{
-  "version": "6.25.3",
-  "content": "Arbitrations now start with all grades unchecked. Search by mission type and filter beside the schedule on desktop.",
-  "translations": {
-    "es": "Los Arbitrajes empiezan sin rangos marcados. Busca por tipo de misión y filtra junto al calendario en escritorio.",
-    "pt": "As Arbitragens começam sem categorias marcadas. Pesquise pelo tipo de missão e filtre ao lado da agenda no computador.",
-    "fr": "Arbitrages : aucun rang coché par défaut, recherche par type de mission et filtres à côté du calendrier sur ordinateur.",
-    "de": "Schiedsgerichte starten ohne Rangwahl. Suche nach Missionstyp und filtere am PC neben dem Zeitplan.",
-    "it": "Arbitrati senza gradi preselezionati. Cerca per tipo di missione e usa i filtri accanto al calendario su desktop.",
-    "pl": "Arbitraże domyślnie nie mają zaznaczonych ocen. Szukaj według typu misji i filtruj obok harmonogramu na komputerze.",
-    "ru": "В Арбитражах по умолчанию сняты все галочки. Добавлен поиск по типу миссии, а на ПК фильтры расположены рядом с расписанием.",
-    "zh": "仲裁默认不勾选任何评级。可按任务类型搜索，桌面版筛选栏位于日程右侧。",
-    "ja": "仲裁のランクは初期状態ですべて未選択です。ミッションタイプで検索でき、PCでは予定表の横にフィルターが表示されます。",
-    "ar": "تبدأ التحكيمات دون تحديد أي رتبة. ابحث بنوع المهمة واستخدم المرشحات بجوار الجدول على الكمبيوتر."
-  }
-},
-{
-  "version": "6.25.2",
-  "content": "Arbitration filters now show only grades assigned to each mission type, including your custom grades.",
-  "translations": {
-    "es": "Los filtros de Arbitrajes solo muestran los rangos asignados a cada tipo de misión, incluidos los personalizados.",
-    "pt": "Os filtros de Arbitragens mostram apenas as categorias atribuídas a cada tipo de missão, incluindo as personalizadas.",
-    "fr": "Les filtres des Arbitrages affichent uniquement les rangs attribués à chaque type de mission, y compris vos rangs personnalisés.",
-    "de": "Schiedsgericht-Filter zeigen nur die pro Missionstyp vergebenen Ränge einschließlich eigener Bewertungen.",
-    "it": "I filtri degli Arbitrati mostrano solo i gradi assegnati a ogni tipo di missione, inclusi quelli personalizzati.",
-    "pl": "Filtry Arbitraży pokazują tylko oceny przypisane do danego typu misji, w tym własne oceny.",
-    "ru": "Фильтры Арбитражей показывают только ранги, присвоенные каждому типу миссий, включая ваши оценки.",
-    "zh": "仲裁筛选仅显示各任务类型实际使用的评级，包括自定义评级。",
-    "ja": "仲裁フィルターには、カスタム評価を含め、各ミッションタイプに割り当てられた評価のみが表示されます。",
-    "ar": "تعرض مرشحات التحكيم التقييمات المخصصة لكل نوع من المهمات فقط، بما فيها تقييماتك الخاصة."
-  }
-},
-{
-  "version": "6.25.1",
-  "content": "The Vitus Essence icon now follows your selected theme.",
-  "translations": {
-    "es": "El icono de esencia Vitus ahora se adapta al tema seleccionado.",
-    "pt": "O ícone de Essência Vitus agora acompanha o tema selecionado.",
-    "fr": "L’icône de l’Essence Vitus suit désormais le thème choisi.",
-    "de": "Das Vitus-Essenz-Symbol passt sich jetzt dem gewählten Design an.",
-    "it": "L’icona dell’Essenza Vitus ora segue il tema selezionato.",
-    "pl": "Ikona Esencji Vitus dostosowuje się do wybranego motywu.",
-    "ru": "Значок эссенции Витус теперь соответствует выбранной теме.",
-    "zh": "生息精华图标现已适配所选主题。",
-    "ja": "ビタス・エッセンスのアイコンが選択中のテーマに合わせて変化します。",
-    "ar": "تتبع أيقونة جوهر فيتوس الآن ألوان السمة المختارة."
-  }
-},
-{
-  "version": "6.25",
-  "content": "Arbitration Tracker — Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
-  "translations": {
-    "es": "Seguimiento de Arbitrajes — Planifica Arbitrajes por hora, sigue tus nodos favoritos y comparte horarios en Discord.",
-    "pt": "Rastreador de Arbitragens — Planeje Arbitragens por hora, acompanhe nós favoritos e compartilhe no Discord.",
-    "fr": "Suivi des Arbitrages — Planifiez les Arbitrages horaires, suivez vos lieux favoris et partagez sur Discord.",
-    "de": "Schiedsgericht-Tracker — Plane stündliche Schiedsgerichte, verfolge Favoriten und teile Termine auf Discord.",
-    "it": "Monitor Arbitrati — Pianifica gli Arbitrati orari, segui i nodi preferiti e condividi gli orari su Discord.",
-    "pl": "Śledzenie Arbitraży — Planuj godzinne Arbitraże, śledź ulubione węzły i udostępniaj terminy na Discordzie.",
-    "ru": "Трекер Арбитражей — Планируйте Арбитражи по часам, следите за избранными узлами и делитесь расписанием в Discord.",
-    "zh": "仲裁追踪器 — 规划每小时的仲裁，追踪收藏节点并将时间表分享到 Discord。",
-    "ja": "仲裁トラッカー — 毎時の仲裁を計画し、お気に入りのノードを追跡してDiscordで共有。",
-    "ar": "متتبع التحكيم — خطط لمهام التحكيم كل ساعة وتابع العقد المفضلة وشارك الجدول على ديسكورد."
-  }
-},
-{
-  "version": "6.24.1",
-  "content": "Search and star fissure nodes, highlight live favorites and choose a sound or a personal clip. Base Path and Steel Path share the same Railjack Void Storms and timers.",
-  "translations": {
-    "es": "Busca y marca nodos de fisura, destaca favoritos activos y elige un sonido o un audio propio. Las tormentas del Vacío de Railjack y sus horarios son iguales en la ruta normal y el Camino de Acero.",
-    "pt": "Busque e favorite nós de fissuras, destaque os ativos e escolha um som ou áudio pessoal. As tempestades do Void do Railjack e seus horários são iguais no modo normal e no Caminho de Aço.",
-    "fr": "Recherchez des fissures, marquez vos favoris et choisissez un son ou votre propre extrait audio. Les tempêtes du Néant du Railjack et leurs horaires sont identiques en mode normal et sur la Route de l’Acier.",
-    "de": "Suche Void-Risse, markiere aktive Favoriten und wähle einen Ton oder eigenen Clip. Auf dem normalen und dem Stählernen Pfad sind Railjack-Void-Stürme und Zeiten identisch.",
-    "it": "Cerca e salva i nodi delle fratture, evidenzia i preferiti attivi e scegli un suono o un audio personale. Le Tempeste Void Railjack e gli orari sono gli stessi nel percorso normale e nel Percorso d’Acciaio.",
-    "pl": "Wyszukuj i oznaczaj szczeliny, wyróżniaj aktywne ulubione i wybierz własny dźwięk. Zwykła i Stalowa Ścieżka mają te same burze Pustki Railjacka i czasy zakończenia.",
-    "ru": "Поиск и избранные узлы разрывов, подсветка активных миссий и выбор своего звука. Бури Бездны Рэйлджека и время их окончания совпадают на обычном и Стальном Пути.",
-    "zh": "搜索并收藏裂缝节点，高亮当前活动的收藏，并选择提示音或个人音频。 普通星图和钢铁之路的航道星舰虚空风暴任务和时间相同。",
-    "ja": "亀裂ノードの検索とお気に入り登録、開催中の強調表示、通知音や自分の音声の選択に対応。 通常と鋼の道のりではレールジャックのVoid嵐と終了時刻が共通です。",
-    "ar": "ابحث عن الشقوق وأضفها للمفضلة وميّز النشط منها واختر صوت تنبيه أو مقطعك الخاص. يشترك المساران العادي والفولاذي في عواصف الفويد نفسها وتوقيتاتها في ريلجاك."
-  }
-},
-{
-  "version": "6.24",
-  "content": "Void Fissures — Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
-  "translations": {
-    "es": "Fisuras del Vacío — Consulta fisuras y tormentas del Vacío por dificultad, era de reliquia y tiempo restante.",
-    "pt": "Fissuras do Void — Acompanhe fissuras e tempestades do Void por dificuldade, era da relíquia e tempo restante.",
-    "fr": "Fissures du Néant — Suivez les fissures et tempêtes du Néant par difficulté, ère de relique et temps restant.",
-    "de": "Void-Risse — Verfolge Risse und Void-Stürme nach Schwierigkeit, Relikt-Ära und Restzeit.",
-    "it": "Fratture Void — Segui fratture e Tempeste Void per difficoltà, era della Reliquia e tempo rimasto.",
-    "pl": "Szczeliny Pustki — Śledź szczeliny i burze Pustki według trudności, ery reliktu i pozostałego czasu.",
-    "ru": "Разрывы Бездны — Следите за разрывами и бурями Бездны по сложности, эре реликвии и оставшемуся времени.",
-    "zh": "虚空裂缝 — 按难度、遗物时代和剩余时间查看裂缝与虚空风暴。",
-    "ja": "Void亀裂 — 難易度、レリックの時代、残り時間ごとに亀裂とVoid嵐を確認。",
-    "ar": "شقوق الفويد — تتبّع الشقوق وعواصف الفويد حسب الصعوبة وفئة الأثر والوقت المتبقي."
+    "es": "Sigue Fisuras del Vacío y Tormentas del Vacío compartidas de Railjack, marca nodos favoritos y configura alertas con sonido. Consulta Arbitrajes actuales y futuros, guarda filtros por rango y comparte horarios en Discord. Un nuevo atributo fusionado sustituye al anterior y su rango se muestra en dorado. Busca zonas horarias y usa el tema del dispositivo por defecto.",
+    "pt": "Acompanhe Fissuras do Void e Tempestades do Void compartilhadas no Railjack, favorite nódulos e configure alertas sonoros. Consulte Arbitragens atuais e futuras, salve filtros de grau e compartilhe horários no Discord. Um novo atributo combinado substitui o anterior e seu intervalo aparece em dourado. Pesquise fusos horários e use o tema padrão do dispositivo.",
+    "fr": "Suivez les Fissures du Néant et les Tempêtes du Néant communes sur Railjack, ajoutez vos favoris et choisissez des alertes sonores. Consultez les Arbitrages et partagez leurs horaires sur Discord. Enregistrer des filtres par rang est possible. Un nouvel attribut fusionné remplace le précédent et affiche sa plage en doré. Recherchez les fuseaux et utilisez le thème du système.",
+    "de": "Verfolge Void-Risse und gemeinsame Railjack-Void-Stürme mit Favoriten und Tonalarmen. Sieh aktuelle und kommende Schiedsgerichte, speichere Rangfilter und teile Termine in Discord. Ein neuer gespleißter Riven-Wert ersetzt den bisherigen und erscheint mit goldener Spanne. Zeitzonen sind durchsuchbar und das Standarddesign folgt dem Gerät.",
+    "it": "Segui le Fratture Void e le Tempeste Void condivise nel Railjack, aggiungi preferiti e imposta avvisi sonori. Consulta gli Arbitrati, salva filtri per grado e condividi gli orari su Discord. Una nuova statistica combinata sostituisce la precedente e il suo intervallo appare in oro. Cerca i fusi orari e usa il tema del dispositivo.",
+    "pl": "Śledź Szczeliny Pustki i wspólne Burze Pustki w Railjacku, dodawaj ulubione i ustawiaj dźwięki. Sprawdzaj Arbitraże, zapisuj filtry ocen i udostępniaj terminy na Discordzie. Nowa scalona statystyka zastępuje poprzednią, a jej zakres jest złoty. Wyszukuj strefy czasowe i korzystaj z motywu urządzenia.",
+    "ru": "Отслеживайте Разломы Бездны и общие Штормы Бездны в Рэйлджеке, отмечайте избранное и настраивайте звуковые уведомления. Смотрите расписание Арбитражей, сохраняйте фильтры рангов и делитесь временем в Discord. Новая сращённая характеристика заменяет предыдущую и выделяется золотым. Доступен поиск часовых поясов и автоматический выбор темы.",
+    "zh": "追踪虚空裂缝与九重天共享的虚空风暴，收藏节点并设置声音提醒。查看仲裁日程，保存评级筛选并将时间分享到 Discord。选择新的拼接属性会替换旧属性，结果以金色显示。可搜索时区，默认主题跟随设备。",
+    "ja": "虚空の亀裂とレールジャック共通の虚空嵐を追跡し、お気に入りと通知音を設定できます。仲裁の日程確認、ランクフィルターの保存、Discordへの時刻共有に対応しました。新しい合成ステータスは前のものを置き換え、結果は金色で表示されます。タイムゾーンを検索でき、テーマは端末の設定に従います。",
+    "ar": "تتبّع شقوق الفراغ وعواصف رايلجاك المشتركة، وأضف المفضلة ونبّهات الصوت. اعرض جدول التحكيمات واحفظ مرشحات الرتب وشارك المواعيد على ديسكورد. تحل خاصية ريفن المدمجة الجديدة محل السابقة وتظهر نتيجتها بالذهبي. يمكنك البحث عن المناطق الزمنية وتتبع سمة الجهاز."
   }
 },
 {

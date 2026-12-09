@@ -27,6 +27,9 @@ function comparePatchVersions(a,b){
   }
   return 0;
 }
+function comparePatchNotes(a,b){
+  return comparePatchVersions(a.releaseOrder||a.version,b.releaseOrder||b.version);
+}
 function patchCard(note,showParent=false){
   const tier=patchLevel(note.version);
   const typeName=tier==='major'?'Major Updates':tier==='chapter'?'Chapter Update':'Micro Update';
@@ -50,8 +53,8 @@ function patchGroups(){
     if(parent)parent.micros.push(note);
     else groups.push({note,micros:[]}); // Keep historical notes even if no parent entry exists.
   }
-  groups.sort((a,b)=>comparePatchVersions(b.note.version,a.note.version));
-  for(const group of groups)group.micros.sort((a,b)=>comparePatchVersions(b.version,a.version));
+  groups.sort((a,b)=>comparePatchNotes(b.note,a.note));
+  for(const group of groups)group.micros.sort((a,b)=>comparePatchNotes(b,a));
   return groups;
 }
 function patchGroupHTML(group){

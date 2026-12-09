@@ -1,2 +1,3 @@
-// Change only this release number, then run node scripts/build.mjs.
+// Keep the update and cache version increasing. Set the public label for each release.
 self.CODEX_VERSION = "6.25.10";
+self.CODEX_DISPLAY_VERSION = "6.5";

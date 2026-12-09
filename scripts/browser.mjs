@@ -152,6 +152,12 @@ try {
     assert(await overflow()<=2,'Homepage overflow at '+width);
     if (!values.tool) {
     stage = 'hub icons and languages';
+    await $('#versionBtn').click();
+    const publicVersion=await page.evaluate(()=>self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION);
+    assert.equal(await $('#patchCurrentVersion').innerText(),'v'+publicVersion);
+    const newestNote=await page.evaluate(()=>JSON.parse(document.querySelector('#patchNotesData').textContent)[0].version);
+    assert((await $('#patchNotesList').innerText()).includes('Version '+newestNote));
+    await $('#versionClose').click();
     await page.evaluate(async()=>{
       for(const icon of document.querySelectorAll('.choice-icon-mask')){
         const mask=getComputedStyle(icon).maskImage;
