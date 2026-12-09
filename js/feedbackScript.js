@@ -56,17 +56,31 @@
     retry.onclick=()=>{feedback('');mountChallenge();message.focus()};
     verifySlot.replaceChildren(retry);
   }
+  let challengeAttempt=0;
   function mountChallenge(){
     if(!configured()){verifySlot.textContent='Spam verification is not configured yet.';return;}
     if(widgetId!==null)return;
     document.getElementById('feedbackRetry')?.remove();
     const render=()=>{
       if(widgetId!==null||!window.turnstile)return;
+      const attempt=++challengeAttempt;
       try{widgetId=window.turnstile.render(verifySlot,{
         sitekey:TURNSTILE_SITE_KEY,theme:'auto',
-        callback(token){challengeToken=token;},
-        'expired-callback'(){challengeToken='';},
-        'error-callback'(){challengeToken='';}
+        callback(token){if(attempt===challengeAttempt)challengeToken=token;},
+        'expired-callback'(){if(attempt===challengeAttempt)challengeToken='';},
+        'error-callback'(){
+          if(attempt!==challengeAttempt)return;
+          challengeToken='';
+          // Some providers report an error before render returns the widget ID.
+          queueMicrotask(()=>{
+            if(attempt!==challengeAttempt)return;
+            challengeAttempt++;
+            const failed=widgetId;widgetId=null;
+            try{if(failed!==null)window.turnstile.remove?.(failed)}catch{}
+            retryChallenge();
+          });
+          return true;
+        }
       })}catch{widgetId=null;retryChallenge()}
     };
     if(window.turnstile){render();return;}

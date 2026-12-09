@@ -33,7 +33,7 @@
   return rawBase*(1+add/100)+(selected('dupeAvenger')?45:0);
  }
  function makeOptions(){
-  const activeMods=mods.filter(selected),lists=activeMods.map(id=>id==='dupeGalvSteel'?[[id,ranks[id]]]:Array.from({length:ranks[id]+2},(_,n)=>[id,n-1]));
+  const activeMods=mods.filter(selected),lists=activeMods.map(id=>Array.from({length:ranks[id]+2},(_,n)=>[id,n-1]));
   let combinations=[[]];for(const variants of lists){combinations=combinations.flatMap(existing=>variants.map(item=>[...existing,item]))}
   const optimum=targetCrit(),out=[];
   for(const pick of combinations){

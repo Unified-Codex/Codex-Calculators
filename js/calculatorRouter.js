@@ -25,7 +25,11 @@
   // parameters and shared-Riven hash data instead of rewriting the whole URL.
   function routeURL(view){
     const url=new URL(window.location.href);
-    if(view==='home')url.searchParams.delete('tool');
+    if(view==='home'){
+      url.searchParams.delete('tool');
+      // Consume only the shared setup when leaving a direct link.
+      if(hasSetup())url.hash=url.hash.slice(1).split('&').filter(part=>!part.startsWith('setup=')).join('&');
+    }
     else url.searchParams.set('tool',view);
     return url.pathname+url.search+url.hash;
   }
@@ -50,6 +54,7 @@
     store(input.checked?input.dataset.defaultTool:null);
     syncDefault();
   }));
+  window.codexPreferences.watch(KEY,syncDefault);
   syncDefault();
   // A routed URL takes precedence over the saved homepage/default preference.
   // replaceState ensures Back from the first tool visit returns to this entry.
@@ -61,6 +66,6 @@
   });
   const initialRoute=new URL(window.location.href).searchParams.get('tool');
   const initialView=supported.includes(initialRoute)?initialRoute:hasSetup()?'riven':(document.documentElement.getAttribute('data-calculator-view')||'home');
-  history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&!supported.includes(initialRoute)?routeURL('home'):location.href);
+  history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&!supported.includes(initialRoute)?routeURL(initialView):location.href);
   show(initialView,false);
 })();

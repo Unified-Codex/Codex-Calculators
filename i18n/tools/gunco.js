@@ -11,5 +11,19 @@ pl:{title:'Tabela Galvanized GunCO',sub:'Sprawdź, jak trafienia i pociski wspó
 zh:{title:'镀层 GunCO 数据表',sub:'查看武器攻击与弹道如何受到镀层模组及异常状态加成伤害影响。',search:'搜索武器和架势',placeholder:'输入武器名称，例如 Acceltra…',all:'全部',arch:'Archwing 武器',primary:'主武器',secondary:'副武器',melee:'近战',stances:'架势',adds:'加算',mult:'乘算',other:'其他／未测试',interactions:'武器伤害机制',stanceHeading:'近战架势系数',weapon:'武器／攻击',factor:'CO 系数',math:'伤害计算',target:'单目标数值',notes:'备注',class:'类别',noNotes:'—',viewNotes:'查看备注',more:'显示更多',empty:'没有匹配的武器。',rows:'条匹配结果',total:'条数据',source:'数据与备注取自原始工作表。未测试和未知数值未作推测。',clear:'清除搜索'},
 ja:{title:'Galvanized GunCO データ表',sub:'武器の攻撃や弾体がGalvanized系・Condition Overload系のダメージボーナスをどう受けるか確認できます。',search:'武器とスタンスを検索',placeholder:'武器名を入力（例：Acceltra）…',all:'すべて',arch:'アークウイングガン',primary:'プライマリ',secondary:'セカンダリ',melee:'近接',stances:'スタンス',adds:'加算',mult:'乗算',other:'その他／未検証',interactions:'武器の相互作用',stanceHeading:'近接スタンス係数',weapon:'武器／攻撃',factor:'CO係数',math:'ダメージ計算',target:'単体対象の値',notes:'備考',class:'種別',noNotes:'—',viewNotes:'備考を見る',more:'さらに表示',empty:'一致する武器がありません。',rows:'件の検索結果',total:'件のデータ',source:'データと備考は元のシートから引用しています。未検証・不明の値は推測していません。',clear:'検索を消去'},
 ar:{title:'جدول Galvanized GunCO',sub:'اطّلع على كيفية تأثر ضربات الأسلحة ومقذوفاتها بمكافآت ضرر التعديلات المجلفنة والضرر حسب الحالة.',search:'ابحث عن الأسلحة والوقفات',placeholder:'اكتب اسم السلاح مثل Acceltra...',all:'الكل',arch:'أسلحة Archgun',primary:'الأساسية',secondary:'الثانوية',melee:'الاشتباك',stances:'الوقفات',adds:'يُضاف',mult:'يُضرب',other:'أخرى / لم تُختبر',interactions:'تفاعلات الأسلحة',stanceHeading:'معاملات الوقفات',weapon:'السلاح / الهجوم',factor:'معامل CO',math:'حساب الضرر',target:'قيمة الهدف الواحد',notes:'ملاحظات',class:'الفئة',noNotes:'—',viewNotes:'عرض الملاحظات',more:'عرض المزيد',empty:'لا توجد أسلحة مطابقة.',rows:'نتائج مطابقة',total:'إدخالات',source:'البيانات والملاحظات من الجدول الأصلي، دون تخمين القيم المجهولة أو غير المختبرة.',clear:'مسح البحث'}};
+const stanceHeaders={
+  "en": "Neutral|Forward|Forward Block|Block|Slide Attack|Ground Slam Strike|Ground Finisher|Wall Attack|Air Attack|Other",
+  "es": "Neutral|Adelante|Bloqueo frontal|Bloqueo|Ataque deslizante|Golpe contra el suelo|Remate en el suelo|Ataque en pared|Ataque aéreo|Otros",
+  "pt": "Neutro|Avançar|Bloqueio em avanço|Bloqueio|Ataque deslizante|Ataque de impacto no chão|Finalização no chão|Ataque na parede|Ataque aéreo|Outros",
+  "fr": "Neutre|Avant|Blocage en avançant|Blocage|Attaque glissée|Attaque brutale au sol|Coup de grâce au sol|Attaque murale|Attaque aérienne|Autres",
+  "de": "Neutral|Vorwärts|Vorwärts blocken|Blocken|Rutschangriff|Bodenschlag|Boden-Finisher|Wandangriff|Luftangriff|Sonstige",
+  "it": "Neutrale|Avanti|Parata in avanti|Parata|Attacco in scivolata|Schianto a terra|Esecuzione a terra|Attacco a parete|Attacco aereo|Altro",
+  "pl": "Neutralny|Naprzód|Blok w ruchu|Blok|Atak wślizgiem|Uderzenie w ziemię|Dobijanie na ziemi|Atak ze ściany|Atak w powietrzu|Inne",
+  "ru": "Без движения|Вперёд|Блок в движении|Блок|Атака в подкате|Удар по земле|Добивание на земле|Атака со стены|Атака в воздухе|Прочее",
+  "zh": "原地|前进|前进格挡|格挡|滑行攻击|震地攻击|倒地处决|壁面攻击|空中攻击|其他",
+  "ja": "ニュートラル|前進|前進ブロック|ブロック|スライド攻撃|スラム攻撃|グラウンドフィニッシャー|ウォール攻撃|空中攻撃|その他",
+  "ar": "ثابت|تقدّم|صدّ أثناء التقدّم|صدّ|هجوم الانزلاق|ضربة أرضية|ضربة قاضية أرضية|هجوم جداري|هجوم جوي|أخرى"
+};
+for(const [lang,words] of Object.entries(I18N))words.headers=stanceHeaders[lang].split('|');
 return { I18N };
 })();

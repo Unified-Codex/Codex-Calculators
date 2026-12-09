@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.1",
+  "content": "Fixed Riven layout changes, Melee Duplicate rank suggestions and saved preferences. Trackers keep active entries during partial outages. Faster timezone search and safer offline updates.",
+  "translations": {
+    "es": "Corregimos los cambios de configuración de mods agrietados, las sugerencias de rango de Duplicado cuerpo a cuerpo y las preferencias guardadas. Los rastreadores conservan las entradas activas ante fallos parciales. Búsqueda de zona horaria más rápida y actualizaciones sin conexión más seguras.",
+    "pt": "Correções nos atributos Riven, sugestões de nível do Melee Duplicate e preferências salvas. Os rastreadores mantêm as entradas ativas em falhas parciais. Busca de fuso horário mais rápida e atualizações offline mais seguras.",
+    "fr": "Correction des changements de configuration Riven, des rangs suggérés pour Duplication en Mêlée et des préférences. Le suivi conserve les entrées actives en cas de panne partielle. Recherche de fuseau horaire plus rapide et mises à jour hors ligne plus fiables.",
+    "de": "Riven-Konfigurationen, Rangvorschläge für Melee Duplicate und gespeicherte Einstellungen korrigiert. Tracker behalten bei Teilausfällen aktive Einträge. Schnellere Zeitzonensuche und zuverlässigere Offline-Updates.",
+    "it": "Corrette le configurazioni Riven, i gradi suggeriti per Melee Duplicate e le preferenze salvate. Le attività in corso restano visibili in caso di guasti parziali. Ricerca dei fusi orari più veloce e aggiornamenti offline più affidabili.",
+    "pl": "Poprawiono układy Riven, sugerowane rangi Melee Duplicate i zapisane ustawienia. Aktywne wpisy są zachowywane przy częściowych awariach. Szybsze wyszukiwanie stref czasowych i bezpieczniejsze aktualizacje offline.",
+    "ru": "Исправлены смена схемы Разлома, рекомендации рангов Melee Duplicate и сохранение настроек. При частичных сбоях активные записи сохраняются. Ускорен поиск часовых поясов и повышена надёжность обновлений для автономной работы.",
+    "zh": "修复了裂罅属性布局切换、近战连击等级建议和偏好设置保存问题。数据源部分故障时，追踪器会保留有效条目。时区搜索更快，离线更新更可靠。",
+    "ja": "Rivenの構成変更、メレー デュプリケートの推奨ランク、設定の保存を修正しました。一部のデータ取得に失敗しても有効な項目を保持します。タイムゾーン検索を高速化し、オフライン更新の信頼性を向上しました。",
+    "ar": "أُصلحت تغييرات خصائص Riven واقتراحات رتب Melee Duplicate والتفضيلات المحفوظة. تحتفظ أدوات التتبع بالمهام النشطة عند تعطل بعض مصادر البيانات. أصبح البحث عن المناطق الزمنية أسرع والتحديث دون اتصال أكثر موثوقية."
+  }
+},
+{
   "version": "7.1",
   "content": "Faster startup and lighter trackers. Favorites and exclusions now sync across tabs. Fixed saved loadouts, shared Riven links, location alerts, drop listings and missing translations.",
   "translations": {

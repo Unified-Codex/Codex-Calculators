@@ -47,7 +47,7 @@ export const focus={
   fissures:{alerts:['tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
-  relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update()','scripts/browser/relic.mjs']},
+  relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},
   gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
   teshin:{rotation:['tools/teshin.js#const stateAt','scripts/browser/teshin.mjs']},
   nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},

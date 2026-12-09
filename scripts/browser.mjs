@@ -93,6 +93,8 @@ try {
     await zoneInput.click();
     assert.equal(await zoneInput.inputValue(),'');
     await checkOffsets('#codexTimezoneResults');
+    await zoneInput.fill('UTC+03:30');
+    assert.equal(await $('#codexTimezoneResults [data-zone="Asia/Tehran"]').count(),1);
     await zoneInput.fill('UTC-10:00');
     assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
     await zoneInput.fill('Tahiti');
@@ -133,12 +135,16 @@ try {
     let verificationRequests=0;
     await ctx.route('https://challenges.cloudflare.com/**',route=>{
       if(++verificationRequests<=2)return route.abort();
-      return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node){node.dataset.mounted='yes';return 1},reset(){}}"});
+      return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node,opts){window.failWidget=opts['error-callback'];node.dataset.mounted='yes';return 1},remove(){delete document.querySelector('#feedbackTurnstile').dataset.mounted},reset(){}}"});
     });
     await $('#feedbackOpen').click();
     await wait(()=>document.querySelector('#feedbackDialog').textContent.includes('Could not load spam verification.'));
     await $('#feedbackClose').click();
     await $('#feedbackOpen').click();
+    await $('#feedbackRetry').click();
+    await wait(()=>document.querySelector('#feedbackTurnstile').dataset.mounted==='yes');
+    assert.equal(verificationRequests,3);
+    await page.evaluate(()=>window.failWidget());
     await $('#feedbackRetry').click();
     await wait(()=>document.querySelector('#feedbackTurnstile').dataset.mounted==='yes');
     assert.equal(verificationRequests,3);

@@ -34,10 +34,13 @@
       const data=tables[source(r,steel)];
       if(!data){parent.append(node('small',d[22]));return}
       if(r.mission==='Profit3')parent.append(node('b',d[24]+' · Gravimag'),node('b',d[25]));
+      let displayed=false;
       for(const [stage,items] of Object.entries(data)){
         const rotation=stage.match(/^Rotation ([ABC])/i)?.[1];
         if(rotation&&r.rotation&&rotation!==r.rotation)continue;
         if(stage.includes('Stage 4 of 5')&&r.stages&&r.stages<5)continue;
+        if(!items.length)continue;
+        displayed=true;
         let label=d[6];
         if(stage.includes('Stage 1'))label=d[5]+' 1';
         if(stage.includes('Stage 2'))label=d[5]+' '+(r.stages===3?'2':'2–3');
@@ -51,6 +54,7 @@
           parent.append(line);
         }
       }
+      if(!displayed)parent.append(node('small',d[22]));
     }
     function details(r,rows,steel=false,open=new Map()){
       const id=JSON.stringify([r.board,r.site,r.tier,r.mission,r.task,r.end,r.rotation,steel]);

@@ -8,7 +8,6 @@ const toggle=document.getElementById('codexTimezoneToggle');
 if(!chooser||!field||!picker||!results||!toggle)return;
 const KEY='codex-timezone-preference-v1';
 const browser=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch{return 'UTC'}})();
-const valid=tz=>{if(tz==='auto')return true;try{new Intl.DateTimeFormat('en',{timeZone:tz});return true}catch{return false}};
 const normal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 const alias={'America/New_York':'eastern est edt newyork nyc','America/Chicago':'central cst cdt','America/Denver':'mountain mst mdt','America/Los_Angeles':'pacific pst pdt la','America/Phoenix':'arizona mst','America/Toronto':'eastern canada','America/Vancouver':'pacific canada','Europe/London':'britain uk england bst gmt','Europe/Dublin':'ireland','Asia/Kolkata':'india ist','Asia/Tokyo':'japan jst','Asia/Singapore':'sgt','Asia/Dubai':'uae gulf','Australia/Sydney':'australia aest aedt','Pacific/Auckland':'new zealand nzst nzdt'};
 // IANA zone.tab country codes and backward links. Keep distinct cities even at equal offsets.
@@ -445,32 +444,38 @@ function offset(id){
   const p=Object.fromEntries(parts.map(x=>[x.type,+x.value]));
   return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)/60000-Math.floor(date.getTime()/60000);
 }
+// Name searches do not need a formatter for every city.
 function describe(id,cc){
-  const alternatives=previous.get(id)||[];
-  const value=[id,...alternatives].find(valid);if(!value)return;
-  const delta=offset(value),abs=Math.abs(delta);
-  const utc='UTC'+(delta<0?'-':'+')+String(Math.floor(abs/60)).padStart(2,'0')+':'+String(abs%60).padStart(2,'0');
   const city=id.split('/').pop().replaceAll('_',' ');
   const country=cc?(countries?.of(cc)||cc):'';
   const place=id==='UTC'?'Coordinated Universal Time':city+(country&&country!==city?', '+country:'');
-  const label='('+utc+') '+place;
-  const search=normal([id,...alternatives,alias[id],cc,place,utc].join(' '));
-  return {value,label,delta,city,search,utc,id,cc};
+  const search=normal([id,...(previous.get(id)||[]),alias[id],cc,place].join(' '));
+  return {value:id,label:place,place,city,search,id};
+}
+function withOffset(item){
+  if(!item?.id||item.stamp===date)return item;
+  for(const value of [item.id,...(previous.get(item.id)||[])]){
+    let delta;
+    try{delta=offset(value)}catch{continue}
+    const abs=Math.abs(delta);
+    const utc='UTC'+(delta<0?'-':'+')+String(Math.floor(abs/60)).padStart(2,'0')+':'+String(abs%60).padStart(2,'0');
+    return Object.assign(item,{value,delta,utc,label:'('+utc+') '+item.place,stamp:date});
+  }
 }
 // Only resolve the detected and saved zones at startup.
 let pref='auto';try{pref=localStorage.getItem(KEY)||'auto'}catch{}
-const list=[];
+const list=[],byName=new Map(),regions=new Map(locations.map(([cc,id])=>[id,cc]));
 function addZone(id){
   if(!id||id==='auto')return;
   const name=canonical(id);
-  const found=list.find(z=>z.value===id||z.id===name);
-  if(found)return found;
-  const item=describe(name,locations.find(([,key])=>key===name)?.[0]);
-  if(item)list.push(item);
+  if(typeof name!=='string')return;
+  if(byName.has(name))return byName.get(name);
+  const item=describe(name,regions.get(name));
+  byName.set(name,item);list.push(item);
   return item;
 }
-const resolve=id=>typeof id==='string'?addZone(id)?.value:undefined;
-const detected=addZone(browser);
+const resolve=id=>typeof id==='string'?withOffset(addZone(id))?.value:undefined;
+const detected=withOffset(addZone(browser));
 pref=resolve(pref)||'auto';
 const zones=[{value:'auto',label:'Auto ('+(detected?.city||browser)+')'},...list];
 let complete=false;
@@ -479,7 +484,7 @@ function prepareZones(){
   complete=true;
   addZone('UTC');
   for(const [,id] of locations)addZone(id);
-  list.sort((a,b)=>a.delta-b.delta||a.city.localeCompare(b.city));
+  for(const id of preferred)addZone(id);
   zones.splice(1,zones.length-1,...list);
   populate();
 }
@@ -491,13 +496,14 @@ const preferred=[
   'America/Halifax','America/St_Johns','America/Argentina/Buenos_Aires',
   'America/Noronha','Atlantic/Cape_Verde','Europe/London','Europe/Paris',
   'Europe/Athens','Europe/Moscow','Asia/Dubai','Asia/Kabul','Asia/Karachi',
-  'Asia/Kolkata','Asia/Kathmandu','Asia/Dhaka','Asia/Yangon','Asia/Bangkok',
+  'Asia/Tehran','Africa/Algiers','Asia/Kolkata','Asia/Kathmandu','Asia/Dhaka','Asia/Yangon','Asia/Bangkok',
   'Asia/Singapore','Asia/Tokyo','Australia/Adelaide','Australia/Sydney',
   'Pacific/Auckland','Pacific/Chatham','Pacific/Kiritimati',
   'America/Phoenix','Pacific/Pitcairn','America/Puerto_Rico','Europe/Berlin',
   'Africa/Johannesburg','Australia/Darwin','Australia/Brisbane','Pacific/Noumea',
-  'Pacific/Fiji','Pacific/Tongatapu','Pacific/Marquesas','Pacific/Gambier'
+  'Australia/Eucla','Australia/Lord_Howe','Pacific/Norfolk','Pacific/Fiji','Pacific/Tongatapu','Pacific/Marquesas','Pacific/Gambier'
 ];
+const featured=new Set(preferred);
 function representatives(items){
   const groups=new Map();
   for(const item of items){
@@ -519,7 +525,12 @@ window.codexTime={zone,format,detected:browser,city:id=>list.find(z=>z.value===c
 function bindPicker({chooser,field,picker,results,toggle,zones,pref,commit}){
 let matches=[];let active=-1;let isOpen=false;
 const current=()=>zones.find(z=>z.value===pref)||zones[0];
-function reflect(){field.value=current().label;field.title=current().label;chooser.value=pref}
+function reflect(){
+  const item=withOffset(current())||zones[0];
+  field.value=item.label;field.title=item.label;
+  if(item.id&&!Array.from(chooser.options).some(o=>o.value===item.value))chooser.add(new Option(item.label,item.value));
+  chooser.value=item.value;
+}
 function place(){
   if(!isOpen)return;
   results.style.left='0px';
@@ -537,17 +548,21 @@ function setActive(n){
 function matchZone(item,search){
   if(!search)return true;
   if(/^utc[+-]/.test(search))return item.utc?.toLowerCase().startsWith(search);
-  return item.search?.includes(search)||normal(item.label).includes(search);
+  return item.id?item.search.includes(search):normal(item.label).includes(search);
 }
 function render(query=''){
   const raw=query.trim().toLowerCase().replace('−','-').replace(/^gmt([+-])/,'utc$1');
   const search=/^utc[+-]/.test(raw)?raw.replace(/^utc([+-])(\d)(?=:|$)/,'utc$10$2'):normal(raw);
-  matches=zones.filter(z=>matchZone(z,search));
-  if(!search||/^utc[+-]/.test(search))matches=representatives(matches);
-  else{matches.sort((a,b)=>{
+  if(!search||/^utc[+-]/.test(search)){
+    const choices=zones.filter(z=>z.id&&(featured.has(z.id)||z.value===pref))
+      .map(withOffset).filter(z=>z&&matchZone(z,search)).sort((a,b)=>a.delta-b.delta);
+    matches=representatives(choices);
+    if(!search)matches.unshift(zones[0]);
+  }else{
+    matches=zones.filter(z=>matchZone(z,search)).map(withOffset).filter(Boolean);
     const rank=z=>{const city=normal(z.city);return z.value.toLowerCase()===search?0:city===search?1:city.startsWith(search)?2:alias[z.value]?.split(' ').includes(search)?3:4};
-    return rank(a)-rank(b)||a.label.localeCompare(b.label);
-  })}
+    matches.sort((a,b)=>rank(a)-rank(b)||a.label.localeCompare(b.label));
+  }
   results.replaceChildren();
   const shown=matches;
   for(let i=0;i<shown.length;i++){
@@ -568,13 +583,7 @@ function render(query=''){
 function open(query=''){
   if(!isOpen){
     prepareZones();
-    if(Date.now()-date.getTime()>=900000){
-      date=new Date();
-      for(const item of list)Object.assign(item,describe(item.id,item.cc));
-    }
-    const fixed=zones.shift();
-    zones.sort((a,b)=>a.delta-b.delta||a.city.localeCompare(b.city));
-    zones.unshift(fixed);
+    if(Date.now()-date.getTime()>=900000)date=new Date();
     document.dispatchEvent(new Event('codex-timezone-open'));
     isOpen=true;results.scrollTop=0;results.hidden=false;field.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');
   }
@@ -608,7 +617,7 @@ field.addEventListener('keydown',event=>{
 });
 toggle.addEventListener('click',()=>{
   if(isOpen){close();field.blur()}
-  else{field.focus();open();field.select()}
+  else{field.focus();if(!isOpen)open();field.select()}
 });
 results.addEventListener('mousedown',event=>{if(event.target.closest('[data-zone]'))event.preventDefault()});
 document.addEventListener('codex-theme-open',()=>close());

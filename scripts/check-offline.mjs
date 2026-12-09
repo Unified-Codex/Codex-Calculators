@@ -37,3 +37,49 @@ assert.equal(db.get(url),old);
 const gear=JSON.parse(read('data/loadouts.json'));
 gear.categories.primary[0].aliases=[null];
 assert.throws(()=>sandbox.codexCatalog.loadouts(gear));
+
+// A same-version data publish may change only the bounty bundle. Reuse the
+// unchanged files, and never expose a partially installed build to old tabs.
+const stores=new Map();
+const storage={
+  keys:async()=>[...stores.keys()],
+  delete:async name=>stores.delete(name),
+  async open(name){
+    if(!stores.has(name))stores.set(name,new Map());
+    const entries=stores.get(name);
+    return {
+      put:async(k,v)=>entries.set(k,v),
+      match:async k=>entries.get(k)?.clone()
+    };
+  }
+};
+async function install(build,fail=false){
+  const calls=[],handlers={},revisions={'shared.js':'stable','rewards.js':build};
+  const source=read('templates/sw.js')
+    .replace("/*BUILD*/'dev'",JSON.stringify(build))
+    .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
+    .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./rewards.js']));
+  const worker=vm.createContext({
+    self:{registration:{scope},CODEX_VERSION:'7.1',addEventListener:(k,fn)=>handlers[k]=fn},
+    caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
+      const path=new URL(request.url||request).pathname.split('/').pop();
+      calls.push(path);
+      if(path==='index.html')return new Response('<meta name="riven-version" content="7.1">'+build,{headers:{'Content-Type':'text/html'}});
+      return new Response(build,{status:fail&&path==='rewards.js'?503:200});
+    }
+  });
+  vm.runInContext(source,worker);
+  let job;
+  handlers.install({waitUntil:promise=>job=promise});
+  if(fail)await assert.rejects(job,/Missing shell asset/);
+  else await job;
+  return calls.sort();
+}
+assert.deepEqual(await install('initial'),['index.html','rewards.js','shared.js']);
+const [active]=stores.keys();
+assert.deepEqual(await install('broken',true),['index.html','rewards.js']);
+assert.deepEqual([...stores.keys()],[active]);
+assert.equal(await stores.get(active).get(scope+'rewards.js').clone().text(),'initial');
+assert.match(await stores.get(active).get(home).clone().text(),/initial$/);
+assert.deepEqual(await install('next'),['index.html','rewards.js']);
+assert.equal(stores.size,2);

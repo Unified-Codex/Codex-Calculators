@@ -1,6 +1,7 @@
 importScripts('./version.js','./js/catalog-validation.js');
 const CACHE_VERSION='v'+self.CODEX_VERSION;
-const SHELL_CACHE=`riven-calculator-shell-${CACHE_VERSION}-share-once-v1`;
+const BUILD_ID=/*BUILD*/'dev';
+const SHELL_CACHE='riven-calculator-shell-'+CACHE_VERSION+'-'+BUILD_ID;
 const FONT_CACHE='riven-calculator-google-fonts-v1';
 const APP_INDEX=new URL('./index.html',self.registration.scope).href;
 const APP_ORIGIN=new URL(self.registration.scope).origin;
@@ -20,13 +21,18 @@ async function isShell(response){
 }
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
+  // A complete build is immutable. Never write into an active shell during install.
+  if(await cache.match(MARKER)&&await cache.match(APP_INDEX))return;
   const response=await fetch(new Request(APP_INDEX,{cache:'reload'}));
   if(!await isShell(response))throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
   await cache.put(APP_INDEX,response);
   const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE).reverse();
-  const prior=older.length?await caches.open(older[0]):null;
-  const marker=await prior?.match(MARKER);
-  const revisions=marker?await marker.json():{};
+  let prior,revisions={};
+  for(const name of older){
+    const candidate=await caches.open(name),marker=await candidate.match(MARKER);
+    if(!marker)continue;
+    revisions=await marker.json();prior=candidate;break;
+  }
   await Promise.all(CORE.map(async path=>{
     const key=path.split('?')[0].slice(2),url=new URL(path,self.registration.scope).href;
     const saved=prior&&revisions[key]===REVISIONS[key]?await prior.match(url,{ignoreSearch:true}):null;
@@ -38,7 +44,11 @@ async function precacheCore(){
 }
 
 self.addEventListener('install',event=>{
-  event.waitUntil(precacheCore());
+  event.waitUntil(precacheCore().catch(async error=>{
+    const cache=await caches.open(SHELL_CACHE);
+    if(!await cache.match(MARKER))await caches.delete(SHELL_CACHE);
+    throw error;
+  }));
   // Keep an existing active session in place until the user accepts an update.
 });
 self.addEventListener('activate',event=>{
@@ -62,18 +72,13 @@ self.addEventListener('message',event=>{
   }
 });
 
-// Only the two entry routes may refresh this version's offline page.
+// Only installation can replace the offline entry point.
 async function servePage(request){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
     const result=await fetch(request,{cache:'no-store',signal:controller.signal});
     if(!result.ok)throw new Error('Navigation unavailable');
-    if(!await isShell(result))return result;
-    try{
-      const cache=await caches.open(SHELL_CACHE);
-      await cache.put(APP_INDEX,result.clone());
-    }catch(e){/* An exhausted device cache must not break online use. */}
     return result;
   }catch(error){
     return (await (await caches.open(SHELL_CACHE)).match(APP_INDEX))||new Response('Offline copy not ready. Reconnect and open the calculator once.',{

@@ -15,7 +15,14 @@ const pct=(v,precision=2,guaranteed=false)=>{
 const safeInt=(v,fallback,min,max)=>{let x=Number(v);return Number.isFinite(x)?Math.max(min,Math.min(max,Math.trunc(x))):fallback};
 const KEY='codex-calcs-relic-settings-v1';
 const controls={rarity:$('relicRarity'),refine:$('relicRefinement'),squad:$('relicSquad'),runs:$('relicRuns')};
-try{const state=JSON.parse(localStorage.getItem(KEY)||'null');if(state){if(math.perRelic(state.rarity,'intact'))controls.rarity.value=state.rarity;if(Object.hasOwn(RATES,state.refine))controls.refine.value=state.refine;controls.squad.value=String(safeInt(state.squad,4,1,4));controls.runs.value=String(safeInt(state.runs,1,1,999));}}catch(e){}
+function restore(){
+ const state=window.codexPreferences.readJSON(KEY,{});
+ controls.rarity.value=math.perRelic(state.rarity,'intact')?state.rarity:'rare';
+ controls.refine.value=Object.hasOwn(RATES,state.refine)?state.refine:'radiant';
+ controls.squad.value=String(safeInt(state.squad,4,1,4));
+ controls.runs.value=String(safeInt(state.runs,1,1,999));
+}
+restore();
 const { BASE } = window.codex_relic_strings;
 /* Relic labels use their own dictionary and the shared site language. */
 const { I18N } = window.codex_relic_strings;
@@ -23,7 +30,7 @@ function lang(){return window.codexResolvedLanguage?.()||'en'}
 function tr(k){return I18N[lang()]?.[k]||BASE[k]||k}
 function tpl(key,params){return tr(key).replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''))}
 function updateLanguage(){el.querySelectorAll('[data-relic-i18n]:not([data-relic-i18n="staggerDesc"])').forEach(n=>{n.textContent=tr(n.dataset.relicI18n)});el.querySelectorAll('[data-relic-option]').forEach(n=>{n.textContent=tr(n.dataset.relicOption)});}
-function update(){
+function update(persist=false){
  let rarity=controls.rarity.value,refine=controls.refine.value;
  let squad=safeInt(controls.squad.value,4,1,4),runs=controls.runs.valueAsNumber;
  const valid=controls.runs.validity.valid&&Number.isInteger(runs);
@@ -58,10 +65,11 @@ function update(){
  $('relicStaggerBar').style.width=(100*staggerAvg/max).toFixed(2)+'%';
  if(valid)$('relicSummary').textContent=tpl('summary',{runs: FMT(runs),p:pct(anyChance,2,p===1),copies:avgRuns.toFixed(4)});
  $('relicTakeaway').textContent=squad===1?tr('single'):tpl('takeaway',{s:squad,together:shareAvg.toFixed(4),stagger:staggerAvg.toFixed(4),gain:((staggerAvg/shareAvg-1)*100).toFixed(1),p:pct(squadChance)});
- if(valid)window.codexPreferences.write(KEY,JSON.stringify({rarity,refine,squad,runs}));
+ if(valid&&persist)window.codexPreferences.writeJSON(KEY,{rarity,refine,squad,runs});
 }
 function refresh(){updateLanguage();update()}
-Object.values(controls).forEach(n=>n.addEventListener(n.tagName==='INPUT'?'input':'change',update));
+Object.values(controls).forEach(n=>n.addEventListener(n.tagName==='INPUT'?'input':'change',()=>update(true)));
+window.codexPreferences.watch(KEY,()=>{restore();update()});
 document.addEventListener('codex-language-changed',refresh);
 
 document.addEventListener('calculator-view-change',evt=>{if(evt.detail.view==='relic')refresh()});

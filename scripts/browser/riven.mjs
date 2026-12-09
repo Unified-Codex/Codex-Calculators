@@ -40,6 +40,17 @@ export default async function riven({$,page,wait}){
   await selectStat(2,'Damage / Melee Damage');
   await selectStat(3,'Weapon Recoil');
   await $('#rollBudget').fill('3500');
+  const cancelled=await page.evaluate(()=>{
+    let count=0;
+    const original=Worker.prototype.terminate;
+    try{
+      Worker.prototype.terminate=function(){count++;return original.call(this)};
+      document.querySelector('#rollCompute').click();
+      document.querySelector('#rollBudget').dispatchEvent(new Event('input'));
+      return count;
+    }finally{Worker.prototype.terminate=original}
+  });
+  assert.equal(cancelled,1);
   await $('#rollCompute').click();
   await $('#rollOutput tr').first().waitFor({state:'attached'});
   assert((await $('#rollOutput').innerText()).includes('12,484,349'));

@@ -13,5 +13,8 @@ export default async function nightwave({$,page,wait}){
       return document.getElementById('nwResult').textContent;
     }finally{Date.now=now;window.codexTime.format=fmt}
   });
+  await $('#nwTargetRank').fill('0');
+  assert(await $('#nwResult').isHidden());
+  assert.equal(await $('#nwResult').textContent(),'');
   assert(forecast.includes('2026-12-07T00:00:00.000Z'),forecast);
 }

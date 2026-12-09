@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-export default async function gunco({$,wait}){
+export default async function gunco({$,wait,page}){
   const rows=$('#guncoResultsBody tbody tr');
   await wait(()=>document.querySelector('#guncoResultsBody tbody tr'));
   const before=await rows.count();
@@ -10,6 +10,11 @@ export default async function gunco({$,wait}){
   assert.equal(await rows.count(),before);
   await $('#guncoFilters [data-group="Stances"]').click();
   assert(await rows.count()>0);
+  for(const lang of ['ja','auto']){
+    await $('#rivenLanguage').selectOption(lang,{force:true});
+    await page.waitForFunction(lang=>document.documentElement.lang===lang,lang==='ja'?'ja':'en');
+    assert.equal(await $('#guncoResultsBody th').nth(2).textContent(),lang==='ja'?'ニュートラル':'Neutral');
+  }
   await $('#guncoFilters [data-group="All"]').click();
   await $('#guncoSearch').fill('Torid');
   assert.match(await $('#guncoResultsBody').innerText(),/Torid/i);

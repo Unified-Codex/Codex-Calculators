@@ -11,7 +11,15 @@ function render(){
   updateIPSNotice();
   const cfg=C[st.c];
   btns($('wt'),W.map(rivenLabel),st.w,i=>{st.w=i;st.bow=false;$('wn').value='';$('wc').textContent='';render()});
-  btns($('cfg'),C.map(c=>`${c.p} ${rivenLabel('Positive')}, ${c.n} ${rivenLabel('Negative')}`),st.c,i=>{st.c=i;render()});
+  btns($('cfg'),C.map(c=>`${c.p} ${rivenLabel('Positive')}, ${c.n} ${rivenLabel('Negative')}`),st.c,i=>{
+    const next=C[i],positive=st.sel.slice(0,Math.min(cfg.p,next.p));
+    // A negative must never move into a newly opened positive slot, or vice versa.
+    if(next.n&&cfg.n){
+      while(positive.length<next.p)positive.push(-1);
+      positive.push(st.sel[cfg.p]);
+    }
+    st.sel=positive;st.c=i;render();
+  });
   const slots=$('slots');slots.innerHTML='';
   st.sel.forEach((v,k)=>{
     const isN=k>=cfg.p;

@@ -17,17 +17,23 @@
   function normalize(data){
     if(!Array.isArray(data))throw Error('Expected missions');
     const byId=new Map();
+    let partial=false;
     for(const m of data){
       if(!m||typeof m.isStorm!=='boolean'||(!m.isStorm&&typeof m.isHard!=='boolean')||
-        !['id','tier','node','missionType'].every(k=>typeof m[k]==='string'&&m[k].trim()))continue;
+        !['id','tier','node','missionType'].every(k=>typeof m[k]==='string'&&m[k].trim())){partial=true;continue}
       const start=Date.parse(m.activation),end=Date.parse(m.expiry);
-      if(!(start<end))continue;
+      if(!(start<end)){partial=true;continue}
       // Difficulty variants of a single storm share one card and one alert.
       const id=m.isStorm?JSON.stringify(['storm',m.node,m.tier,end]):m.id;
       byId.set(id,{...m,id,start,end});
     }
     if(data.length&&!byId.size)throw Error('Invalid missions');
-    return [...byId.values()];
+    // A valid complete feed remains authoritative, even when it is empty.
+    // A damaged response can add missions but cannot silently cancel live ones.
+    if(partial)for(const m of missions){
+      if(m.end>Date.now()&&!byId.has(m.id))byId.set(m.id,m);
+    }
+    return {rows:[...byId.values()],partial};
   }
   function status(){
     get('Status').textContent=pending?words[11]:updated?(failed?words[13]:words[12])+' · '+clock(updated):words[14];
@@ -100,7 +106,8 @@
       if(!response.ok)throw Error('Feed unavailable');
       const data=normalize(await response.json());
       if(controller!==pending)return;
-      missions=data;updated=Date.now();failed=false;
+      missions=data.rows;failed=data.partial;
+      if(!failed||!updated)updated=Date.now();
     }catch{if(controller===pending)failed=true}
     finally{
       clearTimeout(timeout);

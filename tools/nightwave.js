@@ -23,6 +23,11 @@ rep+=weekly*standing.weekly+elite*standing.elite;if(rep>=needed){output(l('today
 let reset=nextDaily(),days=0,weeks=0;for(let i=0;i<3650;i++){days++;rep+=standing.daily;if(isWeeklyResetUTC(reset)){rep+=standing.weeklies*standing.weekly+standing.elites*standing.elite;weeks++;}if(rep>=needed)break;reset=nextUtcDay(reset);}
 if(rep<needed){output(l('out'),' ',l('outDesc'));return;}const date=window.codexTime.format(reset,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'},lang());output(l('estimated'),date,`${l('days')}: ${days} · ${l('weeks')}: ${weeks}`,[[l('start'),fmt(initial)],[l('finish'),fmt(rep)],[l('needed'),fmt(needed)]]);
 }
+root.addEventListener('input',()=>{
+  lastCalculated=false;
+  result.hidden=true;
+  result.replaceChildren();
+});
 document.getElementById('nwCalculate').addEventListener('click',calculate);
 document.addEventListener('codex-language-changed',translate);document.addEventListener('codex-timezone-change',()=>{if(lastCalculated)calculate()});
 document.addEventListener('calculator-view-change',e=>{if(e.detail.view==='nightwave')translate();});

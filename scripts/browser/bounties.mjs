@@ -214,6 +214,22 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
       for(const attr of ['placeholder','aria-label'])assert.equal(await $('#btSearch').getAttribute(attr),expected);
     }
   }
+  // Other providers still list Entrati field jobs during a partial world feed.
+  const world='https://api.warframestat.us/pc/syndicateMissions';
+  await page.route(world,r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:[
+    {id:'CetusSyndicate',expiry:new Date(Date.now()+3600000).toISOString(),jobs:[{type:'Spy Catcher',enemyLevels:[5,15]}]}
+  ]}),{times:1});
+  await refreshBoard();
+  assert.match(await $('#btStatus').textContent(),/Saved rotation/);
+  assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-bounties-v1-boards-0')).rows.some(r=>r.board==='d'&&r.tier==='V1')));
+  const fallback=await page.evaluate(()=>{
+    const d=window.bountyDetails.en.split('|'),w=window.bountyWords.en.split('|');
+    const r={board:'d',tier:'5',levels:'40–60',rotation:'Z',path:'base'};
+    const panel=window.bountyPayouts.display(d,w,'en').details(r,[]);
+    panel.open=true;panel.ontoggle();
+    return panel.querySelector('small')?.textContent===d[22];
+  });
+  assert(fallback);
   await nightcap.locator('.bt-pin').click();
   await $('#btBoards section[data-board="e"] .bt-hide').click();
 }

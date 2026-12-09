@@ -8,4 +8,14 @@ export default async function weekly({$,page,wait,welcome}){
   await page.reload();await welcome();
   await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
   assert(await $('#weekly-check-netracells').isChecked());
+  const calls=await page.evaluate(()=>{
+    const format=window.codexTime.format;
+    let n=0;
+    try{
+      window.codexTime.format=(...args)=>{n++;return format(...args)};
+      for(let i=0;i<2;i++)document.dispatchEvent(new Event('codex-timezone-change'));
+      return n;
+    }finally{window.codexTime.format=format}
+  });
+  assert.equal(calls,0,'Repeated countdown updates reused the reset label');
 }

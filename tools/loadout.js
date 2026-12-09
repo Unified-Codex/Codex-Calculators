@@ -41,7 +41,11 @@ function reconcileIncarnonModifier(){
   if(item&&excluded.has(keyOf(cat,item)))settings.rolls[cat]=null;
  }
  settings.locks=settings.locks.filter(cat=>settings.rolls[cat]);
- if(fullCatalog&&!currentIncarnon())settings.modifiers=settings.modifiers.filter(m=>m!=='no-incarnon');}
+ settings.modifiers=settings.modifiers.filter(id=>{
+  if(id==='no-incarnon'&&!fullCatalog)return true;
+  return eligibleModifier(id);
+ });
+}
 function setStatus(value){lastStatus=typeof value==='function'?value:()=>tr(value);dom.status.textContent=lastStatus();}
 function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s||typeof s!=='object')return;
  settings.excluded=canonicalExclusions(s.excluded);

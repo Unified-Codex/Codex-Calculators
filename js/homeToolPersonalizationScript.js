@@ -8,11 +8,19 @@ const valid=Object.keys(window.codexTools);
 const cards=new Map([...grid.querySelectorAll('.calc-choice-item')].map(card=>[card.querySelector('[data-open-calculator]')?.dataset.openCalculator,card]));
 const count=document.getElementById('hiddenToolsCount'),toggle=document.getElementById('hiddenToolsToggle'),list=document.getElementById('hiddenToolsList'),items=document.getElementById('hiddenToolsItems');
 let hidden=[],order=[...valid],expanded=false;
-function read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
-function save(key,value){window.codexPreferences.write(key,JSON.stringify(value))}
-const storedHidden=read(KEYS.hidden),storedOrder=read(KEYS.order);
-if(Array.isArray(storedHidden))hidden=valid.filter(id=>storedHidden.includes(id));
-if(Array.isArray(storedOrder))order=[...new Set([...storedOrder.filter(id=>valid.includes(id)),...valid])];
+const {readJSON:read,writeJSON:save,watch}=window.codexPreferences;
+function restoreHidden(){
+ const stored=read(KEYS.hidden);
+ hidden=Array.isArray(stored)?valid.filter(id=>stored.includes(id)):[];
+}
+function restoreOrder(){
+ const stored=read(KEYS.order);
+ order=Array.isArray(stored)?[...new Set([...stored.filter(id=>valid.includes(id)),...valid])]:[...valid];
+}
+restoreHidden();restoreOrder();
+for(const [key,restore] of [[KEYS.hidden,restoreHidden],[KEYS.order,restoreOrder]]){
+ watch(key,()=>{if(drag)endDrag(true);restore();render()});
+}
 function name(id){return cards.get(id)?.querySelector('.choice-title')?.textContent?.trim()||id;}
 function resetDefaultIfHidden(){try{const selected=localStorage.getItem(KEYS.default);if(hidden.includes(selected)){localStorage.removeItem(KEYS.default);document.querySelectorAll('[data-default-tool]').forEach(el=>el.checked=false);}}catch{}}
 function render(){
@@ -21,10 +29,10 @@ function render(){
  section.hidden=hidden.length===0;count.textContent=String(hidden.length);
  list.hidden=!expanded;toggle.setAttribute('aria-expanded',String(expanded));document.getElementById('hiddenToolsChevron').textContent=expanded?'▴':'▾';
  items.replaceChildren();
- order.filter(id=>hidden.includes(id)).forEach(id=>{const row=document.createElement('div');row.className='hidden-tool-row';const label=document.createElement('span');label.textContent=name(id);const show=document.createElement('button');show.type='button';show.textContent='Show Tool';show.setAttribute('aria-label','Show '+name(id));show.addEventListener('click',()=>{hidden=hidden.filter(x=>x!==id);save(KEYS.hidden,hidden);render();});row.append(label,show);items.append(row);});
+ order.filter(id=>hidden.includes(id)).forEach(id=>{const row=document.createElement('div');row.className='hidden-tool-row';const label=document.createElement('span');label.textContent=name(id);const show=document.createElement('button');show.type='button';show.textContent='Show Tool';show.setAttribute('aria-label','Show '+name(id));show.addEventListener('click',()=>{restoreHidden();hidden=hidden.filter(x=>x!==id);save(KEYS.hidden,hidden);render();});row.append(label,show);items.append(row);});
 }
 function setOrderFromVisible(){const visible=[...grid.querySelectorAll('.calc-choice-item:not([hidden])')].map(e=>e.querySelector('[data-open-calculator]').dataset.openCalculator);let i=0;order=order.map(id=>hidden.includes(id)?id:visible[i++]);save(KEYS.order,order);}
-for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListener('click',()=>{const id=btn.dataset.hideTool;if(!hidden.includes(id)){hidden.push(id);save(KEYS.hidden,hidden);render();}});
+for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListener('click',()=>{const id=btn.dataset.hideTool;restoreHidden();if(!hidden.includes(id)){hidden.push(id);save(KEYS.hidden,hidden);render();}});
 toggle.addEventListener('click',()=>{expanded=!expanded;render();});
 document.getElementById('showAllTools').addEventListener('click',()=>{hidden=[];save(KEYS.hidden,hidden);expanded=false;render();});
 let drag=null, frame=0, autoScroll=0;

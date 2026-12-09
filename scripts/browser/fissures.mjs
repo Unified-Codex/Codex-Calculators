@@ -57,5 +57,15 @@ export default async function fissures({$,page,wait,overflow}){
   await $('#fxRefresh').click();
   await wait(()=>document.querySelector('#fxStatus').textContent.includes('Last known'));
   assert.equal(await $('#fxRows article').count(),1);
+  await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
+    headers:{'access-control-allow-origin':'*'},json:[{id:'broken'},{
+      id:'partial',node:'Other (Earth)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
+      activation:new Date(Date.now()-1000).toISOString(),expiry:new Date(Date.now()+60000).toISOString()
+    }]
+  }),{times:1});
+  await $('#fxRefresh').click();
+  await wait(()=>!document.querySelector('#fxRefresh').disabled);
+  assert.match(await $('#fxStatus').textContent(),/Last known/);
+  assert.match(await $('#fxRows').innerText(),/Test 2/);
   assert(await overflow()<=3);
 }

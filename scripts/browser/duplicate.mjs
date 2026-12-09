@@ -18,6 +18,10 @@ export default async function duplicate({$,wait,page}){
   });
   assert.deepEqual(labels,[]);
   await $('#duplicateCritMultiplier').fill('3');
+  await $('#dupeBase').fill('50');
+  await $('#dupeRiven').fill('100');
+  await $('#dupeGalvSteel').evaluate(el=>el.click());
+  assert.match(await $('#dupeRankResults').textContent(),/Galvanized Steel R4Normal 125\.0%/);
   await $('#duplicateCritMultiplier').fill('2');
   await wait(()=>document.querySelector('#duplicateExpectedDamage').textContent.includes('4.00'));
 }

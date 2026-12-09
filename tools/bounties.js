@@ -353,6 +353,26 @@
         ?[...new Set(r.sites)].map(site=>({...r,site})):[r]).map(decorate);
     configure();render();
   }
+  // Check each provider independently. A field location or hunt cannot stand
+  // in for the regular board. Keep unexpired slots from the same rotation.
+  function combine(parse,incoming,previous,now){
+    const expected=parse===oracle?['z','c','h']:parse===cetus?['e']:['e','v','d'];
+    const rows=incoming.slice();
+    let incomplete=false;
+    for(const board of expected){
+      const fresh=incoming.filter(r=>r.board===board);
+      if(!fresh.length)incomplete=true;
+      for(const old of previous){
+        if(old.board!==board||old.end<=now)continue;
+        if(fresh.length){
+          if(parse===cetus||!fresh.some(r=>r.end===old.end))continue;
+          if(fresh.some(r=>parse===field?r.mission===old.mission:r.tier===old.tier))continue;
+        }
+        rows.push({...old,retained:true});incomplete=true;
+      }
+    }
+    return {rows,incomplete};
+  }
   async function refresh(){
     if(busy||!active())return;
     busy=true;render();
@@ -361,15 +381,20 @@
       try{
         const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
         if(!reply.ok)throw Error();
-        const incoming=parse(await reply.json(),Date.now());
+        const json=await reply.json(),now=Date.now();
+        const incoming=parse(json,now);
         if(!incoming.length)throw Error();
-        feeds[i]={stamp:Date.now(),rows:incoming};write('-boards-'+i,feeds[i]);
+        const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now);
+        feeds[i]={stamp:now,rows};write('-boards-'+i,feeds[i]);
+        return incomplete;
       }finally{clearTimeout(stop)}
     }));
-    busy=false;cached=results.some(x=>x.status==='rejected');
-    failed=cached||order.slice(0,6).some(b=>!feeds.some(f=>f.rows.some(r=>r.board===b&&!r.clock&&r.end>Date.now())));
+    busy=false;
+    failed=results.some(x=>x.status==='rejected'||x.value);
+    cached=feeds.some((f,i)=>f.rows.some(r=>r.end>Date.now()&&
+      (results[i].status==='rejected'||r.retained)));
     next=Date.now()+(failed?60000:300000);rebuild();
-    alerts.observe(rows,r=>initialized[r.source]&&results[r.source].status==='fulfilled'&&
+    alerts.observe(rows,r=>!r.retained&&initialized[r.source]&&results[r.source].status==='fulfilled'&&
       !hidden.has(r.board)&&saved.some(f=>alertMatch(r,f)),active(),
       r=>saved.some(f=>!f.search&&alertMatch(r,f)));
     results.forEach((result,i)=>{if(result.status==='fulfilled')initialized[i]=true});

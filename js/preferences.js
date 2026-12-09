@@ -34,5 +34,9 @@ window.codexPreferences=(()=>{
       restore(value);
     });
   }
-  return {watch,write,warn};
+  function readJSON(key,fallback=null){
+    try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
+  }
+  function writeJSON(key,value){return write(key,JSON.stringify(value))}
+  return {watch,write,warn,readJSON,writeJSON};
 })();

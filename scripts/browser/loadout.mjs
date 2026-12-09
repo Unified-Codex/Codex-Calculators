@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 
 export default async function loadout({$,page,wait}){
+  await $('#lrModifierChoices input[value="no-companion"]').evaluate(el=>el.click());
+  await $('#lrEnableCompanion').evaluate(el=>el.click());
+  assert(!(await $('#lrModifierChoices input[value="no-companion"]').isChecked()));
+  await $('#lrEnableCompanion').evaluate(el=>el.click());
   await $('#lrRollAll').click();
   const lock=$('[data-lr-lock="warframe"]'),slot=$('[data-lr-slot="warframe"] [data-lr-result]');
   await lock.check();

@@ -41,7 +41,22 @@ export default async function preferences(browser,url){
     await b.waitForFunction(()=>document.querySelector('#lrExcludeList input:checked'));
     await b.locator('#lrRollAll').evaluate(el=>el.click());
     assert.equal((await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),settings)).excluded.length,1);
+    await open(a,'relic');await open(b,'relic');
+    await a.fill('#relicRuns','17');
+    await b.waitForFunction(()=>document.querySelector('#relicRuns').value==='17');
+    await b.locator('#relicApp [data-calc-back]').click();
+    await b.locator('[data-open-calculator="relic"]').click();
+    assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-relic-settings-v1')).runs),17);
+    for(const tab of tabs)await tab.locator('#relicApp [data-calc-back]').click();
+    await a.locator('[data-hide-tool="weekly"]').evaluate(el=>el.click());
+    await b.waitForFunction(()=>document.querySelector('[data-open-calculator="weekly"]').closest('.calc-choice-item').hidden);
+    await b.locator('[data-hide-tool="coin"]').evaluate(el=>el.click());
+    await a.waitForFunction(()=>document.querySelector('#hiddenToolsCount').textContent==='2');
     await b.close();
+    await open(a,'arbitrations');
+    await a.selectOption('#arbConfig','all',{force:true});
+    await open(a,'arbitrations');
+    assert.equal(await a.inputValue('#arbConfig'),'all');
     const name=await a.evaluate(([sk,ck])=>{
       const s=JSON.parse(localStorage.getItem(sk)),c=JSON.parse(localStorage.getItem(ck));
       s.rolls.warframe=c.categories.warframe[5];s.locks=['warframe'];
@@ -59,6 +74,16 @@ export default async function preferences(browser,url){
     await a.goto(url+'#setup='+share);
     await a.waitForFunction(()=>document.documentElement.dataset.calculatorView==='riven'&&document.querySelector('#toolStatus').textContent.includes('loaded'));
     assert.equal(await a.evaluate(()=>setupSnapshot().rank),0);
+    await a.evaluate(()=>document.querySelector('#shareWelcomeClose').click());
+    await a.locator('#cfg button').nth(1).click();
+    assert.deepEqual(await a.evaluate(()=>setupSnapshot().sel),[11,8,30]);
+    await a.locator('#cfg button').nth(3).click();
+    assert.deepEqual(await a.evaluate(()=>setupSnapshot().sel),[11,8,-1,30]);
+    await a.locator('#rivenApp [data-calc-back]').click();
+    assert.equal(new URL(a.url()).hash,'');
+    await a.locator('[data-open-calculator="relic"]').click();
+    await a.locator('#relicApp [data-calc-back]').click();
+    await a.locator('#calculatorHome').waitFor({state:'visible'});
     await a.evaluate(()=>{
       const original=Storage.prototype.setItem;
       try{

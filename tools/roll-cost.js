@@ -10,15 +10,20 @@ let t=dict.en, chosen=[], previousLayout=null, lastFocus=null;
 let generation=0,worker=null,background=true;
 function invalidate(){
  generation++;
+ // Retain an idle worker's cached plan, cancel obsolete work immediately.
+ if(worker&&$('rollOutput').hasAttribute('aria-busy')){
+   worker.terminate();worker=null;
+ }
  const out=$('rollOutput');out.replaceChildren();out.removeAttribute('aria-busy');
 }
 function solve(options,id,finish){
  if(background&&typeof Worker==='function'&&location.protocol!=='file:'){
   try{
    worker??=new Worker('./tools/kuva-model.js?v='+self.CODEX_VERSION);
+   const current=worker;
    worker.onmessage=({data})=>{if(data.id===id&&id===generation)finish(data.result)};
    worker.onerror=event=>{
-    event.preventDefault();worker?.terminate();worker=null;background=false;
+    event.preventDefault();if(worker!==current)return;worker.terminate();worker=null;background=false;
     if(id===generation)finish(window.kuvaModel.solve(options));
    };
    worker.postMessage({id,options});return;

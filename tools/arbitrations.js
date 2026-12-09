@@ -29,7 +29,8 @@ for(const n of nodes){
   for(const grade of allowed)recommended.add(n[3]+':'+grade);
 }
 const savedConfigs=read(configKey,{}),configs=new Map(pairs(savedConfigs.entries,a=>Array.isArray(a)&&a.every(v=>typeof v==='string')));
-let active=configs.has(savedConfigs.active)?savedConfigs.active:'basic',draft='',copying=false;
+const selectedConfig=id=>id==='all'||configs.has(id)?id:'basic';
+let active=selectedConfig(savedConfigs.active),draft='',copying=false;
 const baseline=()=>active==='basic'?recommended:new Set(configs.get(active)||[]);
 let selected=new Set(baseline());
 function heard(){try{const v=localStorage.getItem(key+'-heard')||'';return v.startsWith('"')?JSON.parse(v):v}catch{return ''}}
@@ -441,7 +442,7 @@ window.codexPreferences.watch(configKey,()=>{
   configs.clear();
   for(const [id,list] of pairs(next.entries,a=>Array.isArray(a)&&a.every(v=>typeof v==='string')))configs.set(id,list);
   if(!draft&&$('NameForm').hidden){
-    active=configs.has(next.active)||next.active==='all'?next.active:'basic';
+    active=selectedConfig(next.active);
     selected=new Set(baseline());matrix();
   }
   configOptions();render();
