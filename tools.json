@@ -105,6 +105,12 @@
       "data/fissure-nodes.js", "tools/fissure-clips.js", "tools/fissure-audio.js",
       "tools/fissure-favorites.js", "tools/fissures.js"]
   },
+  "bounties": {
+    "title": "Bounty Tracker",
+    "description": "Track bounty rotations and favorite missions by path, tier and bonus objective.",
+    "pageTitle": "Bounty Tracker | Codex Calcs",
+    "scripts": ["data/bounties.js", "data/fissure-nodes.js", "i18n/tools/fissure-missions.js", "tools/bounty-boards.js", "tools/bounties.js"]
+  },
   "arbitrations": {
     "title": "Arbitration Tracker",
     "description": "Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",

@@ -1,5 +1,22 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.6",
+  "releaseOrder": "6.26.0",
+  "content": "Bounty Tracker · Track bounty rotations and favorite missions by path, tier and bonus objective.",
+  "translations": {
+    "es": "Rastreador de contratos · Sigue rotaciones y guarda misiones por ruta, nivel y objetivo adicional.",
+    "pt": "Rastreador de Contratos · Acompanhe rotações e favorite missões por caminho, nível e objetivo extra.",
+    "fr": "Suivi des mises à prix · Suivez les rotations et vos missions favorites par mode, palier et objectif bonus.",
+    "de": "Auftragsübersicht · Verfolge wechselnde Aufträge und speichere Favoriten nach Pfad, Stufe und Zusatzziel.",
+    "it": "Monitor incarichi · Segui le rotazioni e salva le missioni per percorso, livello e obiettivo bonus.",
+    "pl": "Monitor zleceń · Śledź rotacje i ulubione misje według ścieżki, poziomu i dodatkowego celu.",
+    "ru": "Отслеживание заказов · Следите за заказами и сохраняйте миссии по пути, уровню и доп. цели.",
+    "zh": "赏金追踪器 · 追踪赏金轮换，按路线、等级和附加目标收藏任务。",
+    "ja": "依頼トラッカー · 依頼のローテーションを追跡し、モード、ティア、追加目標でお気に入りに登録。",
+    "ar": "متتبع المكافآت · تابع دورات المكافآت واحفظ المهام حسب المسار والمستوى والهدف الإضافي."
+  }
+},
+{
   "version": "6.5.1",
   "releaseOrder": "6.25.12",
   "content": "Kuva estimates now compare lock changes and immediate splice results. See expected cycles, budget odds and 50%, 90% and 95% costs. Customize Arbitration grade colors and tint entire rows, color only the grade or turn colors off.",

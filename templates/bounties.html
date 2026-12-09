@@ -1,0 +1,20 @@
+<main id="bountiesApp" aria-labelledby="btTitle">
+  <div class="bt-line">{{shortBack}}<button id="btRefresh" type="button"></button></div>
+  <div class="bt-line"><h1 id="btTitle"></h1><small id="btStatus" role="status"></small></div>
+  <div class="bt-panel">
+    <div class="bt-filters">
+      <label><span id="btBoardLabel"></span><select id="btBoard"></select></label>
+      <label><span id="btPathLabel"></span><select id="btPath"></select></label>
+      <label><span id="btTierLabel"></span><select id="btTier"></select></label>
+      <label><span id="btMissionLabel"></span><select id="btMission"></select></label>
+      <label><span id="btTaskLabel"></span><select id="btTask"></select></label>
+    </div>
+    <div class="bt-actions"><input id="btSearch" type="search" maxlength="90"><button id="btSave" type="button"></button><button id="btReset" type="button"></button></div>
+    <small id="btHint"></small>
+    <div id="btSaved"></div>
+    <div class="bt-line"><label><input id="btOnly" type="checkbox"> <span id="btOnlyLabel"></span></label><span id="btCount"></span></div>
+    <small id="btNotice" role="status"></small>
+  </div>
+  <div id="btBoards"></div>
+  <footer><span id="btInfo"></span> · <a href="https://warframestat.us/" target="_blank" rel="noopener noreferrer">WFCD</a> · <a href="https://browse.wf/live" target="_blank" rel="noopener noreferrer">browse.wf Oracle</a> · <a href="https://github.com/calamity-inc/warframe-public-export-plus" target="_blank" rel="noopener noreferrer">Warframe Public Export Plus</a></footer>
+</main>

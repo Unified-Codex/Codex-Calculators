@@ -55,6 +55,25 @@ try {
       const body=Array.from({length:91*24+1},(_,i)=>(first+i*3600)+','+['SolNode25','SolNode711','SolNode87','SolNode450','SettlementNode11'][i%5]).join('\n');
       return route.fulfill({body,headers:{'access-control-allow-origin':'*'}});
     });
+    let bountyRequests=0;
+    const bountyExpiry=Date.now()+5400000;
+    const board=(tag,jobs=[],nodes=[])=>({id:bountyExpiry+tag+'Syndicate',expiry:new Date(bountyExpiry).toISOString(),jobs,nodes});
+    const bountyRoute=(route,json)=>{
+      if(++bountyRequests>2)return route.abort();
+      return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
+    };
+    await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
+      board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15]},
+        {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]}]),
+      board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
+      board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
+      ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
+    ]));
+    await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
+      ZarimanSyndicate:[{node:'SolNode232',challenge:'/ZarimanDefeatVoidAngelChallenge'}],
+      EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
+      HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'}]
+    }}));
     let fissureRequests=0;
     await ctx.route('https://api.warframestat.us/pc/fissures',route=>{
       fissureRequests++;
@@ -185,6 +204,7 @@ try {
       stage = id;
       if(id==='drops')assert.equal(dropRequests,0,'Catalog fetched before opening Drops');
       if(id==='fissures')assert.equal(fissureRequests,0);
+      if(id==='bounties')assert.equal(bountyRequests,0);
       await enter(id);
       switch(id){
         case 'riven':
@@ -408,6 +428,45 @@ try {
           await $('#arbFiltersLabel').click();
           break;
         }
+        case 'bounties':{
+          await wait(()=>document.querySelectorAll('#btBoards section').length===12);
+          const cards=$('#btBoards article');
+          assert.equal(await cards.count(),13);
+          await $('#btPath').selectOption('steel');
+          assert.equal(await cards.count(),4);
+          assert((await $('#btBoards').innerText()).includes('Arthur'));
+          await $('#btBoard').selectOption('z');
+          await $('#btTier').selectOption('1');
+          await $('#btMission').selectOption('SolNode232');
+          await $('#btTask').selectOption('ZarimanDefeatVoidAngelChallenge');
+          await $('#btSave').click();
+          assert.equal(await $('#btBoards .bt-match').count(),1);
+          await $('#btTier').selectOption('2');
+          assert.equal(await cards.count(),0);
+          await $('#btReset').click();
+          await $('#btOnly').check();
+          assert.equal(await cards.count(),1);
+          assert((await cards.first().innerText()).includes('Void Angel'));
+          await $('#btReset').click();
+          await $('#btSearch').fill('spy catcher');
+          assert.equal(await cards.count(),1);
+          await cards.locator('button').click();
+          await $('#btReset').click();
+          await $('#btOnly').check();
+          assert.equal(await cards.count(),2);
+          await $('#btPath').selectOption('base');
+          assert.equal(await cards.count(),1);
+          await $('#btRefresh').click();
+          await wait(()=>document.querySelector('#btStatus').textContent.includes('Saved rotation'));
+          assert.equal(await cards.count(),1);
+          await $('#btReset').click();
+          for(const lang of ['es','ar','auto']){
+            await page.evaluate(l=>{const select=document.getElementById('rivenLanguage');select.value=l;select.dispatchEvent(new Event('change',{bubbles:true}))},lang);
+            await page.waitForFunction(l=>document.querySelector('#btTitle').textContent===window.bountyWords[l].split('|')[0],lang==='auto'?'en':lang);
+            assert(await overflow()<=3,'Bounty layout '+lang);
+          }
+          break;
+        }
         case 'fissures':{
           await $('#fxRows article').first().waitFor();
           await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='es';select.dispatchEvent(new Event('change',{bubbles:true}))});
@@ -504,6 +563,10 @@ try {
     await $('#ddSearch').fill('Calda Toroid');
     await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
     await $('#dropsApp [data-calc-back]').click();
+    await enter('bounties');
+    await $('#btOnly').check();
+    assert.equal(await $('#btBoards .bt-match').count(),2);
+    await $('#bountiesApp [data-calc-back]').click();
     await enter('arbitrations');
     await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
     assert.equal(await $('#arbNow .ar-rank').evaluate(el=>getComputedStyle(el).color),'rgb(232, 55, 130)');

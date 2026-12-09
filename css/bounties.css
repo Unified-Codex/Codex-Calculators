@@ -1,0 +1,33 @@
+html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
+#bountiesApp{max-width:1500px;margin:auto;min-height:100dvh;padding:20px 18px 80px;overflow-wrap:anywhere}
+#bountiesApp :is(h1,h2,h3){margin:0}
+#bountiesApp h1{font-size:clamp(1.6rem,4vw,2.25rem)}
+#bountiesApp h2{font-size:1.16rem}
+#bountiesApp :is(small,footer),#btCount{font-size:.9rem;color:var(--mute);line-height:1.5}
+#bountiesApp .bt-line,#bountiesApp .bt-actions,#btSaved{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+#bountiesApp .bt-line{justify-content:space-between}
+#bountiesApp .bt-panel,#btBoards section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+#bountiesApp .bt-filters{display:grid;grid-template-columns:1.4fr 1fr .8fr 1.35fr 1.7fr;gap:10px}
+#bountiesApp .bt-filters label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-width:0}
+#bountiesApp :is(select,button:not(.calc-back),input[type=search]){font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;max-width:100%}
+#bountiesApp :is(button,select,label){cursor:pointer}
+#bountiesApp :is(button,select):hover{border-color:var(--acc)}
+#bountiesApp button:disabled{opacity:.5;cursor:default}
+#btSearch{flex:1 1 16rem}
+#bountiesApp #btSave,#bountiesApp a,#btCount{color:var(--acc)}
+#btOnly{accent-color:var(--acc)}
+#btBoards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,510px),1fr));gap:16px;margin:18px 0;align-items:start}
+#btBoards section>.bt-line{margin-top:0}
+#btBoards time{color:var(--pos);font-variant-numeric:tabular-nums}
+#btBoards article{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:11px 8px;border-top:1px solid var(--line)}
+#btBoards article small,#btBoards article strong{display:block}
+#btBoards article strong{margin:3px 0}
+#btBoards article.bt-match{background:color-mix(in srgb,var(--acc) 10%,transparent);border-inline-start:3px solid var(--acc)}
+#btBoards article button{font-size:1.3rem;line-height:1;min-width:42px}
+#btBoards article.bt-match button,#btSaved .bt-live{color:var(--acc);border-color:var(--acc)}
+#btSaved>div{display:flex;max-width:100%;gap:3px}
+#btSaved button:first-child{text-align:start;font-size:.92rem}
+#btSaved button:last-child{flex:none}
+#btNotice:empty,#btSaved:empty{display:none}
+@media(max-width:940px){#bountiesApp .bt-filters{grid-template-columns:1fr 1fr}#bountiesApp .bt-filters label:last-child{grid-column:1/-1}}
+@media(max-width:560px){#bountiesApp{padding:10px 10px 60px}#bountiesApp .bt-panel,#btBoards section{padding:12px}#bountiesApp .bt-actions button{flex:auto}#btSearch{flex-basis:100%}#btBoards article{padding:10px 4px}}
