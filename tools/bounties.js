@@ -1,7 +1,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById('bt'+id);
-  const {order,world,oracle,match,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
+  const {order,world,oracle,match,alertMatch,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
   const {nodes,tasks,missions,labels}=window.bountyCatalog;
   const fields=['Board','Tier','Mission','Task'];
   const sources=[
@@ -21,12 +21,12 @@
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const alerts=window.createBountyAlerts($,read,write);
-  const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.length>0);
-  const stored=read('',[]),saved=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
+  const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.some(f=>f.mission&&f.tier));
+  const stored=read('',[]),preferences=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
     &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
   // Older versions filed both planets' Narmer jobs under Cetus.
-  for(const f of saved)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
+  for(const f of preferences)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
   const collapsed=new Set();
   let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
@@ -89,10 +89,17 @@
   }
   const menuState=()=>({...filters(),board:$('Board').value,mission:$('Mission').value});
   const signature=r=>['board','path','tier','mission','task','search'].map(k=>r[k]||'').join('\u0000');
-  const index=r=>saved.findIndex(f=>signature(f)===signature(r));
   const boardOnly=r=>r.board&&signature(r)===signature({board:r.board});
-  const pinned=board=>index({board})>=0;
-  const visibleBoards=()=>order.filter(b=>!hidden.has(b)).sort((a,b)=>Number(pinned(b))-Number(pinned(a)));
+  // Separate pins from matching rules. Read and write the existing format for returning players.
+  const pins=new Set(preferences.filter(boardOnly).map(f=>f.board));
+  const saved=preferences.filter(f=>!boardOnly(f));
+  const persist=()=>write('',[...saved,...Array.from(pins,board=>({board}))]);
+  const index=r=>saved.findIndex(f=>signature(f)===signature(r));
+  const visibleBoards=()=>order.filter(b=>!hidden.has(b));
+  function togglePin(board){
+    if(pins.has(board))pins.delete(board);else pins.add(board);
+    persist();render();
+  }
   function hideBoard(board,hide){
     if(hide)hidden.add(board);else hidden.delete(board);
     write('-hidden',[...hidden]);
@@ -104,8 +111,7 @@
     if(legacyFavorite===r)legacyFavorite=null;
     const i=index(r);
     if(i<0)saved.push(r);else saved.splice(i,1);
-    write('',saved);
-    if(boardOnly(r))configure();
+    persist();
     render();
   }
   function configure(rule=menuState()){
@@ -192,7 +198,6 @@
     host.replaceChildren();fav.replaceChildren();
     const [pin,unpin,hide,hiddenTitle,show]=window.bountyGroupLabels[lang];
     const visible=rows.filter(r=>!hidden.has(r.board));
-    const missionRules=saved.filter(f=>!boardOnly(f));
     $('Hidden').hidden=!hidden.size;
     $('HiddenTitle').textContent=hiddenTitle+' ('+hidden.size+')';
     $('Restore').replaceChildren();
@@ -201,7 +206,7 @@
       const restore=click(label,label,()=>hideBoard(b,false));
       restore.dataset.board=b;$('Restore').append(restore);
     }
-    $('Save').disabled=!describe(filter)||index(filter)>=0;
+    $('Save').disabled=!describe(filter)||!!boardOnly(filter)||index(filter)>=0;
     for(const f of saved){
       if(hidden.has(f.board))continue;
       const label=describe(f),count=visible.filter(r=>match(r,f)).length;
@@ -214,11 +219,11 @@
       chip.append(apply,click('×',w[15]+' · '+label,()=>toggle(f)));fav.append(chip);
     }
     let count=0;
-    for(const board of visibleBoards()){
+    for(const board of visibleBoards().sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)))){
       const group=visible.filter(r=>r.board===board&&match(r,filter));
       const section=create('section'),head=create('div'),time=create('time');
-      const isPinned=pinned(board),actions=create('div'),name=boardName(board);
-      const star=click(isPinned?'★':'☆',(isPinned?unpin:pin)+' · '+name,()=>toggle({board}));
+      const isPinned=pins.has(board),actions=create('div'),name=boardName(board);
+      const star=click(isPinned?'★':'☆',(isPinned?unpin:pin)+' · '+name,()=>togglePin(board));
       star.className='bt-pin';star.setAttribute('aria-pressed',String(isPinned));
       const hideButton=click(hide,hide+' · '+name,()=>hideBoard(board,true));
       hideButton.className='bt-hide';actions.className='bt-board-actions';
@@ -240,8 +245,8 @@
         return subgroups.get(tier);
       }
       for(const r of group){
-        const liked=missionRules.some(f=>match(r,f));
-        if(only&&!isPinned&&!liked)continue;
+        const liked=saved.some(f=>match(r,f));
+        if(only&&!liked)continue;
         const rule={board,tier:r.tier,mission:r.mission,task:r.taskKey};
         const existing=saved.find(f=>signature({...f,path:''})===signature(rule)&&match(r,f));
         const exact=!!existing,card=create('article'),content=create('div');
@@ -308,7 +313,7 @@
     failed=cached||order.slice(0,6).some(b=>!feeds.some(f=>f.rows.some(r=>r.board===b&&!r.clock&&r.end>Date.now())));
     next=Date.now()+(failed?60000:300000);rebuild();
     alerts.observe(rows,r=>initialized[r.source]&&results[r.source].status==='fulfilled'&&
-      !hidden.has(r.board)&&saved.some(f=>match(r,f)),active());
+      !hidden.has(r.board)&&saved.some(f=>alertMatch(r,f)),active());
     results.forEach((result,i)=>{if(result.status==='fulfilled')initialized[i]=true});
   }
   function translate(){

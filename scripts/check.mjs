@@ -72,6 +72,12 @@ const bountySample={expiry,bounties:{ZarimanSyndicate:[{node:'SolNode231',challe
 const [shared]=bt.oracle(bountySample,expiry-1);
 assert(bt.match(shared,{path:'steel',tier:'1'})&&bt.match(shared,{path:'base'}));
 assert(!bt.match(shared,{tier:'2'}));
+const live={...shared,taskKey:shared.task};
+const target={board:'z',mission:live.mission,tier:'1',task:live.taskKey};
+assert(bt.alertMatch(live,target));
+assert(!bt.alertMatch(live,{board:'z'}));
+for(const missing of ['mission','tier','task'])assert(!bt.alertMatch(live,{...target,[missing]:''}));
+assert(bt.alertMatch({...live,taskKey:''},{...target,task:''}));
 assert.equal(bt.oracle(bountySample,expiry).length,0);
 const dailySample=[{id:'123RedVeilSyndicate',expiry:new Date(expiry).toISOString(),nodes:['Everest (Earth)']}];
 assert.equal(bt.world(dailySample,expiry-1).length,0);

@@ -88,5 +88,8 @@
       &&(!rule.tier||rule.tier===row.tier)&&(!rule.mission||rule.mission===row.mission||rule.mission===row.kind)
       &&(!rule.task||rule.task===row.taskKey)&&(!rule.search||fold(rule.search).split(/\s+/).every(s=>row.search.includes(s)));
   }
-  window.bountyBoards={world,oracle,order,match,fold,field,cetus,permanent,priority,eligible};
+  function alertMatch(row,rule){
+    return !!(rule.mission&&rule.tier&&(!row.taskKey||rule.task)&&match(row,rule));
+  }
+  window.bountyBoards={world,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
 })();
