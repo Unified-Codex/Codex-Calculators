@@ -463,6 +463,7 @@ try {
           for(const lang of ['es','ar','auto']){
             await page.evaluate(l=>{const select=document.getElementById('rivenLanguage');select.value=l;select.dispatchEvent(new Event('change',{bubbles:true}))},lang);
             await page.waitForFunction(l=>document.querySelector('#btTitle').textContent===window.bountyWords[l].split('|')[0],lang==='auto'?'en':lang);
+            assert.equal(await $('#calcChoiceTitle-bounties').textContent(),await $('#btTitle').textContent());
             assert(await overflow()<=3,'Bounty layout '+lang);
           }
           break;

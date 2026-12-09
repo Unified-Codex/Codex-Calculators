@@ -129,7 +129,7 @@
       const section=create('section'),head=create('div'),time=create('time');
       head.className='bt-line';head.append(create('h2',boardName(board)),time);section.append(head);
       for(const r of group){
-        const liked=saved.some(f=>match(r,f));
+        const liked=saved.some(f=>(!filter.path||!f.path||filter.path===f.path)&&match(r,f));
         if(only&&!liked)continue;
         const rule={board,path:r.path==='both'?filter.path:r.path,tier:r.tier,mission:r.mission,task:r.taskKey};
         const exact=index(rule)>=0,card=create('article'),content=create('div');
