@@ -261,7 +261,7 @@ function render(){
   $('Status').textContent=(cache?.checked&&!error?words[3]+' '+dateFmt.format(moment(cache.checked))+' '+timeFmt.format(moment(cache.checked)):words[4])+(busy?' …':'');
   if(current){
     const timer=el('time');timer.dataset.epoch=current.epoch+3600;
-    head.append(el('small',words[6]+' · '+words[2]),timer);$('Now').append(row(current));
+    head.append(el('small',words[6]),timer);$('Now').append(row(current));
     const alertTone=toneFor(current.id);
     if(inView()&&alertTone&&favorites.has(current.id)&&audio.ready()&&lastAlert!==current.key){
       lastAlert=current.key;audio.play(alertTone,55);try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
