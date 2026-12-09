@@ -279,3 +279,11 @@ window.codexFissureNodes=[
 ["Yuvarium (Lua)","Survival",0],
 ["Zeipel (Lua)","Rescue",0]
 ];
+// Update 45 Omnia missions. WFCD initially returns internal IDs as both node and enemy.
+window.codexTauFissures=new Map([
+  ['TauNode104',['Void Cascade (Fornax)','Void Cascade']],
+  ['TauNode124',['Survival (Fornax)','Survival']],
+  ['TauNode155',['Coral (Perita)','Harvest']],
+  ['TauNode156',['Basalt (Perita)','Convoy']]
+]);
+for(const [node,type] of window.codexTauFissures.values())window.codexFissureNodes.push([node,type,0]);

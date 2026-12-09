@@ -128,6 +128,7 @@
     "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
     "pageTitle": "Drop Database | Codex Calcs",
     "scripts": [
+      "data/fornax.js",
       "i18n/tools/drops.js",
       "js/catalog-validation.js",
       "js/drop-codec.js",
@@ -157,6 +158,9 @@
     "pageTitle": "Bounty Tracker | Codex Calcs",
     "scripts": [
       "data/bounties.js",
+      "data/fornax.js",
+      "i18n/tools/fissure-missions.js",
+      "i18n/tools/fornax.js",
       "data/bounty-rules.js",
       "data/bounty-rewards.js",
       "i18n/tools/bounty-details.js",
@@ -165,6 +169,7 @@
       "tools/bounty-alerts.js",
       "tools/bounty-boards.js",
       "tools/bounty-rewards.js",
+      "tools/fornax.js",
       "tools/bounties.js"
     ],
     "styles": [

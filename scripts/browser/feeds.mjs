@@ -16,6 +16,7 @@ export async function installFeeds(ctx){
     return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   };
   await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
+    board('TauFornax'),
     board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
       {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]},
       {id:'AttritionBountyExt'+bountyExpiry,type:'For the Unum (Narmer)',enemyLevels:[50,70]}]),

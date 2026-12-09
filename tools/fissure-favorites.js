@@ -9,7 +9,10 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
   function readNodes(prefs){
     favorites.clear();
     if(Array.isArray(prefs.nodes))for(const item of prefs.nodes){
-    if([0,1,2].includes(item?.mode)&&typeof item.node==='string')favorites.set(key(item.mode,item.node),item);
+        if(![0,1,2].includes(item?.mode)||typeof item.node!=='string')continue;
+      const tau=window.codexTauFissures.get(item.node);
+      const saved=tau?{...item,node:tau[0],missionType:tau[1]}:item;
+      favorites.set(key(saved.mode,saved.node),saved);
   }
   }
   readNodes(prefs);
@@ -67,8 +70,9 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
     });
     return b;
   }
+  const tauNodes=new Set([...window.codexTauFissures.values()].map(([name])=>name));
   const matches=m=>{
-    const text=normalize([m.node,m.tier,m.missionType,names(m.missionType),m.enemy,names(m.enemy||'')].join(' '));
+    const text=normalize([tauNodes.has(m.node)?'Tau Omnia':'',m.node,m.tier,m.missionType,names(m.missionType),m.enemy,names(m.enemy||'')].join(' '));
     return normalize(search.value).split(/\s+/).every(part=>text.includes(part));
   };
   function draw(current,selected,words){

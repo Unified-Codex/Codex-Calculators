@@ -20,11 +20,24 @@ function summary(){
  $('ddRows').textContent=fmt(catalog.rows.length);
  $('ddSources').textContent=fmt(catalog.sources);
  $('ddUpdated').textContent=catalog.source_date||'—';
- $('ddDetails').textContent=words[5]+': '+(catalog.source_date||'—');
+ $('ddDetails').textContent=words[5]+': '+(catalog.source_date||'—')+(catalog.tauFallback?' · Tau / Fornax 2026-12-09':'');
  setStatus(stale?words[13]:words[4]+' · '+fmt(catalog.rows.length));
 }
 function display(data){
  globalThis.codexCatalog.drops(data);
+ // Supplement older validated offline catalogs until the daily feed includes Tau.
+ const tau=window.codexFornax;
+ const known=new Set(data.rows.filter(row=>row[0]==='Bounties').map(row=>row[1]));
+ for(const hub of tau.hubs)for(const i of tau.levels.keys()){
+   const source=tau.source(hub,i);
+   if(known.has(source))continue;
+   data.tauFallback=true;
+   data.sections?.push([data.rows.length,source]);
+   for(const [item,p] of tau.rewards(hub,i)){
+     data.rows.push(['Bounties',source,'Final stage',item,p,p<10?'Rare':'Uncommon',null,hub.name]);
+     data.coverage.Bounties++;
+   }
+ }
  // Keep every source slot and its original probability. Group only within one table.
  const distinct=[],groups=new Map(),sections=data.sections||[];
  let section=-1,previousSource;

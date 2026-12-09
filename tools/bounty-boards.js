@@ -1,7 +1,7 @@
 // Only time-limited rows enter the feed cache. Permanent jobs are added separately.
 (()=>{
   const boards={Zariman:'z',EntratiLab:'c',Hex:'h',Cetus:'e',Solaris:'v',Entrati:'d'};
-  const order=[...Object.values(boards),'n'],catalog=window.bountyCatalog;
+  const order=[...Object.values(boards),'n','t'],catalog=window.bountyCatalog;
   const clean=s=>typeof s==='string'?s.trim().slice(0,140):'';
   const tag=s=>boards[clean(s).replace(/^\d+/,'').replace(/Syndicate$/,'')];
   const valid=(t,now)=>Number.isFinite(t)&&t>now&&t<=now+26*3600000;
@@ -10,6 +10,10 @@
     if(!Array.isArray(list))return rows;
     for(const item of list){
       const board=tag(item?.id),end=Date.parse(item?.expiry);
+      if(/^\d*TauFornaxSyndicate$/.test(clean(item?.id))&&valid(end,now)&&!(Date.parse(item.activation)>now)){
+        rows.push({board:'t',clock:true,end});
+        continue;
+      }
       if(!order.includes(board)||!valid(end,now)||Date.parse(item.activation)>now)continue;
       if(['e','v','d'].includes(board)&&Array.isArray(item.jobs)){
         for(const [i,job] of item.jobs.entries()){

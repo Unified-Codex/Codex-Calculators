@@ -28,6 +28,7 @@ export const focus={
     options:['tools/riven/options.js#function cb','tools/riven/render.js#role="combobox"']
   },
   bounties:{
+    tau:['data/fornax.js','tools/fornax.js','i18n/tools/fornax.js','tools/bounty-boards.js#TauFornaxSyndicate','scripts/browser/bounties.mjs#const tau='],
     rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards','scripts/browser/bounties.mjs#const rewards'],
     alerts:['tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle(','scripts/check.mjs#const tentA='],
     groups:['tools/bounties.js#function container','tools/bounties.js#function disclosure','css/bounties.css#.bt-subgroup']

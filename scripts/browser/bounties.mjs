@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export default async function bounties({$,page,wait,overflow,width,advanceExpiry}){
-  await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
+  await wait(()=>document.querySelectorAll('#btBoards section').length===8&&!document.querySelector('#btRefresh').disabled);
   const cards=$('#btBoards article');
   const total=17+2+3+8+6; // Main, special and Narmer jobs, night hunts, then field offers by board.
   assert.equal(await cards.count(),total);
@@ -36,6 +36,28 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   const closed=await boardRects();
   checkGaps(closed);
   assert.equal(closed[columns].top,before[columns].top);
+  const tau=$('#btBoards section[data-board="t"]');
+  assert.equal(await tau.locator('time[data-end]').count(),1);
+  assert.equal(await tau.locator('article').count(),0);
+  assert.equal(await tau.locator('[data-hub]').count(),3);
+  assert.equal(await tau.locator('.bt-location').count(),12);
+  await $('#btBoard').selectOption('t');
+  assert(await $('#btSave').isDisabled());
+  await $('#btMission').selectOption('tau:Spy');
+  assert.deepEqual(await tau.locator('[data-hub]').evaluateAll(list=>list.map(x=>x.dataset.hub)),['Docks','Junkyard']);
+  await $('#btReset').click();
+  await $('#btSearch').fill('Brysko Neuroptics');
+  assert.equal(await tau.locator('[data-hub]').count(),1);
+  const casino=tau.locator('[data-hub="Casino"]');
+  await casino.locator(':scope > summary').click();
+  await casino.locator('.bt-location summary').first().click();
+  await wait(()=>document.querySelector('[data-hub="Casino"] .bt-location p'));
+  assert.match(await casino.innerText(),/13.16%/);
+  assert(!(await casino.innerText()).includes('270000X Chips'));
+  assert(await overflow()<=3);
+  await casino.locator('.bt-location summary').first().click();
+  await casino.locator(':scope > summary').click();
+  await $('#btReset').click();
   const nightcap=$('#btBoards section[data-board="n"]');
   const boardOrder=await $('#btBoard option').allTextContents();
   await nightcap.locator('.bt-pin').click();
@@ -74,7 +96,15 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
     assert.deepEqual(await boardPanel(b).locator('.bt-subgroup').evaluateAll(list=>list.map(x=>x.dataset.tier)),tiers);
     assert.deepEqual(await locations(b).evaluateAll(list=>list.map(x=>x.dataset.site)),sites);
     await toggleGroup(subgroup(b,'field'));
-    assert(await locations(b).first().locator('article').first().isHidden());
+    if(b==='e'){
+      for(const tent of await locations(b).all())await tent.locator('article').first().waitFor({state:'visible'});
+      await toggleGroup(locations(b).first());
+      await locations(b).first().locator('article').first().waitFor({state:'hidden'});
+      assert(await locations(b).last().locator('article').first().isVisible());
+      await toggleGroup(subgroup(b,'field'));
+      await toggleGroup(subgroup(b,'field'));
+      await locations(b).first().locator('article').first().waitFor({state:'visible'});
+    }else assert(await locations(b).first().locator('article').first().isHidden());
   }
   const chamber=locations('d').first(),warehouse=locations('v').last();
   for(const [site,label,names] of [[chamber,'Chamber A',["Reclaim What's Ours",'Cleanse the Land']],
@@ -88,7 +118,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
     assert.equal(await $('#btSaved > div').count(),1);
     await site.locator('button').first().click();
   }
-  assert.equal(await $('#btBoards .bt-location[open]').count(),2);
+  assert.equal(await $('#btBoards .bt-location[open]').count(),5);
   assert(await overflow()<=3,'Expanded field locations overflow');
   checkGaps(await boardRects());
   await $('#btSearch').fill('Chamber B');
@@ -97,14 +127,12 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await $('#btReset').click();
   const tents=locations('e');
   assert.deepEqual(await tents.locator('strong').allTextContents(),['Capture the Grineer Agent','Find the Hidden Artifact','Capture the Grineer Agent']);
-  await toggleGroup(tents.first());
   await tents.first().locator('button').click();
   assert.equal(await tents.locator('button[aria-pressed="true"]').count(),2);
   assert.equal(await $('#btSaved > div').count(),1);
   await $('#btSearch').fill('Tent C');
   assert.equal(await tents.count(),1);
   assert.equal(await tents.first().getAttribute('data-site'),'TentC');
-  await toggleGroup(tents.first());
   await tents.first().locator('button').click();
   await $('#btReset').click();
   for(const [b,local,foreign] of [['e','Unum','Crush'],['v','Crush','Unum']]){

@@ -73,12 +73,21 @@ for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith
 for(const lang of ['en',...languages]){
   const alertWords=context.window.fissureFavoriteWords[lang].split('|');
   assert(alertWords.length===20&&alertWords.every(Boolean),lang+' alert labels');
+  const guide=context.window.fornaxTerms[lang].split('|');
+  assert(guide.length===5&&guide.every(Boolean),lang+' Fornax guide');
   const terms=context.window.codexMissionTerms[lang].split('|');
-  assert(terms.length===24&&terms.every(Boolean),lang+' mission labels');
+  assert(terms.length===26&&terms.every(Boolean),lang+' mission labels');
   const words=context.window.codexFissures[lang];
   assert(words.length===19&&words.every(Boolean),lang+' fissure labels');
 }
 assert.equal(registry.fissures.description,context.window.codexFissures.en[1]);
+run('data/fornax.js');
+const tau=context.window.codexFornax;
+for(const hub of tau.hubs)for(const i of tau.levels.keys()){
+  const items=tau.rewards(hub,i);
+  assert(Math.abs(items.reduce((sum,[,p])=>sum+p,0)-100)<.05);
+  assert(items.some(([name,p])=>name==='Brysko '+hub.part+' Blueprint'&&p===(i<2?13.16:13.89)));
+}
 run('data/bounties.js');run('data/bounty-rules.js');run('data/bounty-rewards.js');
 run('tools/bounty-boards.js');run('tools/bounty-rewards.js');
 const bt=context.window.bountyBoards,bc=context.window.bountyCatalog;
@@ -92,6 +101,10 @@ for(const lang of ['en',...languages]){
   assert(labels.length===bc.labels.en.length&&labels.every(Boolean),lang+' bounty catalog');
 }
 const expiry=Date.now()+60000;
+const tauSample=[{id:expiry+'TauFornaxSyndicate',expiry:new Date(expiry).toISOString(),jobs:[]}];
+const [tauClock]=bt.world(tauSample,expiry-1);
+assert(tauClock?.clock&&tauClock.board==='t'&&tauClock.end===expiry);
+assert.equal(bt.world(tauSample,expiry).length,0);
 const bountySample={expiry,bounties:{ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}]}};
 const [shared]=bt.oracle(bountySample,expiry-1);
 assert(bt.match(shared,{path:'steel',tier:'1'})&&bt.match(shared,{path:'base'}));

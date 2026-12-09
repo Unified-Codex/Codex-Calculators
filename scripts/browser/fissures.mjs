@@ -67,5 +67,20 @@ export default async function fissures({$,page,wait,overflow}){
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
   assert.match(await $('#fxStatus').textContent(),/Last known/);
   assert.match(await $('#fxRows').innerText(),/Test 2/);
+  await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
+    headers:{'access-control-allow-origin':'*'},json:[104,124,155,156].map((id,i)=>({
+      id:String(id),node:'TauNode'+id,enemy:'TauNode'+id,tier:'Omnia',
+      missionType:['Void Cascade','Survival','Defense','Convoy_defense'][i],isStorm:false,isHard:i%2===0,
+      activation:new Date(Date.now()-1000).toISOString(),expiry:new Date(Date.now()+600000).toISOString()
+    }))
+  }),{times:1});
+  await $('#fxRefresh').click();
+  await wait(()=>!document.querySelector('#fxRefresh').disabled);
+  for(const [mode,a,b] of [[0,'Survival','Convoy'],[1,'Void Cascade','Harvest']]){
+    await $('#fxModes button').nth(mode).click();
+    const text=await $('#fxRows').innerText();
+    assert(text.includes('Fornax')&&text.includes('Perita')&&text.includes(a)&&text.includes(b));
+    assert(!text.includes('TauNode'));
+  }
   assert(await overflow()<=3);
 }

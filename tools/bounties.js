@@ -43,13 +43,15 @@
        typeof r.path==='string'&&(!r.sites||Array.isArray(r.sites)&&r.sites.every(site=>typeof site==='string'))))?a:{rows:[],stamp:0};
   });
   const initialized=feeds.map(()=>false);
-  const boardName=b=>b==='n'?d[11]:w[28+order.indexOf(b)];
+  let tau;
+  const boardName=b=>b==='t'?'Tau · Fornax':b==='n'?d[11]:w[28+order.indexOf(b)];
   const tierName=t=>({field:d[7],heist:d[9],hunt:d[10],N:'Narmer'})[t]||
     (t.startsWith('V')?w[24]+' '+t.slice(1):t.startsWith('A')?'Arcana '+t.slice(1):w[5]+' '+t);
   const pathName=p=>p==='both'?w[9]+' / '+w[10]:w[p==='steel'?10:9];
   const title=(s,locale=lang)=>locale==='en'?s.toLowerCase().replace(/(^|[\s(:-])([a-z]+)/g,(_,a,b)=>a+(a===' '&&/^(and|the|of|for|to)$/.test(b)?b:b[0].toUpperCase()+b.slice(1))):
     s.toUpperCase()===s?s.slice(0,1)+s.slice(1).toLowerCase():s;
   function missionName(id,locale=lang){
+    if(id.startsWith('tau:'))return tau.mission(id);
     const text=labels[locale],node=nodes[id],job=missions[id];
     if(node){
       const name=text[node[1]],kind=title(text[node[2]],locale);
@@ -161,6 +163,9 @@
         offer(id,b,t);
       }
     }
+    if(within('t'))for(const type of window.fornaxGuide.types){
+      for(const t of ['1','2','3','4'])offer('tau:'+type,'t',t);
+    }
     for(const [id,[b,,t]] of Object.entries(extra))offer(id,b,t);
     for(const [i,letter] of [...'BAC'].entries()){
       offer('vault'+letter,'d','V'+(i+1));
@@ -237,7 +242,7 @@
       const restore=click(label,label,()=>hideBoard(b,false));
       restore.dataset.board=b;$('Restore').append(restore);
     }
-    $('Save').disabled=!describe(filter)||!!boardOnly(filter)||index(filter)>=0;
+    $('Save').disabled=filter.board==='t'||filter.mission.startsWith('tau:')||!describe(filter)||!!boardOnly(filter)||index(filter)>=0;
     for(const f of saved){
       if(hidden.has(f.board))continue;
       const label=describe(f),count=visible.filter(r=>match(r,f)).length;
@@ -272,7 +277,16 @@
         el.append(create('summary',label));
         el.open=expanded.has(key);
         el.ontoggle=()=>{
-          if(el.isConnected)el.open?expanded.add(key):expanded.delete(key);
+          if(!el.isConnected||expanded.has(key)===el.open)return;
+          el.open?expanded.add(key):expanded.delete(key);
+          if(board==='e'&&id==='field'){
+            // Expand Cetus on a real parent toggle, preserving manual folds on redraw.
+            for(const [site,tent] of sites){
+              const child=board+'-field-'+site;
+              el.open?expanded.add(child):expanded.delete(child);
+              tent.open=el.open;
+            }
+          }
         };
         return el;
       }
@@ -315,6 +329,11 @@
       }
       for(const site of [...sites.keys()].sort())subgroups.get('field').append(sites.get(site));
       for(const tier of labelsByGroup.keys())if(subgroups.has(tier))section.append(subgroups.get(tier));
+      if(board==='t'&&!only){
+        const clock=feeds[0].rows.find(r=>r.board==='t'&&r.clock&&r.end>Date.now());
+        if(clock)end=clock.end;
+        tau.draw({section,filter,disclosure,create,w,d});
+      }
       if(board==='n'&&!only&&!filter.task&&(!filter.board||filter.board==='n')){
         const candidates=rows.filter(r=>r.board==='n'&&match(r,filter));
         if(candidates.length){
@@ -325,7 +344,7 @@
         }
       }
       if(end!==Infinity)time.dataset.end=end;
-      else if(board==='n'||group.every(r=>r.fixed))time.textContent=d[18];
+      else if(board!=='t'&&(board==='n'||group.every(r=>r.fixed)))time.textContent=d[18];
       if(section.childElementCount>1)host.append(section);
     }
     $('Count').textContent=count+' / '+visible.length;
@@ -371,6 +390,10 @@
         rows.push({...old,retained:true});incomplete=true;
       }
     }
+    if(parse===world&&!rows.some(r=>r.board==='t')){
+      const clock=previous.find(r=>r.board==='t'&&r.clock&&r.end>now);
+      if(clock){rows.push({...clock,retained:true});incomplete=true}
+    }
     return {rows,incomplete};
   }
   async function refresh(){
@@ -401,6 +424,7 @@
   }
   function translate(){
     lang=window.codexResolvedLanguage?.()||'en';if(!labels[lang])lang='en';
+    tau=window.fornaxGuide.localize(lang);
     w=window.bountyWords[lang].split('|');
     alerts.translate(lang);
     d=window.bountyDetails[lang].split('|');w[22]=d[20];

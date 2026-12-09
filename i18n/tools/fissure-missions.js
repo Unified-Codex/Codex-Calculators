@@ -12,3 +12,8 @@ window.codexMissionTerms={
   "ja": "確保|防衛|機動防衛|掃滅|発掘|傍受|救出|妨害|潜入|耐久|分裂|ハイジャック|抹殺|小戦|揮発|オルフィクス|錬金術|Voidカスケード|Voidフラッド|Voidアルマゲドン|ミラー防衛|感染体|コラプト|ササヤキ",
   "ar": "أسر|دفاع|دفاع متنقل|إبادة|تنقيب|اعتراض|إنقاذ|تخريب|تجسس|بقاء|تعطيل|اختطاف|اغتيال|مناوشة|تفاعل متفجر|أورفيكس|خيمياء|شلال الفويد|فيضان الفويد|هرمجدون الفويد|دفاع المرآة|المصابون|الفاسدون|الهمس"
 };
+for(const [lang,terms] of Object.entries({
+  en:'Harvest|Convoy',es:'Cosecha|Convoy',pt:'Colheita|Comboio',fr:'Récolte|Convoi',
+  de:'Ernte|Konvoi',it:'Raccolta|Convoglio',pl:'Żniwa|Konwój',ru:'Жатва|Конвой',
+  ja:'収穫|輸送隊',zh:'收获|护送',ar:'الحصاد|القافلة'
+}))window.codexMissionTerms[lang]+='|'+terms;

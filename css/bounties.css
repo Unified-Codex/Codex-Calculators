@@ -65,3 +65,6 @@ html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
 @media(max-width:940px){#bountiesApp .bt-filters{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){#bountiesApp .bt-filters label:nth-child(n+3){grid-column:1/-1}}
 @media(max-width:560px){#bountiesApp{padding:10px 10px 60px}#bountiesApp .bt-panel,#btBoards section{padding:12px}#bountiesApp .bt-actions button{flex:auto}#btSearch{flex-basis:100%}#btBoards article{padding:10px 4px}}
+#btBoards [data-hub] .bt-location p{padding:0 12px;gap:12px;align-items:baseline}
+#btBoards [data-hub] bdi{color:var(--pos);white-space:nowrap}
+#btBoards .bt-tau-bonus small{display:block;padding:6px 0;line-height:1.6}

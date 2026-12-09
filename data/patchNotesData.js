@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.2",
+  "content": "Tau brings a Fornax bounty timer and reward guide, searchable Brysko drops and named Omnia fissures. Riven physical damage values increased by 50%. Opening Cetus field bounties now expands all three tents.",
+  "translations": {
+    "es": "Tau añade un temporizador y una guía de recompensas de Fornax, botín de Brysko y fisuras Omnia identificadas. El daño físico de los mods agrietados aumenta un 50 %. Los contratos de campo de Cetus abren las tres tiendas a la vez.",
+    "pt": "Tau traz um cronômetro e guia de recompensas de Fornax, itens de Brysko e nomes das Fissuras Omnia. O dano físico dos Rivens aumentou 50%. Os contratos de campo de Cetus abrem as três tendas de uma vez.",
+    "fr": "Tau ajoute le minuteur et les récompenses des mises à prix de Fornax, le butin de Brysko et les noms des Fissures Omnia. Dégâts physiques Riven augmentés de 50 %. Les trois tentes de Cetus s’ouvrent ensemble.",
+    "de": "Tau bringt einen Timer und Belohnungen für Fornax-Aufträge, Brysko-Beute und Namen für Omnia-Risse. Physischer Riven-Schaden um 50 % erhöht. Feldaufträge in Cetus öffnen alle drei Zelte.",
+    "it": "Tau aggiunge il timer e le ricompense degli incarichi di Fornax, i drop di Brysko e i nomi delle Fratture Omnia. Danni fisici Riven aumentati del 50%. Gli incarichi sul campo di Cetus aprono tutte e tre le tende.",
+    "pl": "Tau dodaje licznik i nagrody zleceń Fornax, łupy Brysko oraz nazwy Szczelin Omnia. Obrażenia fizyczne Riven wzrosły o 50%. Zlecenia terenowe Cetus rozwijają trzy namioty jednocześnie.",
+    "ru": "Тау добавляет таймер и награды заказов Форнакса, поиск добычи Бриско и названия разрывов Омния. Физический урон модов Разлома повышен на 50%. Полевые заказы Цетуса раскрывают сразу три палатки.",
+    "zh": "新增 Tau 的 Fornax 赏金倒计时与奖励指南、Brysko 掉落查询和全能裂缝名称。裂罅物理伤害数值提高 50%。打开希图斯野外赏金时会同时展开三个帐篷。",
+    "ja": "TauのFornax依頼タイマーと報酬ガイド、Bryskoのドロップ検索、オムニア亀裂の名称を追加。Rivenの物理ダメージ値が50%上昇。シータスの野外依頼で3つのテントが同時に開きます。",
+    "ar": "أضاف تحديث تاو مؤقتًا ودليلًا لمكافآت فورناكس وبحثًا عن مكونات Brysko وأسماء شقوق أومنيا. زادت قيم الضرر الجسدي لبطاقات Riven بنسبة 50٪. تفتح عقود سيتوس الميدانية الخيام الثلاث معًا."
+  }
+},
+{
   "version": "7.1.1",
   "content": "Fixed Riven layout changes, Melee Duplicate rank suggestions and saved preferences. Trackers keep active entries during partial outages. Faster timezone search and safer offline updates.",
   "translations": {

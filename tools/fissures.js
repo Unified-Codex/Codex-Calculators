@@ -25,7 +25,13 @@
       if(!(start<end)){partial=true;continue}
       // Difficulty variants of a single storm share one card and one alert.
       const id=m.isStorm?JSON.stringify(['storm',m.node,m.tier,end]):m.id;
-      byId.set(id,{...m,id,start,end});
+      const row={...m,id,start,end};
+      const tau=window.codexTauFissures.get(m.node)||window.codexTauFissures.get(m.nodeKey);
+      if(tau){
+        [row.node,row.missionType]=tau;
+        if(/^TauNode\d+$/.test(row.enemy))delete row.enemy;
+      }
+      byId.set(id,row);
     }
     if(data.length&&!byId.size)throw Error('Invalid missions');
     // A valid complete feed remains authoritative, even when it is empty.
@@ -70,7 +76,7 @@
     for(const m of list){
       const card=element('article'),where=element('div'),kind=element('div'),ends=element('div'),time=element('time');
       const node=m.node.match(/^(.+) \(([^()]+)\)$/);
-      where.append(element('b',node?node[1]:m.node));
+      where.append(element('b',node?names(node[1]):m.node));
       if(node)where.append(element('small',names(node[2])));
       kind.append(element('span',names(m.missionType)));
       if(typeof m.enemy==='string')kind.append(element('small',names(m.enemy)));

@@ -10,6 +10,12 @@ run(read('tools/riven/options.js').split('const tipEl')[0]);run(read('tools/rive
 const counts=run(`(()=>{
   const old=setupSnapshot();delete old.rank;
   if(validateSnapshot(old)?.rank!==8)throw Error('Legacy rank');
+  // Update 45 increases the shared IPS bases by 50%. Tau itself cannot roll.
+  for(const name of ['Impact Damage','Slash Damage','Puncture Damage']){
+    const row=S[STAT_INDEX.get(name)],pierce=name==='Puncture Damage';
+    if(row[1]!== (pierce?215.9946:215.946)||row[4]!==162||row[5]!== (pierce?215.9946:215.46))throw Error(name);
+  }
+  if(STAT_INDEX.has('Tau Damage'))throw Error('Invalid Tau trait');
   let entries=0,codes=0;
   for(const w of W.keys())for(const c of C.keys())for(const rank of [0,8]){
     Object.assign(st,{w,c,rank,sel:[],bow:false});fix();
