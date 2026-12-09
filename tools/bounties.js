@@ -1,12 +1,14 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById('bt'+id);
-  const {order,world,oracle,match,fold,dailyTypes}=window.bountyBoards;
+  const {order,world,oracle,match,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
   const {nodes,tasks,missions,labels}=window.bountyCatalog;
   const fields=['Board','Path','Tier','Mission','Task'];
   const sources=[
     ['https://api.warframestat.us/pc/syndicateMissions',world],
-    ['https://oracle.browse.wf/bounty-cycle',oracle]
+    ['https://oracle.browse.wf/bounty-cycle',oracle],
+    ['https://oracle.browse.wf/location-bounties',field],
+    ['https://api.warframestat.us/pc/cetusCycle',cetus]
   ];
   const key='codex-bounties-v1',read=(suffix,fallback)=>{
     try{return JSON.parse(localStorage.getItem(key+suffix))??fallback}catch{return fallback}
@@ -17,25 +19,32 @@
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&!document.hidden;
-  const stored=read('',[]),saved=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')):[];
-  let w,lang,terms,options,rows=[],busy=false,timer,next=0,failed=false,cached=true;
+  const stored=read('',[]),saved=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
+    &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
+    &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
+  for(const f of saved)if(f.board==='v'&&(f.tier==='N'||f.mission?.startsWith('N:')))f.board='e';
+  let w,d,lang,payout,extra,options,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
-    const a=read('-'+i,null);
-    return Array.isArray(a?.rows)&&a.rows.every(r=>r&&typeof r.mission==='string'&&order.includes(r.board))?a:{rows:[],stamp:0};
+    const a=read('-boards-'+i,null);
+    return Array.isArray(a?.rows)&&a.rows.every(r=>r&&(r.clock||typeof r.mission==='string')&&order.includes(r.board))?a:{rows:[],stamp:0};
   });
-  const boardName=b=>w[28+order.indexOf(b)];
-  const tierName=t=>t==='daily'?w[23]:t==='N'?'Narmer':t.startsWith('V')?w[24]+' '+t.slice(1):w[5]+' '+t;
+  const boardName=b=>b==='n'?d[11]:w[28+order.indexOf(b)];
+  const tierName=t=>({field:d[7],heist:d[9],hunt:d[10],N:'Narmer'})[t]||
+    (t.startsWith('V')?w[24]+' '+t.slice(1):t.startsWith('A')?'Arcana '+t.slice(1):w[5]+' '+t);
   const pathName=p=>p==='both'?w[9]+' / '+w[10]:w[p==='steel'?10:9];
-  const title=s=>s.toUpperCase()===s?s.slice(0,1)+s.slice(1).toLowerCase():s;
+  const title=(s,locale=lang)=>locale==='en'?s.toLowerCase().replace(/(^|[\s(:-])([a-z]+)/g,(_,a,b)=>a+(a===' '&&/^(and|the|of|for|to)$/.test(b)?b:b[0].toUpperCase()+b.slice(1))):
+    s.toUpperCase()===s?s.slice(0,1)+s.slice(1).toLowerCase():s;
   function missionName(id,locale=lang){
     const text=labels[locale],node=nodes[id],job=missions[id];
     if(node){
-      const name=text[node[1]],kind=title(text[node[2]]);
+      const name=text[node[1]],kind=title(text[node[2]],locale);
       return name===kind?name:name+' · '+kind;
     }
-    if(job)return title(text[job[1]]);
+    if(job)return title(text[job[1]],locale);
+    if(extra[id])return extra[id][1];
+    if(id.startsWith('arcana'))return 'Arcana · '+d[23]+' '+id.slice(6);
     if(id.startsWith('vault'))return w[24]+' '+id.slice(5);
-    if(id.startsWith('type:'))return terms.get(id.slice(5))||id.slice(5);
+    if(id.startsWith('type:'))return title(text[labels.en.indexOf(id.slice(5))]||id.slice(5),locale);
     return id.replace(/^@/,'');
   }
   function taskName(id,locale=lang){
@@ -52,13 +61,17 @@
   };
   Object.keys(tasks).forEach(taskKey);
   function decorate(r){
-    const kind=nodes[r.mission]?labels.en[nodes[r.mission][2]]:r.type;
+    const kind=nodes[r.mission]?labels.en[nodes[r.mission][2]]:'';
     const type=kind?'type:'+kind:'';
-    const name=missionName(r.mission)+(r.type?' · '+missionName(type):'');
+    const name=missionName(r.mission);
+    const location=r.sites?.map(site=>site.replace(/^Tent/,d[8]+' ').replace(/^Chamber/,d[23]+' ')
+      .replace(/^Bounty/,'').replace(/([a-z])([A-Z])/g,'$1 $2')).join(' · ')||
+      (r.tier==='N'?boardName(r.origin):'');
     const objective=taskName(r.task);
     const search=fold([boardName(r.board),window.bountyWords.en.split('|')[28+order.indexOf(r.board)],name,objective,
-      r.title,r.type,r.ally,missionName(r.mission,'en'),taskName(r.task,'en'),tierName(r.tier),pathName(r.path)].join(' '));
-    return {...r,kind:type,name,objective,search,taskKey:taskKey(r.task)};
+      r.title,location,r.board==='d'?'Deimos Cambion Drift':'',r.board==='e'?'Plains of Eidolon':'',r.board==='v'?'Orb Vallis':'',
+      r.ally,missionName(r.mission,'en'),taskName(r.task,'en'),tierName(r.tier),pathName(r.path)].join(' '));
+    return {...r,kind:type,name,location,objective,search,taskKey:taskKey(r.task)};
   }
   const filters=()=>({board:$('Board').value,path:$('Path').value,tier:$('Tier').value,
     mission:$('Mission').value,task:$('Task').value,search:$('Search').value.trim()});
@@ -72,35 +85,49 @@
   function configure(rule=filters()){
     const within=b=>!rule.board||rule.board===b;
     const choices=new Map(),objectives=new Map(),tiers=new Set();
+    const path=p=>!rule.path||p==='both'||p===rule.path;
+    const accepts=t=>!rule.tier||rule.tier===t;
+    const offer=(id,b,t,p)=>{
+      if(!within(b)||!path(p))return;
+      tiers.add(t);
+      if(accepts(t))choices.set(id,missionName(id));
+    };
     for(const [id,[b,,type]] of Object.entries(nodes))if(within(b)){
+      const kind='type:'+labels.en[type];
+      for(const t of new Set(Object.values(window.bountyRules[id]).join('')))tiers.add(t);
+      const possible=eligible(id,rule.tier);
+      if(!possible.length)continue;
       choices.set(id,missionName(id));
-      choices.set('type:'+labels.en[type],title(labels[lang][type]));
+      choices.set(kind,title(labels[lang][type]));
     }
-    for(const [id,[b]] of Object.entries(missions))if(within(b))choices.set(id,missionName(id));
-    for(const [id,[b]] of Object.entries(tasks))if(within(b))objectives.set(taskKey(id),taskName(id));
-    if(within('d'))for(const letter of 'ABC')choices.set('vault'+letter,w[24]+' '+letter);
-    if(!rule.board||order.indexOf(rule.board)>=6){
-      tiers.add('daily');
-      for(const type of new Set(dailyTypes.values()))if(type)choices.set('type:'+type,missionName('type:'+type));
+    for(const [id,[b]] of Object.entries(missions)){
+      if(id.startsWith('N:')){offer(id,'e','N','base');continue}
+      if(id.includes('Endless')){offer(id,b,'3','base');continue}
+      for(const t of ['1','2','3','4','5','6','field']){
+        if(b==='d'&&t==='3')continue;
+        offer(id,b,t,t==='6'?'steel':'base');
+      }
     }
-    if(!rule.board||order.indexOf(rule.board)<6){
-      const max=within('h')?7:['e','v','d'].includes(rule.board)?6:5;
-      for(let i=1;i<=max;i++)tiers.add(String(i));
-      if(within('e')||within('v'))tiers.add('N');
-      if(within('d'))for(const t of ['V1','V2','V3'])tiers.add(t);
+    for(const [id,[b,,t]] of Object.entries(extra))offer(id,b,t,'base');
+    for(const [i,letter] of [...'BAC'].entries()){
+      offer('vault'+letter,'d','V'+(i+1),'base');
+      offer('arcana'+letter,'d','A'+(i+1),'base');
     }
-    for(const r of rows)if(within(r.board)){
-      choices.set(r.mission,r.name);
-      if(r.task)objectives.set(r.taskKey,r.objective);
-      tiers.add(r.tier);
+    for(const r of rows)offer(r.mission,r.board,r.tier,r.path);
+    if(rule.tier&&!tiers.has(rule.tier))return configure({...rule,tier:''});
+    if(!choices.has(rule.mission))rule.mission='';
+    for(const [id,[b,,type]] of Object.entries(nodes)){
+      if(!within(b)||rule.mission&&rule.mission!==id&&rule.mission!=='type:'+labels.en[type])continue;
+      for(const task of eligible(id,rule.tier))objectives.set(taskKey(task),taskName(task));
     }
-    for(const r of saved)if(!rule.board||r.board===rule.board){
-      if(r.mission&&!choices.has(r.mission))choices.set(r.mission,missionName(r.mission));
-      if(r.task&&!objectives.has(r.task))objectives.set(r.task,taskName(r.task));
-    }
+    // A new live objective can appear before the next catalog refresh.
+    for(const r of rows)if(r.task&&within(r.board)&&accepts(r.tier)&&
+      (!rule.mission||rule.mission===r.mission||rule.mission===r.kind))objectives.set(r.taskKey,r.objective);
     const sorted=m=>[...m].sort((a,b)=>a[1].localeCompare(b[1],lang));
+    const sequence=['1','2','3','4','5','6','7','field','hunt','heist','V1','V2','V3','A1','A2','A3','N'];
+    const sortedTiers=[...tiers].sort((a,b)=>sequence.indexOf(a)-sequence.indexOf(b));
     options={Board:order.map(b=>[b,boardName(b)]),Path:['base','steel'].map(p=>[p,pathName(p)]),
-      Tier:[...tiers].map(t=>[t,tierName(t)]),Mission:sorted(choices),Task:sorted(objectives)};
+      Tier:sortedTiers.map(t=>[t,tierName(t)]),Mission:sorted(choices),Task:sorted(objectives)};
     for(const id of fields){
       const select=$(id),value=rule[id.toLowerCase()]||'';
       select.replaceChildren(new Option(w[8],''),...options[id].map(([v,s])=>new Option(s,v)));
@@ -128,6 +155,7 @@
       const group=rows.filter(r=>r.board===board&&match(r,filter));
       const section=create('section'),head=create('div'),time=create('time');
       head.className='bt-line';head.append(create('h2',boardName(board)),time);section.append(head);
+      let end=Infinity,narmer=false;
       for(const r of group){
         const liked=saved.some(f=>(!filter.path||!f.path||filter.path===f.path)&&match(r,f));
         if(only&&!liked)continue;
@@ -136,26 +164,49 @@
         const star=click(exact?'★':'☆',(exact?w[15]:w[12])+' · '+r.name+' · '+tierName(r.tier),()=>toggle(rule));
         star.setAttribute('aria-pressed',String(exact));
         if(liked)card.className='bt-match';
-        content.append(create('small',[tierName(r.tier),pathName(filter.path||r.path),r.levels,r.ally].filter(Boolean).join(' · ')),create('strong',r.name));
+        if(r.tier==='N'&&!narmer){
+          const heading=create('h3','Narmer');heading.className='bt-group';section.append(heading);narmer=true;
+        }
+        if(r.location){const loc=create('small',r.location);loc.className='bt-site';content.append(loc)}
+        content.append(create('small',[tierName(r.tier),pathName(filter.path||r.path),r.levels,r.ally,r.fixed?d[18]:'',r.tier==='hunt'?d[27]:''].filter(Boolean).join(' · ')),create('strong',r.name));
         if(r.objective)content.append(create('span',r.objective));
-        card.append(content,star);section.append(card);count++;time.dataset.end=r.end;
+        for(const s of payout.earnings(r,filter.path).split('\n').filter(Boolean)){
+          const line=create('div',s);line.className='bt-earn';content.append(line);
+        }
+        if(r.mission==='Exploiter')content.append(create('small','Lazulite Toroid · 12,000 Vox Solaris · Hildryn'));
+        else if(r.tier!=='hunt')content.append(payout.details(r,rows));
+        card.append(content,star);section.append(card);count++;
+        if(r.end&&r.tier!=='hunt')end=Math.min(end,r.end);
       }
+      if(board==='n'&&!only&&filter.path!=='base'&&!filter.task&&(!filter.board||filter.board==='n')){
+        const candidates=rows.filter(r=>r.board==='n'&&match(r,{...filter,path:''}));
+        if(candidates.length){
+          const note=create('p',d[15]);note.className='bt-info';section.append(note);
+          const ref=create('details');ref.append(create('summary',d[16]));
+          for(const r of candidates)ref.append(create('b',r.name),create('small',payout.earnings(r,'steel')),payout.details(r,rows,true));
+          section.append(ref);
+        }
+      }
+      if(end!==Infinity)time.dataset.end=end;
+      else if(board==='n'||group.every(r=>r.fixed))time.textContent=d[18];
       if(section.childElementCount>1)host.append(section);
     }
     $('Count').textContent=count+' / '+rows.length;
-    if(!count)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
+    if(!host.children.length)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
     const stamp=Math.max(...feeds.map(x=>x.stamp));
     const status=busy?w[16]:[failed?w[18]:'',cached&&rows.length?w[19]:'',stamp&&rows.length?w[25]+' '+window.codexTime.format(stamp,{hour:'numeric',minute:'2-digit'},lang):''].filter(Boolean).join(' · ');
     $('Status').textContent=status;$('Refresh').disabled=busy;clocks();
   }
   function clocks(){
-    for(const el of $('Boards').querySelectorAll('time')){
+    for(const el of $('Boards').querySelectorAll('time[data-end]')){
       const s=Math.max(0,Math.ceil((Number(el.dataset.end)-Date.now())/1000));
       el.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':');
     }
   }
   function rebuild(){
-    rows=feeds.flatMap(f=>f.rows).filter(r=>r.end>Date.now()).map(decorate);
+    const current=feeds.flatMap(f=>f.rows).filter(r=>r.end>Date.now()&&!r.clock);
+    const arcana=current.filter(r=>r.tier.startsWith('V')).map(r=>({...r,arcana:true,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
+    rows=[...current,...arcana,...permanent].sort((a,b)=>priority(a)-priority(b)).map(decorate);
     configure();render();
   }
   async function refresh(){
@@ -168,23 +219,30 @@
         if(!reply.ok)throw Error();
         const incoming=parse(await reply.json(),Date.now());
         if(!incoming.length)throw Error();
-        feeds[i]={stamp:Date.now(),rows:incoming};write('-'+i,feeds[i]);
+        feeds[i]={stamp:Date.now(),rows:incoming};write('-boards-'+i,feeds[i]);
       }finally{clearTimeout(stop)}
     }));
     busy=false;cached=results.some(x=>x.status==='rejected');
-    failed=cached||order.some(b=>!feeds.some(f=>f.rows.some(r=>r.board===b&&r.end>Date.now())));
+    failed=cached||order.slice(0,6).some(b=>!feeds.some(f=>f.rows.some(r=>r.board===b&&!r.clock&&r.end>Date.now())));
     next=Date.now()+(failed?60000:300000);rebuild();
   }
   function translate(){
     lang=window.codexResolvedLanguage?.()||'en';if(!labels[lang])lang='en';
     w=window.bountyWords[lang].split('|');
-    const types=window.codexMissionTerms[lang].split('|');
-    terms=new Map(window.codexMissionTerms.en.split('|').map((s,i)=>[s,types[i]]));
+    d=window.bountyDetails[lang].split('|');w[22]=d[20];
+    payout=window.bountyPayouts.display(d,w,lang);
+    extra={Critter:['n',d[12],'1'],Corporate:['n',d[13],'2'],Garden:['n',d[14],'3'],
+      Teralyst:['e','Teralyst','hunt'],Tridolon:['e','Teralyst · Gantulyst · Hydrolyst','hunt'],
+      Exploiter:['v','Exploiter Orb','heist']};
+    for(let i=1;i<=4;i++)extra['Profit'+i]=['v','Profit-Taker · '+d[26]+' '+i,'heist'];
     for(const [id,i] of Object.entries({Title:0,Refresh:2,BoardLabel:3,PathLabel:4,TierLabel:5,MissionLabel:6,TaskLabel:7,Save:12,Reset:13,OnlyLabel:14,Hint:21,Info:22}))$(id).textContent=w[i];
     $('Search').placeholder=w[11];$('Search').setAttribute('aria-label',w[11]);rebuild();
   }
   function tick(){
-    if(rows.some(r=>r.end<=Date.now())){next=0;rebuild()}
+    if(feeds.some(f=>f.rows.some(r=>r.end<=Date.now()))){
+      for(const f of feeds)f.rows=f.rows.filter(r=>r.end>Date.now());
+      next=0;rebuild();
+    }
     else clocks();
     if(Date.now()>=next)void refresh();
   }
@@ -193,8 +251,8 @@
     tick();timer=setInterval(tick,1000);
   }
   $('Refresh').onclick=refresh;
-  $('Board').onchange=()=>{configure(filters());render()};
-  for(const name of [...fields.slice(1),'Only'])$(name).onchange=render;
+  for(const name of fields.slice(0,4))$(name).onchange=()=>{configure(filters());render()};
+  $('Task').onchange=$('Only').onchange=render;
   $('Search').oninput=render;
   $('Save').onclick=()=>toggle(filters());
   $('Reset').onclick=()=>{$('Only').checked=false;configure({});render()};

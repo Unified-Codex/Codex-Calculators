@@ -1,0 +1,76 @@
+(()=>{
+  const tables=window.bountyRewards,keys=Object.keys(tables);
+  const place={z:'Zariman',c:'Entrati Lab',h:'WF1999',v:'Orb Vallis',e:'Cetus',d:'Cambion Drift'};
+  const node=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el};
+  function source(r,steel=false){
+    const b=r.origin||r.board;
+    if(r.board==='n')return keys.filter(k=>k.startsWith('Nokko:')&&k.includes('Steel Path')===steel)[+r.tier-1];
+    if(r.tier==='heist'){
+      if(r.mission==='Profit3')return 'Subsequent Completions';
+      return keys.find(k=>k.endsWith('PROFIT-TAKER - PHASE '+r.mission.slice(-1)));
+    }
+    if(r.path==='both')return keys.filter(k=>k.endsWith(' '+place[b]+' Bounty'))[+r.tier-1];
+    if(!r.levels)return;
+    return 'Level '+r.levels.replace('–',' - ')+' '+(r.tier.startsWith('V')?(r.arcana?'Arcana ':'')+'Isolation Vault':place[b]+' Bounty');
+  }
+  function display(d,w,lang){
+    const num=n=>n.toLocaleString(lang);
+    const value=(amount,board)=>{
+      const mult=board==='z'?2500:board==='d'?100:1;
+      if(mult===1)return num(amount)+' '+d[1];
+      return num(amount)+' '+d[board==='z'?3:2]+' · '+d[29]+' '+num(amount*mult)+' '+d[1];
+    };
+    function earnings(r,path){
+      if(r.board==='n')return (path==='steel'?'15–19':'11–15')+' Fergolyte · '+d[28]+' · '+d[19]+(path==='steel'?' · 1 '+d[4]:'');
+      if(r.path==='both'){
+        const base=r.board==='z'?+r.tier:r.tier==='7'?7500:1000*Number(r.tier);
+        const a=value(base,r.board),b=value(Math.ceil(base*1.5),r.board)+' · 1 '+d[4];
+        return path==='base'?a:path==='steel'?b:w[9]+' · '+a+'\n'+w[10]+' · '+b;
+      }
+      if(r.tier==='field')return d[17];
+      return r.xp?value(r.xp,r.board):'';
+    }
+    function fill(parent,r,steel){
+      const data=tables[source(r,steel)];
+      if(!data){parent.append(node('small',d[22]));return}
+      if(r.mission==='Profit3')parent.append(node('b',d[24]+' · Gravimag'),node('b',d[25]));
+      for(const [stage,items] of Object.entries(data)){
+        const rotation=stage.match(/^Rotation ([ABC])/i)?.[1];
+        if(rotation&&r.rotation&&rotation!==r.rotation)continue;
+        if(stage.includes('Stage 4 of 5')&&r.stages&&r.stages<5)continue;
+        let label=d[6];
+        if(stage.includes('Stage 1'))label=d[5]+' 1';
+        if(stage.includes('Stage 2'))label=d[5]+' '+(r.stages===3?'2':'2–3');
+        if(stage.includes('Stage 4 of 5'))label=d[5]+' 4';
+        if(r.board==='n')label=d[5]+' '+('ABC'.indexOf(rotation)+1);
+        else if(rotation)label=d[21]+' '+rotation+' · '+label;
+        parent.append(node('b',label));
+        for(const [name,chance] of items){
+          const line=node('p');
+          line.append(node('span',window.rivenLongTranslate?.(name)||name),node('span',num(chance)+'%'));
+          parent.append(line);
+        }
+      }
+    }
+    function details(r,rows,steel=false){
+      const el=node('details');
+      el.append(node('summary',d[0]));
+      el.ontoggle=()=>{
+        if(!el.open||el.children.length>1)return;
+        if(r.tier!=='field'){fill(el,r,steel);return}
+        const tiers=rows.filter(x=>x.board===r.board&&x.tier.match(/^[1-5]$/)&&x.path==='base'&&!x.fixed);
+        if(!tiers.length){el.append(node('small',d[22]));return}
+        for(const x of tiers){
+          const sub=node('details');
+          const range=(r.board==='d'?['12–18','24–36','40','72–88','115–135']:['1,000–1,500','1,750–2,250','2,500–3,000','3,250–3,750','4,000–4,500'])[+x.tier-1];
+          sub.append(node('summary',w[5]+' '+x.tier+' · '+range+' '+d[r.board==='d'?2:1]));
+          sub.ontoggle=()=>{if(sub.open&&sub.children.length===1)fill(sub,x)};
+          el.append(sub);
+        }
+      };
+      return el;
+    }
+    return {earnings,details};
+  }
+  window.bountyPayouts={source,display};
+})();

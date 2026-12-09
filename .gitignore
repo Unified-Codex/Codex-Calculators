@@ -7,4 +7,5 @@ playwright-report/
 /sw.js
 /css/bundle.css
 /build-assets.json
+/data/bounty-rewards.js
 __pycache__/

@@ -59,18 +59,22 @@ try {
     const bountyExpiry=Date.now()+5400000;
     const board=(tag,jobs=[],nodes=[])=>({id:bountyExpiry+tag+'Syndicate',expiry:new Date(bountyExpiry).toISOString(),jobs,nodes});
     const bountyRoute=(route,json)=>{
-      if(++bountyRequests>2)return route.abort();
+      if(++bountyRequests>4)return route.abort();
       return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
     };
     await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
-      board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15]},
+      board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
         {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]}]),
       board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
       board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
       ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
     ]));
+    await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:true,expiry:new Date(bountyExpiry).toISOString()}));
+    await ctx.route('https://oracle.browse.wf/location-bounties',route=>bountyRoute(route,{expiry:bountyExpiry,CetusSyndicate:{
+      TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']
+    }}));
     await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
-      ZarimanSyndicate:[{node:'SolNode232',challenge:'/ZarimanDefeatVoidAngelChallenge'}],
+      ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}],
       EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
       HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'}]
     }}));
@@ -429,16 +433,30 @@ try {
           break;
         }
         case 'bounties':{
-          await wait(()=>document.querySelectorAll('#btBoards section').length===12);
+          await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
           const cards=$('#btBoards article');
-          assert.equal(await cards.count(),13);
+          assert.equal(await cards.count(),18);
+          assert(!(await $('#btBoard').innerText()).includes('Steel Meridian'));
+          assert((await $('#btBoard').innerText()).includes('Entrati · Necralisk'));
+          assert(!(await $('#btMission').innerText()).includes('Terrorem'));
+          assert.equal(await $('#btMission option').filter({hasText:/^Void Armageddon$/}).count(),1);
+          const cetus=$('#btBoards section').filter({hasText:'Ostrons'});
+          assert((await cetus.locator('article').first().innerText()).includes('Search and Rescue'));
+          assert((await cetus.locator('article').last().innerText()).includes('Narmer'));
+          assert((await cetus.innerText()).includes('Tent A · Tent C'));
+          await $('#btBoard').selectOption('n');
+          assert.equal(await cards.count(),3);
+          await cards.first().locator('summary').click();
+          await wait(()=>document.querySelector('#btBoards').textContent.includes('Nokko Chassis Blueprint'));
+          await $('#btReset').click();
           await $('#btPath').selectOption('steel');
           assert.equal(await cards.count(),4);
           assert((await $('#btBoards').innerText()).includes('Arthur'));
           await $('#btBoard').selectOption('z');
           await $('#btTier').selectOption('1');
-          await $('#btMission').selectOption('SolNode232');
-          await $('#btTask').selectOption('ZarimanDefeatVoidAngelChallenge');
+          await $('#btMission').selectOption('SolNode231');
+          assert(!/Rupture|Vitoplast|Exolizer|Argozene|Void Angel/.test(await $('#btTask').innerText()));
+          await $('#btTask').selectOption('ZarimanExterminateFastCompleteChallenge');
           await $('#btSave').click();
           assert.equal(await $('#btBoards .bt-match').count(),1);
           await $('#btTier').selectOption('2');
@@ -446,10 +464,14 @@ try {
           await $('#btReset').click();
           await $('#btOnly').check();
           assert.equal(await cards.count(),1);
-          assert((await cards.first().innerText()).includes('Void Angel'));
+          assert((await cards.first().innerText()).includes('6 minutes'));
           await $('#btReset').click();
           await $('#btSearch').fill('spy catcher');
           assert.equal(await cards.count(),1);
+          assert((await cards.first().innerText()).includes('1,500 Standing'));
+          await cards.first().locator('summary').click();
+          await wait(()=>document.querySelector('#btBoards').textContent.includes('Redirection'));
+          assert(!(await cards.first().innerText()).includes('Rotation B'));
           await cards.locator('button').click();
           await $('#btReset').click();
           await $('#btOnly').check();

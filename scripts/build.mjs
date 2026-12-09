@@ -14,6 +14,14 @@ const output = (p,s) => {
 const version = read('version.js').match(/CODEX_VERSION\s*=\s*"(\d+\.\d+(?:\.\d+)?)"/)?.[1];
 assert(version,'Invalid release version');
 const tools = JSON.parse(read('tools.json')), ids = Object.keys(tools);
+// Derive the small bounty subset from the refreshed DE catalog at build time.
+const rewards={};
+for(const [kind,table,stage,item,chance] of JSON.parse(read('data/drops.json')).rows){
+  if(kind!=='Bounties'&&!(kind==='Dynamic Rewards'&&table.startsWith('Nokko:')))continue;
+  const group=(rewards[table]??={});
+  (group[stage]??=[]).push([item,chance]);
+}
+output('data/bounty-rewards.js','window.bountyRewards='+JSON.stringify(rewards)+';\n');
 const template = name => read('templates/'+name+'.html').trim();
 const escape = v => v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const fill = (s,values) => s.replace(/\{\{([\w:]+)\}\}/g,(_,key)=>{

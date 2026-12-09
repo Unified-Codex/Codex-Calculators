@@ -13,7 +13,15 @@ html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
 #bountiesApp :is(button,select,label){cursor:pointer}
 #bountiesApp :is(button,select):hover{border-color:var(--acc)}
 #bountiesApp button:disabled{opacity:.5;cursor:default}
-#btSearch{flex:1 1 16rem}
+#btSearch{display:block;width:100%;margin-top:18px}
+#btBoards details{margin-top:6px;min-width:0}
+#btBoards summary{cursor:pointer;color:var(--acc);font-size:.92rem}
+#btBoards details p{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:.9rem}
+#btBoards details b{display:block;margin:10px 0 5px}
+#btBoards .bt-earn{color:var(--pos);font-size:.9rem;margin:4px 0}
+#btBoards .bt-group{font-size:1rem;color:var(--acc);margin:18px 8px 6px}
+#btBoards .bt-site{color:var(--acc)}
+#btBoards .bt-info{font-size:.9rem;margin:8px 0;color:var(--mute)}
 #bountiesApp #btSave,#bountiesApp a,#btCount{color:var(--acc)}
 #btOnly{accent-color:var(--acc)}
 #btBoards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,510px),1fr));gap:16px;margin:18px 0;align-items:start}

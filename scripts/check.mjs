@@ -55,21 +55,38 @@ for(const lang of ['en',...languages]){
   assert(words.length===19&&words.every(Boolean),lang+' fissure labels');
 }
 assert.equal(registry.fissures.description,context.window.codexFissures.en[1]);
-run('data/bounties.js');run('data/fissure-nodes.js');run('tools/bounty-boards.js');
+run('data/bounties.js');run('data/bounty-rules.js');run('data/bounty-rewards.js');
+run('tools/bounty-boards.js');run('tools/bounty-rewards.js');
 const bt=context.window.bountyBoards,bc=context.window.bountyCatalog;
 for(const lang of ['en',...languages]){
   const labels=bc.labels[lang],words=context.window.bountyWords[lang].split('|');
-  assert(words.length===40&&words.every(Boolean),lang+' bounty interface');
+  assert(words.length===34&&words.every(Boolean),lang+' bounty interface');
+  const detail=context.window.bountyDetails[lang].split('|');
+  assert(detail.length===30&&detail.every(Boolean),lang+' bounty details');
   assert(labels.length===bc.labels.en.length&&labels.every(Boolean),lang+' bounty catalog');
 }
 const expiry=Date.now()+60000;
-const bountySample={expiry,bounties:{ZarimanSyndicate:[{node:'SolNode232',challenge:'/ZarimanDefeatVoidAngelChallenge'}]}};
+const bountySample={expiry,bounties:{ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}]}};
 const [shared]=bt.oracle(bountySample,expiry-1);
 assert(bt.match(shared,{path:'steel',tier:'1'})&&bt.match(shared,{path:'base'}));
 assert(!bt.match(shared,{tier:'2'}));
 assert.equal(bt.oracle(bountySample,expiry).length,0);
 const dailySample=[{id:'123RedVeilSyndicate',expiry:new Date(expiry).toISOString(),nodes:['Everest (Earth)']}];
-assert.equal(bt.world(dailySample,expiry-1)[0].type,'Excavation');
+assert.equal(bt.world(dailySample,expiry-1).length,0);
+assert(!bt.eligible('SolNode231','').some(x=>x.includes('Flood')));
+assert(bt.eligible('SolNode230','').some(x=>x.includes('Flood')));
+assert(!bt.eligible('SolNode231','1').includes('ZarimanDefeatVoidAngelChallenge'));
+assert(bt.eligible('SolNode231','5').includes('ZarimanDefeatVoidAngelChallenge'));
+for(const node of Object.keys(bc.nodes)){
+  assert(bt.eligible(node,'').length);
+  for(const task of bt.eligible(node,''))assert.equal(bc.tasks[task][0],bc.nodes[node][0]);
+}
+const tentSample={expiry,CetusSyndicate:{TentA:['/RescueBountyResc'],TentC:['/RescueBountyResc']}};
+assert.equal(bt.field(tentSample,expiry-1)[0].sites.join(','),'TentA,TentC');
+assert.equal(bt.field(tentSample,expiry).length,0);
+assert.equal(bt.cetus({expiry:new Date(expiry).toISOString(),isDay:false},expiry-1).length,2);
+for(const job of bt.permanent.filter(r=>r.board==='n'))for(const sp of [true,false])
+  assert(context.window.bountyRewards[context.window.bountyPayouts.source(job,sp)]);
 assert.equal(bt.world(dailySample,expiry).length,0);
 run('data/arbitrations.js');run('tools/arbitration-schedule.js');
 const arb=context.window.arbitrationData,arbMath=context.window.arbitrationSchedule;
