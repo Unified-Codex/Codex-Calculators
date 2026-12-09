@@ -1,6 +1,6 @@
 // A state is the next paid action. Every roll can finish, change its lock,
 // or splice immediately. Index zero is the unlocked action within each phase.
-window.kuvaModel=(()=>{
+(typeof window==='undefined'?self:window).kuvaModel=(()=>{
   'use strict';
   const prices=[900,1000,1200,1400,1700,2000,2350,2750,3150];
   const price=cycle=>prices[cycle]??3500;
@@ -120,7 +120,16 @@ window.kuvaModel=(()=>{
     }
     return {actions,direct,outcome,transitions,availableLocks};
   }
-  function solve({pos,neg,slots,negative,pairs=[],spliceSlot=-1,start=10,budget=null,adaptive=true}){
+  // The optimal policy depends on the requested stats and cycle, never the budget.
+  let cached;
+  function solve({budget=null,...input}){
+    const key=JSON.stringify(input,(_,v)=>v instanceof Set?[...v].sort((a,b)=>a-b):v);
+    if(cached?.key!==key)cached={key,value:plan(input)};
+    if(!cached.value)return null;
+    const {chance,...result}=cached.value;
+    return {...result,success:budget===null?null:chance(budget)};
+  }
+  function plan({pos,neg,slots,negative,pairs=[],spliceSlot=-1,start=10,adaptive=true}){
     let after=pairs.length?phase(pos,neg,slots.filter((_,i)=>i!==spliceSlot),negative):null;
     if(after&&!after.direct){after=null;pairs=[]}
     const before=phase(pos,neg,slots,negative,{after,pairs});
@@ -155,7 +164,7 @@ window.kuvaModel=(()=>{
       values=step.map((row,j)=>price(i)*costs[j]+weight(row,values));
       cycles=step.map(row=>1+weight(row,cycles));
     }
-    const summary=distribution(rows,prefix,costs,start,budget);
+    const summary=distribution(rows,prefix,costs,start);
     function ranking(part,offset){
       return part.actions.map((a,i)=>part.availableLocks.has(i)&&({...a,value:values[offset+i]}))
         .filter(a=>a&&a.value+1e-6<values[offset]).sort((a,b)=>a.value-b.value);
@@ -165,7 +174,7 @@ window.kuvaModel=(()=>{
   }
   // Track the discounted cycles exactly, then use powers of the 3500-Kuva
   // transition matrix. Locked actions spend two units before the next decision.
-  function distribution(rows,prefix,costs,start,budget){
+  function distribution(rows,prefix,costs,start){
     const n=rows.length,early=[];
     let frontier=new Map([[0,vector(n)]]);frontier.get(0)[0]=1;
     for(let k=0;k<prefix.length;k++){
@@ -198,6 +207,7 @@ window.kuvaModel=(()=>{
         }
         if(m%2)v=Float64Array.from(powers[bit],row=>weight(row,v));
       }
+      if(survival.size>2048){const zero=survival.get(0);survival.clear();survival.set(0,zero)}
       survival.set(units,v);
       return v;
     }
@@ -219,7 +229,10 @@ window.kuvaModel=(()=>{
       }
       return high*50;
     }
-    return {success:budget===null?null:chance(budget),thresholds:[.5,.9,.95].map(quantile)};
+    return {chance,thresholds:[.5,.9,.95].map(quantile)};
   }
   return {solve,price};
 })();
+if(typeof window==='undefined'&&typeof self!=='undefined'&&typeof self.postMessage==='function'){
+  self.onmessage=({data:{id,options}})=>self.postMessage({id,result:self.kuvaModel.solve(options)});
+}

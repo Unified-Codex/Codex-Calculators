@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+
+export default async function riven({$,page,wait}){
+  await $('#rivenRankButtons').getByText('R0',{exact:true}).click();
+  assert.match(await $('#res').innerText(),/16\.9%/);
+  assert(await page.evaluate(()=>decodeRivenCode(encodeRivenCode(setupSnapshot())).rank===0));
+  await $('#rivenRankButtons').getByText('R8',{exact:true}).click();
+  assert.match(await $('#res').innerText(),/185\.6%/);
+  await $('#s0').fill('Gas Damage');
+  await $('#s0').press('ArrowDown');
+  assert(await $('#s0').evaluate(input=>document.getElementById(input.getAttribute('aria-activedescendant'))?.getAttribute('role')==='option'));
+  await $('#s0 + ul li').getByText('Gas Damage',{exact:true}).click();
+  assert.equal(await $('#s0').inputValue(),'Gas Damage');
+  await $('#s1').click();
+  const replacementsAtBottom=await $('#s1 + ul li').evaluateAll(items=>{
+    const start=items.findIndex(item=>item.classList.contains('splice-replacement'));
+    return start>0&&items.slice(start).every(item=>item.classList.contains('splice-replacement'));
+  });
+  assert(replacementsAtBottom,'Replacement splices should be grouped at the bottom');
+  await $('#s1').fill('Radiation Damage');
+  const replacement=$('#s1 + ul li').getByText('Radiation Damage',{exact:true});
+  assert(await replacement.evaluate(item=>item.classList.contains('splice-replacement')&&!item.classList.contains('dis')));
+  await replacement.click();
+  assert.equal(await $('#s0').inputValue(),'');
+  assert.equal(await $('#s1').inputValue(),'Radiation Damage');
+  assert.equal(await $('#rivenApp .splv').count(),1);
+  const spliceColors=await $('#res .spliced').evaluate(card=>[
+    getComputedStyle(card.querySelector('.name')).color,
+    getComputedStyle(card.querySelector('.range')).color,
+    getComputedStyle(document.querySelector('#s1')).color,
+  ]);
+  assert.deepEqual(spliceColors.slice(0,2),[spliceColors[2],spliceColors[2]]);
+  await $('#rollCostOpen').click();
+  await $('#rollClear').click();
+  await $('#rollLayout').selectOption('3/1');
+  const slots=$('#rollSlots .roll-slot');
+  const selectStat=(index,name)=>slots.nth(index).getByText(name,{exact:true}).click();
+  await selectStat(0,'Critical Chance');
+  await selectStat(1,'Critical Damage');
+  await selectStat(2,'Damage / Melee Damage');
+  await selectStat(3,'Weapon Recoil');
+  await $('#rollBudget').fill('3500');
+  await $('#rollCompute').click();
+  await $('#rollOutput tr').first().waitFor({state:'attached'});
+  assert((await $('#rollOutput').innerText()).includes('12,484,349'));
+  assert.equal(await $('#rollOutput tr').count(),3);
+  await $('#rollCycles').fill('0');
+  assert.equal(await $('#rollOutput').innerText(),'');
+  await $('#rollLayout').selectOption('2/1');
+  assert((await slots.nth(2).locator('small').innerText()).includes('Weapon Recoil'));
+  await $('#rollClear').click();
+  await selectStat(0,'Impact Damage');
+  await $('#rollIPTitle').click();
+  await $('#rollIPChecks input').first().check();
+  assert.equal(await slots.nth(0).locator('input:checked').count(),0);
+  await $('#rollClear').click();
+  await $('#rollLayout').selectOption('2/0');
+  await slots.first().getByText(/^Gas Damage/).click();
+  await $('#rollCompute').click();
+  await $('#rollOutput tr').first().waitFor({state:'attached'});
+  assert((await $('#rollOutput').innerText()).includes('Heat Damage'));
+  await page.goBack();
+  await $('#calculatorHome').waitFor({state:'visible'});
+  assert(await page.evaluate(()=>document.body.style.overflow!=='hidden'));
+  await page.goForward();
+  await $('#rivenApp').waitFor({state:'visible'});
+}

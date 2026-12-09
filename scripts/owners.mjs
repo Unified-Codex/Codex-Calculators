@@ -1,0 +1,47 @@
+// Files that cannot be inferred from the tool registry. Avoid indexing catalog contents.
+export const styles={
+  riven:'riven rivenControlStyles dialogs hub',weekly:'hub',duplicate:'hub dupeCritCompactStyles v6FixedToolLayouts',
+  relic:'hub',circuit:'dialogs',coin:'coinTossStyle',gunco:'codexGuncoStyles',nightwave:'nightwaveStyles',
+  loadout:'loadoutRandomizerStyle',teshin:'teshinToolStyles',drops:'loadoutRandomizerStyle hub',
+  fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
+};
+export const shared={
+  themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css'],
+  timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
+  translations:['i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
+  release:['version.js','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','.github/workflows/verify-translations.yml'],
+  offline:['templates/sw.js','js/offline.js','js/catalog-validation.js','scripts/check-offline.mjs'],
+  hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/homeToolPersonalizationStyles.css'],
+  feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
+};
+export const additional={
+  riven:['tools/riven.js',...['stats','grades','render','options','picker','saved','dialog','codes','restore','export','tables'].map(k=>'tools/riven/'+k+'.js'),'scripts/check-riven.mjs','scripts/check-kuva.mjs'],
+  nightwave:['tools/nightwave.js'],loadout:['scripts/build_loadout_catalog.py'],drops:['scripts/build_drop_database.py','scripts/catalog.mjs'],
+};
+// A text anchor resolves at runtime so edits cannot silently invalidate a stored line number.
+export const focus={
+  riven:{
+    grades:['tools/riven/grades.js#function gradeBoundaries','tools/riven/render.js#gradeTable','scripts/check-riven.mjs#gradeBoundaries'],
+    sharing:['tools/riven/saved.js#function setupSnapshot','tools/riven/codes.js#function encodeRivenCode','tools/riven/restore.js','scripts/check-riven.mjs#encodeRivenCode'],
+    kuva:['tools/roll-cost.js#function compute','tools/kuva-model.js#function solve','scripts/check-kuva.mjs'],
+    options:['tools/riven/options.js#function cb','tools/riven/render.js#role="combobox"']
+  },
+  bounties:{
+    rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards'],
+    alerts:['tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle('],
+    groups:['tools/bounties.js#function container','tools/bounties.js#function disclosure','css/bounties.css#.bt-subgroup']
+  },
+  loadout:{
+    import:['tools/loadout.js#function importFile','tools/loadout.js#function canonicalExclusions','scripts/browser.mjs#invalid.json'],
+    locks:['tools/loadout.js#function reconcileIncarnonModifier','tools/loadout.js#function roll(','tools/loadout.js#function renderSlots']
+  },
+  weekly:{
+    pulses:['tools/weekly.js#const pulses','tools/weekly.js#function update(','data/weekly.js#netracells'],
+    reset:['tools/weekly.js#function validatePeriods','tools/weekly.js#function tick(','tools/weekly.js#function watchWeek']
+  },
+  circuit:{wishlist:['tools/circuit.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
+  drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
+  arbitrations:{schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
+  fissures:{alerts:['tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
+  offline:{catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs']}
+};

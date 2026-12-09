@@ -165,6 +165,7 @@ def convert(html):
         raise ValueError('DE page is unexpectedly small or missing mission/relic sections')
     soup = BeautifulSoup(html, 'html.parser')
     records = []
+    sections = []  # start offset and heading. Row offset within a section is its source slot.
     groups = set()
     active = None
     section_title = ''
@@ -191,6 +192,7 @@ def convert(html):
         section_records = parse_table(active, kind_title, following, title if active == 'Dynamic Rewards' else '')
         if section_records:
             groups.add(active)
+            sections.append([len(records), kind_title])
             records.extend(section_records)
 
     # No generically named enemy may be introduced by the parser. Duplicate
@@ -208,6 +210,7 @@ def convert(html):
         'source_date': stamp.group(1) if stamp else '',
         'source_hash': hashlib.sha256(json.dumps(records, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(),
         'coverage': counts,
+        'sections': sections,
         'rows': records,
     }
 
@@ -217,7 +220,7 @@ def main():
     current = convert(html)
     old = json.loads(OUTPUT.read_text(encoding='utf-8')) if OUTPUT.exists() else {}
     check_counts(old.get('coverage', {}), current['coverage'])
-    if old.get('schema') == current['schema'] and old.get('rows') == current['rows']:
+    if all(old.get(k) == current.get(k) for k in ('schema', 'source_date', 'sections', 'rows')):
         print(f'Official tables unchanged ({len(current["rows"])} entries).')
         return
     current['updated_at'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')

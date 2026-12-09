@@ -11,7 +11,7 @@
     }
     if(r.path==='both')return keys.filter(k=>k.endsWith(' '+place[b]+' Bounty'))[+r.tier-1];
     if(!r.levels)return;
-    return 'Level '+r.levels.replace('–',' - ')+' '+(r.tier.startsWith('V')?(r.arcana?'Arcana ':'')+'Isolation Vault':place[b]+' Bounty');
+    return 'Level '+r.levels.replace('–',' - ')+' '+((r.arcana||r.tier.startsWith('V'))?(r.arcana?'Arcana ':'')+'Isolation Vault':place[b]+' Bounty');
   }
   function display(d,w,lang){
     const num=n=>n.toLocaleString(lang);
@@ -52,7 +52,14 @@
         }
       }
     }
-    function details(r,rows,steel=false){
+    function details(r,rows,steel=false,open=new Map()){
+      const id=JSON.stringify([r.board,r.site,r.tier,r.mission,r.task,r.end,r.rotation,steel]);
+      function remember(el,key){
+        el.addEventListener('toggle',()=>{
+          if(el.isConnected)el.open?open.set(key,r.end):open.delete(key);
+        });
+        if(open.has(key))el.open=true;
+      }
       const el=node('details');
       el.append(node('summary',d[0]));
       el.ontoggle=()=>{
@@ -65,9 +72,10 @@
           const range=(r.board==='d'?['12–18','24–36','40','72–88','115–135']:['1,000–1,500','1,750–2,250','2,500–3,000','3,250–3,750','4,000–4,500'])[+x.tier-1];
           sub.append(node('summary',w[5]+' '+x.tier+' · '+range+' '+d[r.board==='d'?2:1]));
           sub.ontoggle=()=>{if(sub.open&&sub.children.length===1)fill(sub,x)};
-          el.append(sub);
+          remember(sub,id+x.tier);el.append(sub);
         }
       };
+      remember(el,id);
       return el;
     }
     return {earnings,details};

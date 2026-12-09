@@ -31,12 +31,14 @@ window.createBountyAlerts=function($,read,write){
     const now=Date.now();
     for(const [key,end] of seen)if(end<=now)seen.delete(key);
     let fresh=false;
+    const batch=new Map();
     for(const r of rows){
       if(!r.end||r.end<=now)continue;
       const key=[r.board,r.tier,r.mission,r.taskKey,Math.round(r.end/60000)].join('|');
       if(!seen.has(key)&&notify&&matches(r))fresh=true;
-      seen.set(key,r.end);
+      batch.set(key,r.end);
     }
+    for(const [key,end] of batch)seen.set(key,end);
     if(fresh&&armed())play();
   }
   return {armed,observe,translate};

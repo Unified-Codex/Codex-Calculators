@@ -4,6 +4,7 @@ test-results/
 playwright-report/
 /index.html
 /js/registry.js
+/i18n/generated-*.js
 /sw.js
 /css/bundle.css
 /build-assets.json

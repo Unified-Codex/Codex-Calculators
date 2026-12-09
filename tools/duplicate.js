@@ -29,6 +29,8 @@
     chanceOutput.textContent=(result.bestChance*100).toFixed(1)+'%';
     damageOutput.textContent=result.bestDamage.toFixed(2)+'x';
   }
-  document.getElementById('duplicateCalculatorForm').addEventListener('submit',event=>{event.preventDefault();calculate()});
+  input.addEventListener('input',calculate);
+document.addEventListener('codex-language-changed',calculate);
+document.getElementById('duplicateCalculatorForm').addEventListener('submit',event=>{event.preventDefault();calculate()});
   calculate();
 })();

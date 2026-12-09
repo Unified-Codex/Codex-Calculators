@@ -155,9 +155,15 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   });
   function tick(){const reset=validatePeriods();if(reset){inform('');render()}else tickClock()}
   restore();restoreHidden();render();
-  setInterval(tick,1000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
-  document.addEventListener('calculator-view-change',event=>{if(event.detail?.view==='weekly'){tick();render()}});
+  let timer;
+  function watchWeek(){
+    clearInterval(timer);
+    if(document.hidden||document.documentElement.dataset.calculatorView!=='weekly')return;
+    validatePeriods();render();timer=setInterval(tick,1000);
+  }
+  document.addEventListener('visibilitychange',watchWeek);
+  document.addEventListener('calculator-view-change',watchWeek);
+  watchWeek();
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
   window.addEventListener('storage',e=>{if(e.key===KEY){restore();render()}else if(e.key===HIDDEN_KEY){restoreHidden();render()}});
   // Accessible for non-production verification; no destructive public API.

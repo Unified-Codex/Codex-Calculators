@@ -1,6 +1,7 @@
 
 (function(){
  'use strict';
+ const tr=k=>window.duplicateWords[k][window.codexResolvedLanguage?.()||'en'];
  const el=id=>document.getElementById(id);
  const base=el('dupeBase'),riven=el('dupeRiven'),combo=el('dupeCombo'),critMulti=el('duplicateCritMultiplier');
  const result=el('dupeRankResults'),current=el('dupeCurrent');
@@ -50,27 +51,27 @@
   const noValue=base.value.trim()===''||riven.value.trim()===''||!Number.isFinite(b)||b<0||!Number.isFinite(r)||!Number.isFinite(opt);
   result.replaceChildren();current.replaceChildren();
   for(const [ids,countId] of [[mods,'dupeModsCount'],[arcs,'dupeArcsCount']]){
-   const active=ids.filter(selected);el(countId).textContent=active.length?active.map(id=>names[id]).join(', '):'None';
+   const active=ids.filter(selected);el(countId).textContent=active.length?active.map(id=>names[id]).join(', '):tr('none');
   }
   el('dupeSacSet').disabled=!selected('dupeSacSteel');
-  if(noValue){current.textContent='Enter valid critical chance values to see results.';el('dupeCombinationCount').textContent='';return}
+  if(noValue){current.textContent=tr('invalidCrit');el('dupeCombinationCount').textContent='';return}
   const data=makeOptions();
   const full=data.activeMods.map(id=>[id,ranks[id]]);
   const normal=chance(full,false),heavy=chance(full,true);
   const stat=document.createElement('div');stat.className='dupe-live-values';
-  for(const [name,value] of [['Optimal',opt],['Normal',normal],['Heavy',heavy]]){
+  for(const [name,value] of [[tr('optimal'),opt],[tr('normal'),normal],[tr('heavy'),heavy]]){
    const cell=document.createElement('div');const title=document.createElement('span');title.textContent=name;const figure=document.createElement('strong');figure.textContent=fmt(value);cell.append(title,figure);stat.append(cell)
   }
   current.append(stat);
   el('dupeCombinationCount').textContent='';
-  for(const [label,item,key] of [['Normal attacks',data.bestNormal,'deltaNormal'],['Heavy attacks',data.bestHeavy,'deltaHeavy']]){
+  for(const [label,item,key] of [[tr('normalAttacks'),data.bestNormal,'deltaNormal'],[tr('heavyAttacks'),data.bestHeavy,'deltaHeavy']]){
    if(!item)continue;
    const card=document.createElement('div');card.className='dupe-opt-result';
    const heading=document.createElement('strong');heading.textContent=label;card.append(heading);
-   const name=document.createElement('div');name.textContent=item.pick.filter(([id,rank])=>rank>=0).map(([id,rank])=>names[id]+' R'+rank).join(' + ')||'No crit mods';card.append(name);
+   const name=document.createElement('div');name.textContent=item.pick.filter(([id,rank])=>rank>=0).map(([id,rank])=>names[id]+' R'+rank).join(' + ')||tr('noCrit');card.append(name);
    const row=document.createElement('div');row.className='dupe-rank-row';
-   const n=document.createElement('span');n.textContent='Normal '+fmt(item.normal)+' · Heavy '+fmt(item.heavy);
-   const d=document.createElement('span');d.textContent='Δ '+fmt(item[key])+' from optimal';
+   const n=document.createElement('span');n.textContent=tr('normal')+' '+fmt(item.normal)+' · '+tr('heavy')+' '+fmt(item.heavy);
+   const d=document.createElement('span');d.textContent='Δ '+fmt(item[key])+' '+tr('delta');
    row.append(n,d);card.append(row);result.append(card);
   }
  }
@@ -80,6 +81,7 @@
    draw();
   });
  }
+ document.addEventListener('codex-language-changed',draw);
  for(const control of [base,riven,combo,critMulti])control.addEventListener('input',draw);
  el('duplicateCalculatorForm')?.addEventListener('submit',()=>queueMicrotask(draw));
  draw();

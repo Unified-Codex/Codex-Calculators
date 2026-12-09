@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.0",
+  "content": "Major refactor and efficiency update. Faster tool loading and smoother trackers, safer saved setups and imports, corrected Arcana rewards and Riven grades, and improved offline reliability. Riven codes now preserve rank.",
+  "translations": {
+    "es": "Gran actualización de rendimiento. Herramientas más rápidas, guardado e importación más seguros, recompensas de Arcana y grados Agrietados corregidos y mejoras sin conexión. Los códigos conservan el rango.",
+    "pt": "Grande atualização de desempenho. Ferramentas mais rápidas, salvamento e importação mais seguros, recompensas de Arcana e classificações de Riven corrigidas e melhorias offline. Os códigos preservam o nível.",
+    "fr": "Refonte et optimisations. Chargement accéléré, sauvegardes et imports plus fiables, récompenses Arcana et notes Riven corrigées, et meilleur fonctionnement hors ligne. Les codes conservent le rang.",
+    "ru": "Большое обновление производительности. Инструменты загружаются быстрее, сохранение, импорт и автономная работа стали надёжнее. Исправлены награды Арканы и оценки Разлома. Коды сохраняют ранг.",
+    "de": "Große Überarbeitung für mehr Effizienz. Schnellere Werkzeuge, zuverlässigeres Speichern, Importieren und Arbeiten ohne Netz sowie korrigierte Arcana-Belohnungen und Riven-Bewertungen. Codes behalten den Rang.",
+    "it": "Grande aggiornamento delle prestazioni. Strumenti più rapidi, salvataggi e importazioni più sicuri, ricompense Arcana e valutazioni Riven corrette e miglioramenti offline. I codici conservano il grado.",
+    "pl": "Duża aktualizacja wydajności. Szybsze narzędzia, bezpieczniejszy zapis i import, poprawione nagrody Arkana i oceny Riven oraz lepsza obsługa offline. Kody zachowują rangę.",
+    "zh": "重大重构与效率更新。工具加载更快，追踪器更流畅，保存、导入和离线使用更可靠。修正了秘纹奖励与裂罅评级。裂罅代码现可保留等级。",
+    "ja": "大規模な改修と効率改善。ツールの読み込みを高速化し、保存、インポート、オフライン動作の信頼性を向上。アルカナ報酬とRiven評価を修正し、コードにランクを保存します。",
+    "ar": "تحديث كبير لتحسين الأداء. تحميل أسرع وحفظ واستيراد أكثر أمانًا وتحسين العمل دون اتصال. صُححت مكافآت أركانا وتقييمات ريفن، وتحفظ الرموز الرتبة الآن."
+  }
+},
+{
   "version": "6.6",
   "releaseOrder": "6.26.0",
   "content": "Bounty Tracker · Track bounty rotations and favorite missions by path, tier and bonus objective.",

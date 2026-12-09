@@ -4,7 +4,10 @@ const $=name=>document.getElementById('arb'+name);
 const {nodes,labels}=window.arbitrationData,engine=window.arbitrationSchedule;
 const grades=['S','A','B','C','D','F','?'],key='codex-arbitrations-v1';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
-const prefs=read(key,{}),favorites=new Set(prefs.favorites||[]),plan=new Set(prefs.plan||[]);
+const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[];
+const pairs=(a,valid)=>Array.isArray(a)?a.filter(v=>Array.isArray(v)&&v.length===2&&typeof v[0]==='string'&&valid(v[1])):[];
+const isTone=v=>['','void','sonar','orokin','surge'].includes(v);
+const prefs=read(key,{}),favorites=new Set(strings(prefs.favorites)),plan=new Set(strings(prefs.plan));
 const paletteKey=key+'-palette';
 const defaults={S:'#eab84f',A:'#57bf91',B:'#66aaff',C:'#b594ed',D:'#ed945f',F:'#e65a75'};
 const savedPalette=read(paletteKey,{});
@@ -13,8 +16,8 @@ let colors={...defaults};
 for(const g of Object.keys(defaults)){
   if(/^#[0-9a-f]{6}$/i.test(savedPalette.colors?.[g]))colors[g]=savedPalette.colors[g];
 }
-const overrides=prefs.grades||{},hidden=new Set(prefs.hidden||[]);
-const tones=new Map(prefs.tones||[]);
+const overrides=Object.fromEntries(Object.entries(prefs.grades||{}).filter(([,g])=>grades.includes(g))),hidden=new Set(strings(prefs.hidden));
+const tones=new Map(pairs(prefs.tones,isTone));
 const toneFor=id=>tones.get(id)??sound;
 const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
 const audio=window.createFissureAudio();
@@ -25,11 +28,13 @@ for(const n of nodes){
   const allowed=['Interception','Defense'].includes(type)?['S','A','B','C']:type==='Mirror Defense'?['S']:[];
   for(const grade of allowed)recommended.add(n[3]+':'+grade);
 }
-const savedConfigs=read(configKey,{}),configs=new Map(savedConfigs.entries||[]);
+const savedConfigs=read(configKey,{}),configs=new Map(pairs(savedConfigs.entries,a=>Array.isArray(a)&&a.every(v=>typeof v==='string')));
 let active=configs.has(savedConfigs.active)?savedConfigs.active:'basic',draft='',copying=false;
 const baseline=()=>active==='basic'?recommended:new Set(configs.get(active)||[]);
 let selected=new Set(baseline());
-let sound=prefs.sound||'',lastAlert=read(key+'-heard','');
+function heard(){try{const v=localStorage.getItem(key+'-heard')||'';return v.startsWith('"')?JSON.parse(v):v}catch{return ''}}
+let sound=isTone(prefs.sound)?prefs.sound:'',lastAlert=heard(),renderFeed;
+if(cache&&(typeof cache.rotation!=='string'||cache.rotation.length!==91*24+1||!Number.isSafeInteger(cache.start)||cache.start%3600||!Number.isSafeInteger(cache.checked)||cache.checked>Date.now()/1000||[...cache.rotation].some(c=>!nodes[c.charCodeAt(0)-35])))cache=null;
 const now=()=>Math.floor(Date.now()/1000);
 const inView=()=>document.documentElement.dataset.calculatorView==='arbitrations';
 const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(klass)e.className=klass;return e};
@@ -314,11 +319,14 @@ function schedule(t){
 }
 function render(){
   if(!inView())return;
-  const t=now();renderHour=Math.floor(t/3600);
+  const t=now(),hour=Math.floor(t/3600);
+ if(renderHour!==hour||renderFeed!==cache){
+ renderHour=hour;renderFeed=cache;
   all=engine.rows(t,cache);
   const available=new Set(all.map(r=>r.key));
   for(const k of plan)if(!available.has(k))plan.delete(k);
-  const current=all.find(r=>r.epoch<=t&&t<r.epoch+3600),head=el('div',null,'ar-line');
+ }
+ const current=all.find(r=>r.epoch<=t&&t<r.epoch+3600),head=el('div',null,'ar-line');
   $('Manual').hidden=true;
   $('Now').replaceChildren(head);$('Refresh').disabled=busy;
   $('Status').textContent=(cache?.checked&&!error?words[3]+' '+dateFmt.format(moment(cache.checked))+' '+timeFmt.format(moment(cache.checked)):words[4])+(busy?' …':'');
@@ -326,7 +334,7 @@ function render(){
     const timer=el('time');timer.dataset.epoch=current.epoch+3600;
     head.append(el('small',words[6]),timer);$('Now').append(row(current));
     const alertTone=toneFor(current.id);
-    if(inView()&&alertTone&&favorites.has(current.id)&&audio.ready()&&lastAlert!==current.key){
+    if(inView()&&alertTone&&favorites.has(current.id)&&audio.ready()&&lastAlert!==current.key&&heard()!==current.key){
       lastAlert=current.key;audio.play(alertTone,55);try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
     }
   }else head.append(el('small',words[42]));

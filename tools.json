@@ -14,7 +14,7 @@
     "description": "Find the crit chance that maximizes average damage with Melee Duplicate.",
     "pageTitle": "Melee Duplicate Calculator",
     "scripts": [
-      "js/calculator-math.js", "tools/duplicate.js",
+      "js/calculator-math.js", "i18n/tools/duplicate.js", "tools/duplicate.js",
       "tools/duplicate-crit.js"
     ]
   },
@@ -42,6 +42,7 @@
     "description": "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.",
     "pageTitle": "Circuit Rotation Calendar | Codex Calcs",
     "scripts": [
+      "data/incarnon.js",
       "i18n/tools/circuit.js",
       "tools/circuit.js"
     ]
@@ -76,8 +77,9 @@
     "description": "Roll random Warframes, weapons, companions and Archguns with equipment exclusions and optional challenges.",
     "pageTitle": "Loadout Randomizer | Codex Calcs",
     "scripts": [
-      "data/lrStarterCatalog.js",
-      "tools/loadout.js"
+      "data/incarnon.js",
+      "js/catalog-validation.js", "data/lrStarterCatalog.js",
+      "i18n/tools/loadout.js", "tools/loadout.js"
     ]
   },
   "teshin": {
@@ -94,7 +96,7 @@
     "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
     "pageTitle": "Drop Database | Codex Calcs",
     "scripts": [
-      "i18n/tools/drops.js", "js/drop-codec.js", "tools/drops.js"
+      "i18n/tools/drops.js", "js/catalog-validation.js", "js/drop-codec.js", "tools/drops.js"
     ]
   },
   "fissures": {

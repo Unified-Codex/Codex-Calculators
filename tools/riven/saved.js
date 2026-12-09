@@ -1,9 +1,10 @@
 // Personal convenience tools: saved configurations stay in this browser; share URLs
 // contain only the selected calculator setup and can be opened by anyone with the link.
 const SAVED_KEY='riven-calculator-saved-setups-v1';
-function setupSnapshot(){return {w:st.w,weaponCategory:W[st.w],c:st.c,d:1,sel:[...st.sel],bow:!!st.bow,weaponName:getMatchedWeapon($('wn').value)?.[0]||$('wn').value||''};}
+function setupSnapshot(){return {rank:st.rank,w:st.w,weaponCategory:W[st.w],c:st.c,d:1,sel:[...st.sel],bow:!!st.bow,weaponName:getMatchedWeapon($('wn').value)?.[0]||$('wn').value||''};}
 function validateSnapshot(x){
   if(!x||typeof x!=='object'||!Number.isInteger(x.w)||x.w<0||x.w>=W.length||!Number.isInteger(x.c)||x.c<0||x.c>=C.length)return null;
+  if(x.rank!==undefined&&x.rank!==0&&x.rank!==8)return null;
   const cfg=C[x.c],need=cfg.p+cfg.n;
   // Explicitly include category names in new share codes; accept older numeric-only codes.
   if(x.weaponCategory!==undefined&&x.weaponCategory!==W[x.w])return null;
@@ -26,15 +27,15 @@ function validateSnapshot(x){
     if(!isSelectableStat(v,category,k,cfg,sel,found))return null;
     sel.push(v);
   }
-  return {w:category,weaponCategory:W[category],c:x.c,d:1,sel,bow:actualBow,weaponName:found?found[0]:''};
+  return {rank:x.rank??8,w:category,weaponCategory:W[category],c:x.c,d:1,sel,bow:actualBow,weaponName:found?found[0]:''};
 }
 function applySnapshot(x){
   const snap=validateSnapshot(x);if(!snap)return false;
-  st.w=snap.w;st.c=snap.c;st.sel=snap.sel;st.cleared=false;
+  st.rank=snap.rank;st.w=snap.w;st.c=snap.c;st.sel=snap.sel;st.cleared=false;
   $('wn').value=weaponInputName(snap.weaponName);
   const found=setWeaponLookupSummary(snap.weaponName);
   st.bow=found?!!found[3]:false;
-  render();return true;
+  render();if(!$('bp').hidden)renderBase();return true;
 }
 function getSaved(){
   try{

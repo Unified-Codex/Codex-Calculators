@@ -10,33 +10,25 @@ const NORMAL=[
  ['Mesa','Chroma','Atlas'],['Ivara','Inaros','Titania'],['Nidus','Octavia','Harrow'],
  ['Gara','Khora','Revenant'],['Garuda','Baruuk','Hildryn']
 ];
-const STEEL=[
- ['Braton','Lato','Skana','Paris','Kunai'],
- ['Boar','Gammacor','Angstrum','Gorgon','Anku'],
- ['Bo','Latron','Furis','Furax','Strun'],
- ['Lex','Magistar','Boltor','Bronco','Ceramic Dagger'],
- ['Torid','Dual Toxocyst','Dual Ichor','Miter','Atomos'],
- ['Ack & Brunt','Soma','Vasto','Nami Solo','Burston'],
- ['Zylok','Sibear','Dread','Despair','Hate'],
- ['Dera','Sybaris','Cestra','Sicarus','Okina'],
- ['Vectis','Stug','Ballistica','Destreza','Obex']
-];
+const STEEL=window.codexGenesisWeeks;
 const { STRINGS } = window.codex_circuit_strings;
 const $=id=>document.getElementById(id), page=$('circuitApp');
 if(!page)return;
 const STORE='codex-circuit-wishlist-v1', PREF='codex-circuit-mode-v1';
-const CYCLE={normal:11,steel:9}, BASE={normal:6,steel:8};
+const CYCLE={normal:NORMAL.length,steel:STEEL.length}, BASE={normal:6,steel:8};
 let mode='steel', pageOffset=0, selected='';
 let wanted={normal:[],steel:[]};
 try{
   const v=JSON.parse(localStorage.getItem(STORE)||'{}');
-  for(const type of ['normal','steel']) if(Array.isArray(v[type])) wanted[type]=v[type].filter(name=>getGroups(type).some(group=>group.includes(name)));
+  for(const type of ['normal','steel']) if(Array.isArray(v?.[type]))wanted[type]=[...new Set(v[type].filter(name=>getGroups(type).some(group=>group.includes(name))))];
+}catch{}
+try{
   if(['normal','steel'].includes(localStorage.getItem(PREF)))mode=localStorage.getItem(PREF);
 }catch(e){}
 const pad=n=>String(n).padStart(2,'0');
 const weekIndex=(date=Date.now())=>Math.floor((date-ANCHOR)/WEEK);
 const rot=(type,rel)=>((BASE[type]+rel)%CYCLE[type]+CYCLE[type])%CYCLE[type];
-const getGroups=type=>type==='normal'?NORMAL:STEEL;
+function getGroups(type){return type==='normal'?NORMAL:STEEL}
 function locale(){const l=document.documentElement.lang||'en';return STRINGS[l]?l:'en';}
 function t(key){return (STRINGS[locale()]||STRINGS.en)[key]||STRINGS.en[key]||key;}
 function fmt(ms,opts){const lang=locale()==='zh'?'zh-CN':locale()==='pt'?'pt-BR':locale();try{return window.codexTime.format(ms,opts,lang);}catch(e){return new Date(ms).toISOString().slice(0,10);}}
@@ -110,7 +102,8 @@ $('circuitToday').addEventListener('click',()=>{pageOffset=0;render();});
 $('circuitNext').addEventListener('click',()=>{pageOffset+=CYCLE[mode];render();});
 document.addEventListener('codex-language-changed',render);document.addEventListener('codex-timezone-change',render);
 document.addEventListener('calculator-view-change',e=>{if(e.detail?.view==='circuit')render();});
-let last=weekIndex();setInterval(()=>{const now=weekIndex();if(now!==last){last=now;render();}else if(document.documentElement.dataset.calculatorView==='circuit')updateTimer();},30000);
+let last=weekIndex();
+setInterval(()=>{const now=weekIndex();if(now!==last){last=now;render();}else if(document.documentElement.dataset.calculatorView==='circuit')updateTimer();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&weekIndex()!==last){last=weekIndex();render();}});
 render();
 })();

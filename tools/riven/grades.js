@@ -23,23 +23,27 @@ function fmtGrade(x,u,digits){
   if(u==='s'||u==='m')return x.toFixed(digits)+u;
   return x.toFixed(digits);
 }
+// Use one ordered boundary list for all adjacent grades, with the card's displayed caps.
+function gradeBoundaries(entry,factor=1){
+  const {u,e}=entry, digits=gradePrecision(entry);
+  const first=fmt(entry.lo*factor,u),last=fmt(entry.hi*factor,u);
+  const magnitude=label=>Number(label.replace(/[^0-9.-]/g,''))*Math.sign(e);
+  const min=magnitude(first),max=magnitude(last);
+  return [first,...RIVEN_GRADE_BANDS.slice(0,-1).map(([, ,upper])=>{
+    const text=fmtGrade(e*factor*(1+upper/100),u,digits);
+    const value=magnitude(text);
+    return value<=min?first:value>=max?last:text;
+  }),last];
+}
 function gradeTable(entry){
-  const digits=gradePrecision(entry), doubled=!!entry.doubleRange;
-  const body=RIVEN_GRADE_BANDS.slice().reverse().map(([grade,lower,upper])=>{
-    // Use the exact center, rather than a midpoint reconstructed from
-    // the displayed/rounded 90%-110% endpoints. For negative stats this
-    // deliberately runs from low to high magnitude (-72.9 => -89.1).
-    const low=entry.e*(1+lower/100),high=entry.e*(1+upper/100);
+  const doubled=!!entry.doubleRange;
+  const bounds=gradeBoundaries(entry),twice=doubled&&gradeBoundaries(entry,2);
+  const range=(values,i)=>values[i]===values[i+1]?values[i]:values[i]+' – '+values[i+1];
+  const body=RIVEN_GRADE_BANDS.map(([grade],i)=>{
     const group=grade[0].toLowerCase();
-    // The outer caps must exactly match the main card's DISPLAYED min/max,
-    // rather than showing extra decimals that appear outside that range.
-    // Internal grade boundaries keep their finer precision for accuracy.
-    const lowText=grade==='F'?fmt(entry.lo,entry.u):fmtGrade(low,entry.u,digits);
-    const highText=grade==='S'?fmt(entry.hi,entry.u):fmtGrade(high,entry.u,digits);
-    const raw=`${lowText} – ${highText}`;
-    const doubleRaw=doubled?`${grade==='F'?fmt(entry.lo*2,entry.u):fmtGrade(low*2,entry.u,digits)} – ${grade==='S'?fmt(entry.hi*2,entry.u):fmtGrade(high*2,entry.u,digits)}`:'';
+    const raw=range(bounds,i),doubleRaw=doubled?range(twice,i):'';
     return `<tr><td><span class="grade-pill grade-${group}">${grade}</span></td><td class="grade-number" dir="ltr">${raw}</td>${doubled?`<td class="grade-number" dir="ltr">${doubleRaw}</td>`:''}</tr>`;
-  }).join('');
+  }).reverse().join('');
   return `<div class="grade-table-scroll"><table class="grade-table"><thead><tr><th>${rivenUi('Grade')}</th><th>${rivenUi('Roll Range')}</th>${doubled?`<th>${rivenLabel(entry.doubledLabel)}</th>`:''}</tr></thead><tbody>${body}</tbody></table></div>
     <p class="grade-details">${rivenUi('Higher grades mean greater roll magnitude, including for negatives. This does not measure stat usefulness.')}</p>
     <p class="grade-details">${rivenUi('Community-derived cutoffs; displayed grade boundaries are rounded, and grading is not official.')}</p>`;

@@ -1,0 +1,21 @@
+import vm from 'node:vm';
+
+export const languages='ar es pt fr ru de it pl zh ja'.split(' ');
+export const localeFile=lang=>'i18n/generated-'+lang+'.js';
+export function buildLocales(read,output){
+  const context=vm.createContext({window:{}});
+  const sources=[
+    'i18n/rivenDisplayTranslations.js',
+    ...languages.map(lang=>'i18n/locales/'+lang+'.js'),
+    'i18n/riven_long_extra.js','i18n/weekly_launch_translations.js',
+    'i18n/gunco_home_translations.js','i18n/codex_game_terms.js',
+    ...['fissures','arbitrations','bounties'].map(id=>'i18n/tools/'+id+'.js'),
+    'scripts/locale-maps.js'
+  ];
+  for(const filename of sources)vm.runInContext(read(filename),context,{filename});
+  for(const lang of languages){
+    const map=context.window.mergedMaps[lang];
+    if(!map||!Object.keys(map).length)throw Error('Empty language '+lang);
+    output(localeFile(lang),'window.codexLocaleMaps.'+lang+' = '+JSON.stringify(map)+';\n');
+  }
+}

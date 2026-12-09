@@ -4,6 +4,9 @@ function btns(el,items,cur,fn){
 }
 function render(){
   fix();
+  for(const choice of $('rivenRankButtons').children){
+    choice.setAttribute('aria-pressed',String(Number(choice.dataset.rivenRank)===st.rank));
+  }
   setWeaponLookupSummary($('wn').value);
   updateIPSNotice();
   const cfg=C[st.c];
@@ -16,7 +19,7 @@ function render(){
     const lab=(isN?rivenLabel('Negative'):rivenLabel('Positive'))+' '+(isN?k-cfg.p+1:k+1);
     const heavyCritNote=v>=0&&isHeavyCritSelection(k,S[v][0]);
     const bowFireRateNote=v>=0&&isBowFireRateStat(S[v][0]);
-    d.innerHTML=`<label class="lbl tag" for="s${k}">${lab}</label><div class="cb${v>=0&&ICON[S[v][0]]?' has':''}${v>=0&&SPLD.has(S[v][0])?' splv':''}">${v>=0?ic(S[v][0]):''}<input id="s${k}" type="text" role="combobox" aria-expanded="false" autocomplete="off" value="${v<0?'':rivenLabel(S[v][0])}" placeholder="${rivenLabel('Select a stat')}"><ul class="cl" role="listbox" hidden></ul></div>${v>=0&&SPLD.has(S[v][0])?'<div class="sps">'+rivenUi('Spliced Stat')+' - <a href="https://wiki.warframe.com/w/Riven_Splicer" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Riven Splicer</a> '+rivenUi('Required')+'</div>':''}${v>=0&&S[v][0]==='Weakpoint Damage'?'<div class="weakpoint-bug-note">(Weakpoint values bugged to be 1.5x listed values)</div>':''}${heavyCritNote?'<div class="heavycrit-note">'+rivenUi('Critical Chance is doubled for heavy attacks')+'</div>':''}${bowFireRateNote?'<div class="heavycrit-note">'+rivenUi('Fire Rate is doubled for bows')+'</div>':''}`;
+    d.innerHTML=`<label class="lbl tag" id="riven-label-${k}" for="s${k}">${lab}</label><div class="cb${v>=0&&ICON[S[v][0]]?' has':''}${v>=0&&SPLD.has(S[v][0])?' splv':''}">${v>=0?ic(S[v][0]):''}<input id="s${k}" type="text" role="combobox" aria-autocomplete="list" aria-controls="riven-stat-${k}" aria-expanded="false" autocomplete="off" value="${v<0?'':rivenLabel(S[v][0])}" placeholder="${rivenLabel('Select a stat')}"><ul id="riven-stat-${k}" class="cl" role="listbox" aria-labelledby="riven-label-${k}" hidden></ul></div>${v>=0&&SPLD.has(S[v][0])?'<div class="sps">'+rivenUi('Spliced Stat')+' - <a href="https://wiki.warframe.com/w/Riven_Splicer" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Riven Splicer</a> '+rivenUi('Required')+'</div>':''}${v>=0&&S[v][0]==='Weakpoint Damage'?'<div class="weakpoint-bug-note">(Weakpoint values bugged to be 1.5x listed values)</div>':''}${heavyCritNote?'<div class="heavycrit-note">'+rivenUi('Critical Chance is doubled for heavy attacks')+'</div>':''}${bowFireRateNote?'<div class="heavycrit-note">'+rivenUi('Fire Rate is doubled for bows')+'</div>':''}`;
     cb(d,k,v);
     slots.appendChild(d);
   });
@@ -39,9 +42,6 @@ $('rivenRankButtons').addEventListener('click',event=>{
   const button=event.target.closest('button[data-riven-rank]');
   if(!button||st.rank===Number(button.dataset.rivenRank))return;
   st.rank=Number(button.dataset.rivenRank);
-  for(const choice of $('rivenRankButtons').children){
-    choice.setAttribute('aria-pressed',String(choice===button));
-  }
   render();
   if(!$('bp').hidden)renderBase();
 });

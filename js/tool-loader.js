@@ -2,13 +2,32 @@
 (() => {
   const loaded = new Map();
   const ready = new Set();
+  const hints = new Map();
+  const url = path => './' + path + '?v=' + self.CODEX_VERSION;
+  function preload(path) {
+    if (loaded.has(path) || hints.has(path)) return;
+    const hint = document.createElement('link');
+    hint.rel = 'preload';
+    hint.as = 'script';
+    hint.href = url(path);
+    hints.set(path, hint);
+    document.head.append(hint);
+  }
   function script(path) {
     if (loaded.has(path)) return loaded.get(path);
     const promise = new Promise((resolve, reject) => {
       const el = document.createElement('script');
-      el.src = './' + path + '?v=' + self.CODEX_VERSION;
-      el.onload = resolve;
+      el.src = url(path);
+      const onError = event => {
+        if (event.filename !== el.src && document.currentScript !== el) return;
+        const error = new Error('Unable to start ' + path);
+        error.reload = true; // A script may already have registered listeners.
+        reject(error);
+      };
+      window.addEventListener('error', onError);
+      el.onload = () => { window.removeEventListener('error', onError); resolve(); };
       el.onerror = () => {
+        window.removeEventListener('error', onError);
         loaded.delete(path);
         el.remove();
         reject(new Error('Unable to load ' + path));
@@ -22,7 +41,9 @@
     const view = document.getElementById(id + 'App');
     const paths = window.codexTools[id].scripts;
     if (!paths.length || ready.has(id) || view.hasAttribute('aria-busy')) return;
+    view.querySelector('[data-tool-retry]')?.remove();
     view.setAttribute('aria-busy', 'true');
+    paths.slice(1).forEach(preload);
     const progress = document.createElement('progress');
     progress.setAttribute('aria-label', window.codexTools[id].pageTitle);
     view.prepend(progress);
@@ -35,10 +56,13 @@
     } catch (error) {
       console.error(error);
       const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.dataset.toolRetry = id;
       retry.textContent = '↻ ' + document.getElementById('calcChoiceTitle-' + id).textContent;
-      retry.onclick = () => { retry.remove(); window.loadCodexTool(id); };
+      retry.onclick = () => { if (error.reload) location.reload(); else window.loadCodexTool(id); };
       progress.replaceWith(retry);
     } finally {
+      for (const path of paths) { hints.get(path)?.remove(); hints.delete(path); }
       view.removeAttribute('aria-busy');
     }
   };

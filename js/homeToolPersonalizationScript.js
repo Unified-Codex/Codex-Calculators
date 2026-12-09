@@ -63,6 +63,7 @@ function dragMove(x,y){
    d.started=true;
    // Freeze the grid's slot geometry before any card starts animating.
    const initial=shownCards();
+   d.baseX=scrollX;d.baseY=scrollY;
    d.slots=initial.map(card=>{const r=card.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};});
    d.slotIndex=initial.indexOf(d.card);
    d.lastShift=-Infinity;
@@ -79,15 +80,16 @@ function dragMove(x,y){
   // The target slots are captured when dragging STARTS. Do NOT derive targets
   // from the moving, animated cards: that creates a feedback loop/flicker.
   if(!d.slots?.length)return;
+  const pageX=d.x+scrollX-d.baseX,pageY=d.y+scrollY-d.baseY;
   let bestIndex=d.slotIndex,bestDistance=Infinity;
   for(let i=0;i<d.slots.length;i++){
    const slot=d.slots[i];
-   const distance=(d.x-slot.x)**2+(d.y-slot.y)**2;
+   const distance=(pageX-slot.x)**2+(pageY-slot.y)**2;
    if(distance<bestDistance){bestDistance=distance;bestIndex=i;}
   }
   if(bestIndex===d.slotIndex)return;
   const active=d.slots[d.slotIndex];
-  const activeDistance=(d.x-active.x)**2+(d.y-active.y)**2;
+  const activeDistance=(pageX-active.x)**2+(pageY-active.y)**2;
   // Require a definite advantage before changing insertion slots. Briefly
   // lock after a move to avoid ping-pong on a row/column boundary.
   if(activeDistance-bestDistance<Math.pow(26,2)||performance.now()-d.lastShift<110)return;

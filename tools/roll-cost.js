@@ -7,7 +7,25 @@ const locale=()=>{let v=$('rivenLanguage')?.value||'auto';if(v==='auto'){v=(wind
 const { rollExtras } = window.codex_roll_cost_strings;
 
 let t=dict.en, chosen=[], previousLayout=null, lastFocus=null;
-function invalidate(){$('rollOutput').replaceChildren()}
+let generation=0,worker=null,background=true;
+function invalidate(){
+ generation++;
+ const out=$('rollOutput');out.replaceChildren();out.removeAttribute('aria-busy');
+}
+function solve(options,id,finish){
+ if(background&&typeof Worker==='function'&&location.protocol!=='file:'){
+  try{
+   worker??=new Worker('./tools/kuva-model.js?v='+self.CODEX_VERSION);
+   worker.onmessage=({data})=>{if(data.id===id&&id===generation)finish(data.result)};
+   worker.onerror=event=>{
+    event.preventDefault();worker?.terminate();worker=null;background=false;
+    if(id===generation)finish(window.kuvaModel.solve(options));
+   };
+   worker.postMessage({id,options});return;
+  }catch{worker?.terminate();worker=null;background=false}
+ }
+ finish(window.kuvaModel.solve(options));
+}
 const fmt=n=>!Number.isFinite(n)?'—':n>=1e12?n.toExponential(2):Math.round(n).toLocaleString();
 const pct=p=>p<=0?'0%':p>=.9999?'99.99%':Number((100*p).toPrecision(4))+'%';
 const layouts=[{id:'2/0',p:2,n:0},{id:'2/1',p:2,n:1},{id:'3/0',p:3,n:0},{id:'3/1',p:3,n:1}];
@@ -112,7 +130,12 @@ function compute(){
    if(pos.includes(left)&&pos.includes(right))pairs.push([left,right]);
  }
  const options={slots,negative,pos,neg,pairs,spliceSlot,start,budget};
- const result=window.kuvaModel.solve(options);
+ out.setAttribute('aria-busy','true');out.append(document.createElement('progress'));
+ solve(options,generation,result=>renderResult(options,result));
+}
+function renderResult({start,budget,pairs},result){
+ const out=$('rollOutput');
+ out.removeAttribute('aria-busy');out.replaceChildren();
  if(!result){out.textContent=t[18];return}
  const words=window.codex_roll_cost_strings.results[locale()].split('|');
  const line=(tag,text)=>{
@@ -170,8 +193,21 @@ function compute(){
  line('small',words[5]);
 }
 
-function open(){lastFocus=document.activeElement;labels();$('rollLayout').value=C[st.c]?.id||'3/1';syncExclusions();chosen=[];previousLayout=null;const cfg=layout();for(let k=0;k<cfg.p+cfg.n;k++){const i=st.sel[k];chosen.push(new Set(Number.isInteger(i)&&i>=0?[i]:[]))}buildSlots();$('rollOutput').replaceChildren();overlay.hidden=false;document.body.style.overflow='hidden';$('rollCostClose').focus()}
-function close(){overlay.hidden=true;document.body.style.overflow='';lastFocus?.focus?.()}
+function open(){lastFocus=document.activeElement;labels();$('rollLayout').value=C[st.c]?.id||'3/1';syncExclusions();chosen=[];previousLayout=null;const cfg=layout();for(let k=0;k<cfg.p+cfg.n;k++){const i=st.sel[k];chosen.push(new Set(Number.isInteger(i)&&i>=0?[i]:[]))}buildSlots();$('rollOutput').replaceChildren();overlay.dataset.priorOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';$('rollCostClose').focus()}
+function close(focus=true){
+  if(overlay.hidden)return;
+  invalidate();worker?.terminate();worker=null;
+  overlay.hidden=true;document.body.style.overflow=overlay.dataset.priorOverflow||'';
+  if(focus)lastFocus?.focus?.();
+ }
+ document.addEventListener('calculator-view-change',e=>{if(e.detail.view!=='riven')close(false)});
+ overlay.addEventListener('keydown',e=>{
+  if(e.key!=='Tab')return;
+  const nodes=[...overlay.querySelectorAll('button,input,select,summary,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);
+  const first=nodes[0],last=nodes.at(-1);
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ });
 $('rollClear').addEventListener('click',()=>{chosen=chosen.map(()=>new Set());syncExclusions();buildSlots();$('rollOutput').replaceChildren()});$('rollCostOpen').addEventListener('click',open);$('rollCostClose').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close()});document.addEventListener('keydown',e=>{if(!overlay.hidden&&e.key==='Escape')close()});for(const field of ['rollCycles','rollBudget'])$(field).addEventListener('input',invalidate);
 $('rollLayout').addEventListener('change',buildSlots);$('rollIPChecks').addEventListener('change',buildSlots);$('rollCompute').addEventListener('click',compute);$('rivenLanguage')?.addEventListener('change',()=>{labels();if(!overlay.hidden)buildSlots()});labels();
 })();

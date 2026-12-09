@@ -25,7 +25,10 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 
 ## Keep routine changes focused
 
-- Run `node scripts/context.mjs <tool|themes|timezone|translations|release>`. Start with the file that owns the behavior. Inspect matching lines before loading entire files.
+- Start with `node scripts/context.mjs <tool>`. For a narrower answer use a section such as `riven grades`, `bounties rewards`, `loadout import`, `weekly pulses` or `offline catalogs`. The output gives source locations and a test command. Keep scripts/owners.mjs current. CI checks every anchor.
+- With only the GitHub connector, pin the commit once. Read scripts/owners.mjs for the relevant section, then filter for the named functions and nearby tests before returning text. Avoid fetching whole directories. The largest browser cases live in scripts/browser/<tool>.mjs.
+- Edit locale sources, never i18n/generated-*.js. scripts/locale-maps.js sets dictionary precedence at build time. i18n/rivenI18n.js loads the selected language and translates changed subtrees. The worker precaches every language.
+- R8 codes use RV1. RV2 adds rank zero with a checksummed flag. Missing rank in saved setups means R8. Keep both decoders and run scripts/check-riven.mjs.
 - For a tool fix, build and run `node scripts/browser.mjs --tool <id>`. Add `--dist` after building production to exercise the minified version. Full browser and release checks still run in CI.
 - Browser failures report the tool or test phase, viewport and trace path. Read the summary first and inspect traces only when needed.
 - Measure a representative change with `node scripts/context.mjs arbitrations --measure` and compare `node scripts/browser.mjs --metrics` with `node scripts/browser.mjs --tool arbitrations --metrics` against the same build. Source bytes are the upper bound if reading the entire listed set. Manifest bytes are actual default command output. For connector reads, count the UTF-8 bytes of the excerpts actually returned to the model. None of these metrics measure billing or usage limits.

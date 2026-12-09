@@ -15,10 +15,17 @@ function fmt(v){return v?String(v):'—';}
 function cellState(v){const normalized=String(v).toLowerCase();const status=normalized==='adds'?'add':normalized==='multiplies'?'mult':'other';return `<span class="gunco-state ${status}">${esc(status==='add'?t('adds'):status==='mult'?t('mult'):v||'—')}</span>`}
 function notes(row){if(!row.notes?.length)return `<span class="gunco-no-notes">—</span>`;return `<details class="gunco-notes-toggle"><summary>${esc(t('viewNotes'))} (${row.notes.length})</summary><div>${row.notes.map(note=>`<p>${esc(note)}</p>`).join('')}</div></details>`}
 // Attack labels in the chart may extend a canonical weapon name.
-const weaponPrefixes=WP.map(([name])=>name).sort((a,b)=>b.length-a.length);
-const chartWeaponNames=new Map(data.weapons.map(({weapon})=>[
-  weapon,weaponPrefixes.find(name=>weapon===name||weapon.startsWith(name+' ')),
-]));
+const weaponPrefixes=new Set(WP.map(([name])=>name));
+function baseWeapon(name){
+  while(name&&!weaponPrefixes.has(name)){
+    const end=name.lastIndexOf(' ');
+    if(end<0)return;
+    name=name.slice(0,end);
+  }
+  return name;
+}
+const chartWeaponNames=new Map(data.weapons.map(({weapon})=>[weapon,baseWeapon(weapon)]));
+let indexedLanguage,searchIndex;
 function chartWeaponName(name){
   if(!Object.hasOwn(CODEX_EQUIPMENT_NAMES,rivenLang()))return name;
   const base=chartWeaponNames.get(name);
@@ -30,7 +37,11 @@ function chartWeaponName(name){
 function renderFilters(){const box=$('guncoFilters');box.replaceChildren();for(const key of groups){const b=document.createElement('button');b.type='button';b.textContent=label(key);b.dataset.group=key;b.setAttribute('aria-pressed',String(key===state.tab));b.addEventListener('click',()=>{state.tab=key;state.limit=45;render()});box.append(b)}}
 function render(){const L=lang();$('guncoTitle').textContent=L.title;$('guncoSubtitle').textContent=L.sub;$('guncoSearchLabel').textContent=L.search;$('guncoSearch').placeholder=L.placeholder;$('guncoClear').setAttribute('aria-label',L.clear);$('guncoClear').hidden=!state.query;$('guncoAddText').textContent=L.adds;$('guncoMultText').textContent=L.mult;$('guncoOtherText').textContent=L.other;$('guncoSourceNote').textContent=L.source;$('guncoTotal').textContent=(data.weapons.length+data.stances.length)+' '+L.total;renderFilters();
 const q=normalize(state.query);const isStance=state.tab==='Stances';let source=isStance?data.stances:data.weapons.filter(x=>state.tab==='All'||x.group===state.tab);
-const visible=source.filter(x=>!q||normalize(x.weapon+' '+chartWeaponName(x.weapon)+' '+(x.subgroup||'')+' '+x.group).includes(q));const displayed=visible.slice(0,state.limit);
+if(q&&indexedLanguage!==L){
+  searchIndex=new Map([...data.weapons,...data.stances].map(x=>[x,normalize(x.weapon+' '+chartWeaponName(x.weapon)+' '+(x.subgroup||'')+' '+x.group)]));
+  indexedLanguage=L;
+}
+const visible=q?source.filter(x=>searchIndex.get(x).includes(q)):source;const displayed=visible.slice(0,state.limit);
 $('guncoResultsHeading').textContent=isStance?L.stanceHeading:L.interactions;$('guncoCount').textContent=visible.length+' '+L.rows;
 $('guncoEmpty').hidden=visible.length!==0;
 const body=$('guncoResultsBody');body.replaceChildren();

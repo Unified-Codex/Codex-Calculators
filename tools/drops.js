@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const LOCAL='./data/drops.json';
 const language=()=>window.codexResolvedLanguage?.()||'en';
 const labels=()=> (window.codexDropLabels[language()]||window.codexDropLabels.en).split('|');
-let words=labels(),lastCheck=0;
+let words=labels(),lastCheck=0,stale=false;
 const categories=['All','Missions','Relics','Bounties','Enemy Drops','Dynamic Rewards','Keys','Sorties'];
 let catalog=null,rows=[],matches=[],limit=50,selected='All',busy=false,searchTimer=0;
 const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
@@ -14,27 +14,35 @@ const el=(tag,klass,value)=>{const x=document.createElement(tag);if(klass)x.clas
 const fmt=n=>n.toLocaleString(language(),{maximumFractionDigits:2});
 function percent(value){if(value>0&&value<.005)return '<0.01%';if(value<100&&value>99.99)return '99.99%';return value.toFixed(2)+'%';}
 const chanceFor=row=>row[0]==='Enemy Drops'&&!Number.isFinite(row[6])?null:Number.isFinite(row[6])?row[4]*row[6]/100:row[4];
-const okay=(data,min=15)=>data?.schema===2&&Array.isArray(data.rows)&&data.rows.length>=min&&data.rows.every(row=>Array.isArray(row)&&row.length>=8&&typeof row[0]==='string'&&typeof row[1]==='string'&&row[1].trim()!==''&&!/^(enemy|unknown|source)$/i.test(row[1].trim())&&typeof row[3]==='string'&&Number.isFinite(row[4])&&row[4]>0&&row[4]<=100&&(row[6]===null||(Number.isFinite(row[6])&&row[6]>0&&row[6]<=100)));
 function setStatus(msg){$('ddStatus').textContent=msg;}
 const overall=row=>row.odds;
 function summary(){
- $('ddRows').textContent=fmt(rows.length);
+ $('ddRows').textContent=fmt(catalog.rows.length);
  $('ddSources').textContent=fmt(catalog.sources);
  $('ddUpdated').textContent=catalog.source_date||'—';
  $('ddDetails').textContent=words[5]+': '+(catalog.source_date||'—');
- setStatus(words[4]+' · '+fmt(rows.length));
+ setStatus(stale?words[13]:words[4]+' · '+fmt(catalog.rows.length));
 }
 function display(data){
- if(!okay(data,10000))throw Error('Invalid catalog');
- for(const row of data.rows){
+ globalThis.codexCatalog.drops(data);
+ // Keep every source slot and its original probability. Group only within one table.
+ const distinct=[],groups=new Map(),sections=data.sections||[];
+ let section=-1;
+ for(const [i,row] of data.rows.entries()){
+  if(sections[section+1]?.[0]===i){section++;groups.clear()}
+  const key=JSON.stringify(row),first=groups.get(key);
+  const slot=i-(sections[section]?.[0]||0)+1;
+  if(first){(first.slots??=[first.slot]).push(slot);continue}
+  groups.set(key,row);distinct.push(row);row.section=sections[section]?.[1];row.slot=slot;
   row.odds=chanceFor(row);
   row.lookup=[row[3],row[1],row[2],row[7]].map(s=>(s||'').toLowerCase());
  }
  data.sources=new Set(data.rows.map(r=>r[1])).size;
- catalog=data;rows=data.rows;summary();search();
+ catalog=data;rows=distinct;summary();search();
 }
 function search(){if(!catalog)return;
  const q=clean($('ddSearch').value).toLowerCase(),scope=$('ddScope').value,min=Number($('ddMinimum').value)||0,sort=$('ddSort').value;
+ if(!q&&!min&&selected==='All'&&!['low','high','name'].includes(sort)){matches=rows;limit=50;paint();return}
  const scored=[];
  for(const row of rows){
   const known=overall(row);if((selected!=='All'&&row[0]!==selected)||(min>0&&(known===null||known<min)))continue;
@@ -49,16 +57,21 @@ function search(){if(!catalog)return;
  else if(q)scored.sort((a,b)=>b[1]-a[1]||((overall(b[0])??-1)-(overall(a[0])??-1)));
  matches=scored.map(x=>x[0]);limit=50;paint();
 }
-function paint(){const out=$('ddResults');out.replaceChildren();
+function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren();
  if(!matches.length){out.append(el('div','dd-empty',words[1]));$('ddMore').hidden=true;$('ddResultCount').textContent=words[1];return;}
  const frag=document.createDocumentFragment();
- for(const row of matches.slice(0,limit)){
+ for(const row of matches.slice(start,limit)){
   const [category,source,context,item,conditional,rarity,tableChance,kind]=row;
   const actual=overall(row),shown=actual??conditional,enemy=category==='Enemy Drops',combined=enemy&&Number.isFinite(tableChance);
   const card=el('article','dd-entry'),body=el('div','dd-entry-body'),top=el('div','dd-entry-tags'),meta=el('div','dd-meta'),right=el('div','dd-rate');
   top.append(el('span','dd-group',category));if(kind)top.append(el('span','dd-kind',kind));
   body.append(top,el('h3','',item));
   const sourceLine=el('div','dd-entry-source');sourceLine.append(el('span','dd-source-prefix',words[6]+': '),el('strong','',source));body.append(sourceLine);
+  if(row.slots){
+   const slots=el('details','dd-meta');
+   slots.append(el('summary','',words[6]+' ×'+fmt(row.slots.length)),el('span','',(row.section||'')+' #'+row.slots.join(', #')));
+   body.append(slots);
+  }
   if(context)meta.append(el('span','dd-context',context));
   if(combined){
    const breakdown=el('div','dd-breakdown');
@@ -84,17 +97,21 @@ for(const c of categories){const button=el('button','dd-chip',c);button.type='bu
 $('ddSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(search,130);});
 for(const id of ['ddScope','ddSort','ddMinimum'])$(id).addEventListener('change',search);
 $('ddClear').addEventListener('click',()=>{$('ddSearch').value='';search();$('ddSearch').focus();});
-$('ddMore').addEventListener('click',()=>{limit+=50;paint();});
+$('ddMore').addEventListener('click',()=>{limit+=50;paint(limit-50);});
 $('ddRefresh').addEventListener('click',()=>refresh(true));
-async function getJSON(url,manual){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}finally{clearTimeout(timer);}}
+async function getJSON(url,manual){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return {data:await r.json(),fallback:r.headers.get('X-Codex-Stale')==='1',checked:Number(r.headers.get('X-Codex-Cached-At'))||Date.now()};}finally{clearTimeout(timer);}}
 async function refresh(manual=false){
- if(busy||(!manual&&catalog&&Date.now()-lastCheck<86400000))return;
+ if(busy||(!manual&&!stale&&catalog&&Date.now()-lastCheck<86400000))return;
  busy=true;$('ddRefresh').disabled=true;setStatus(words[2]);
- try{display(window.decodeCodexDrops(await getJSON(LOCAL,manual)));lastCheck=Date.now();}
- catch{setStatus(words[catalog?13:3]);if(!catalog)$('ddResults').replaceChildren(el('div','dd-empty',words[3]));}
+ try{const {data,fallback,checked}=await getJSON(LOCAL,manual);
+  stale=fallback;
+  if(!fallback||!catalog)display(window.decodeCodexDrops(data));else summary();
+  if(!fallback)lastCheck=checked;}
+ catch{stale=true;setStatus(words[catalog?13:3]);if(!catalog)$('ddResults').replaceChildren(el('div','dd-empty',words[3]));}
  finally{busy=false;$('ddRefresh').disabled=false;}
 }
 document.addEventListener('codex-language-changed',()=>{words=labels();if(catalog){summary();paint();}else setStatus(words[busy?2:3]);});
+window.addEventListener('online',()=>{if(stale&&document.documentElement.dataset.calculatorView==='drops')refresh(true)});
 document.addEventListener('calculator-view-change',e=>{if(e.detail?.view==='drops')refresh();});
 if(document.documentElement.dataset.calculatorView==='drops')refresh();
 })();

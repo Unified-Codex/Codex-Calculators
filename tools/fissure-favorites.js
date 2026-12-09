@@ -2,7 +2,7 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
   const storageKey='codex-fissure-favorites-v1',historyKey='codex-fissure-heard-v1';
   const search=get('Search'),saved=get('Saved'),suggestions=get('Suggestions');
   const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(),clips=window.fissureClips;
-  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
+  const read=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key));return value&&typeof value==='object'&&!Array.isArray(value)?value:fallback}catch{return fallback}};
   const prefs=read(storageKey,{}),favorites=new Map(),history=read(historyKey,{});
   const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const key=(mode,node)=>mode+'|'+normalize(node);

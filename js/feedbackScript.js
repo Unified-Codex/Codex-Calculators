@@ -25,7 +25,7 @@
   const TURNSTILE_SITE_KEY='0x4AAAAAAFrQ4WlGDyUr2wgm';
   const COOLDOWN_MS=10*60*1000;
   const STORAGE_KEY='codex-feedback-next-allowed-v1';
-  let sending=false,lastFocus=null,widgetId=null,challengeToken='',expiry=0;
+  let activeRequest=null,sending=false,lastFocus=null,widgetId=null,challengeToken='',expiry=0;
   try{expiry=Number(localStorage.getItem(STORAGE_KEY))||0;}catch{}
   const verifySlot=document.getElementById('feedbackTurnstile');
   const language=()=>{const select=document.getElementById('rivenLanguage');let code=select?.value||'auto';if(code==='auto')code=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';code=code.toLowerCase().split('-')[0];return labels[code]||labels.en;};
@@ -56,12 +56,16 @@
     if(!document.getElementById('codexTurnstileApi')){
       const el=document.createElement('script');el.id='codexTurnstileApi';
       el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      el.async=true;el.onload=render;el.onerror=()=>feedback('Could not load spam verification.');
+      const fail=()=>{clearTimeout(timer);el.onload=el.onerror=null;el.remove();feedback('Could not load spam verification.')};
+      const timer=setTimeout(fail,10000);
+      el.async=true;
+      el.onload=()=>{clearTimeout(timer);if(!window.turnstile)return fail();render()};
+      el.onerror=fail;
       document.head.appendChild(el);
-    }else{const poll=setInterval(()=>{if(window.turnstile){clearInterval(poll);render();}},250);setTimeout(()=>clearInterval(poll),10000);}
+    }
   }
   function show(){lastFocus=document.activeElement;localize();dialog.hidden=false;feedback('');mountChallenge();updateButton();message.focus();}
-  function hide(){if(sending)return;dialog.hidden=true;lastFocus?.focus?.();}
+  function hide(){activeRequest?.abort();dialog.hidden=true;lastFocus?.focus?.();}
   open.addEventListener('click',show);close.addEventListener('click',hide);
   dialog.addEventListener('click',event=>{if(event.target===dialog)hide();});
   document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
@@ -76,17 +80,17 @@
     if(timeLeft()>0){feedback(`${L[10]} (${fmt(timeLeft())})`);updateButton();return;}
     if(!challengeToken){feedback('Complete spam verification before submitting.');return;}
     sending=true;updateButton();feedback('');
+    const ctrl=activeRequest=new AbortController();
+    const timeout=setTimeout(()=>ctrl.abort(),15000);
     try{
-      const ctrl=new AbortController();const timeout=setTimeout(()=>ctrl.abort(),15000);
-      let result;
-      try{result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});}finally{clearTimeout(timeout);}
+      const result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
       const answer=await result.json().catch(()=>({}));
       if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(`${L[10]} (${fmt(timeLeft())})`);return;}
       if(!result.ok||answer.success!==true)throw new Error('Submission failed');
       expiry=Date.now()+COOLDOWN_MS;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{}
       form.reset();count.textContent='0 / 1500';feedback(L[7],true);
     }catch(error){feedback(L[8]);console.error('Feedback delivery failed',error);}
-    finally{sending=false;challengeToken='';if(widgetId!==null&&window.turnstile)window.turnstile.reset(widgetId);updateButton();}
+    finally{clearTimeout(timeout);activeRequest=null;sending=false;challengeToken='';if(widgetId!==null&&window.turnstile)window.turnstile.reset(widgetId);updateButton();}
   });
   localize();
 })();

@@ -7,7 +7,7 @@ const tipEl=document.createElement('div');tipEl.id='tip';tipEl.setAttribute('rol
 function cb(d,k,v){
   const inp=d.querySelector('input'),ul=d.querySelector('ul');let act=-1;
   const en=()=>[...ul.querySelectorAll('li:not(.dis)')];
-  const close=()=>{tipEl.hidden=true;ul.hidden=true;inp.setAttribute('aria-expanded','false');act=-1};
+  const close=()=>{tipEl.hidden=true;ul.hidden=true;inp.setAttribute('aria-expanded','false');act=-1;inp.removeAttribute('aria-activedescendant')};
   const cfg=C[st.c],isNeg=k>=cfg.p;
   const sameSignSelections=()=>st.sel.filter((_,j)=>j!==k&&(j>=cfg.p)===isNeg);
   const isSpliced=stat=>stat>=0&&SPLD.has(S[stat][0]);
@@ -25,7 +25,7 @@ function cb(d,k,v){
     tipEl._p=false;
     render();
   };
-  const mark=n=>{const a=en();a.forEach(x=>x.classList.remove('act'));if(a.length){act=(n+a.length)%a.length;a[act].classList.add('act');a[act].scrollIntoView({block:'nearest'})}};
+  const mark=n=>{const a=en();a.forEach(x=>x.classList.remove('act'));if(a.length){act=(n+a.length)%a.length;a[act].classList.add('act');inp.setAttribute('aria-activedescendant',a[act].id);a[act].scrollIntoView({block:'nearest'})}};
   const show=q=>{
     const qt=q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const others=sameSignSelections();let L=(isNeg?ORDN:ORD).filter(i=>avail(i,st.w)&&!restrictedIPS(i)&&(!isNeg||!NONEG.has(S[i][0])));
@@ -43,9 +43,9 @@ function cb(d,k,v){
       const style=isReplacement(i)?'splice-replacement':isSpliced(i)?'spl':'';
       const classes=[duplicate?'dis':'',style,i===v?'cur':''].filter(Boolean).join(' ');
       const tip=duplicate?rivenUi('Stat already selected elsewhere'):'';
-      return `<li data-i="${i}" class="${classes}"${tip?` data-tip="${tip}"`:''}>${rivenLabel(S[i][0])}</li>`;
-    }).join(''):`<li class="dis">${rivenUi('No matching stats')}</li>`;
-    act=-1;ul.hidden=false;inp.setAttribute('aria-expanded','true');
+      return `<li id="riven-stat-${k}-${i}" role="option" aria-selected="${i===v}" aria-disabled="${duplicate}" data-i="${i}" class="${classes}"${tip?` data-tip="${tip}"`:''}>${rivenLabel(S[i][0])}</li>`;
+    }).join(''):`<li role="option" aria-disabled="true" class="dis">${rivenUi('No matching stats')}</li>`;
+    act=-1;inp.removeAttribute('aria-activedescendant');ul.hidden=false;inp.setAttribute('aria-expanded','true');
     const c=ul.querySelector('.cur');if(c&&!qt.length)c.scrollIntoView({block:'nearest'});
   };
   ul.onmousemove=e=>{const li=e.target.closest('li[data-tip]');if(!li){if(!tipEl._p)tipEl.hidden=true;return}tipEl.textContent=li.dataset.tip;tipEl.hidden=false;tipEl.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-tipEl.offsetWidth-8))+'px';tipEl.style.top=(e.clientY+16)+'px'};
@@ -57,7 +57,7 @@ function cb(d,k,v){
   inp.onblur=()=>{close();inp.value=v<0?'':rivenLabel(S[v][0])};
   inp.onkeydown=e=>{
     if(e.key==='ArrowDown'){e.preventDefault();if(ul.hidden)show(inp.value);mark(act+1)}
-    else if(e.key==='ArrowUp'){e.preventDefault();mark(act<0?-1:act-1)}
+    else if(e.key==='ArrowUp'){e.preventDefault();if(ul.hidden)show('');mark(act<0?-1:act-1)}
     else if(e.key==='Enter'){e.preventDefault();const a=en();const t=a[act>=0?act:0];if(t)pick(+t.dataset.i)}
     else if(e.key==='Escape'){inp.blur()}
   };

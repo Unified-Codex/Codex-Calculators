@@ -27,14 +27,17 @@
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
   // Older versions filed both planets' Narmer jobs under Cetus.
   for(const f of preferences)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
-  const expanded=new Set();
+  const expanded=new Set(),openRewards=new Map();
   let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
     const a=read('-boards-'+i,null);
+    if(a&&!Number.isFinite(a.stamp))return {rows:[],stamp:0};
     if(Array.isArray(a?.rows))for(const r of a.rows){
       if(r?.tier==='N'&&['e','v'].includes(r.origin))r.board=r.origin;
     }
-    return Array.isArray(a?.rows)&&a.rows.every(r=>r&&(r.clock||typeof r.mission==='string')&&order.includes(r.board))?a:{rows:[],stamp:0};
+    return Array.isArray(a?.rows)&&a.rows.every(r=>r&&Number.isFinite(r.end)&&order.includes(r.board)&&
+      (r.clock===true||typeof r.mission==='string'&&typeof r.tier==='string'&&typeof r.task==='string'&&
+       typeof r.path==='string'&&(!r.sites||Array.isArray(r.sites)&&r.sites.every(site=>typeof site==='string'))))?a:{rows:[],stamp:0};
   });
   const initialized=feeds.map(()=>false);
   const boardName=b=>b==='n'?d[11]:w[28+order.indexOf(b)];
@@ -290,7 +293,7 @@
           const line=create('div',s);line.className='bt-earn';content.append(line);
         }
         if(r.mission==='Exploiter')content.append(create('small','Lazulite Toroid · 12,000 Vox Solaris · Hildryn'));
-        else if(r.tier!=='hunt')content.append(payout.details(r,rows));
+        else if(r.tier!=='hunt')content.append(payout.details(r,rows,false,openRewards));
         card.append(content,star);container(r).append(card);count++;
         if(r.end&&r.tier!=='hunt')end=Math.min(end,r.end);
       }
@@ -301,7 +304,7 @@
         if(candidates.length){
           const note=create('p',d[15]);note.className='bt-info';section.append(note);
           const ref=create('details');ref.append(create('summary',d[16]));
-          for(const r of candidates)ref.append(create('b',r.name),create('small',payout.earnings(r,'steel')),payout.details(r,rows,true));
+          for(const r of candidates)ref.append(create('b',r.name),create('small',payout.earnings(r,'steel')),payout.details(r,rows,true,openRewards));
           section.append(ref);
         }
       }
@@ -323,8 +326,11 @@
     }
   }
   function rebuild(){
+    for(const [key,end] of openRewards){
+      if(end&&end<=Date.now())openRewards.delete(key);
+    }
     const current=feeds.flatMap((f,source)=>f.rows.map(r=>({...r,source}))).filter(r=>r.end>Date.now()&&!r.clock);
-    const arcana=current.filter(r=>r.tier.startsWith('V')).map(r=>({...r,arcana:true,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
+    const arcana=current.filter(r=>r.tier.startsWith('V')).map(r=>({...r,arcana:true,stages:undefined,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
     // Each field location lists its own offers. Favorites and alerts still share the mission ID.
     rows=[...current,...arcana,...permanent].sort((a,b)=>priority(a)-priority(b))
       .flatMap(r=>r.tier==='field'&&r.sites?.length

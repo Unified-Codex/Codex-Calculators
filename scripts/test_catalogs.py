@@ -41,6 +41,9 @@ class CatalogChecks(unittest.TestCase):
             with patch.object(drops, 'OUTPUT', path), patch.object(drops, 'download', return_value=b'html'), patch.object(drops, 'convert', return_value=data):
                 drops.main()
                 self.assertEqual(original, path.read_bytes())
+                data['source_date'] = '2099-01-01'
+                drops.main()
+                self.assertEqual(json.loads(path.read_bytes())['source_date'], data['source_date'])
 
 
 if __name__ == '__main__':

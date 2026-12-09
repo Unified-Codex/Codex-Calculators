@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 execFileSync(process.execPath,['scripts/build.mjs','--check'],{stdio:'inherit'});
 const read=p=>fs.readFileSync(p,'utf8');
+execFileSync(process.execPath,['scripts/context.mjs','--check'],{stdio:'inherit'});
 const html=read('index.html'), registry=JSON.parse(read('tools.json'));
 const ids=Object.keys(registry);
 const unique=items=>assert.equal(items.length,new Set(items).size,'duplicate IDs or includes');
@@ -29,7 +30,12 @@ for(const name of ['Tombfinger','Catchmoon','Gaze','Rattleguts','Sporelacer','Ve
   for(const slot of ['primary','secondary'])assert(source.includes('"'+name+' ('+slot+')"'),name);
 const context={window:{},document:{getElementById:()=>({})},rivenLabel:s=>s};
 const run=p=>vm.runInNewContext(read(p),context,{filename:p});
-for(const f of files.filter(p=>p.startsWith('i18n/locales/')))run(f);
+import {languages as localeIds,localeFile} from './locales.mjs';
+context.window.codexLocaleMaps={};
+for(const lang of localeIds){
+  run('i18n/locales/'+lang+'.js');run(localeFile(lang));
+  assert(context.window.codexLocaleMaps[lang]?.['Language'],lang);
+}
 const packs=context.window.codexPacks;
 const languages='ar de es fr it ja pl pt ru zh'.split(' ');
 assert.deepEqual(Object.keys(packs).sort(),languages);
@@ -41,6 +47,7 @@ for(const group of ['CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS']){
   }
 }
 for(const p of all.filter(p=>p.startsWith('i18n/tools/')))run(p);
+for(const dict of [context.window.loadoutWords,context.window.duplicateWords])for(const entry of Object.values(dict))for(const lang of ['en',...languages])assert(entry[lang]?.trim(),lang);
 for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith('_strings'))){
   for(const [key,map] of Object.entries(dict)){
     if(map.es && map.ar)for(const lang of languages)assert(map[lang],name+' '+key+' '+lang);
@@ -96,6 +103,12 @@ assert.equal(bt.cetus({expiry:new Date(expiry).toISOString(),isDay:false},expiry
 for(const job of bt.permanent.filter(r=>r.board==='n'))for(const sp of [true,false])
   assert(context.window.bountyRewards[context.window.bountyPayouts.source(job,sp)]);
 assert.equal(bt.world(dailySample,expiry).length,0);
+const arcana=Object.keys(context.window.bountyRewards).filter(k=>k.endsWith(' Arcana Isolation Vault'));
+assert.equal(arcana.length,3);
+for(const [i,name] of arcana.entries()){
+  const levels=name.match(/Level (\d+) - (\d+)/).slice(1).join('–');
+  assert.equal(context.window.bountyPayouts.source({board:'d',levels,arcana:true,tier:'A'+(i+1)}),name);
+}
 run('data/arbitrations.js');run('tools/arbitration-schedule.js');
 const arb=context.window.arbitrationData,arbMath=context.window.arbitrationSchedule;
 assert.equal(arb.nodes.length,88);
@@ -120,7 +133,7 @@ const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
-execFileSync(process.execPath,['scripts/check-kuva.mjs'],{stdio:'inherit'});
+for(const suite of ['kuva','riven','offline'] /* independent regression suites */)execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);

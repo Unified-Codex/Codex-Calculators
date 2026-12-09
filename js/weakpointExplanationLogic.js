@@ -1,1 +1,13 @@
-(function(){'use strict';const overlay=document.getElementById('weakpointInfoOverlay');const dialog=overlay?.querySelector('.weakpoint-info-dialog');const close=document.getElementById('weakpointInfoClose');if(!overlay||!dialog||!close)return;let previous=null;function shut(){overlay.hidden=true;document.body.style.overflow=overlay.dataset.priorOverflow||'';previous?.focus?.({preventScroll:true});}document.addEventListener('click',e=>{let btn=e.target.closest('[data-weakpoint-info]');if(btn){previous=btn;overlay.dataset.priorOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';close.focus();}});close.addEventListener('click',shut);overlay.addEventListener('click',e=>{if(e.target===overlay)shut()});document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){const els=[...dialog.querySelectorAll('a[href],button:not([disabled])')];if(!els.length)return;const first=els[0],last=els[els.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});})();
+(function(){'use strict';
+const overlay=document.getElementById('weakpointInfoOverlay');
+const dialog=overlay?.querySelector('.weakpoint-info-dialog');
+const close=document.getElementById('weakpointInfoClose');if(!overlay||!dialog||!close)return;
+let previous=null;function shut(restore=true){overlay.hidden=true;
+document.body.style.overflow=overlay.dataset.priorOverflow||'';if(restore)previous?.focus?.({preventScroll:true});}document.addEventListener('calculator-view-change',e=>{if(!overlay.hidden&&e.detail.view!=='riven')shut(false)});
+document.addEventListener('click',e=>{let btn=e.target.closest('[data-weakpoint-info]');if(btn){previous=btn;overlay.dataset.priorOverflow=document.body.style.overflow;overlay.hidden=false;
+document.body.style.overflow='hidden';
+close.focus();}});
+close.addEventListener('click',shut);
+overlay.addEventListener('click',e=>{if(e.target===overlay)shut()});
+document.addEventListener('keydown',e=>{if(overlay.hidden)return;if(e.key==='Escape'){e.preventDefault();shut()}else if(e.key==='Tab'){const els=[...dialog.querySelectorAll('a[href],button:not([disabled])')];if(!els.length)return;
+const first=els[0],last=els[els.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});})();

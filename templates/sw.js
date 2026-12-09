@@ -1,4 +1,4 @@
-importScripts('./version.js');
+importScripts('./version.js','./js/catalog-validation.js');
 const CACHE_VERSION='v'+self.CODEX_VERSION;
 const SHELL_CACHE=`riven-calculator-shell-${CACHE_VERSION}-share-once-v1`;
 const FONT_CACHE='riven-calculator-google-fonts-v1';
@@ -9,10 +9,19 @@ const CATALOG_CACHE='codex-calcs-catalogs-v3';
 const MARKER=new URL('./__revisions__',self.registration.scope).href;
 
 const CORE=/*ASSETS*/[];
+function isApp(url){
+  return url.origin===APP_ORIGIN&&[self.registration.scope,APP_INDEX].includes(url.origin+url.pathname);
+}
+async function isShell(response){
+  if(!response.ok||!/^text\/html\b/i.test(response.headers.get('content-type')||''))return false;
+  if(response.url&&!isApp(new URL(response.url)))return false;
+  const html=await response.clone().text();
+  return html.match(/<meta\s+name=["']riven-version["']\s+content=["']([\d.]+)["']/i)?.[1]===self.CODEX_VERSION;
+}
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
   const response=await fetch(new Request(APP_INDEX,{cache:'reload'}));
-  if(!response.ok)throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
+  if(!await isShell(response))throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
   await cache.put(APP_INDEX,response);
   const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE).reverse();
   const prior=older.length?await caches.open(older[0]):null;
@@ -47,34 +56,33 @@ self.addEventListener('message',event=>{
   if(event.data?.type==='GET_VERSION')event.ports?.[0]?.postMessage({type:'RIVEN_SW_VERSION',version:CACHE_VERSION});
   if(event.data?.type==='CHECK_OFFLINE_READY'){
     event.waitUntil((async()=>{
-      const cached=await caches.match(APP_INDEX);
+      const cached=await (await caches.open(SHELL_CACHE)).match(APP_INDEX);
       event.source?.postMessage({type:'OFFLINE_READY',ready:!!cached});
     })());
   }
 });
 
-// Network-first when connected. Fall back to the known-good, precached HTML
-// for *any* navigation under this GitHub Pages project path, including / and
-// /index.html. A timeout avoids a long hang on flaky phone networks.
+// Only the two entry routes may refresh this version's offline page.
 async function servePage(request){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
     const result=await fetch(request,{cache:'no-store',signal:controller.signal});
     if(!result.ok)throw new Error('Navigation unavailable');
+    if(!await isShell(result))return result;
     try{
       const cache=await caches.open(SHELL_CACHE);
       await cache.put(APP_INDEX,result.clone());
     }catch(e){/* An exhausted device cache must not break online use. */}
     return result;
   }catch(error){
-    return (await caches.match(APP_INDEX))||new Response('Offline copy not ready. Reconnect and open the calculator once.',{
+    return (await (await caches.open(SHELL_CACHE)).match(APP_INDEX))||new Response('Offline copy not ready. Reconnect and open the calculator once.',{
       status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}
     });
   }finally{clearTimeout(timer);}
 }
 async function serveShellAsset(request){
-  const cached=await caches.match(request);
+  const cached=await (await caches.open(SHELL_CACHE)).match(request);
   if(cached)return cached;
   try{
     const response=await fetch(request);
@@ -97,7 +105,12 @@ async function catalogResponse(url,force=false,background=false){
     catalogRequests.set(url,task);
   }
   try{return (await catalogRequests.get(url)).clone()}
-  catch{return saved||Response.error()}
+  catch{
+    if(!saved)return Response.error();
+    const headers=new Headers(saved.headers);
+    headers.set('X-Codex-Stale','1');
+    return new Response(saved.body,{headers});
+  }
 }
 async function updateCatalog(url,cache,background){
   const controller=new AbortController();
@@ -107,10 +120,8 @@ async function updateCatalog(url,cache,background){
     if(!response.ok)throw Error('Catalog unavailable');
     const bytes=await response.arrayBuffer();
     const data=JSON.parse(new TextDecoder().decode(bytes));
-    const valid=url.endsWith('/drops.json')
-      ? (data.schema===3?data.columns?.[0]:data.rows)?.length>=10000
-      : ['warframe','primary','secondary','melee','companion','archgun'].every(k=>data.categories?.[k]?.length);
-    if(!valid)throw Error('Invalid catalog');
+    if(url.endsWith('/drops.json'))globalThis.codexCatalog.drops(data);
+    else globalThis.codexCatalog.loadouts(data);
     const result=new Response(bytes,{headers:{'Content-Type':'application/json','X-Codex-Cached-At':String(Date.now())}});
     if(cache)try{
       await cache.put(url,result.clone());
@@ -142,6 +153,6 @@ self.addEventListener('fetch',event=>{
   if(url.origin!==APP_ORIGIN||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
   if(catalogs.includes(url.href)){event.respondWith(catalogResponse(url.href,req.cache==='reload'));return;}
   if(url.searchParams.has('_release_check'))return;
-  if(req.mode==='navigate')event.respondWith(servePage(req));
+  if(req.mode==='navigate'){if(isApp(url))event.respondWith(servePage(req));}
   else event.respondWith(serveShellAsset(req));
 });

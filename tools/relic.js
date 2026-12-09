@@ -25,7 +25,11 @@ function tpl(key,params){return tr(key).replace(/\{(\w+)\}/g,(_,k)=>String(param
 function updateLanguage(){el.querySelectorAll('[data-relic-i18n]:not([data-relic-i18n="staggerDesc"])').forEach(n=>{n.textContent=tr(n.dataset.relicI18n)});el.querySelectorAll('[data-relic-option]').forEach(n=>{n.textContent=tr(n.dataset.relicOption)});}
 function update(){
  let rarity=controls.rarity.value,refine=controls.refine.value;
- let squad=safeInt(controls.squad.value,4,1,4),runs=safeInt(controls.runs.value,1,1,999);
+ let squad=safeInt(controls.squad.value,4,1,4),runs=controls.runs.valueAsNumber;
+ const valid=controls.runs.validity.valid&&Number.isInteger(runs);
+ controls.runs.setAttribute('aria-invalid',String(!valid));
+ $('relicRunError').textContent=valid?'':controls.runs.validationMessage;
+ if(!valid){$('relicTotal').textContent=$('relicExpected').textContent='—';$('relicSummary').textContent='';}
  if(!math.perRelic(rarity,'intact'))rarity=controls.rarity.value='rare';
  if(!Object.hasOwn(RATES,refine))refine=controls.refine.value='radiant';
  const p=math.perRelic(rarity,refine);
@@ -38,8 +42,8 @@ function update(){
  const fill=squad*(squad-1);
  $('relicIndividual').textContent=pct(p,2,p===1);
  $('relicSingle').textContent=pct(squadChance,2,p===1);
- $('relicTotal').textContent=pct(anyChance,2,p===1);
- $('relicExpected').textContent=avgRuns.toFixed(4);
+ if(valid)$('relicTotal').textContent=pct(anyChance,2,p===1);
+ if(valid)$('relicExpected').textContent=avgRuns.toFixed(4);
  $('relicTogetherAvg').textContent=shareAvg.toFixed(4);
  $('relicStaggerAvg').textContent=staggerAvg.toFixed(4);
  $('relicTogetherMax').textContent='1';
@@ -52,9 +56,9 @@ function update(){
  const max=Math.max(staggerAvg,shareAvg,0.001);
  $('relicTogetherBar').style.width=(100*shareAvg/max).toFixed(2)+'%';
  $('relicStaggerBar').style.width=(100*staggerAvg/max).toFixed(2)+'%';
- $('relicSummary').textContent=tpl('summary',{runs: FMT(runs),p:pct(anyChance,2,p===1),copies:avgRuns.toFixed(4)});
+ if(valid)$('relicSummary').textContent=tpl('summary',{runs: FMT(runs),p:pct(anyChance,2,p===1),copies:avgRuns.toFixed(4)});
  $('relicTakeaway').textContent=squad===1?tr('single'):tpl('takeaway',{s:squad,together:shareAvg.toFixed(4),stagger:staggerAvg.toFixed(4),gain:((staggerAvg/shareAvg-1)*100).toFixed(1),p:pct(squadChance)});
- try{localStorage.setItem(KEY,JSON.stringify({rarity,refine,squad,runs}))}catch(e){}
+ if(valid)try{localStorage.setItem(KEY,JSON.stringify({rarity,refine,squad,runs}))}catch(e){}
 }
 function refresh(){updateLanguage();update()}
 Object.values(controls).forEach(n=>n.addEventListener(n.tagName==='INPUT'?'input':'change',update));

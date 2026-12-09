@@ -289,3 +289,6 @@ a.upd.patreon svg{fill:currentColor}
 .roll-output summary{color:var(--acc);cursor:pointer}
 .roll-output small{display:block;color:var(--mute);line-height:1.5}
 .roll-output .roll-resultline{font-size:1.2rem;color:var(--pos)}
+
+/* Long localized headings and counts must fit compact phones. */
+#relicApp .relic-intro h1,#dropsApp .dd-overview>*{overflow-wrap:anywhere;min-width:0}

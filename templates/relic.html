@@ -13,7 +13,7 @@
       <label><span data-relic-i18n="rarity">Target reward rarity</span><select id="relicRarity"><option value="rare" data-relic-option="rare">Rare · Gold (1 item)</option><option value="uncommon" data-relic-option="uncommon">Uncommon · Silver (each item)</option><option value="common" data-relic-option="common">Common · Bronze (each item)</option></select></label>
       <label><span data-relic-i18n="refine">Relic refinement</span><select id="relicRefinement"><option value="intact" data-relic-option="intact">Intact · 0 Traces</option><option value="exceptional" data-relic-option="exceptional">Exceptional · 25 Traces</option><option value="flawless" data-relic-option="flawless">Flawless · 50 Traces</option><option value="radiant" data-relic-option="radiant" selected>Radiant · 100 Traces</option></select></label>
       <label><span data-relic-i18n="squad">Squad size</span><select id="relicSquad"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select></label>
-      <label><span data-relic-i18n="runs">Missions / runs</span><input id="relicRuns" type="number" inputmode="numeric" min="1" max="999" step="1" value="1"></label>
+      <label><span data-relic-i18n="runs">Missions / runs</span><input id="relicRuns" required aria-describedby="relicRunError" type="number" inputmode="numeric" min="1" max="999" step="1" value="1"><small id="relicRunError" role="alert"></small></label>
     </div>
     <p class="relic-help" data-relic-i18n="conditions">The drop calculator assumes everyone brings the same target relic at the selected refinement and chooses the target reward whenever it appears.</p>
     <div class="relic-metrics" aria-live="polite">
