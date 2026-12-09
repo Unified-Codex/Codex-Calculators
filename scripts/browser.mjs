@@ -463,7 +463,12 @@ try {
           // Each board follows its own column, including after lazy reward tables change height.
           const boardRects=()=>$('#btBoards section').evaluateAll(async list=>{
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
-            return list.map(el=>el.getBoundingClientRect().toJSON());
+            // Clicking a summary can scroll it into view on a short screen.
+            const origin=list[0].getBoundingClientRect().top;
+            return list.map(el=>{
+              const {x,top,bottom}=el.getBoundingClientRect();
+              return {x,top:top-origin,bottom:bottom-origin};
+            });
           });
           const columns=width>=1072?2:1;
           const checkGaps=rects=>rects.slice(columns).forEach((rect,i)=>{
