@@ -45,8 +45,8 @@
 .or{color:var(--mute);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;border-top:1px dashed var(--line);padding-top:4px}
 .cl li.spl{color:var(--gold)}
 .cl li.spl:hover,.cl li.spl.act{color:var(--accfg)}
-.cl li.bad{color:var(--neg);opacity:.9;cursor:not-allowed}
-.cl li.bad:hover{background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg)}
+.cl li.splice-replacement{color:var(--neg)}
+.cl li.splice-replacement:is(:hover,.act){background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg)}
 .cb.splv input{color:var(--gold)}
 #res .card.spliced :is(.name,.range){color:var(--gold)}
 .sps{margin-top:5px;font-size:.78rem;font-weight:600;color:var(--gold)}.sps a{color:inherit;text-decoration:underline;text-underline-offset:2px}.sps a:hover{color:var(--acc)}

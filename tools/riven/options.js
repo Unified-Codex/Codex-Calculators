@@ -33,11 +33,15 @@ function cb(d,k,v){
       const w=L.filter(i=>{const t=(S[i][0]+" "+rivenLabel(S[i][0])).toLowerCase().split(/[\s\/]+/);return qt.every(x=>t.some(y=>y.startsWith(x)))});
       L=w.length?w:L.filter(i=>(S[i][0]+" "+rivenLabel(S[i][0])).toLowerCase().includes(qt.join(' ')));
     }
-    const unique=L.filter(i=>!others.includes(i)), duplicates=L.filter(i=>others.includes(i));
-    L=[...unique,...duplicates];
+    const hasSplice=st.sel.some(isSpliced);
+    const isReplacement=i=>hasSplice&&i!==v&&isSpliced(i);
+    const regular=L.filter(i=>!isReplacement(i));
+    const unique=regular.filter(i=>!others.includes(i)), duplicates=regular.filter(i=>others.includes(i));
+    L=[...unique,...duplicates,...L.filter(isReplacement)];
     ul.innerHTML=L.length?L.map(i=>{
       const duplicate=others.includes(i);
-      const classes=[duplicate?'dis':'',isSpliced(i)?'spl':'',i===v?'cur':''].filter(Boolean).join(' ');
+      const style=isReplacement(i)?'splice-replacement':isSpliced(i)?'spl':'';
+      const classes=[duplicate?'dis':'',style,i===v?'cur':''].filter(Boolean).join(' ');
       const tip=duplicate?rivenUi('Stat already selected elsewhere'):'';
       return `<li data-i="${i}" class="${classes}"${tip?` data-tip="${tip}"`:''}>${rivenLabel(S[i][0])}</li>`;
     }).join(''):`<li class="dis">${rivenUi('No matching stats')}</li>`;

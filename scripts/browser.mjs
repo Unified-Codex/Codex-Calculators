@@ -195,8 +195,16 @@ try {
           await $('#s0').fill('Gas Damage');
           await $('#s0 + ul li').getByText('Gas Damage',{exact:true}).click();
           assert.equal(await $('#s0').inputValue(),'Gas Damage');
+          await $('#s1').click();
+          const replacementsAtBottom=await $('#s1 + ul li').evaluateAll(items=>{
+            const start=items.findIndex(item=>item.classList.contains('splice-replacement'));
+            return start>0&&items.slice(start).every(item=>item.classList.contains('splice-replacement'));
+          });
+          assert(replacementsAtBottom,'Replacement splices should be grouped at the bottom');
           await $('#s1').fill('Radiation Damage');
-          await $('#s1').press('Enter');
+          const replacement=$('#s1 + ul li').getByText('Radiation Damage',{exact:true});
+          assert(await replacement.evaluate(item=>item.classList.contains('splice-replacement')&&!item.classList.contains('dis')));
+          await replacement.click();
           assert.equal(await $('#s0').inputValue(),'');
           assert.equal(await $('#s1').inputValue(),'Radiation Damage');
           assert.equal(await $('#rivenApp .splv').count(),1);
