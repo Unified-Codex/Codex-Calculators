@@ -21,7 +21,7 @@ function owners(id){
     'templates/'+id+'.html',...tools[id].scripts.filter(p=>!p.startsWith('data/')),
     ...(additional[id]||[]),...(['arbitrations','bounties','fissures'].includes(id)?['scripts/browser/feeds.mjs']:[]),...styles[id].split(' ').map(k=>'css/'+k+'.css'),
     ...['i18n/tools/'+id+'.js','templates/icons/'+id+'.html'].filter(exists),
-    exists(test)?test:"scripts/browser.mjs#case '"+id+"':",'tools.json'
+    test,'tools.json'
   ])];
 }
 if(topic==='--check'){
@@ -30,8 +30,8 @@ if(topic==='--check'){
 }else{
   const format=args.find(a=>a.startsWith('--')),part=args.find(a=>!a.startsWith('--'));
   const sections=Object.keys(focus[topic]||{});
-  if(!topics.includes(topic)||args.length>Number(!!format)+Number(!!part)||part&&!sections.includes(part)||format&&!['--measure','--summary'].includes(format)){
-    console.error('Usage: node scripts/context.mjs <topic> [section] [--measure|--summary]');
+  if(!topics.includes(topic)||args.length>Number(!!format)+Number(!!part)||part&&!sections.includes(part)||format&&!['--measure','--summary','--index'].includes(format)){
+    console.error('Usage: node scripts/context.mjs <topic> [section] [--measure|--summary|--index]');
     console.error(topics.join(' '),sections.join(' '));process.exit(1);
   }
   const refs=part?focus[topic][part]:owners(topic);
@@ -41,7 +41,17 @@ if(topic==='--check'){
   if(topic==='riven')data.push('data/riven-stats-and-weapons.js');
   const manifest=[...refs.map(source),!part&&data.length?'Data (search only) '+data.join(' '):'',
     !part&&sections.length?'Sections '+sections.join(' '):'',test].filter(Boolean).join('\n')+'\n';
-  if(format){
+  if(format==='--index'){
+    for(const file of files.filter(name=>/\.m?js$/.test(name))){
+      const lines=read(file).split('\n');
+      const names=[];
+      for(const [i,line] of lines.entries()){
+        const match=line.match(/^\s*(?:export (?:default )?)?(?:async )?function (\w+)\s*\(|^\s*const (\w+)\s*=\s*(?:async )?(?:\([^)]*\)|\w+)\s*=>/);
+        if(match)names.push((match[1]||match[2])+':'+(i+1));
+      }
+      if(names.length)console.log(file,names.join(' '));
+    }
+  }else if(format){
     const sizes=Object.fromEntries(files.map(file=>[file,fs.statSync(new URL(file,root)).size]));
     const result={topic,section:part,files:files.length,sourceBytes:Object.values(sizes).reduce((a,b)=>a+b,0),manifestBytes:Buffer.byteLength(manifest)};
     if(format==='--measure')result.bytesByFile=sizes;

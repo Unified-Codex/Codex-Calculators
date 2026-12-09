@@ -84,7 +84,7 @@ function choose(value,save){
  if(lang==='en'||maps[lang]){
   select.removeAttribute('aria-busy');
   preferred=value;
-  if(save)try{localStorage.setItem(STORAGE,preferred)}catch{}
+  if(save)window.codexPreferences.write(STORAGE,preferred);
   applyLanguage();return true;
  }
  select.setAttribute('aria-busy','true');

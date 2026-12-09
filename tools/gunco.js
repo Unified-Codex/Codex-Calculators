@@ -57,5 +57,4 @@ $('guncoClear').addEventListener('click',()=>{state.query='';$('guncoSearch').va
 $('guncoMore').addEventListener('click',()=>{state.limit+=50;render()});
 document.addEventListener('codex-language-changed',render);
 document.addEventListener('calculator-view-change',e=>{if(e.detail?.view==='gunco')render()});
-render();
 })();

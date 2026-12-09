@@ -34,7 +34,7 @@ const stateAt=now=>{
 let currentWeek=Number.NaN;
 const PURCHASE_KEY='codex-teshin-weekly-purchase-v1';
 function purchased(week){try{const data=JSON.parse(localStorage.getItem(PURCHASE_KEY)||'{}');return data.start===week&&data.bought===true;}catch{return false}}
-function savePurchase(start,bought){try{localStorage.setItem(PURCHASE_KEY,JSON.stringify({start,bought}))}catch{}}
+function savePurchase(start,bought){window.codexPreferences.write(PURCHASE_KEY,JSON.stringify({start,bought}))}
 function el(tag,cls,txt){const node=document.createElement(tag);if(cls)node.className=cls;if(txt!==undefined)node.textContent=txt;return node}
 function formatDuration(ms){let left=Math.max(0,Math.ceil(ms/1000));const days=Math.floor(left/86400);left%=86400;const hours=Math.floor(left/3600);left%=3600;const minutes=Math.floor(left/60),secs=left%60;
  return `${days}d ${String(hours).padStart(2,'0')}h ${String(minutes).padStart(2,'0')}m ${String(secs).padStart(2,'0')}s`;
@@ -75,6 +75,13 @@ $('teshinPurchased').addEventListener('change',event=>{
 });
 document.addEventListener('codex-language-changed',render);
 document.addEventListener('codex-timezone-change',render);
-document.addEventListener('calculator-view-change',event=>{if(event.detail?.view==='teshin')render()});
-render();setInterval(()=>{if(document.documentElement.getAttribute('data-calculator-view')==='teshin')tick()},1000);
+document.addEventListener('calculator-view-change',watch);
+let timer;
+function watch(){
+ clearInterval(timer);
+ if(document.hidden||document.documentElement.dataset.calculatorView!=='teshin')return;
+ render();timer=setInterval(tick,1000);
+}
+document.addEventListener('visibilitychange',watch);
+window.codexPreferences.watch(PURCHASE_KEY,watch);
 })();

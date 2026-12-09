@@ -37,6 +37,32 @@
     loaded.set(path, promise);
     return promise;
   }
+  function stylesheet(path){
+    if(loaded.has(path))return loaded.get(path);
+    const job=new Promise((resolve,reject)=>{
+      const link=document.createElement('link');
+      link.rel='stylesheet';link.href=url(path);
+      link.onload=resolve;
+      link.onerror=()=>{loaded.delete(path);link.remove();reject(Error('Unable to load '+path))};
+      document.head.append(link);
+    });
+    loaded.set(path,job);
+    return job;
+  }
+  const version=document.getElementById('versionBtn');
+  async function showNotes(){
+    if(version.disabled)return;
+    version.disabled=true;
+    try{
+      await script('js/generated-notes.js');
+      version.removeEventListener('click',showNotes);
+      versionPopup.hidden=false;
+      document.getElementById('versionClose').focus();
+    }catch{
+      version.textContent='↻ v'+(self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION);
+    }finally{version.disabled=false}
+  }
+  version.addEventListener('click',showNotes);
   window.loadCodexTool = async id => {
     const view = document.getElementById(id + 'App');
     const paths = window.codexTools[id].scripts;
@@ -48,7 +74,10 @@
     progress.setAttribute('aria-label', window.codexTools[id].pageTitle);
     view.prepend(progress);
     try {
-      for (const path of paths) await script(path);
+      await Promise.all([
+        ...(window.codexTools[id].styles||[]).map(stylesheet),
+        (async()=>{for(const path of paths)await script(path)})()
+      ]);
       ready.add(id);
       progress.remove();
       if (document.documentElement.dataset.calculatorView === id)

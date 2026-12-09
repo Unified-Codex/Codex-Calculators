@@ -1,8 +1,7 @@
 const st={w:0,c:3,rank:8,sel:[],bow:false};
 // The underlying Riven modifier scales with (rank + 1), before display rounding.
 const rivenRankScale=()=> (st.rank+1)/9;
-const $=id=>document.getElementById(id);
-const versionPopup=$('versionPopup');
+
 const STAT_INDEX=new Map(S.map((stat,i)=>[stat[0],i]));
 const avail=(i,w)=>Number.isInteger(i)&&i>=0&&i<S.length&&Number.isInteger(w)&&w>=0&&w<W.length&&S[i][w+1]!==null;
 function fix(){

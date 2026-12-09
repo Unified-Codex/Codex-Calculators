@@ -58,7 +58,7 @@ function update(){
  $('relicStaggerBar').style.width=(100*staggerAvg/max).toFixed(2)+'%';
  if(valid)$('relicSummary').textContent=tpl('summary',{runs: FMT(runs),p:pct(anyChance,2,p===1),copies:avgRuns.toFixed(4)});
  $('relicTakeaway').textContent=squad===1?tr('single'):tpl('takeaway',{s:squad,together:shareAvg.toFixed(4),stagger:staggerAvg.toFixed(4),gain:((staggerAvg/shareAvg-1)*100).toFixed(1),p:pct(squadChance)});
- if(valid)try{localStorage.setItem(KEY,JSON.stringify({rarity,refine,squad,runs}))}catch(e){}
+ if(valid)window.codexPreferences.write(KEY,JSON.stringify({rarity,refine,squad,runs}));
 }
 function refresh(){updateLanguage();update()}
 Object.values(controls).forEach(n=>n.addEventListener(n.tagName==='INPUT'?'input':'change',update));

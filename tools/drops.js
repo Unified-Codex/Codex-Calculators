@@ -27,10 +27,16 @@ function display(data){
  globalThis.codexCatalog.drops(data);
  // Keep every source slot and its original probability. Group only within one table.
  const distinct=[],groups=new Map(),sections=data.sections||[];
- let section=-1;
+ let section=-1,previousSource;
  for(const [i,row] of data.rows.entries()){
   if(sections[section+1]?.[0]===i){section++;groups.clear()}
-  const key=JSON.stringify(row),first=groups.get(key);
+  // Older caches lack table boundaries. Never invent global slot numbers.
+   if(!sections.length){
+     const source=JSON.stringify([row[0],row[1],row[7]]);
+     if(source!==previousSource)groups.clear();
+     previousSource=source;
+   }
+   const key=JSON.stringify(row),first=groups.get(key);
   const slot=i-(sections[section]?.[0]||0)+1;
   if(first){(first.slots??=[first.slot]).push(slot);continue}
   groups.set(key,row);distinct.push(row);row.section=sections[section]?.[1];row.slot=slot;
@@ -67,7 +73,9 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
   top.append(el('span','dd-group',category));if(kind)top.append(el('span','dd-kind',kind));
   body.append(top,el('h3','',item));
   const sourceLine=el('div','dd-entry-source');sourceLine.append(el('span','dd-source-prefix',words[6]+': '),el('strong','',source));body.append(sourceLine);
-  if(row.slots){
+  if(row.slots&&!row.section){
+   meta.append(el('span','',words[6]+' ×'+fmt(row.slots.length)));
+  }else if(row.slots){
    const slots=el('details','dd-meta');
    slots.append(el('summary','',words[6]+' ×'+fmt(row.slots.length)),el('span','',(row.section||'')+' #'+row.slots.join(', #')));
    body.append(slots);

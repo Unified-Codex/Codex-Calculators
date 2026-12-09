@@ -13,9 +13,15 @@ export function buildLocales(read,output){
     'scripts/locale-maps.js'
   ];
   for(const filename of sources)vm.runInContext(read(filename),context,{filename});
+  const controls=JSON.parse(read('i18n/interface.json'));
   for(const lang of languages){
     const map=context.window.mergedMaps[lang];
     if(!map||!Object.keys(map).length)throw Error('Empty language '+lang);
+    for(const [key,translations] of Object.entries(controls)){
+      const text=translations[lang];
+      if(!text?.trim())throw Error('Missing '+lang+' label '+key);
+      map[key]=text;
+    }
     output(localeFile(lang),'window.codexLocaleMaps.'+lang+' = '+JSON.stringify(map)+';\n');
   }
 }

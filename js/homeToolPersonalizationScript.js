@@ -9,7 +9,7 @@ const cards=new Map([...grid.querySelectorAll('.calc-choice-item')].map(card=>[c
 const count=document.getElementById('hiddenToolsCount'),toggle=document.getElementById('hiddenToolsToggle'),list=document.getElementById('hiddenToolsList'),items=document.getElementById('hiddenToolsItems');
 let hidden=[],order=[...valid],expanded=false;
 function read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}}
-function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+function save(key,value){window.codexPreferences.write(key,JSON.stringify(value))}
 const storedHidden=read(KEYS.hidden),storedOrder=read(KEYS.order);
 if(Array.isArray(storedHidden))hidden=valid.filter(id=>storedHidden.includes(id));
 if(Array.isArray(storedOrder))order=[...new Set([...storedOrder.filter(id=>valid.includes(id)),...valid])];

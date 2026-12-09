@@ -1,8 +1,3 @@
-
-function codexEquipmentName(name,lang=rivenLang()){
-  const labels=CODEX_EQUIPMENT_NAMES[lang];
-  return labels&&Object.hasOwn(labels,name)?labels[name]:name;
-}
 const weaponNameKey=name=>String(name||'').trim().normalize('NFC').toLowerCase();
 const weaponSearchKey=name=>weaponNameKey(name).normalize('NFD').replace(/\p{M}/gu,'');
 const WM=new Map(WP.map(weapon=>[weaponNameKey(weapon[0]),weapon]));

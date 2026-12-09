@@ -6,7 +6,7 @@
   const defaults=[...document.querySelectorAll('[data-default-tool]')];
   const rivenLang=document.getElementById('rivenLanguage');
   function saved(){try{const value=localStorage.getItem(KEY);return supported.includes(value)?value:null;}catch(e){return null;}}
-  function store(value){try{if(value)localStorage.setItem(KEY,value);else localStorage.removeItem(KEY);}catch(e){}}
+  function store(value){window.codexPreferences.write(KEY,value||null);}
   function syncDefault(){const current=saved();for(const input of defaults)input.checked=input.dataset.defaultTool===current;}
   function show(view,focus=true){
     if(view!=='home'&&!supported.includes(view))return;
@@ -41,7 +41,7 @@
   document.querySelectorAll('[data-calc-back]').forEach(button=>button.addEventListener('click',()=>{syncDefault();navigate('home');}));
   window.addEventListener('popstate',event=>{
     const route=new URL(window.location.href).searchParams.get('tool');
-    const view=supported.includes(route)?route:'home';
+    const view=supported.includes(route)?route:hasSetup()?'riven':'home';
     syncDefault();
     show(view);
   });
@@ -53,8 +53,14 @@
   syncDefault();
   // A routed URL takes precedence over the saved homepage/default preference.
   // replaceState ensures Back from the first tool visit returns to this entry.
+  function hasSetup(){return /(?:^|[#&])setup=/.test(location.hash)}
+  window.addEventListener('hashchange',()=>{
+    if(!hasSetup())return;
+    if(typeof restoreSharedSetupFromURL==='function')restoreSharedSetupFromURL();
+    if(!new URL(location.href).searchParams.has('tool'))show('riven');
+  });
   const initialRoute=new URL(window.location.href).searchParams.get('tool');
-  const initialView=supported.includes(initialRoute)?initialRoute:(document.documentElement.getAttribute('data-calculator-view')||'home');
+  const initialView=supported.includes(initialRoute)?initialRoute:hasSetup()?'riven':(document.documentElement.getAttribute('data-calculator-view')||'home');
   history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&!supported.includes(initialRoute)?routeURL('home'):location.href);
   show(initialView,false);
 })();

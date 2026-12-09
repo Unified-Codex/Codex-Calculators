@@ -66,3 +66,5 @@ $('spb').onclick=()=>{const p=$('spp'),o=p.hidden;p.hidden=!o;$('spb').setAttrib
 $('bb').onclick=()=>{const p=$('bp'),o=p.hidden;p.hidden=!o;$('bb').setAttribute('aria-expanded',o);if(o){bs.w=st.w;renderBase()}};
 $('xb').onclick=()=>{const p=$('xp'),o=p.hidden;p.hidden=!o;$('xb').setAttribute('aria-expanded',o)};
 render();
+
+$('ca').onclick=()=>{st.sel=st.sel.map(()=>-1);st.cleared=true;render()};

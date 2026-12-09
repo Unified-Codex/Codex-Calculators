@@ -11,4 +11,4 @@ function restoreSharedSetupFromURL(){
   }catch(e){setStatus(window.rivenLocalizeCodeError?.(e instanceof Error?e.message:'The shared setup could not be loaded.')||rivenUi('The shared setup could not be loaded.'));return false;}
 }
 restoreSharedSetupFromURL();
-window.addEventListener('hashchange',restoreSharedSetupFromURL);
+

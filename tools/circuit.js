@@ -18,10 +18,14 @@ const STORE='codex-circuit-wishlist-v1', PREF='codex-circuit-mode-v1';
 const CYCLE={normal:NORMAL.length,steel:STEEL.length}, BASE={normal:6,steel:8};
 let mode='steel', pageOffset=0, selected='';
 let wanted={normal:[],steel:[]};
-try{
-  const v=JSON.parse(localStorage.getItem(STORE)||'{}');
+function restoreWanted(raw){
+ wanted={normal:[],steel:[]};
+ try{
+  const v=JSON.parse(raw||'{}');
   for(const type of ['normal','steel']) if(Array.isArray(v?.[type]))wanted[type]=[...new Set(v[type].filter(name=>getGroups(type).some(group=>group.includes(name))))];
 }catch{}
+}
+try{restoreWanted(localStorage.getItem(STORE))}catch{}
 try{
   if(['normal','steel'].includes(localStorage.getItem(PREF)))mode=localStorage.getItem(PREF);
 }catch(e){}
@@ -33,7 +37,8 @@ function locale(){const l=document.documentElement.lang||'en';return STRINGS[l]?
 function t(key){return (STRINGS[locale()]||STRINGS.en)[key]||STRINGS.en[key]||key;}
 function fmt(ms,opts){const lang=locale()==='zh'?'zh-CN':locale()==='pt'?'pt-BR':locale();try{return window.codexTime.format(ms,opts,lang);}catch(e){return new Date(ms).toISOString().slice(0,10);}}
 function dateRange(ms){return fmt(ms,{month:'short',day:'numeric'})+' – '+fmt(ms+WEEK-1,{month:'short',day:'numeric',year:'numeric'});}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(wanted));}catch(e){}}
+function save(){window.codexPreferences.write(STORE,JSON.stringify(wanted))}
+window.codexPreferences.watch(STORE,raw=>{restoreWanted(raw);render()});
 function allNames(){return getGroups(mode).flat();}
 function isWanted(name){return wanted[mode].includes(name);}
 function toggleWanted(name){if(isWanted(name))wanted[mode]=wanted[mode].filter(n=>n!==name);else wanted[mode].push(name);save();render();}
@@ -94,16 +99,20 @@ function updateTimer(){const next=ANCHOR+(weekIndex()+1)*WEEK,ms=Math.max(0,next
  $('circuitResetWhen').textContent=window.codexTime.format(next,{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZoneName:'short'},locale());
 }
 page.querySelectorAll('[data-circuit-path]').forEach(b=>b.addEventListener('click',()=>{
- if(mode!==b.dataset.circuitPath){mode=b.dataset.circuitPath;pageOffset=0;selected='';try{localStorage.setItem(PREF,mode);}catch(e){}render();}
+ if(mode!==b.dataset.circuitPath){mode=b.dataset.circuitPath;pageOffset=0;selected='';window.codexPreferences.write(PREF,mode);render();}
 }));
 $('circuitRewardSelect').addEventListener('change',e=>{selected=e.target.value;renderLookup();});
 $('circuitPrevious').addEventListener('click',()=>{pageOffset=Math.max(0,pageOffset-CYCLE[mode]);render();});
 $('circuitToday').addEventListener('click',()=>{pageOffset=0;render();});
 $('circuitNext').addEventListener('click',()=>{pageOffset+=CYCLE[mode];render();});
 document.addEventListener('codex-language-changed',render);document.addEventListener('codex-timezone-change',render);
-document.addEventListener('calculator-view-change',e=>{if(e.detail?.view==='circuit')render();});
-let last=weekIndex();
-setInterval(()=>{const now=weekIndex();if(now!==last){last=now;render();}else if(document.documentElement.dataset.calculatorView==='circuit')updateTimer();},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&weekIndex()!==last){last=weekIndex();render();}});
-render();
+document.addEventListener('calculator-view-change',watch);
+let last=weekIndex(),timer;
+function watch(){
+ clearInterval(timer);
+ if(document.hidden||document.documentElement.dataset.calculatorView!=='circuit')return;
+ last=weekIndex();render();
+ timer=setInterval(()=>{const now=weekIndex();if(now!==last){last=now;render()}else updateTimer()},30000);
+}
+document.addEventListener('visibilitychange',watch);
 })();

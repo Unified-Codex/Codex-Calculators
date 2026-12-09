@@ -1,8 +1,5 @@
+import preferences from './browser/preferences.mjs';
 import {installFeeds} from './browser/feeds.mjs';
-import riven from './browser/riven.mjs';
-import arbitrations from './browser/arbitrations.mjs';
-import bounties from './browser/bounties.mjs';
-import fissures from './browser/fissures.mjs';
 // Run against a disposable HTTP origin with the same subpath as GitHub Pages.
 import {parseArgs} from 'node:util';
 import assert from 'node:assert/strict';
@@ -108,7 +105,7 @@ try {
     await zoneInput.fill('auto');await zoneInput.press('Enter');
     assert.equal(await $('#codexTimezone').inputValue(),'auto');
     assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
-    assert.equal(await $('script[src*="guncoData.js"]').count(),0);
+    assert.equal(await $('script[src*="guncoData.js"],script[src*="generated-riven.js"],script[src*="generated-notes.js"]').count(),0);
     const palettes=[...new Set([...fs.readFileSync(path.join(root,'css/themes.css'),'utf8').matchAll(/data-pal="([^"]+)"/g)].map(m=>m[1]))];
     const colors=await page.evaluate(palettes=>{
       const html=document.documentElement,original=[html.dataset.theme,html.dataset.pal];
@@ -161,7 +158,12 @@ try {
     await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
     await $('#dropsApp [data-calc-back]').click();
     await $('[data-open-calculator="loadout"]').click();
-    await wait(()=>JSON.parse(localStorage.getItem('codex-loadout-catalog-v2'))?.categories?.primary?.length>=75);
+    // Reload may request a stale-while-offline response. Check the actual usable catalog.
+    const gear=JSON.parse(fs.readFileSync(path.join(dir,'data/loadouts.json'),'utf8'));
+    await page.waitForFunction(categories=>Object.entries(categories).every(([id,size])=>{
+      const count=document.querySelector('[data-lr-slot="'+id+'"] [data-lr-count]');
+      return count?.textContent.endsWith('· '+size)&&!document.querySelector('#lrRefresh').disabled;
+    }),Object.fromEntries(Object.entries(gear.categories).map(([k,list])=>[k,list.length])));
     await $('#lrRollAll').click();
     await $('#loadoutApp [data-calc-back]').click();
     await $('#calculatorHome').waitFor({state:'visible'});
@@ -174,7 +176,7 @@ try {
     assert(await overflow()<=2,'Homepage overflow at '+width);
     if (!values.tool) {
     stage = 'hub icons and languages';
-    await $('#versionBtn').click();
+    await $('#versionBtn').click();await $('#versionPopup').waitFor({state:'visible'});
     const publicVersion=await page.evaluate(()=>self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION);
     assert.equal(await $('#patchCurrentVersion').innerText(),'v'+publicVersion);
     const newestNote=await page.evaluate(()=>JSON.parse(document.querySelector('#patchNotesData').textContent)[0].version);
@@ -217,98 +219,9 @@ try {
         localStorage.setItem('codex-arbitrations-v1-configs','{"entries":[null]}');
       });
       await enter(id);
-      switch(id){
-        case 'riven': await riven({$,page,wait});break;
-        case 'weekly':{
-          for(const name of ['eta','eda','netracells'])await $('#weekly-check-'+name).evaluate(box=>box.click());
-          assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
-          const counts=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts);
-          assert.equal(counts.netracells,1);
-          await page.reload();await welcome();
-          await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
-          assert(await $('#weekly-check-netracells').isChecked());break;
-        }
-        case 'duplicate':
-          await $('#duplicateCritMultiplier').fill('3');
-          await $('#duplicateCritMultiplier').fill('2');
-          await wait(()=>document.querySelector('#duplicateExpectedDamage').textContent.includes('4.00'));break;
-        case 'relic':
-          for(const bad of ['0','1.5','1000','']){
-            await $('#relicRuns').fill(bad);
-            assert.equal(await $('#relicRuns').getAttribute('aria-invalid'),'true');
-            assert.equal(await $('#relicTotal').textContent(),'—');
-          }
-          await $('#relicRuns').fill('2');await wait(()=>document.querySelector('#relicTotal').textContent.includes('56.95'));break;
-        case 'circuit':{
-          await $('#circuitWeekCards .circuit-star[aria-pressed=false]').first().click();
-          const lists=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-circuit-wishlist-v1')));
-          assert(lists.normal.includes('Trinity')&&lists.normal.length===2);
-          assert.deepEqual(lists.steel,['Braton']);
-          await page.reload();await welcome();
-          await wait(()=>document.querySelector('#circuitWeekCards .circuit-star'));
-          assert.equal(await $('[data-circuit-path][aria-pressed="true"]').getAttribute('data-circuit-path'),'normal');
-          assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-circuit-wishlist-v1'))),lists);break;
-        }
-        case 'coin':
-          const outcomes=await page.evaluate(async()=>{
-            const random=crypto.getRandomValues;
-            try{
-              const results=[];
-              for(const pair of [[0,1],[1,1],[0,0]]){
-                crypto.getRandomValues=bytes=>{bytes[0]=pair.shift()?0xffffffff:0;return bytes};
-                document.querySelector('#coinFlipOnce').click();await Promise.resolve();
-                results.push(document.querySelector('#coinOutcome').textContent);
-              }
-              return results;
-            }finally{crypto.getRandomValues=random}
-          });
-          assert.deepEqual(outcomes,['Lotus Wins','Natah Wins','The Void always wins in the end, Kiddo']);
-          await $('#coinFlipTen').click();await $('#coinSummary').waitFor({state:'visible'});
-          await page.evaluate(()=>Promise.all([...document.querySelectorAll('#coinDisc img')].map(i=>i.decode())));break;
-        case 'gunco':await wait(()=>document.querySelector('#guncoResultsBody').children.length>0);break;
-        case 'loadout':{
-          await $('#lrRollAll').click();
-          const lock=$('[data-lr-lock="warframe"]'),slot=$('[data-lr-slot="warframe"] [data-lr-result]');
-          await lock.check();
-          const selected=await slot.innerText();
-          await $('#lrExcludeSearch').fill(selected);
-          await page.evaluate(name=>[...document.querySelectorAll('#lrExcludeList label')].find(el=>el.textContent===name).querySelector('input').click(),selected);
-          assert(!(await lock.isChecked())&&await lock.isDisabled());
-          assert.notEqual(await slot.innerText(),selected);
-          const saved=()=>page.evaluate(()=>localStorage.getItem('codex-loadout-settings-v1'));
-          const prior=await saved();
-          await $('#lrImport').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":2,"excluded":[],"genesis":{}}')});
-          await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Invalid'));
-          assert.equal(await saved(),prior);
-          await $('#lrImport').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from('{"version":1,"excluded":[]}')});
-          await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Imported'));
-          assert.deepEqual(JSON.parse(await saved()).excluded,[]);break;
-        }
-        case 'nightwave':{
-          assert.equal(await $('#nwTargetRank').inputValue(),'30');
-          await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);
-          const forecast=await page.evaluate(()=>{
-            const now=Date.now,fmt=window.codexTime.format;
-            try{
-              Date.now=()=>Date.UTC(2026,11,6,23,59);
-              window.codexTime.format=date=>new Date(date).toISOString();
-              for(const [id,value] of Object.entries({nwCurrentRank:0,nwTargetRank:1,nwProgress:0,nwWeeklies:0,nwElites:0}))document.getElementById(id).value=value;
-              document.getElementById('nwCalculate').click();
-              return document.getElementById('nwResult').textContent;
-            }finally{Date.now=now;window.codexTime.format=fmt}
-          });
-          assert(forecast.includes('2026-12-07T00:00:00.000Z'),forecast);break;
-        }
-        case 'arbitrations': await arbitrations({$,page,wait,overflow,width,ctx,checkOffsets,requests:feeds.arbitrations});break;
-        case 'bounties': await bounties({$,page,wait,overflow,width,advanceExpiry:feeds.advanceExpiry});break;
-        case 'fissures': await fissures({$,page,wait,overflow});break;
-        case 'teshin':await wait(()=>document.querySelector('#teshinWeeks').children.length>0);break;
-        case 'drops':await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
-          assert.equal(dropRequests,1);
-          await $('#ddSearch').fill('zzzzzz-no-result');
-          await wait(()=>document.querySelector('#ddMore').hidden&&document.querySelector('#ddResults .dd-empty'));
-          break;
-      }
+      const {default:exercise}=await import('./browser/'+id+'.mjs');
+      await exercise({$,page,wait,welcome,overflow,width,ctx,checkOffsets,dropRequests:()=>dropRequests,
+        requests:feeds.arbitrations,advanceExpiry:feeds.advanceExpiry});
       await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
     }
     if (!values.tool) {
@@ -357,6 +270,10 @@ try {
     assert((await $('#arbNext').innerText()).includes('Terrorem'));
     assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
     assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');
+    }
+    if(!values.tool&&width===1440){
+      stage='cross-tab preferences and shared links';
+      await preferences(browser,url);
     }
     assert.equal(errors.length, 0, errors.slice(0, 3).join(' | '));
     console.log(mode + ' ' + width + 'px · ' + (values.tool || targets.length + ' tools') + ' passed');

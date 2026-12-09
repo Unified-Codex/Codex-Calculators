@@ -21,7 +21,7 @@ window.addEventListener('pagehide',clearWallyOmenOnBackground);
 function setPal(k,fromMenu=false){
   if(!PAL.some(p=>p[0]===k))k='';
   applyPalette(k);
-  if(fromMenu)try{localStorage.setItem('rc-pal',k);localStorage.setItem('rc-pal-manual','1')}catch(e){}
+  if(fromMenu&&window.codexPreferences.write('rc-pal',k))window.codexPreferences.write('rc-pal-manual','1');
   [...$('tl').children].forEach(li=>li.setAttribute('aria-checked',li.dataset.k===k));
   if(k==='wally'){
     if(!wallyChanceTimer){
@@ -51,4 +51,4 @@ $('tl').onclick=e=>{const li=e.target.closest('li');if(li){setPal(li.dataset.k,t
 $('tl').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.k!==undefined){e.preventDefault();setPal(e.target.dataset.k,true);closeT();$('tb').focus()}else if(e.key==='Escape'){closeT();$('tb').focus()}};
 document.addEventListener('click',e=>{if(!e.target.closest('.tm'))closeT()});
 setPal(document.documentElement.dataset.pal??'');
-$('ca').onclick=()=>{st.sel=st.sel.map(()=>-1);st.cleared=true;render()};
+

@@ -22,11 +22,14 @@
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const alerts=window.createBountyAlerts($,read,write);
   const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.some(f=>f.mission&&f.tier));
-  const stored=read('',[]),preferences=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
+  function preferences(){
+  const stored=read('',[]),rules=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
     &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
   // Older versions filed both planets' Narmer jobs under Cetus.
-  for(const f of preferences)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
+  for(const f of rules)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
+  return rules;
+  }
   const expanded=new Set(),openRewards=new Map();
   let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
@@ -94,8 +97,21 @@
   const signature=r=>['board','path','tier','mission','task','search'].map(k=>r[k]||'').join('\u0000');
   const boardOnly=r=>r.board&&signature(r)===signature({board:r.board});
   // Separate pins from matching rules. Read and write the existing format for returning players.
-  const pins=new Set(preferences.filter(boardOnly).map(f=>f.board));
-  const saved=preferences.filter(f=>!boardOnly(f));
+  const pins=new Set(),saved=[];
+  function readFavorites(){
+    pins.clear();saved.length=0;
+    for(const rule of preferences()){
+      if(boardOnly(rule))pins.add(rule.board);else saved.push(rule);
+    }
+  }
+  readFavorites();
+  window.codexPreferences.watch(key,()=>{readFavorites();render();view()});
+  window.codexPreferences.watch(key+'-hidden',()=>{
+    const ids=read('-hidden',[]);
+    hidden.clear();
+    for(const b of order)if(Array.isArray(ids)&&ids.includes(b))hidden.add(b);
+    configure();render();
+  });
   const persist=()=>write('',[...saved,...Array.from(pins,board=>({board}))]);
   const index=r=>saved.findIndex(f=>signature(f)===signature(r));
   const visibleBoards=()=>order.filter(b=>!hidden.has(b));
@@ -354,7 +370,8 @@
     failed=cached||order.slice(0,6).some(b=>!feeds.some(f=>f.rows.some(r=>r.board===b&&!r.clock&&r.end>Date.now())));
     next=Date.now()+(failed?60000:300000);rebuild();
     alerts.observe(rows,r=>initialized[r.source]&&results[r.source].status==='fulfilled'&&
-      !hidden.has(r.board)&&saved.some(f=>alertMatch(r,f)),active());
+      !hidden.has(r.board)&&saved.some(f=>alertMatch(r,f)),active(),
+      r=>saved.some(f=>!f.search&&alertMatch(r,f)));
     results.forEach((result,i)=>{if(result.status==='fulfilled')initialized[i]=true});
   }
   function translate(){
@@ -398,5 +415,5 @@
   document.addEventListener('codex-language-changed',translate);
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',refresh);
-  translate();view();
+  translate();
 })();

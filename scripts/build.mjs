@@ -1,4 +1,5 @@
 // Run from any directory with Node 22+. No packages needed for GitHub Pages.
+import {home,notes,icons} from './bundles.mjs';
 import {buildLocales,languages,localeFile} from './locales.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +38,17 @@ const cards = ids.map(id=>{
 }).join('\n');
 const back = label => '<button type="button" class="calc-back" data-calc-back>← '+label+'</button>';
 const views = ids.map(id=>fill(template(id),{back:back('<span>Back to calculator selection</span>'),shortBack:back('Back to Tools')})).join('\n');
-const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts}]));
+const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts,styles:tools[id].styles}]));
+const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
+bundle('home',home);
+bundle('notes',notes);
+const riven=registry.riven.scripts.filter(p=>p.startsWith('tools/riven'));
+bundle('riven',riven);
+const firstRiven=registry.riven.scripts.indexOf(riven[0]);
+assert(riven.length&&riven.every((file,i)=>registry.riven.scripts[firstRiven+i]===file),'Keep Riven sources together in load order');
+registry.riven.scripts.splice(firstRiven,riven.length,'js/generated-riven.js');
+output('css/generated-riven.css',icons.map(read).join('\n'));
+const separate=new Set([...icons,...Object.values(registry).flatMap(tool=>tool.styles||[])]);
 output('js/registry.js','// Generated from tools.json\nwindow.codexTools = '+JSON.stringify(registry)+';\n');
 buildLocales(read,output);
 const versioned = p => p+'?v='+version;
@@ -45,11 +56,13 @@ let html = fill(template('shell'),{version,'view:home':fill(template('home'),{ca
 // Preserve cascade order and relative image paths. All local styles live in css/.
 const styles=[];
 html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{
+  if(separate.has(file.slice(2)))return '';
   styles.push(file);
   return styles.length===1?'<link rel="stylesheet" href="./css/bundle.css">':'';
 });
 assert(styles.length);
-output('css/bundle.css',styles.map(read).join('\n'));
+const visibility=ids.map(id=>'html:not([data-calculator-view="'+id+'"]) #'+id+'App{display:none!important}').join('\n');
+output('css/bundle.css',visibility+'\n'+styles.map(read).join('\n'));
 html=html.replace(/(src|href)="(\.\/[^"?]+\.(?:js|css))"/g,(_,a,p)=>a+'="'+versioned(p)+'"');
 // Drop indentation without changing inline text, preformatted content or script bodies.
 html=html.split(/(<(?:pre|textarea|script)\b[^>]*>[\s\S]*?<\/(?:pre|textarea|script)>)/gi)
@@ -63,7 +76,8 @@ function asset(p) {
   core.add(p);
 }
 for(const m of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g))asset(m[1]);
-for(const {scripts} of Object.values(registry))for(const p of scripts)asset(versioned('./'+p));
+asset(versioned('./js/generated-notes.js'));
+for(const {scripts,styles=[]} of Object.values(registry))for(const p of [...scripts,...styles])asset(versioned('./'+p));
 for(const p of [...core].filter(p=>p.includes('.css?'))){
   const file=p.split('?')[0];
   for(const m of read(file).matchAll(/url\(\s*["']?([^"')\s]+)/g)){

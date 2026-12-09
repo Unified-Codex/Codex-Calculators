@@ -10,3 +10,6 @@ playwright-report/
 /build-assets.json
 /data/bounty-rewards.js
 __pycache__/
+
+/js/generated-*.js
+/css/generated-*.css

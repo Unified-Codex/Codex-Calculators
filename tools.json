@@ -4,9 +4,25 @@
     "description": "Calculate weapon Riven stat ranges, spliced combinations, and saved builds.",
     "pageTitle": "Riven Stat Range Calculator",
     "scripts": [
+      "data/riven-stats-and-weapons.js",
+      "tools/riven/stats.js",
+      "tools/riven/grades.js",
+      "tools/riven/render.js",
+      "tools/riven/options.js",
+      "tools/riven.js",
+      "tools/riven/saved.js",
+      "tools/riven/export.js",
+      "tools/riven/dialog.js",
+      "tools/riven/codes.js",
+      "tools/riven/restore.js",
+      "tools/riven/picker.js",
+      "tools/riven/tables.js",
       "i18n/tools/roll-cost.js",
       "tools/kuva-model.js",
       "tools/roll-cost.js"
+    ],
+    "styles": [
+      "css/generated-riven.css"
     ]
   },
   "duplicate": {
@@ -14,7 +30,9 @@
     "description": "Find the crit chance that maximizes average damage with Melee Duplicate.",
     "pageTitle": "Melee Duplicate Calculator",
     "scripts": [
-      "js/calculator-math.js", "i18n/tools/duplicate.js", "tools/duplicate.js",
+      "js/calculator-math.js",
+      "i18n/tools/duplicate.js",
+      "tools/duplicate.js",
       "tools/duplicate-crit.js"
     ]
   },
@@ -34,7 +52,8 @@
     "pageTitle": "Relic Probability | Codex Calcs",
     "scripts": [
       "i18n/tools/relic.js",
-      "js/calculator-math.js", "tools/relic.js"
+      "js/calculator-math.js",
+      "tools/relic.js"
     ]
   },
   "circuit": {
@@ -67,9 +86,13 @@
     "description": "Search weapon GunCO effects, damage interactions, and melee stance values.",
     "pageTitle": "Galvanized Gunco Chart | Codex Calcs",
     "scripts": [
+      "data/riven-stats-and-weapons.js",
       "data/guncoData.js",
       "i18n/tools/gunco.js",
       "tools/gunco.js"
+    ],
+    "styles": [
+      "css/codexGuncoStyles.css"
     ]
   },
   "loadout": {
@@ -78,8 +101,14 @@
     "pageTitle": "Loadout Randomizer | Codex Calcs",
     "scripts": [
       "data/incarnon.js",
-      "js/catalog-validation.js", "data/lrStarterCatalog.js",
-      "i18n/tools/loadout.js", "tools/loadout.js"
+      "js/catalog-validation.js",
+      "data/lrStarterCatalog.js",
+      "i18n/tools/loadout.js",
+      "tools/loadout-families.js",
+      "tools/loadout.js"
+    ],
+    "styles": [
+      "css/loadoutRandomizerStyle.css"
     ]
   },
   "teshin": {
@@ -89,6 +118,9 @@
     "scripts": [
       "i18n/tools/teshin.js",
       "tools/teshin.js"
+    ],
+    "styles": [
+      "css/teshinToolStyles.css"
     ]
   },
   "drops": {
@@ -96,24 +128,48 @@
     "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
     "pageTitle": "Drop Database | Codex Calcs",
     "scripts": [
-      "i18n/tools/drops.js", "js/catalog-validation.js", "js/drop-codec.js", "tools/drops.js"
+      "i18n/tools/drops.js",
+      "js/catalog-validation.js",
+      "js/drop-codec.js",
+      "tools/drops.js"
+    ],
+    "styles": [
+      "css/loadoutRandomizerStyle.css"
     ]
   },
   "fissures": {
     "title": "Void Fissures",
     "description": "Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
     "pageTitle": "Void Fissures | Codex Calcs",
-    "scripts": ["i18n/tools/fissure-missions.js", "i18n/tools/fissure-favorites.js",
-      "data/fissure-nodes.js", "tools/fissure-clips.js", "tools/fissure-audio.js",
-      "tools/fissure-favorites.js", "tools/fissures.js"]
+    "scripts": [
+      "i18n/tools/fissure-missions.js",
+      "i18n/tools/fissure-favorites.js",
+      "data/fissure-nodes.js",
+      "tools/fissure-clips.js",
+      "tools/fissure-audio.js",
+      "tools/fissure-favorites.js",
+      "tools/fissures.js"
+    ]
   },
   "bounties": {
     "title": "Bounty Tracker",
     "description": "Track bounty rotations and favorite missions by syndicate, tier and bonus objective.",
     "pageTitle": "Bounty Tracker | Codex Calcs",
-    "scripts": ["data/bounties.js", "data/bounty-rules.js", "data/bounty-rewards.js", "i18n/tools/bounty-details.js",
-      "i18n/tools/fissure-favorites.js", "tools/fissure-audio.js", "tools/bounty-alerts.js",
-      "tools/bounty-boards.js", "tools/bounty-rewards.js", "tools/bounties.js"]
+    "scripts": [
+      "data/bounties.js",
+      "data/bounty-rules.js",
+      "data/bounty-rewards.js",
+      "i18n/tools/bounty-details.js",
+      "i18n/tools/fissure-favorites.js",
+      "tools/fissure-audio.js",
+      "tools/bounty-alerts.js",
+      "tools/bounty-boards.js",
+      "tools/bounty-rewards.js",
+      "tools/bounties.js"
+    ],
+    "styles": [
+      "css/bounties.css"
+    ]
   },
   "arbitrations": {
     "title": "Arbitration Tracker",
@@ -124,6 +180,9 @@
       "tools/arbitration-schedule.js",
       "tools/fissure-audio.js",
       "tools/arbitrations.js"
+    ],
+    "styles": [
+      "css/arbitrations.css"
     ]
   }
 }

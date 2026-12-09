@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1",
+  "content": "Faster startup and lighter trackers. Favorites and exclusions now sync across tabs. Fixed saved loadouts, shared Riven links, location alerts, drop listings and missing translations.",
+  "translations": {
+    "es": "Inicio más rápido y seguimiento más ligero. Favoritos y exclusiones sincronizados entre pestañas. Corregimos configuraciones guardadas, enlaces de mods agrietados, alertas por lugar, recompensas y traducciones.",
+    "pt": "Inicialização mais rápida e rastreadores mais leves. Favoritos e exclusões sincronizados entre abas. Correções de equipamentos salvos, links de Riven, alertas por local, recompensas e traduções.",
+    "fr": "Démarrage plus rapide et suivis allégés. Synchronisation des favoris et exclusions entre onglets. Corrections des équipements sauvegardés, liens Riven, alertes par lieu, butins et traductions.",
+    "ru": "Ускорен запуск и снижена нагрузка при отслеживании. Избранное и исключения синхронизируются между вкладками. Исправлены сохранённое снаряжение, ссылки на моды Разлома, оповещения по локациям, таблицы наград и переводы.",
+    "de": "Schnellerer Start und schlankere Tracker. Favoriten und Ausschlüsse werden zwischen Tabs synchronisiert. Gespeicherte Ausrüstungen, Riven-Links, Ortsmeldungen, Beutelisten und Übersetzungen wurden korrigiert.",
+    "it": "Avvio più rapido e monitoraggio più leggero. Preferiti ed esclusioni sincronizzati tra schede. Correzioni a equipaggiamenti salvati, link Riven, avvisi per località, ricompense e traduzioni.",
+    "pl": "Szybszy start i sprawniejsze śledzenie. Ulubione i wykluczenia synchronizują się między kartami. Poprawiono zapisane wyposażenie, odnośniki Riven, alerty lokalizacji, listy nagród i tłumaczenia.",
+    "zh": "启动更快，追踪器负载更低。收藏和排除项可在标签页间同步。修复了已保存的配装、裂罅链接、地点提醒、掉落列表和翻译问题。",
+    "ja": "起動を高速化し、トラッカーを軽量化。お気に入りと除外設定をタブ間で同期します。保存した装備、Rivenリンク、場所別の通知、ドロップ一覧、翻訳を修正しました。",
+    "ar": "بدء أسرع وأدوات متابعة أخف. تتزامن المفضلات والاستثناءات بين علامات التبويب. أُصلحت مشكلات العتاد المحفوظ وروابط ريفن وتنبيهات المواقع وقوائم الغنائم والترجمات."
+  }
+},
+{
   "version": "7.0",
   "content": "Major refactor and efficiency update. Faster tool loading and smoother trackers, safer saved setups and imports, corrected Arcana rewards and Riven grades, and improved offline reliability. Riven codes now preserve rank.",
   "translations": {

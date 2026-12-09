@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+
+export default async function weekly({$,page,wait,welcome}){
+  for(const name of ['eta','eda','netracells'])await $('#weekly-check-'+name).evaluate(box=>box.click());
+  assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
+  const counts=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts);
+  assert.equal(counts.netracells,1);
+  await page.reload();await welcome();
+  await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
+  assert(await $('#weekly-check-netracells').isChecked());
+}

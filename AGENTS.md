@@ -16,7 +16,7 @@ Read this first, including when using the GitHub connector without a checkout. T
 | Riven names, search, saved setups, sharing, copy | tools/riven.js and tools/riven/{picker,saved,dialog,codes,restore,export}.js |
 | Riven base and splice tables | tools/riven/tables.js, data/riven-stats-and-weapons.js |
 | Weekly task definitions | data/weekly.js |
-| Shared language, individual tools, equipment | i18n/rivenI18n.js, i18n/locales/<lang>.js, i18n/tools/<id>.js, i18n/equipment.js |
+| Shared language, individual tools, equipment | i18n/rivenI18n.js, i18n/locales/<lang>.js, i18n/tools/<id>.js, i18n/equipment.js, i18n/interface.json |
 | Release, patch history, offline updates | version.js, data/patchNotesData.js, js/offline.js, templates/sw.js |
 | Daily data jobs | scripts/build_drop_database.py, scripts/build_loadout_catalog.py and their refresh workflows |
 | Build, tests and deployment | scripts/{build,check,browser,production,release}.mjs and .github/workflows/verify-translations.yml |
@@ -26,7 +26,7 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 ## Keep routine changes focused
 
 - Start with `node scripts/context.mjs <tool>`. For a narrower answer use a section such as `riven grades`, `bounties rewards`, `loadout import`, `weekly pulses` or `offline catalogs`. The output gives source locations and a test command. Keep scripts/owners.mjs current. CI checks every anchor.
-- With only the GitHub connector, pin the commit once. Read scripts/owners.mjs for the relevant section, then filter for the named functions and nearby tests before returning text. Avoid fetching whole directories. The largest browser cases live in scripts/browser/<tool>.mjs.
+- With only the GitHub connector, pin the commit once. Read scripts/owners.mjs for the relevant section, then filter for the named functions and nearby tests before returning text. Avoid fetching whole directories. Each tool has scripts/browser/<tool>.mjs. Add --index to a context command for function line numbers. Use scripts/browser/preferences.mjs for cross-tab coverage and js/preferences.js for preference notifications.
 - Edit locale sources, never i18n/generated-*.js. scripts/locale-maps.js sets dictionary precedence at build time. i18n/rivenI18n.js loads the selected language and translates changed subtrees. The worker precaches every language.
 - R8 codes use RV1. RV2 adds rank zero with a checksummed flag. Missing rank in saved setups means R8. Keep both decoders and run scripts/check-riven.mjs.
 - For a tool fix, build and run `node scripts/browser.mjs --tool <id>`. Add `--dist` after building production to exercise the minified version. Full browser and release checks still run in CI.
@@ -43,7 +43,7 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 - Keep non-guaranteed probabilities below 100%. Preserve Riven category restrictions, mutually exclusive stats and rank scaling. Test any changed formula with known values.
 - Keep user data local. Preserve the existing aggregate GoatCounter counter. Do not add tracking or credentials. Do not submit real feedback in tests.
 - CSS URLs resolve from the stylesheet. Check every icon in a browser. Do not paste large images into code.
-- For a new tool add a stable ID in tools.json, its template and icon, visibility styles, translated text, dependencies and browser assertions. Reuse the card and back controls. Register CSS in templates/shell.html. Tool scripts initialize once and handle later view, language and timezone changes. Riven startup handles imported links and Nightwave updates home labels, so both initialize early. Include new nonstandard offline assets in the build.
+- For a new tool add a stable ID in tools.json, its template and icon, visibility styles, translated text, dependencies and browser assertions. Reuse the card and back controls. Register CSS in templates/shell.html. Tool scripts initialize once and handle later view, language and timezone changes. The router opens legacy setup fragments in Rivens. Nightwave updates home labels early. scripts/bundles.mjs lists the shared and patch bundles. Edit source files only, never js/generated-*.js or css/generated-*.css. Include new nonstandard offline assets in the build.
 - Keep patch notes concise and user facing. Preserve history. The version display is independent of notes. Never publish a new feature with the same cache version.
 
 Keep catalog downloads outside the startup path. js/offline.js schedules them after load and templates/sw.js shares downloads with both tools. Test first use offline after visiting only the hub.

@@ -27,7 +27,7 @@ window.createBountyAlerts=function($,read,write){
     sound.replaceChildren(...ids.map((id,i)=>new Option(words[3+i],id)));
     sound.value=cue;status();
   }
-  function observe(rows,matches,notify){
+  function observe(rows,matches,notify,shared=()=>false){
     const now=Date.now();
     for(const [key,end] of seen)if(end<=now)seen.delete(key);
     let fresh=false;
@@ -35,7 +35,10 @@ window.createBountyAlerts=function($,read,write){
     for(const r of rows){
       if(!r.end||r.end<=now)continue;
       const key=[r.board,r.tier,r.mission,r.taskKey,Math.round(r.end/60000)].join('|');
-      if(!seen.has(key)&&notify&&matches(r))fresh=true;
+      // Track each location, but ordinary mission favorites still share a single alert.
+      const location=r.site?key+'|'+r.site:key;
+      if(notify&&!seen.has(location)&&matches(r)&&(!seen.has(key)||!shared(r)))fresh=true;
+      batch.set(location,r.end);
       batch.set(key,r.end);
     }
     for(const [key,end] of batch)seen.set(key,end);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const ctx=vm.createContext({window:{},document:{getElementById:()=>({})}});
+const ctx=vm.createContext({window:{},$:()=>({}),document:{getElementById:()=>({})}});
 const run=source=>vm.runInContext(source,ctx);
 const read=path=>fs.readFileSync(path,'utf8');
 run(read('data/riven-stats-and-weapons.js'));

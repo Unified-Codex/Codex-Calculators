@@ -39,7 +39,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-days);
   }
   function save(){
-    try{localStorage.setItem(KEY,JSON.stringify(state));dirty=false}catch(e){dirty=true}
+    try{localStorage.setItem(KEY,JSON.stringify(state));dirty=false}catch(e){if(!dirty)window.codexPreferences.warn();dirty=true}
   }
   function restoreHidden(){
     try {
@@ -47,7 +47,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
       hidden=new Set(Array.isArray(saved)?saved.filter(id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(valid,id)):[]);
     }catch(e){hidden=new Set()}
   }
-  function saveHidden(){try{localStorage.setItem(HIDDEN_KEY,JSON.stringify([...hidden]))}catch(e){/* Still usable this session. */}}
+  function saveHidden(){window.codexPreferences.write(HIDDEN_KEY,JSON.stringify([...hidden]))}
   function setHidden(id,hide){
     if(!Object.prototype.hasOwnProperty.call(valid,id))return;
     if(hide)hidden.add(id);else hidden.delete(id);
@@ -87,13 +87,12 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     state.counts[id]=next;
     inform('');save();render();
   }
-  const WEEKLY_TAGS={"pt":{"2 pulses":"2 Pulsos","1 pulse / run":"1 Pulso / missão","2 adapters":"2 adaptadores","25 packs":"25 pacotes","3 purchases":"3 compras","7 purchases":"7 compras","4 purchases":"4 compras","3 runs":"3 missões"},"ru":{"2 pulses":"2 импульса","1 pulse / run":"1 импульс / миссия","2 adapters":"2 адаптера","25 packs":"25 наборов","3 purchases":"3 покупки","7 purchases":"7 покупок","4 purchases":"4 покупки","3 runs":"3 миссии"}};
   function markup(task){
     const val=value(task),max=allowance(task),done=complete(task);
-    const stepper=(task.max||1)>1?`<div class="weekly-steps" role="group" aria-label="${escape(taskName51(task))}"><button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="-1" ${val===0?'disabled':''} aria-label="Decrease ${escape(taskName51(task))}">−</button><span class="weekly-step-count">${val} / ${max}</span><button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="1" ${val===max?'disabled':''} aria-label="Increase ${escape(taskName51(task))}">+</button><button class="weekly-done-btn" type="button" data-w-id="${task.id}" data-w-change="max">${escape(tr(done?'Undo':'Mark done'))}</button></div>`:'';
+    const stepper=(task.max||1)>1?`<div class="weekly-steps" role="group" aria-label="${escape(taskName51(task))}"><button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="-1" ${val===0?'disabled':''} aria-label="${escape(tr('Decrease'))} ${escape(taskName51(task))}">−</button><span class="weekly-step-count">${val} / ${max}</span><button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="1" ${val===max?'disabled':''} aria-label="${escape(tr('Increase'))} ${escape(taskName51(task))}">+</button><button class="weekly-done-btn" type="button" data-w-id="${task.id}" data-w-change="max">${escape(tr(done?'Undo':'Mark done'))}</button></div>`:'';
     return `<div class="weekly-task" data-done="${done}" data-weekly-id="${task.id}">
       <input type="checkbox" id="weekly-check-${task.id}" class="weekly-check" data-w-id="${task.id}" ${done?'checked':''} aria-label="${escape(taskName51(task))}" />
-      <div><label class="weekly-task-title" for="weekly-check-${task.id}">${escape(taskName51(task))}</label>${task.tag?`<span class="weekly-tag">${escape(WEEKLY_TAGS[locale()]?.[task.tag]||task.tag)}</span>`:''}<p class="weekly-task-why">${escape(benefit(task))}</p>${task.note?`<p class="weekly-task-note">${escape(taskNote(task))}</p>`:''}</div><div class="weekly-task-actions">${stepper}<button class="weekly-hide-btn" type="button" data-w-hide="${task.id}" aria-label="${escape(tr('Hide'))}: ${escape(taskName51(task))}">${escape(tr('Hide'))}</button></div>
+      <div><label class="weekly-task-title" for="weekly-check-${task.id}">${escape(taskName51(task))}</label>${task.tag?`<span class="weekly-tag">${escape(tr(task.tag))}</span>`:''}<p class="weekly-task-why">${escape(benefit(task))}</p>${task.note?`<p class="weekly-task-note">${escape(taskNote(task))}</p>`:''}</div><div class="weekly-task-actions">${stepper}<button class="weekly-hide-btn" type="button" data-w-hide="${task.id}" aria-label="${escape(tr('Hide'))}: ${escape(taskName51(task))}">${escape(tr('Hide'))}</button></div>
     </div>`;
   }
   function render(){
@@ -117,7 +116,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     $('weeklyHiddenList').innerHTML=hiddenTasks.map(task=>{
       const val=value(task),max=allowance(task);
       const status=complete(task)?tr('Completed'):(val>0?`${fmt(val)} / ${fmt(max)}`:'');
-      return `<div class="weekly-hidden-row" data-hidden-id="${task.id}"><div class="weekly-hidden-row-name">${escape(taskName51(task))}${status?`<span class="weekly-hidden-row-status">${escape(status)}</span>`:''}</div><button class="weekly-unhide-btn" type="button" data-w-show="${task.id}" aria-label="${escape(tr('Unhide'))}: ${escape(task.name)}">${escape(tr('Unhide'))}</button></div>`;
+      return `<div class="weekly-hidden-row" data-hidden-id="${task.id}"><div class="weekly-hidden-row-name">${escape(taskName51(task))}${status?`<span class="weekly-hidden-row-status">${escape(status)}</span>`:''}</div><button class="weekly-unhide-btn" type="button" data-w-show="${task.id}" aria-label="${escape(tr('Unhide'))}: ${escape(taskName51(task))}">${escape(tr('Unhide'))}</button></div>`;
     }).join('')||`<div class="weekly-hidden-empty">${escape(tr('No hidden weeklies.'))}</div>`;
     wrap.querySelectorAll('[data-wt]').forEach(el=>{el.textContent=el.classList.contains('weekly-footer')?(FOOTER_TRANSLATIONS[locale()]||el.dataset.wt):tr(el.dataset.wt)});
     wrap.querySelectorAll('[data-weekly-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.weeklyFilter===filter)));
@@ -154,7 +153,7 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
     inform('');save();render();
   });
   function tick(){const reset=validatePeriods();if(reset){inform('');render()}else tickClock()}
-  restore();restoreHidden();render();
+  restore();restoreHidden();
   let timer;
   function watchWeek(){
     clearInterval(timer);
@@ -163,7 +162,6 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   }
   document.addEventListener('visibilitychange',watchWeek);
   document.addEventListener('calculator-view-change',watchWeek);
-  watchWeek();
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
   window.addEventListener('storage',e=>{if(e.key===KEY){restore();render()}else if(e.key===HIDDEN_KEY){restoreHidden();render()}});
   // Accessible for non-production verification; no destructive public API.

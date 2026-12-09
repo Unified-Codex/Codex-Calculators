@@ -17,6 +17,33 @@ class CatalogChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_counts({'a': 100}, {'a': 92})
 
+    def test_live_table_shapes(self):
+        def parse(group, text):
+            table = drops.BeautifulSoup('<table>'+text+'</table>', 'html.parser').table
+            return drops.parse_table(group, 'Resource Drops by Source', table)
+        enemy = parse('Enemy Drops', """
+            <tr><th>Scyto Raknoid</th><th>Resource Drop Chance: 20.00%</th></tr>
+            <tr><td>Calda Toroid</td><td>Very Common (100%)</td></tr>
+            <tr><td>Bad data</td><td>Rare (102%)</td></tr>""")
+        self.assertEqual(enemy, [['Enemy Drops', 'Scyto Raknoid', '', 'Calda Toroid',
+                                 100, 'Very Common', 20, 'Resource']])
+        rows = parse('Bounties', """
+            <tr><th>Isolation Vault</th></tr><tr><th>Rotation B</th></tr>
+            <tr><th>Final Stage</th></tr><tr><td>Relic</td><td>Rare (2.5%)</td></tr>
+            <tr><th>Arcana Isolation Vault</th></tr><tr><th>Stage 1</th></tr>
+            <tr><td>Reward</td><td>Common (30%)</td></tr>""")
+        self.assertEqual([row[2] for row in rows], ['Rotation B · Final Stage', 'Stage 1'])
+
+    def test_equipment_parser(self):
+        import datetime
+        names = ['Pangolin Sword','Pangolin Prime','Pangolin Blueprint','Later']
+        raw = [dict(name=name, uniqueName='/Lotus/'+name) for name in names]
+        raw[-1]['releaseDate'] = '2099-01-01'
+        rows = equipment.clean(raw, 'melee', datetime.date(2026,12,9))
+        result = equipment.group_families(rows, 'melee')
+        self.assertEqual([(item['name'],item['aliases']) for item in result],
+                         [('Pangolin Sword',['Pangolin Prime'])])
+
     def test_equipment_noop(self):
         fixture = json.loads(equipment.TARGET.read_bytes())
         fixture['updated_at'] = '2020-01-01T00:00:00Z'

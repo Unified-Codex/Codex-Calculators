@@ -133,5 +133,5 @@
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',update);
   window.addEventListener('offline',()=>{failed=true;status()});
-  translate();void favorites.restore();visibility();
+  translate();void favorites.restore();
 })();

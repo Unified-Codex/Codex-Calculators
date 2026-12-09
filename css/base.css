@@ -111,3 +111,5 @@ html[lang="ar"] .grade-table .grade-number{text-align:left}
 .ic{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;margin-right:.45em;background:var(--ic,currentColor);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .cb>.ic{position:absolute;left:10px;top:50%;margin:0;transform:translateY(-50%);width:1.25em;height:1.25em;pointer-events:none}.cb.has input{padding-left:36px}
 .cl li:hover .ic,.cl li.act .ic{background:var(--accfg)}
+
+#storageWarning{position:fixed;inset:auto 1rem max(1rem,env(safe-area-inset-bottom));margin:auto;max-width:32rem;z-index:100000;background:#321c20;color:#fff;border:1px solid #ed945f;padding:.8rem 1rem;border-radius:.6rem;text-align:center;pointer-events:none}

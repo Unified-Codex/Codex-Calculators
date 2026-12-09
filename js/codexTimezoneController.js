@@ -457,14 +457,32 @@ function describe(id,cc){
   const search=normal([id,...alternatives,alias[id],cc,place,utc].join(' '));
   return {value,label,delta,city,search,utc,id,cc};
 }
-const list=[describe('UTC'),...locations.map(([cc,id])=>describe(id,cc))].filter(Boolean);
-const resolve=id=>{const name=canonical(id);return list.find(z=>z.value===name||z.value===id)?.value};
+// Only resolve the detected and saved zones at startup.
 let pref='auto';try{pref=localStorage.getItem(KEY)||'auto'}catch{}
-if(pref!=='auto'&&valid(pref)&&!resolve(pref))list.push(describe(pref));
+const list=[];
+function addZone(id){
+  if(!id||id==='auto')return;
+  const name=canonical(id);
+  const found=list.find(z=>z.value===id||z.id===name);
+  if(found)return found;
+  const item=describe(name,locations.find(([,key])=>key===name)?.[0]);
+  if(item)list.push(item);
+  return item;
+}
+const resolve=id=>typeof id==='string'?addZone(id)?.value:undefined;
+const detected=addZone(browser);
 pref=resolve(pref)||'auto';
-list.sort((a,b)=>a.delta-b.delta||a.city.localeCompare(b.city));
-const browserId=resolve(browser),detected=list.find(z=>z.value===browserId);
 const zones=[{value:'auto',label:'Auto ('+(detected?.city||browser)+')'},...list];
+let complete=false;
+function prepareZones(){
+  if(complete)return;
+  complete=true;
+  addZone('UTC');
+  for(const [,id] of locations)addZone(id);
+  list.sort((a,b)=>a.delta-b.delta||a.city.localeCompare(b.city));
+  zones.splice(1,zones.length-1,...list);
+  populate();
+}
 // Pick one familiar location per current offset. Keep the full catalog for named
 // searches and saved values, since matching offsets can diverge with daylight saving.
 const preferred=[
@@ -489,9 +507,12 @@ function representatives(items){
   return [...groups.values()];
 }
 // Keep the hidden select as the canonical preference for older integrations.
+function populate(){
 chooser.replaceChildren();
 for(const item of zones){const option=document.createElement('option');option.value=item.value;option.textContent=item.label;chooser.append(option)}
 chooser.value=pref;
+}
+populate();
 function zone(){return pref==='auto'?browser:pref}
 function format(date,options={},language){let loc=language||document.documentElement.lang||'en';if(loc==='zh')loc='zh-CN';if(loc==='pt')loc='pt-BR';const opts={...options,timeZone:zone()};try{return new Intl.DateTimeFormat(loc,opts).format(new Date(date))}catch{return new Date(date).toUTCString()}}
 window.codexTime={zone,format,detected:browser,city:id=>list.find(z=>z.value===canonical(id)||z.value===id)?.city||id};
@@ -546,6 +567,7 @@ function render(query=''){
 }
 function open(query=''){
   if(!isOpen){
+    prepareZones();
     if(Date.now()-date.getTime()>=900000){
       date=new Date();
       for(const item of list)Object.assign(item,describe(item.id,item.cc));
@@ -603,10 +625,11 @@ return (value,label,hint)=>{
 };
 }
 bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
-  pref=value;try{localStorage.setItem(KEY,pref)}catch{}
+  pref=value;window.codexPreferences.write(KEY,pref);
   document.dispatchEvent(new Event('codex-timezone-change'));
 }});
 window.codexTime.bindComparison=(picker,commit)=>{
+  prepareZones();
   const chooser=picker.querySelector('select');
   const options=[{value:'',label:''},...zones.slice(1)];
   chooser.replaceChildren(...options.map(z=>new Option(z.label,z.value)));

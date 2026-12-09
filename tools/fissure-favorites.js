@@ -6,9 +6,13 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
   const prefs=read(storageKey,{}),favorites=new Map(),history=read(historyKey,{});
   const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const key=(mode,node)=>mode+'|'+normalize(node);
-  if(Array.isArray(prefs.nodes))for(const item of prefs.nodes){
+  function readNodes(prefs){
+    favorites.clear();
+    if(Array.isArray(prefs.nodes))for(const item of prefs.nodes){
     if([0,1,2].includes(item?.mode)&&typeof item.node==='string')favorites.set(key(item.mode,item.node),item);
   }
+  }
+  readNodes(prefs);
   const watched=m=>favorites.has(key(group(m),m.node));
   const ids=['','void','sonar','orokin','surge','custom'];
   let cue=ids.includes(prefs.sound)?prefs.sound:'void',only=false,labels,mode=0,custom=null,clipLoading=false;
@@ -123,6 +127,17 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
       if(cue==='custom')cue='void';
       persist();options();feedback(-1);
     }catch{feedback(19)}
+  });
+  window.codexPreferences.watch(storageKey,()=>{
+    const next=read(storageKey,{});
+    readNodes(next);
+    const prev=cue;
+    cue=ids.includes(next.sound)?next.sound:'void';
+    volume.value=Number(next.volume)||55;
+    if(prev!==cue)player.stop();
+    player.volume(Number(volume.value));
+    if(cue==='custom'&&!custom)void restore();
+    options();render();visibility();
   });
   async function restore(){
     clipLoading=true;

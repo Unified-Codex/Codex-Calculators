@@ -33,7 +33,7 @@ const physical=['Impact Damage','Puncture Damage','Slash Damage'];
 const spliced=new Set(SR.map(row=>row[0]));
 const isStatEligible=(i,negative,excluded)=>avail(i,st.w)&&!excluded.has(S[i][0])&&(!negative||!NONEG.has(S[i][0]))&&!spliced.has(S[i][0]);
 function exclusions(){const x=new Set();physical.forEach(name=>{const i=STAT_INDEX.get(name);if(i!==undefined&&restrictedIPS(i))x.add(name)});$('rollIPChecks').querySelectorAll('input:checked').forEach(el=>x.add(el.value));return x;}
-function syncExclusions(){const hidden=physical.map(n=>{const i=STAT_INDEX.get(n);return i!==undefined&&restrictedIPS(i)});$('rollIPChecks').querySelectorAll('input').forEach((el,i)=>{el.checked=hidden[i];el.disabled=hidden[i];el.closest('label').title=hidden[i]?'Verified weapon-specific restriction':''})}
+function syncExclusions(){const hidden=physical.map(n=>{const i=STAT_INDEX.get(n);return i!==undefined&&restrictedIPS(i)});$('rollIPChecks').querySelectorAll('input').forEach((el,i)=>{el.checked=hidden[i];el.disabled=hidden[i];el.closest('label').title=hidden[i]?rivenUi('Verified weapon-specific restriction'):''})}
 function labels(){
  t=dict[locale()]||dict.en;
  ['rollTitle','rollIntro','rollLayoutLabel','rollCyclesLabel','rollBudgetLabel','rollIPTitle','rollIPInfo','rollCompute'].forEach((id,i)=>{$(id).textContent=t[i]});

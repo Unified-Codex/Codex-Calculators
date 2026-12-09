@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+
+export default async function duplicate({$,wait,page}){
+  const labels=await page.evaluate(async()=>{
+    const select=document.getElementById('rivenLanguage'),saved=select.value;
+    const text=()=>['#dupeBuildHeading','label:has(#dupeBase)','label:has(#dupeRiven)','#dupeModMenu summary','#dupeArcMenu summary']
+      .map(sel=>document.querySelector(sel).firstChild.textContent.trim());
+    const en=text(),missing=[];
+    const choose=async lang=>{
+      select.value=lang;select.dispatchEvent(new Event('change',{bubbles:true}));
+      for(let i=0;i<150&&select.hasAttribute('aria-busy');i++)await new Promise(resolve=>setTimeout(resolve,20));
+    };
+    for(const lang of window.codexSupportedLanguages.filter(code=>code!=='en')){
+      await choose(lang);
+      if(document.documentElement.lang!==lang||text().some((s,i)=>!s||s===en[i]))missing.push(lang);
+    }
+    await choose(saved);return missing;
+  });
+  assert.deepEqual(labels,[]);
+  await $('#duplicateCritMultiplier').fill('3');
+  await $('#duplicateCritMultiplier').fill('2');
+  await wait(()=>document.querySelector('#duplicateExpectedDamage').textContent.includes('4.00'));
+}

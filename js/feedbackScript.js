@@ -95,7 +95,7 @@
     const L=language();const body=message.value.trim();
     if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(L[9]);return;}
     if(timeLeft()>0){feedback(`${L[10]} (${fmt(timeLeft())})`);updateButton();return;}
-    if(!challengeToken){feedback('Complete spam verification before submitting.');return;}
+    if(!challengeToken){feedback(window.rivenLongTranslate('Complete spam verification before submitting.'));return;}
     sending=true;updateButton();feedback('');
     const ctrl=activeRequest=new AbortController();
     const timeout=setTimeout(()=>ctrl.abort(),15000);

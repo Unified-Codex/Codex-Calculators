@@ -8,8 +8,9 @@ export const styles={
 export const shared={
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css'],
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
-  translations:['i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
-  release:['version.js','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','.github/workflows/verify-translations.yml'],
+  preferences:['js/preferences.js','scripts/browser/preferences.mjs'],
+  translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
+  release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','.github/workflows/verify-translations.yml'],
   offline:['templates/sw.js','js/offline.js','js/catalog-validation.js','scripts/check-offline.mjs'],
   hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/homeToolPersonalizationStyles.css'],
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
@@ -32,16 +33,23 @@ export const focus={
     groups:['tools/bounties.js#function container','tools/bounties.js#function disclosure','css/bounties.css#.bt-subgroup']
   },
   loadout:{
-    import:['tools/loadout.js#function importFile','tools/loadout.js#function canonicalExclusions','scripts/browser.mjs#invalid.json'],
+    families:['tools/loadout-families.js#function familyName','scripts/build_loadout_catalog.py#def family_name','scripts/test_catalogs.py#def test_equipment_parser'],
+    import:['tools/loadout.js#function importFile','tools/loadout-families.js#function canonicalExclusions','scripts/browser/loadout.mjs#invalid.json'],
     locks:['tools/loadout.js#function reconcileIncarnonModifier','tools/loadout.js#function roll(','tools/loadout.js#function renderSlots']
   },
   weekly:{
-    pulses:['tools/weekly.js#const pulses','tools/weekly.js#function update(','data/weekly.js#netracells','scripts/browser.mjs#counts.netracells'],
+    pulses:['tools/weekly.js#const pulses','tools/weekly.js#function update(','data/weekly.js#netracells','scripts/browser/weekly.mjs#counts.netracells'],
     reset:['tools/weekly.js#function validatePeriods','tools/weekly.js#function tick(','tools/weekly.js#function watchWeek']
   },
   circuit:{wishlist:['tools/circuit.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
   arbitrations:{schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
   fissures:{alerts:['tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
+  coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
+  duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
+  relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update()','scripts/browser/relic.mjs']},
+  gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
+  teshin:{rotation:['tools/teshin.js#const stateAt','scripts/browser/teshin.mjs']},
+  nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
   offline:{catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs']}
 };

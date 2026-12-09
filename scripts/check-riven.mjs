@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const read=p=>fs.readFileSync(p,'utf8');
 const field={hidden:true,value:'',addEventListener(){}};
-const ctx=vm.createContext({window:{},document:{getElementById:()=>field},TextEncoder,TextDecoder,btoa,atob,URL,render(){},rivenLang:()=> 'en',rivenLabel:s=>s,rivenUi:s=>s});
+const ctx=vm.createContext({window:{},document:{getElementById:()=>field},$:()=>field,TextEncoder,TextDecoder,btoa,atob,URL,render(){},rivenLang:()=> 'en',rivenLabel:s=>s,rivenUi:s=>s});
 const run=s=>vm.runInContext(s,ctx);for(const p of ['data/riven-stats-and-weapons.js','tools/riven/stats.js','tools/riven/grades.js','i18n/equipment.js','tools/riven.js','tools/riven/saved.js'])run(read(p));
 run(read('tools/riven/options.js').split('const tipEl')[0]);run(read('tools/riven/codes.js').split("$('importRivenUrlBtn')")[0]);
 

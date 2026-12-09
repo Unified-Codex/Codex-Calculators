@@ -15,7 +15,7 @@ unique(matches(/\sid="([^"]+)"/g));
 const files=matches(/<script[^>]+src="\.\/([^"?]+)\?/g);
 const lazy=Object.values(registry).flatMap(t=>t.scripts);
 unique(files);
-const all=[...new Set([...files,...lazy,'sw.js'])];
+const all=[...new Set([...files,...lazy,'js/generated-riven.js','js/generated-notes.js','sw.js'])];
 for(const p of all)new vm.Script(read(p),{filename:p});
 new vm.Script(files.map(read).join('\n;\n'),{filename:'shared globals'});
 const source=all.map(read).join('\n');
@@ -28,7 +28,7 @@ for(const id of ids){
 assert.equal(matches(/<main id="([^"]+)"/g).length,ids.length+1);
 for(const name of ['Tombfinger','Catchmoon','Gaze','Rattleguts','Sporelacer','Vermisplicer'])
   for(const slot of ['primary','secondary'])assert(source.includes('"'+name+' ('+slot+')"'),name);
-const context={window:{},document:{getElementById:()=>({})},rivenLabel:s=>s};
+const context={window:{},$:()=>({}),document:{getElementById:()=>({})},rivenLabel:s=>s};
 const run=p=>vm.runInNewContext(read(p),context,{filename:p});
 import {languages as localeIds,localeFile} from './locales.mjs';
 context.window.codexLocaleMaps={};
@@ -46,7 +46,8 @@ for(const group of ['CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS']){
     for(const key of keys)assert(packs[lang][group][key].trim(),lang+' '+key);
   }
 }
-for(const p of all.filter(p=>p.startsWith('i18n/tools/')))run(p);
+import {home} from './bundles.mjs';
+for(const p of new Set([...all,...home].filter(p=>p.startsWith('i18n/tools/'))))run(p);
 function checkMessages(dict){
   const ref=dict.en||dict.es;
   const placeholders=s=>Array.from(s.matchAll(/\{[a-zA-Z_]+\}/g),m=>m[0]).sort();
@@ -144,6 +145,14 @@ for(const list of [[tentA,tentC],[tentC,tentA]]){
   const matches=row=>bt.alertMatch(row,{board:'e',tier:'field',mission:'same',search:'Tent C'});
   alerts.observe(list,matches,true);alerts.observe(list,matches,true);
   assert.equal(sounds,1);
+}
+// A partial refresh containing only A must not silence a later matching C.
+sounds=0;
+{
+ const alerts=context.window.createBountyAlerts(()=>({}),()=>({sound:'void'}),()=>{});
+ const match=row=>bt.alertMatch(row,{board:'e',tier:'field',mission:'same',search:'Tent C'});
+ for(const batch of [[tentA],[tentA,tentC],[tentC]])alerts.observe(batch,match,true);
+ assert.equal(sounds,1);
 }
 run('data/arbitrations.js');run('tools/arbitration-schedule.js');
 const arb=context.window.arbitrationData,arbMath=context.window.arbitrationSchedule;

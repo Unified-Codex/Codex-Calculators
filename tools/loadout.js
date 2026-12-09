@@ -3,7 +3,7 @@
 (()=>{'use strict';
 const app=document.getElementById('loadoutApp');if(!app)return;
 const $=id=>document.getElementById(id);
-const CAT=['warframe','primary','secondary','melee','companion','archgun'];
+const {CAT,familyKey,keyOf,canonicalExclusions,makeFamilies,isNative,isGenesis}=window.codexFamilies;
 const MIN=globalThis.codexCatalog.equipment;
 const language=()=>window.codexResolvedLanguage?.()||'en';
 const tr=k=>window.loadoutWords[k][language()];
@@ -27,34 +27,11 @@ const MODS=[
 ];
 const dom={status:$('lrDataStatus'),rollAll:$('lrRollAll'),only:[...app.querySelectorAll('input[name="lrOnly"]')],mods:$('lrModifierChoices'),active:$('lrActiveMods'),excludeList:$('lrExcludeList'),excludeCount:$('lrExcludedCount'),category:$('lrExcludeCategory'),search:$('lrExcludeSearch'),more:$('lrMoreItems'),refresh:$('lrRefresh')};
 const defaults=()=>({excluded:[],genesis:[],modifiers:[],only:'none',companion:true,archgun:true,locks:[],rolls:{}});
+let fullCatalog=false;
 let settings=defaults();let catalog=null,shown=90,checking=false,retry=false,lastStatus=()=>'';
 function saved(key){try{return localStorage.getItem(key);}catch{return null;}}
 function setSaved(key,val){try{localStorage.setItem(key,val);return true;}catch{return false;}}
 function parseJSON(text){try{return JSON.parse(text);}catch{return null;}}
-// One roll per equipment family. Preserve true one-off names such as Kuva Bramma.
-const PREFIX=/^(?:MK1[-\s]*|Kuva |Tenet |Coda |Prisma |Telos |Synoid |Rakta |Vaykor |Secura |Sancti |Dex |Carmine |Mara |Mutalist |Proboscis )/i;
-const SUFFIX=/(?: Prime| Vandal| Wraith| Umbra)$/i;
-const NATIVE_INCARNON=new Set(['felarx','innodem','laetum','phenmor','praedos','onos','ruvox','thalys']);
-const GENESIS_INCARNON=new Set(window.codexGenesisWeeks.flat().map(n=>n.toLowerCase()));
-function familyName(raw,cat){let n=String(raw||'').trim();if(cat==='warframe'&&/^(?:sirius\s*(?:&|and)\s*orion|orion\s*(?:&|and)\s*sirius|sirius|orion)$/i.test(n))return 'Sirius & Orion';if(cat==='warframe'&&/^Excalibur Umbra$/i.test(n))return 'Excalibur';
- let previous='';for(let i=0;i<4&&n!==previous;i++){previous=n;n=n.replace(PREFIX,'').replace(SUFFIX,'').trim();}
- if(cat==='archgun'&&/^Dual Decurions$/i.test(n))n='Dual Decurion';
- return n||String(raw||'').trim();}
-function familyKey(cat,name){return cat+'|'+familyName(name,cat).toLocaleLowerCase('en-US');}
-function keyOf(cat,obj){return familyKey(cat,obj.name);}
-function canonicalExclusions(items){return [...new Set((Array.isArray(items)?items:[]).filter(x=>typeof x==='string'&&x.includes('|')&&CAT.includes(x.split('|')[0])).map(x=>{const [cat,...rest]=x.split('|');return familyKey(cat,rest.join('|'));}))].slice(0,5000);}
-function makeFamilies(items,cat){const groups=new Map();for(const item of items){if(!item||typeof item.name!=='string'||typeof item.id!=='string'||item.name.trim().length<2||item.name.length>95||item.id.length>250)continue;
- const names=[item.name,...(Array.isArray(item.aliases)?item.aliases:[])].filter(x=>typeof x==='string'&&x.trim().length>=2);
- const root=familyName(item.name,cat),key=root.toLocaleLowerCase('en-US');
- let group=groups.get(key);if(!group){group={root,all:new Set(),direct:false,source:[]};groups.set(key,group);}
- names.forEach(n=>group.all.add(n.trim()));group.source.push(item.name.trim());if(item.name.trim().toLocaleLowerCase('en-US')===key)group.direct=true;
- }
- return [...groups.values()].map(g=>{const names=[...g.all],single=g.source[0];const specialOnly=/^(?:Kuva |Tenet |Coda )/i.test(single),trueStandalone=new Set(['gotva prime','dakra prime','reaper prime']).has(single.toLowerCase());
- const name=g.direct||names.length>1||(!specialOnly&&!trueStandalone)?g.root:single;
- return {id:'family:'+cat+':'+g.root.toLocaleLowerCase('en-US'),name,aliases:names.filter(x=>x!==name).sort((a,b)=>a.localeCompare(b))};
- }).sort((a,b)=>a.name.localeCompare(b.name));}
-function isNative(cat,item){return ['primary','secondary','melee'].includes(cat)&&NATIVE_INCARNON.has(familyName(item?.name||'',cat).toLowerCase());}
-function isGenesis(cat,item){return ['primary','secondary','melee'].includes(cat)&&GENESIS_INCARNON.has(familyName(item?.name||'',cat).toLowerCase());}
 function currentIncarnon(){return ['primary','secondary','melee'].some(cat=>{if(!enabled(cat)||!catalog)return false;const result=settings.rolls[cat];if(!result)return false;const item=(catalog.categories[cat]||[]).find(i=>keyOf(cat,i)===familyKey(cat,result.name));return item&&!settings.excluded.includes(keyOf(cat,item))&&(isNative(cat,item)||(isGenesis(cat,item)&&settings.genesis.includes(keyOf(cat,item))));});}
 function eligibleModifier(id){if(id==='no-incarnon')return currentIncarnon();if(id==='no-companion')return settings.companion;return true;}
 function reconcileIncarnonModifier(){
@@ -64,9 +41,9 @@ function reconcileIncarnonModifier(){
   if(item&&excluded.has(keyOf(cat,item)))settings.rolls[cat]=null;
  }
  settings.locks=settings.locks.filter(cat=>settings.rolls[cat]);
- if(!currentIncarnon())settings.modifiers=settings.modifiers.filter(m=>m!=='no-incarnon');}
+ if(fullCatalog&&!currentIncarnon())settings.modifiers=settings.modifiers.filter(m=>m!=='no-incarnon');}
 function setStatus(value){lastStatus=typeof value==='function'?value:()=>tr(value);dom.status.textContent=lastStatus();}
-function loadSettings(){const s=parseJSON(saved(KEY));if(!s||typeof s!=='object')return;settings=defaults();
+function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s||typeof s!=='object')return;
  settings.excluded=canonicalExclusions(s.excluded);
  settings.genesis=canonicalExclusions(s.genesis);
  settings.modifiers=Array.isArray(s.modifiers)?[...new Set(s.modifiers.filter(x=>MODS.some(m=>m[0]===x)))]:[];
@@ -75,7 +52,7 @@ function loadSettings(){const s=parseJSON(saved(KEY));if(!s||typeof s!=='object'
  settings.rolls=(s.rolls&&typeof s.rolls==='object')?Object.fromEntries(CAT.map(c=>[c,(s.rolls[c]&&typeof s.rolls[c].name==='string')?{name:s.rolls[c].name.slice(0,95),id:String(s.rolls[c].id||'').slice(0,200)}:null])):{};
  for(const p of ['companion','archgun'])settings[p]=s[p]!==false;
 }
-function save(){setSaved(KEY,JSON.stringify(settings));}
+function save(){window.codexPreferences.write(KEY,JSON.stringify(settings));}
 function validate(data,strict=true){if(!data||typeof data!=='object'||!data.categories||typeof data.categories!=='object')return null;
  const result={schema:2,source:data.source||'WFCD/warframe-items',updated_at:String(data.updated_at||''),categories:{}};
  for(const cat of CAT){const arr=data.categories[cat];if(!Array.isArray(arr))return null;
@@ -85,8 +62,9 @@ function validate(data,strict=true){if(!data||typeof data!=='object'||!data.cate
 }
 function displayCatalog(data,origin){catalog=data;
  // Convert saved variant rolls to the corresponding family, including after a daily refresh.
- for(const cat of CAT){const previous=settings.rolls[cat];if(!previous)continue;const item=data.categories[cat].find(i=>familyKey(cat,i.name)===familyKey(cat,previous.name));if(item||origin!=='starter')settings.rolls[cat]=item?{name:item.name,id:item.id}:null;}
- reconcileIncarnonModifier();save();
+ for(const cat of CAT){const previous=settings.rolls[cat];if(!previous)continue;const item=data.categories[cat].find(i=>familyKey(cat,i.name)===familyKey(cat,previous.name));if(item||origin==='daily')settings.rolls[cat]=item?{name:item.name,id:item.id}:null;}
+ reconcileIncarnonModifier();
+ if(origin==='daily')save();
  const counts=CAT.map(c=>data.categories[c].length).reduce((a,b)=>a+b,0);
  const stamp=Date.parse(data.updated_at);
  setStatus(()=>[tr('gear')+' · '+counts.toLocaleString(language()),tr(origin),Number.isFinite(stamp)?new Date(stamp).toLocaleDateString(language()):''].filter(Boolean).join(' · '));
@@ -96,7 +74,7 @@ const DAY=86400000;
 async function check(force=false){
  if(checking)return;
  const age=Date.now()-Number(saved(CHECK_KEY));
- if(!force&&!retry&&catalog&&age>=0&&age<DAY)return;
+ if(!force&&!retry&&fullCatalog&&age>=0&&age<DAY)return;
  checking=true;dom.refresh.disabled=true;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
  setStatus('checking');
@@ -107,10 +85,10 @@ async function check(force=false){
   if(!data)throw Error();
   retry=r.headers.get('X-Codex-Stale')==='1';
   if(retry){
-   if(!catalog||!saved(CATALOG_KEY))displayCatalog(data,'saved');
+   if(!fullCatalog){fullCatalog=true;displayCatalog(data,'saved')}
    setStatus('stale');return;
   }
-  displayCatalog(data,'daily');
+  fullCatalog=true;displayCatalog(data,'daily');
   if(setSaved(CATALOG_KEY,JSON.stringify(catalog)))setSaved(CHECK_KEY,r.headers.get('X-Codex-Cached-At')||String(Date.now()));
  }catch{
   retry=true;setStatus(catalog?'stale':'unavailable');
@@ -199,6 +177,9 @@ async function importFile(file){if(!file||file.size>1024*1024){setStatus('fileSi
 }
 function syncFormValues(){for(const id of ['companion','archgun'])$({companion:'lrEnableCompanion',archgun:'lrEnableArchgun'}[id]).checked=settings[id];for(const radio of dom.only)radio.checked=settings.only===radio.value;}
 loadSettings();syncForm();
+window.codexPreferences.watch(KEY,()=>{
+ loadSettings();reconcileIncarnonModifier();syncFormValues();renderSlots();renderMods();renderExcluded();
+});
 app.querySelectorAll('[data-lr-roll]').forEach(btn=>btn.addEventListener('click',()=>{roll(btn.dataset.lrRoll,true);reconcileIncarnonModifier();save();renderSlots();renderMods();}));
 app.querySelectorAll('[data-lr-lock]').forEach(btn=>btn.addEventListener('change',()=>{settings.locks=btn.checked?[...new Set([...settings.locks,btn.dataset.lrLock])]:settings.locks.filter(x=>x!==btn.dataset.lrLock);save();renderSlots();}));
 dom.rollAll.addEventListener('click',rollAll);
@@ -211,9 +192,18 @@ dom.more.addEventListener('click',()=>{shown+=90;renderExcluded();});
 dom.refresh.addEventListener('click',()=>{check(true);});
 $('lrExport').addEventListener('click',saveFile);
 $('lrImport').addEventListener('change',async e=>{try{await importFile(e.target.files[0]);}catch{setStatus('fileError');}e.target.value='';});
-$('lrResetExclusions').addEventListener('click',()=>{if(!settings.excluded.length)return;if(!confirm(`Clear all ${settings.excluded.length} equipment exclusions?`))return;settings.excluded=[];save();renderExcluded();renderSlots();});
+$('lrResetExclusions').addEventListener('click',()=>{if(!settings.excluded.length)return;if(!confirm(window.rivenLongTranslate('Clear equipment exclusions?')+' ('+settings.excluded.length+')'))return;settings.excluded=[];save();renderExcluded();renderSlots();});
 // Load once on page initialization. The in-browser 24-hour window prevents repeated downloads.
-const cached=validate(parseJSON(saved(CATALOG_KEY)||saved('codex-loadout-catalog-v1')),false);
+function readCatalog(){
+ try{
+  const raw=saved(CATALOG_KEY);
+  // An incomplete saved catalog must never authorize clearing rolls or locks.
+  if(raw)return validate(globalThis.codexCatalog.loadouts(JSON.parse(raw)));
+  return validate(parseJSON(saved('codex-loadout-catalog-v1')));
+ }catch{return null}
+}
+const cached=readCatalog();
+fullCatalog=!!cached;
 const starter=validate(parseJSON($('lrStarterCatalog')?.textContent||''),false);
 if(cached)displayCatalog(cached,'saved');else if(starter)displayCatalog(starter,'starter');
 retry=!cached;

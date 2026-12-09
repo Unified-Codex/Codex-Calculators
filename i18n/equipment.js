@@ -854,3 +854,8 @@ const CODEX_EQUIPMENT_NAMES={
     "Zymos": "Зимос"
   }
 };
+
+function codexEquipmentName(name,lang=rivenLang()){
+  const labels=CODEX_EQUIPMENT_NAMES[lang];
+  return labels&&Object.hasOwn(labels,name)?labels[name]:name;
+}

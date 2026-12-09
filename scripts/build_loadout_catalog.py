@@ -42,6 +42,8 @@ def family_name(raw: str, category: str) -> str:
         value = VARIANT_SUFFIX.sub('', VARIANT_PREFIX.sub('', value)).strip()
         if earlier == value:
             break
+    if category == 'melee' and value.casefold() == 'pangolin':
+        return 'Pangolin Sword'
     if category == 'archgun' and value.casefold() == 'dual decurions':
         return 'Dual Decurion'
     return value or raw.strip()
@@ -66,7 +68,7 @@ def group_families(rows: list[dict], category: str) -> list[dict]:
         # keeps its real in-game name; variants with a base share that family.
         single = next(iter(fam['originals']))
         special_only = single.startswith(('Kuva ', 'Tenet ', 'Coda '))
-        standalone_prime = single.casefold() in {'gotva prime', 'dakra prime', 'reaper prime'}
+        standalone_prime = single.casefold() in {'gotva prime', 'dakra prime', 'reaper prime', 'vadarya prime', 'euphona prime', 'sagek prime', 'galariak prime'}
         label = fam['root'] if fam['base'] or len(names) > 1 or not (special_only or standalone_prime) else single
         result.append({'id': f"family:{category}:{fam['root'].casefold()}",
                        'name': label, 'aliases': sorted((n for n in names if n != label), key=lambda n: (n.casefold(), n))})

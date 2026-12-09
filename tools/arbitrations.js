@@ -41,7 +41,7 @@ const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.
 const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
-const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}))}catch{$('Message').textContent=words[41]}};
+const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}))}catch{window.codexPreferences.warn()}};
 const filters=()=>({hidden:[...hidden],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=n=>overrides[n.id]||n.grade;
@@ -99,7 +99,7 @@ $('ColorForm').onsubmit=e=>{
   try{localStorage.setItem(paletteKey,JSON.stringify({mode:colorMode,colors}))}
   catch{$('Message').textContent=words[59]}
 };
-function configure(){
+function configure(refresh=true){
   const c=filters(),compare=$('Compare').value;
   lang=window.codexResolvedLanguage?.()||'en';words=(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|');
   names();
@@ -115,7 +115,7 @@ function configure(){
   opt('Node',sorted,$('Node').value||sorted[0][0]);
   reflectComparison(comparisonReady?compare:prefs.compare||'',words[41],words[27]);
   comparisonReady=true;
-  $('Test').disabled=!sound;editor();configOptions();colorControls();matrix();formatters();if(inView())render();
+  $('Test').disabled=!sound;editor();configOptions();colorControls();matrix();formatters();if(refresh&&inView())render();
 }
 function configOptions(){
   const options=[['basic',words[52]],['all',words[17]],...Array.from(configs.keys(),id=>[id,id.slice(2)])];
@@ -420,5 +420,31 @@ document.addEventListener('codex-language-changed',configure);
 document.addEventListener('codex-timezone-change',()=>{formatters();render()});
 window.addEventListener('online',()=>{if(inView())void sync()});
 $('Filters').open=matchMedia('(min-width: 1200px)').matches;
-configure();visibility();
+window.codexPreferences.watch(key,()=>{
+  const next=read(key,{});
+  for(const [target,values] of [[favorites,next.favorites],[plan,next.plan],[hidden,next.hidden]]){
+    target.clear();for(const value of strings(values))target.add(value);
+  }
+  tones.clear();for(const [id,value] of pairs(next.tones,isTone))tones.set(id,value);
+  for(const id of Object.keys(overrides))delete overrides[id];
+  for(const n of nodes)if(grades.includes(next.grades?.[n[0]]))overrides[n[0]]=next.grades[n[0]];
+  sound=isTone(next.sound)?next.sound:'';
+  $('Audio').value=sound;$('Test').disabled=!sound;
+  $('Days').value=[1,3,7,30,60,90].includes(+next.days)?next.days:30;
+  $('Search').value=next.q||'';$('From').value=next.from||'22:00';$('Until').value=next.until||'06:00';
+  $('Exclude').checked=!!next.quiet;
+  reflectComparison(typeof next.compare==='string'?next.compare:'',words[41],words[27]);
+  editor();matrix();limit=48;visibility();
+});
+window.codexPreferences.watch(configKey,()=>{
+  const next=read(configKey,{});
+  configs.clear();
+  for(const [id,list] of pairs(next.entries,a=>Array.isArray(a)&&a.every(v=>typeof v==='string')))configs.set(id,list);
+  if(!draft&&$('NameForm').hidden){
+    active=configs.has(next.active)||next.active==='all'?next.active:'basic';
+    selected=new Set(baseline());matrix();
+  }
+  configOptions();render();
+});
+configure(false);
 })();
