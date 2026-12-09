@@ -7,7 +7,9 @@ html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
 #bountiesApp .bt-line,#bountiesApp .bt-actions,#btSaved{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
 #bountiesApp .bt-line{justify-content:space-between}
 #bountiesApp .bt-panel,#btBoards section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
-#bountiesApp .bt-filters{display:grid;grid-template-columns:1.4fr 1fr .8fr 1.35fr 1.7fr;gap:10px}
+#bountiesApp .bt-filters{display:grid;grid-template-columns:1.25fr .8fr 1.45fr 1.75fr;gap:10px}
+#bountiesApp optgroup{color:var(--acc);background:var(--panel2);font-weight:700}
+#bountiesApp optgroup option{color:var(--text);font-weight:400}
 #bountiesApp .bt-filters label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-width:0}
 #bountiesApp :is(select,button:not(.calc-back),input[type=search]){font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;max-width:100%}
 #bountiesApp :is(button,select,label){cursor:pointer}
@@ -42,8 +44,10 @@ html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
 #btBoards article button{font-size:1.3rem;line-height:1;min-width:42px}
 #btBoards article.bt-match button,#btSaved .bt-live{color:var(--acc);border-color:var(--acc)}
 #btSaved>div{display:flex;max-width:100%;gap:3px}
+#btSaved button[aria-pressed=true]{outline:2px solid var(--acc)}
 #btSaved button:first-child{text-align:start;font-size:.92rem}
 #btSaved button:last-child{flex:none}
 #btNotice:empty,#btSaved:empty{display:none}
-@media(max-width:940px){#bountiesApp .bt-filters{grid-template-columns:1fr 1fr}#bountiesApp .bt-filters label:last-child{grid-column:1/-1}}
+@media(max-width:940px){#bountiesApp .bt-filters{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){#bountiesApp .bt-filters label:nth-child(n+3){grid-column:1/-1}}
 @media(max-width:560px){#bountiesApp{padding:10px 10px 60px}#bountiesApp .bt-panel,#btBoards section{padding:12px}#bountiesApp .bt-actions button{flex:auto}#btSearch{flex-basis:100%}#btBoards article{padding:10px 4px}}

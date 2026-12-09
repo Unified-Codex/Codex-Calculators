@@ -107,7 +107,7 @@
   },
   "bounties": {
     "title": "Bounty Tracker",
-    "description": "Track bounty rotations and favorite missions by path, tier and bonus objective.",
+    "description": "Track bounty rotations and favorite missions by syndicate, tier and bonus objective.",
     "pageTitle": "Bounty Tracker | Codex Calcs",
     "scripts": ["data/bounties.js", "data/bounty-rules.js", "data/bounty-rewards.js", "i18n/tools/bounty-details.js", "tools/bounty-boards.js", "tools/bounty-rewards.js", "tools/bounties.js"]
   },

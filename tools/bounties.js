@@ -3,7 +3,7 @@
   const $=id=>document.getElementById('bt'+id);
   const {order,world,oracle,match,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
   const {nodes,tasks,missions,labels}=window.bountyCatalog;
-  const fields=['Board','Path','Tier','Mission','Task'];
+  const fields=['Board','Tier','Mission','Task'];
   const sources=[
     ['https://api.warframestat.us/pc/syndicateMissions',world],
     ['https://oracle.browse.wf/bounty-cycle',oracle],
@@ -25,7 +25,7 @@
     &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
   for(const f of saved)if(f.board==='v'&&(f.tier==='N'||f.mission?.startsWith('N:')))f.board='e';
-  let w,d,lang,payout,extra,options,rows=[],busy=false,timer,next=0,failed=false,cached=true;
+  let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
     const a=read('-boards-'+i,null);
     return Array.isArray(a?.rows)&&a.rows.every(r=>r&&(r.clock||typeof r.mission==='string')&&order.includes(r.board))?a:{rows:[],stamp:0};
@@ -75,8 +75,13 @@
       r.ally,missionName(r.mission,'en'),taskName(r.task,'en'),tierName(r.tier),pathName(r.path)].join(' '));
     return {...r,kind:type,name,location,objective,search,taskKey:taskKey(r.task)};
   }
-  const filters=()=>({board:$('Board').value,path:$('Path').value,tier:$('Tier').value,
-    mission:$('Mission').value,task:$('Task').value,search:$('Search').value.trim()});
+  // Scope repeated mission types to their group while keeping stored mission IDs stable.
+  function filters(){
+    const [mission,scope]=$('Mission').value.split('|');
+    return {board:$('Board').value||scope||'',mission,path:legacyFavorite?.path||'',tier:$('Tier').value,
+      task:$('Task').value,search:$('Search').value.trim()};
+  }
+  const menuState=()=>({...filters(),board:$('Board').value,mission:$('Mission').value});
   const signature=r=>['board','path','tier','mission','task','search'].map(k=>r[k]||'').join('\u0000');
   const index=r=>saved.findIndex(f=>signature(f)===signature(r));
   const boardOnly=r=>r.board&&signature(r)===signature({board:r.board});
@@ -85,66 +90,88 @@
   function hideBoard(board,hide){
     if(hide)hidden.add(board);else hidden.delete(board);
     write('-hidden',[...hidden]);
-    const rule=filters();
+    const rule=menuState();
     if(hidden.has(rule.board))rule.board='';
     configure(rule);render();
   }
   function toggle(r){
+    if(legacyFavorite===r)legacyFavorite=null;
     const i=index(r);
     if(i<0)saved.push(r);else saved.splice(i,1);
     write('',saved);
     if(boardOnly(r))configure();
     render();
   }
-  function configure(rule=filters()){
+  function configure(rule=menuState()){
+    rule={...rule};
     const within=b=>!hidden.has(b)&&(!rule.board||rule.board===b);
-    const choices=new Map(),objectives=new Map(),tiers=new Set();
-    const path=p=>!rule.path||p==='both'||p===rule.path;
+    const boards=visibleBoards().filter(within);
+    const groups=()=>new Map(boards.map(b=>[b,new Map()]));
+    const choices=groups(),objectives=groups(),tiers=new Set();
     const accepts=t=>!rule.tier||rule.tier===t;
-    const offer=(id,b,t,p)=>{
-      if(!within(b)||!path(p))return;
+    const offer=(id,b,t)=>{
+      if(!within(b))return;
       tiers.add(t);
-      if(accepts(t))choices.set(id,missionName(id));
+      if(accepts(t))choices.get(b).set(id,missionName(id));
     };
+    const kindId=(b,type)=>'type:'+labels.en[type]+(rule.board?'':'|'+b);
     for(const [id,[b,,type]] of Object.entries(nodes))if(within(b)){
-      const kind='type:'+labels.en[type];
       for(const t of new Set(Object.values(window.bountyRules[id]).join('')))tiers.add(t);
       const possible=eligible(id,rule.tier);
       if(!possible.length)continue;
-      choices.set(id,missionName(id));
-      choices.set(kind,title(labels[lang][type]));
+      choices.get(b).set(id,missionName(id));
+      choices.get(b).set(kindId(b,type),title(labels[lang][type]));
     }
     for(const [id,[b]] of Object.entries(missions)){
-      if(id.startsWith('N:')){offer(id,'e','N','base');continue}
-      if(id.includes('Endless')){offer(id,b,'3','base');continue}
+      if(id.startsWith('N:')){offer(id,'e','N');continue}
+      if(id.includes('Endless')){offer(id,b,'3');continue}
       for(const t of ['1','2','3','4','5','6','field']){
         if(b==='d'&&t==='3')continue;
-        offer(id,b,t,t==='6'?'steel':'base');
+        offer(id,b,t);
       }
     }
-    for(const [id,[b,,t]] of Object.entries(extra))offer(id,b,t,'base');
+    for(const [id,[b,,t]] of Object.entries(extra))offer(id,b,t);
     for(const [i,letter] of [...'BAC'].entries()){
-      offer('vault'+letter,'d','V'+(i+1),'base');
-      offer('arcana'+letter,'d','A'+(i+1),'base');
+      offer('vault'+letter,'d','V'+(i+1));
+      offer('arcana'+letter,'d','A'+(i+1));
     }
-    for(const r of rows)offer(r.mission,r.board,r.tier,r.path);
+    for(const r of rows)offer(r.mission,r.board,r.tier);
     if(rule.tier&&!tiers.has(rule.tier))return configure({...rule,tier:''});
-    if(!choices.has(rule.mission))rule.mission='';
+    if(rule.board&&rule.mission?.startsWith('type:'))rule.mission=rule.mission.split('|')[0];
+    const legacyType=!rule.board&&rule.mission?.startsWith('type:')&&!rule.mission.includes('|')&&
+      boards.some(b=>choices.get(b).has(rule.mission+'|'+b));
+    if(!legacyType&&!boards.some(b=>choices.get(b).has(rule.mission)))rule.mission='';
+    const acceptsMission=(b,id,kind)=>!rule.mission||rule.mission===id||rule.mission===kind||
+      rule.mission===kind+'|'+b;
     for(const [id,[b,,type]] of Object.entries(nodes)){
-      if(!within(b)||rule.mission&&rule.mission!==id&&rule.mission!=='type:'+labels.en[type])continue;
-      for(const task of eligible(id,rule.tier))objectives.set(taskKey(task),taskName(task));
+      if(!within(b)||!acceptsMission(b,id,'type:'+labels.en[type]))continue;
+      for(const task of eligible(id,rule.tier))objectives.get(b).set(taskKey(task),taskName(task));
     }
     // A new live objective can appear before the next catalog refresh.
     for(const r of rows)if(r.task&&within(r.board)&&accepts(r.tier)&&
-      (!rule.mission||rule.mission===r.mission||rule.mission===r.kind))objectives.set(r.taskKey,r.objective);
+      acceptsMission(r.board,r.mission,r.kind))objectives.get(r.board).set(r.taskKey,r.objective);
     const sorted=m=>[...m].sort((a,b)=>a[1].localeCompare(b[1],lang));
     const sequence=['1','2','3','4','5','6','7','field','hunt','heist','V1','V2','V3','A1','A2','A3','N'];
     const sortedTiers=[...tiers].sort((a,b)=>sequence.indexOf(a)-sequence.indexOf(b));
-    options={Board:visibleBoards().map(b=>[b,boardName(b)]),Path:['base','steel'].map(p=>[p,pathName(p)]),
-      Tier:sortedTiers.map(t=>[t,tierName(t)]),Mission:sorted(choices),Task:sorted(objectives)};
+    function grouped(map){
+      const result=[];
+      for(const [b,items] of map){
+        if(!items.size)continue;
+        const children=sorted(items).map(([v,s])=>new Option(s,v));
+        if(rule.board)result.push(...children);
+        else{
+          const group=create('optgroup');group.label=boardName(b);
+          group.append(...children);result.push(group);
+        }
+      }
+      return result;
+    }
+    const options={Board:visibleBoards().map(b=>new Option(boardName(b),b)),
+      Tier:sortedTiers.map(t=>new Option(tierName(t),t)),Mission:grouped(choices),Task:grouped(objectives)};
+    if(legacyType)options.Mission.unshift(new Option(missionName(rule.mission),rule.mission));
     for(const id of fields){
       const select=$(id),value=rule[id.toLowerCase()]||'';
-      select.replaceChildren(new Option(w[8],''),...options[id].map(([v,s])=>new Option(s,v)));
+      select.replaceChildren(new Option(w[8],''),...options[id]);
       select.value=value;if(select.selectedIndex<0)select.value='';
       select.disabled=!options[id].length;
     }
@@ -159,7 +186,7 @@
     host.replaceChildren();fav.replaceChildren();
     const [pin,unpin,hide,hiddenTitle,show]=window.bountyGroupLabels[lang];
     const visible=rows.filter(r=>!hidden.has(r.board));
-    const missionRules=saved.filter(f=>!boardOnly(f)&&(!filter.path||!f.path||filter.path===f.path));
+    const missionRules=saved.filter(f=>!boardOnly(f));
     $('Hidden').hidden=!hidden.size;
     $('HiddenTitle').textContent=hiddenTitle+' ('+hidden.size+')';
     $('Restore').replaceChildren();
@@ -172,7 +199,11 @@
     for(const f of saved){
       if(hidden.has(f.board))continue;
       const label=describe(f),count=visible.filter(r=>match(r,f)).length;
-      const chip=create('div'),apply=click('★ '+label+' ('+count+')',label,()=>{configure(f);render()});
+      const chip=create('div'),apply=click('★ '+label+' ('+count+')',label,()=>{
+        legacyFavorite=f.path&&legacyFavorite!==f?f:null;
+        configure(f);render();
+      });
+      if(f.path)apply.setAttribute('aria-pressed',String(legacyFavorite===f));
       if(count)apply.className='bt-live';
       chip.append(apply,click('×',w[15]+' · '+label,()=>toggle(f)));fav.append(chip);
     }
@@ -192,18 +223,19 @@
       for(const r of group){
         const liked=missionRules.some(f=>match(r,f));
         if(only&&!isPinned&&!liked)continue;
-        const rule={board,path:r.path==='both'?filter.path:r.path,tier:r.tier,mission:r.mission,task:r.taskKey};
-        const exact=index(rule)>=0,card=create('article'),content=create('div');
-        const star=click(exact?'★':'☆',(exact?w[15]:w[12])+' · '+r.name+' · '+tierName(r.tier),()=>toggle(rule));
+        const rule={board,tier:r.tier,mission:r.mission,task:r.taskKey};
+        const existing=saved.find(f=>signature({...f,path:''})===signature(rule)&&match(r,f));
+        const exact=!!existing,card=create('article'),content=create('div');
+        const star=click(exact?'★':'☆',(exact?w[15]:w[12])+' · '+r.name+' · '+tierName(r.tier),()=>toggle(existing||rule));
         star.setAttribute('aria-pressed',String(exact));
         if(liked)card.className='bt-match';
         if(r.tier==='N'&&!narmer){
           const heading=create('h3','Narmer');heading.className='bt-group';section.append(heading);narmer=true;
         }
         if(r.location){const loc=create('small',r.location);loc.className='bt-site';content.append(loc)}
-        content.append(create('small',[tierName(r.tier),pathName(filter.path||r.path),r.levels,r.ally,r.fixed?d[18]:'',r.tier==='hunt'?d[27]:''].filter(Boolean).join(' · ')),create('strong',r.name));
+        content.append(create('small',[tierName(r.tier),r.path!=='both'&&pathName(r.path),r.levels,r.ally,r.fixed?d[18]:'',r.tier==='hunt'?d[27]:''].filter(Boolean).join(' · ')),create('strong',r.name));
         if(r.objective)content.append(create('span',r.objective));
-        for(const s of payout.earnings(r,filter.path).split('\n').filter(Boolean)){
+        for(const s of payout.earnings(r).split('\n').filter(Boolean)){
           const line=create('div',s);line.className='bt-earn';content.append(line);
         }
         if(r.mission==='Exploiter')content.append(create('small','Lazulite Toroid · 12,000 Vox Solaris · Hildryn'));
@@ -211,8 +243,8 @@
         card.append(content,star);section.append(card);count++;
         if(r.end&&r.tier!=='hunt')end=Math.min(end,r.end);
       }
-      if(board==='n'&&!only&&filter.path!=='base'&&!filter.task&&(!filter.board||filter.board==='n')){
-        const candidates=rows.filter(r=>r.board==='n'&&match(r,{...filter,path:''}));
+      if(board==='n'&&!only&&!filter.task&&(!filter.board||filter.board==='n')){
+        const candidates=rows.filter(r=>r.board==='n'&&match(r,filter));
         if(candidates.length){
           const note=create('p',d[15]);note.className='bt-info';section.append(note);
           const ref=create('details');ref.append(create('summary',d[16]));
@@ -268,7 +300,7 @@
       Teralyst:['e','Teralyst','hunt'],Tridolon:['e','Teralyst · Gantulyst · Hydrolyst','hunt'],
       Exploiter:['v','Exploiter Orb','heist']};
     for(let i=1;i<=4;i++)extra['Profit'+i]=['v','Profit-Taker · '+d[26]+' '+i,'heist'];
-    for(const [id,i] of Object.entries({Title:0,Refresh:2,BoardLabel:3,PathLabel:4,TierLabel:5,MissionLabel:6,TaskLabel:7,Save:12,Reset:13,OnlyLabel:14,Hint:21,Info:22}))$(id).textContent=w[i];
+    for(const [id,i] of Object.entries({Title:0,Refresh:2,BoardLabel:3,TierLabel:5,MissionLabel:6,TaskLabel:7,Save:12,Reset:13,OnlyLabel:14,Hint:21,Info:22}))$(id).textContent=w[i];
     $('Search').placeholder=w[11];$('Search').setAttribute('aria-label',w[11]);rebuild();
   }
   function tick(){
@@ -284,11 +316,16 @@
     tick();timer=setInterval(tick,1000);
   }
   $('Refresh').onclick=refresh;
-  for(const name of fields.slice(0,4))$(name).onchange=()=>{configure(filters());render()};
-  $('Task').onchange=$('Only').onchange=render;
-  $('Search').oninput=render;
+  for(const name of ['Board','Tier','Mission'])$(name).onchange=()=>{
+    legacyFavorite=null;
+    const state=menuState();
+    if(name==='Board'&&!state.board)state.mission='';
+    configure(state);render();
+  };
+  $('Only').onchange=render;
+  $('Task').onchange=$('Search').oninput=()=>{legacyFavorite=null;render()};
   $('Save').onclick=()=>toggle(filters());
-  $('Reset').onclick=()=>{$('Only').checked=false;configure({});render()};
+  $('Reset').onclick=()=>{legacyFavorite=null;$('Only').checked=false;configure({});render()};
   document.addEventListener('calculator-view-change',view);
   document.addEventListener('visibilitychange',view);
   document.addEventListener('codex-language-changed',translate);

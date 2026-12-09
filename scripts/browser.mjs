@@ -444,6 +444,7 @@ try {
           await nightcap.locator('.bt-hide').click();
           assert.equal(await cards.count(),0);
           assert.equal(await $('#btBoard option[value="n"]').count(),0);
+          assert.equal(await $('#btMission optgroup[label*="Nightcap"]').count(),0);
           await $('#btReset').click();
           assert.equal(await cards.count(),15);
           await $('#btHiddenTitle').click();
@@ -464,10 +465,26 @@ try {
           await cards.first().locator('summary').click();
           await wait(()=>document.querySelector('#btBoards').textContent.includes('Nokko Chassis Blueprint'));
           await $('#btReset').click();
-          await $('#btPath').selectOption('steel');
-          assert.equal(await cards.count(),4);
+          assert.equal(await $('#btPath').count(),0);
+          const groups=async id=>$(id+' optgroup').evaluateAll(gs=>gs.map(g=>g.label));
+          const boards=await $('#btBoard option').allTextContents();
+          assert.deepEqual(await groups('#btMission'),boards.slice(1));
+          assert.deepEqual(await groups('#btTask'),boards.slice(1,4));
           assert((await $('#btBoards').innerText()).includes('Arthur'));
+          for(const [b,location] of [['z','Zariman'],['c','Cavia'],['h','Höllvania']]){
+            await $('#btMission').selectOption('type:EXTERMINATE|'+b);
+            assert.equal(await $('#btBoard').inputValue(),'');
+            assert.equal(await cards.count(),1);
+            assert.equal(await $('#btBoards section').getAttribute('data-board'),b);
+            assert.equal(await $('#btTask optgroup').count(),1);
+            assert((await $('#btTask optgroup').getAttribute('label')).includes(location));
+            const pay=await cards.locator('.bt-earn').allTextContents();
+            assert.equal(pay.length,2);
+            assert(pay[0].includes('Base')&&pay[1].includes('Steel Path'));
+          }
+          await $('#btReset').click();
           await $('#btBoard').selectOption('z');
+          assert.equal(await $('#btMission optgroup, #btTask optgroup').count(),0);
           await $('#btTier').selectOption('1');
           await $('#btMission').selectOption('SolNode231');
           assert(!/Rupture|Vitoplast|Exolizer|Argozene|Void Angel/.test(await $('#btTask').innerText()));
@@ -491,7 +508,7 @@ try {
           await $('#btReset').click();
           await $('#btOnly').check();
           assert.equal(await cards.count(),2);
-          await $('#btPath').selectOption('base');
+          await $('#btBoard').selectOption('e');
           assert.equal(await cards.count(),1);
           await $('#btRefresh').click();
           await wait(()=>document.querySelector('#btStatus').textContent.includes('Saved rotation'));
