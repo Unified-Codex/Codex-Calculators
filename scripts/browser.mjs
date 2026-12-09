@@ -398,7 +398,9 @@ try {
           const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
           assert.equal(lines.length,10);
           const names=await $('#arbPlannedRows .ar-place b').allTextContents();
-          assert(lines.every((line,i)=>line.includes(' - '+names[i]+' (')));
+          assert(lines.every((line,i)=>line.includes(' — '+names[i]+' (')));
+          const epochs=lines.map(line=>Number(line.match(/^<t:(\d+):F>/)[1]));
+          assert(epochs.every((epoch,i)=>!i||epoch>epochs[i-1]));
           assert.equal(names.length,plannedCount);
           await $('#arbClear').click();
           await $('#arbFiltersLabel').click();
