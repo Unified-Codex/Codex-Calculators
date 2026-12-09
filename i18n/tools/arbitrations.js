@@ -15,3 +15,9 @@ for(const [lang,line] of Object.entries(window.arbitrationWords)){
   const pack=window.codexPacks?.[lang]?.CODEX_NEW_TOOL_I18N;
   if(pack)for(const i of [0,1])pack[window.arbitrationWords.en.split('|')[i]]=line.split('|')[i];
 }
+window.arbitrationCountdown={
+  en:['in %','d','h','m','s'],es:['en %','d','h','min','s'],pt:['em %','d','h','min','s'],
+  fr:['dans %','j','h','min','s'],de:['in %','T','Std.','Min.','Sek.'],it:['tra %','g','h','min','s'],
+  pl:['za %','d','godz.','min','s'],ru:['через %','д','ч','мин','с'],zh:['%后','天','小时','分','秒'],
+  ja:['%後','日','時間','分','秒'],ar:['بعد %','ي','س','د','ث']
+};

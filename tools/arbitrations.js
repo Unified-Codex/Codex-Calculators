@@ -309,11 +309,20 @@ function render(){
   }else head.append(el('small',words[42]));
   searchFavorites();upcoming(t);schedule(t);countdown();
 }
+function untilMission(s){
+  const [pattern,d,h,m,sec]=window.arbitrationCountdown[lang]||window.arbitrationCountdown.en;
+  const hours=Math.floor(s/3600),minutes=Math.floor(s/60)%60;
+  const duration=hours>=24?Math.floor(hours/24)+d+' '+hours%24+h:
+    hours?hours+h+' '+minutes+m:minutes?minutes+m+' '+s%60+sec:s+sec;
+  return pattern.replace('%',duration);
+}
 function countdown(){
   const t=now();
   for(const e of document.querySelectorAll('#arbitrationsApp time[data-epoch]')){
     const s=Math.max(0,+e.dataset.epoch-t);
-    e.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');
+    const label=$('Next').contains(e)?untilMission(s):
+      [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');
+    if(e.textContent!==label)e.textContent=label;
   }
 }
 async function sync(force=false){
