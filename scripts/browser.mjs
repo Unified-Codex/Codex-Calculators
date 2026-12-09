@@ -350,9 +350,10 @@ try {
           assert.match(await $('#arbPlannedRows time').innerText(),/^in \d/);
           await $('#arbSearch').fill('Tyana Pass');
           assert.equal(await $('#arbPlannedRows input:checked').count(),1);
-          await $('#arbPlannedRows input').uncheck();
+          await $('#arbPlannedRows input').click();
           assert(await $('#arbPlanned').isHidden());
           await $('#arbSearch').fill('Terrorem');
+          assert.equal(await $('#arbRows input:checked').count(),0);
           await $('#arbRows input').first().check();
           await $('#arbView').selectOption('plan');
           assert.equal(await $('#arbRows article').count(),1);
