@@ -193,8 +193,20 @@
     return [f.board&&boardName(f.board),f.path&&pathName(f.path),f.tier&&tierName(f.tier),
       f.mission&&missionName(f.mission),f.task&&taskName(f.task),f.search].filter(Boolean).join(' · ');
   }
+  // Keep board order stable while each column grows independently as rewards open.
+  const stacks=typeof ResizeObserver==='function'&&new ResizeObserver(()=>{
+    const host=$('Boards'),tops=[0,0],gap=parseFloat(getComputedStyle(host).rowGap);
+    const heights=Array.from(host.children,el=>el.getBoundingClientRect().height);
+    heights.forEach((height,i)=>{
+      host.children[i].style.setProperty('--bt-offset',tops[i%2]+'px');
+      tops[i%2]+=height+gap;
+    });
+    host.classList.add('bt-stacked');
+  });
   function render(){
     const filter=filters(),only=$('Only').checked,host=$('Boards'),fav=$('Saved');
+    if(stacks)stacks.disconnect();
+    host.classList.remove('bt-stacked');
     host.replaceChildren();fav.replaceChildren();
     const [pin,unpin,hide,hiddenTitle,show]=window.bountyGroupLabels[lang];
     const visible=rows.filter(r=>!hidden.has(r.board));
@@ -290,6 +302,7 @@
     }
     $('Count').textContent=count+' / '+visible.length;
     if(!host.children.length)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
+    if(stacks&&host.children.length>1)for(const section of host.children)stacks.observe(section,{box:'border-box'});
     const stamp=Math.max(...feeds.map(x=>x.stamp));
     const status=busy?w[16]:[failed?w[18]:'',cached&&rows.length?w[19]:'',stamp&&rows.length?w[25]+' '+window.codexTime.format(stamp,{hour:'numeric',minute:'2-digit'},lang):''].filter(Boolean).join(' · ');
     $('Status').textContent=status;$('Refresh').disabled=busy;clocks();

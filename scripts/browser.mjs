@@ -460,6 +460,29 @@ try {
           await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
           const cards=$('#btBoards article');
           assert.equal(await cards.count(),21);
+          // Each board follows its own column, including after lazy reward tables change height.
+          const boardRects=()=>$('#btBoards section').evaluateAll(async list=>{
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            return list.map(el=>el.getBoundingClientRect().toJSON());
+          });
+          const columns=width>=1072?2:1;
+          const checkGaps=rects=>rects.slice(columns).forEach((rect,i)=>{
+            assert.equal(rect.x,rects[i].x);
+            assert(Math.abs(rect.top-rects[i].bottom-16)<1,'Unexpected gap between bounty boards');
+          });
+          const before=await boardRects();
+          checkGaps(before);
+          const rewards=$('#btBoards section').first().locator('article details > summary').first();
+          await rewards.click();
+          await wait(()=>document.querySelector('#btBoards section article details[open]')?.children.length>1);
+          const expanded=await boardRects();
+          checkGaps(expanded);
+          assert(expanded[columns].top>before[columns].top);
+          if(columns===2)assert.equal(expanded[3].top,before[3].top);
+          await rewards.click();
+          const closed=await boardRects();
+          checkGaps(closed);
+          assert.equal(closed[columns].top,before[columns].top);
           const nightcap=$('#btBoards section[data-board="n"]');
           const boardOrder=await $('#btBoard option').allTextContents();
           await nightcap.locator('.bt-pin').click();
