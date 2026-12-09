@@ -15,6 +15,11 @@ for(const [lang,line] of Object.entries(window.arbitrationWords)){
   const pack=window.codexPacks?.[lang]?.CODEX_NEW_TOOL_I18N;
   if(pack)for(const i of [0,1])pack[window.arbitrationWords.en.split('|')[i]]=line.split('|')[i];
 }
+window.arbitrationPlanTitle={
+  en:'Planned Arbitrations',es:'Arbitrajes planificados',pt:'Arbitragens planejadas',fr:'Arbitrages planifiés',
+  de:'Geplante Schiedsgerichte',it:'Arbitrati pianificati',pl:'Zaplanowane Arbitraże',ru:'Запланированные арбитражи',
+  zh:'已计划的仲裁',ja:'予定している仲裁',ar:'مهام التحكيم المخطط لها'
+};
 window.arbitrationCountdown={
   en:['in %','d','h','m','s'],es:['en %','d','h','min','s'],pt:['em %','d','h','min','s'],
   fr:['dans %','j','h','min','s'],de:['in %','T','Std.','Min.','Sek.'],it:['tra %','g','h','min','s'],

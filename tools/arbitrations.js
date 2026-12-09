@@ -266,6 +266,22 @@ function upcoming(t){
     controls.append(label,select,preview);card.append(controls,copy);next.append(card);
   }
 }
+function planned(t){
+  $('Planned').hidden=!plan.size;
+  $('PlannedTitle').textContent=(window.arbitrationPlanTitle[lang]||window.arbitrationPlanTitle.en)+' ('+plan.size+')';
+  const frame=document.createDocumentFragment();
+  for(const r of all){
+    if(!plan.has(r.key))continue;
+    const card=row(r),when=card.querySelector('.ar-when');
+    when.prepend(el('small',dateFmt.format(moment(r.epoch))));
+    const timer=el('time');
+    if(r.epoch>t)timer.dataset.epoch=r.epoch;
+    else timer.textContent=words[6];
+    when.append(timer);
+    frame.append(card);
+  }
+  $('PlannedRows').replaceChildren(frame);
+}
 function schedule(t){
   const host=$('Rows'),frame=document.createDocumentFragment(),matchesSearch=searchTest($('Search').value),view=$('View').value;
   const end=t+Number($('Days').value)*86400;
@@ -307,7 +323,7 @@ function render(){
       lastAlert=current.key;audio.play(alertTone,55);try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
     }
   }else head.append(el('small',words[42]));
-  searchFavorites();upcoming(t);schedule(t);countdown();
+  searchFavorites();upcoming(t);planned(t);schedule(t);countdown();
 }
 function untilMission(s){
   const [pattern,d,h,m,sec]=window.arbitrationCountdown[lang]||window.arbitrationCountdown.en;
@@ -320,7 +336,7 @@ function countdown(){
   const t=now();
   for(const e of document.querySelectorAll('#arbitrationsApp time[data-epoch]')){
     const s=Math.max(0,+e.dataset.epoch-t);
-    const label=$('Next').contains(e)?untilMission(s):
+    const label=!$('Now').contains(e)?untilMission(s):
       [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');
     if(e.textContent!==label)e.textContent=label;
   }

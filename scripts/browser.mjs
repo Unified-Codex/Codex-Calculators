@@ -345,6 +345,15 @@ try {
           const copied=await page.evaluate(()=>navigator.clipboard.readText());
           assert(copied.includes('Terrorem')&&!copied.includes('Tyana Pass')&&copied.startsWith('<t:'));
           await $('#arbRows input').first().check();
+          assert.equal(await $('#arbPlannedTitle').innerText(),'Planned Arbitrations (1)');
+          assert((await $('#arbPlannedRows').innerText()).includes('Terrorem'));
+          assert.match(await $('#arbPlannedRows time').innerText(),/^in \d/);
+          await $('#arbSearch').fill('Tyana Pass');
+          assert.equal(await $('#arbPlannedRows input:checked').count(),1);
+          await $('#arbPlannedRows input').uncheck();
+          assert(await $('#arbPlanned').isHidden());
+          await $('#arbSearch').fill('Terrorem');
+          await $('#arbRows input').first().check();
           await $('#arbView').selectOption('plan');
           assert.equal(await $('#arbRows article').count(),1);
           await $('#arbRows .ar-rank').first().click();
@@ -367,6 +376,7 @@ try {
           await wait(()=>document.querySelector('#arbStatus').textContent.includes('Saved'));
           assert((await $('#arbNow').innerText()).includes('Callisto'));
           await $('#arbClear').click();
+          assert(await $('#arbPlanned').isHidden());
           await $('#arbSearch').fill('');
           await $('#arbView').selectOption('all');
           break;

@@ -19,6 +19,9 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbNow .ar-place b{font-size:1.24rem}
 #arbitrationsApp time{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;font-weight:700;color:var(--pos)}
 #arbNow time{font-size:1.32rem}
+#arbPlannedTitle{font-weight:700;font-size:1.1rem}
+#arbPlannedRows{max-height:45vh;overflow:auto;margin-top:10px}
+#arbPlannedRows time{display:block;font-size:.9rem}
 #arbNext{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:10px;margin:14px 0}
 #arbNext article{border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--panel2)}
 #arbNext article small{margin:5px 0}
