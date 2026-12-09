@@ -7,10 +7,10 @@
     const PATCH_NOTES=parsed;
 
 // Classify every historical release automatically, including legacy "4.15"-style
-// micro versions, which belong beneath their 4.1 chapter.
+// micro versions, which belong beneath their 4.1 minor release.
 function patchLevel(version){
   if(/^\d+\.0$/.test(version))return 'major';
-  if(/^\d+\.[1-9]$/.test(version))return 'chapter';
+  if(/^\d+\.[1-9]$/.test(version))return 'minor';
   return 'micro';
 }
 function patchParent(version){
@@ -32,11 +32,11 @@ function comparePatchNotes(a,b){
 }
 function patchCard(note,showParent=false){
   const tier=patchLevel(note.version);
-  const typeName=tier==='major'?'Major Updates':tier==='chapter'?'Chapter Update':'Micro Update';
-  const tierBadge=tier==='major'?'':`<span class="patch-level">${rivenLabel(typeName)}</span>`;
+  const label=rivenUi(tier==='major'?'Major':tier==='minor'?'Minor':'Micro');
+  const tierBadge=`<span class="patch-level">${label}</span>`;
   const parent=showParent&&tier==='micro'?patchParent(note.version):null;
   const translatedSummary=note.translations?.[rivenLang()]||translatedPatchSummary(note.version);const localized=rivenLang()!=='en'&&translatedSummary;const patchBody=localized?`<p>${translatedSummary}</p><details class="patch-original"><summary>${rivenUi("English details")}</summary><p>${note.content}</p></details>`:`<p>${note.content}</p>`;
-  return `<section class="patch-note ${tier}" aria-label="${rivenUi('Version')} ${note.version}, ${rivenLabel(typeName)}"><h3>${rivenUi('Version')} ${note.version}${tierBadge}</h3>${parent?`<small class="patch-context">${rivenUi("Part of Chapter")} ${parent}</small>`:''}${patchBody}</section>`;
+  return `<section class="patch-note ${tier}" aria-label="${rivenUi('Version')} ${note.version}, ${label}"><h3>${rivenUi('Version')} ${note.version}${tierBadge}</h3>${parent?`<small class="patch-context">${rivenUi("Part of Minor")} ${parent}</small>`:''}${patchBody}</section>`;
 }
 function patchGroups(){
   const groups=[];
@@ -70,7 +70,7 @@ const PATCH_SEARCH_INDEX=PATCH_NOTES.map(note=>{
   const scratch=document.createElement('div');
   scratch.innerHTML=note.content;
   const level=patchLevel(note.version);
-  return {note,haystack:[note.version,...Object.values(note.translations||{}),scratch.textContent,level,level==='major'?'generational':level==='chapter'?'chapter':'micro',patchParent(note.version)||'',...Object.values(RIVEN_PATCH_SUMMARIES).map(a=>a[RIVEN_PATCH_VERSION_ORDER.indexOf(note.version)]||''),note.version==='5.0'?Object.values(RIVEN_PATCH_50).join(' '):'',note.version==='4.5'?Object.values(RIVEN_PATCH_45).join(' '):'',note.version==='4.4'?Object.values(RIVEN_PATCH_44).join(' '):''].join(' ').toLocaleLowerCase()};
+  return {note,haystack:[note.version,...Object.values(note.translations||{}),scratch.textContent,level,patchParent(note.version)||'',...Object.values(RIVEN_PATCH_SUMMARIES).map(a=>a[RIVEN_PATCH_VERSION_ORDER.indexOf(note.version)]||''),note.version==='5.0'?Object.values(RIVEN_PATCH_50).join(' '):'',note.version==='4.5'?Object.values(RIVEN_PATCH_45).join(' '):'',note.version==='4.4'?Object.values(RIVEN_PATCH_44).join(' '):''].join(' ').toLocaleLowerCase()};
 });
 function renderPatchNotes(){
   const groups=patchGroups();

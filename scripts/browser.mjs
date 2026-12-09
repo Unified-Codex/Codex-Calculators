@@ -157,6 +157,9 @@ try {
     assert.equal(await $('#patchCurrentVersion').innerText(),'v'+publicVersion);
     const newestNote=await page.evaluate(()=>JSON.parse(document.querySelector('#patchNotesData').textContent)[0].version);
     assert((await $('#patchNotesList').innerText()).includes('Version '+newestNote));
+    for (const tier of ['Major','Minor','Micro']) {
+      assert((await $('#versionPopup .patch-level').allTextContents()).includes(tier),tier+' patch-note label');
+    }
     await $('#versionClose').click();
     await page.evaluate(async()=>{
       for(const icon of document.querySelectorAll('.choice-icon-mask')){

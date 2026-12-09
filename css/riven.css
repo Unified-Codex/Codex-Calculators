@@ -91,7 +91,7 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
 .version-dialog h2{font-size:1.2rem;margin:0 0 12px}.version-dialog p{margin:0 0 18px}.version-dialog a{color:var(--acc);font-weight:700;text-decoration:underline}
 .version-close{display:block;margin-left:auto;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}.older-notes-toggle{display:block;width:100%;margin:8px 0 16px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:inherit;font-weight:600;cursor:pointer}.older-notes-toggle:hover{border-color:var(--acc)}#olderPatchNotes[hidden]{display:none}#olderPatchNotes{max-height:42dvh;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
 .tool-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}.tool-actions button{min-width:0;font:inherit;cursor:pointer}.tool-actions .ghost{padding:9px 10px;overflow-wrap:anywhere}.tool-actions button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#toolStatus{min-height:0;margin:7px 0 0}.patch-note+.patch-note{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.patch-note h3{font-size:1rem;margin:0 0 8px;color:var(--acc)}.patch-note p{margin:0 0 14px}
-/* Major / generational releases (4.0, 5.0, etc.) receive a restrained Orokin-gold treatment. */
+/* Major releases (4.0, 5.0, etc.) receive a restrained Orokin-gold treatment. */
 .patch-note.major{
   position:relative;isolation:isolate;overflow:hidden;
   margin:5px 0 17px;padding:18px 18px 17px;
@@ -101,7 +101,7 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
   color:#f1ece3;
 }
 .patch-note+.patch-note.major{border-top:1px solid #a7864c;padding-top:18px;margin-top:17px}
-.patch-note.major::before{
+.patch-note.major .patch-level{
   content:"";position:absolute;top:0;left:17px;right:17px;height:2px;
   background:linear-gradient(90deg,transparent,#c4a162 19%,#f4dda2 50%,#c4a162 81%,transparent);
   pointer-events:none;
@@ -117,7 +117,7 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
   background:#c5a15d;box-shadow:0 0 0 3px rgba(197,161,93,.11);
 }
 .patch-note.major h3::after{
-  content:"GENERATIONAL RELEASE";display:inline-block;
+  display:inline-block;
   font-size:.67rem;line-height:1.1;font-weight:700;letter-spacing:.075em;
   border:1px solid rgba(237,207,141,.55);border-radius:4px;
   padding:5px 7px;color:#efd49d;background:rgba(218,180,107,.08);
