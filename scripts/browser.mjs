@@ -191,6 +191,12 @@ try {
           assert.equal(await $('#s0').inputValue(),'');
           assert.equal(await $('#s1').inputValue(),'Radiation Damage');
           assert.equal(await $('#rivenApp .splv').count(),1);
+          const spliceColors=await $('#res .spliced').evaluate(card=>[
+            getComputedStyle(card.querySelector('.name')).color,
+            getComputedStyle(card.querySelector('.range')).color,
+            getComputedStyle(document.querySelector('#s1')).color,
+          ]);
+          assert.deepEqual(spliceColors.slice(0,2),[spliceColors[2],spliceColors[2]]);
           await $('#rollCostOpen').click();await $('#rollCostClose').click();break;
         case 'weekly': await $('#weeklyList .weekly-check').first().waitFor({state:'attached'});break;
         case 'duplicate':

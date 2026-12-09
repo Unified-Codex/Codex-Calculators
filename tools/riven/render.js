@@ -24,7 +24,7 @@ function render(){
   st.sel.forEach((v,k)=>{
     const entry=buildResultEntry(v,k,cfg);
     if(!entry)return;
-    const c=document.createElement('div');c.className='card'+(entry.neg?' n':'');
+    const c=document.createElement('div');c.className='card'+(entry.neg?' n':'')+(SPLD.has(entry.name)?' spliced':'');
     c.innerHTML=`<div class="top"><span class="name">${ic(entry.name)}${rivenLabel(entry.name)}</span><span class="meta">${rivenLabel(entry.neg?'Negative':'Positive')} \u00b7 ${rivenLabel('base')} ${fmt(entry.base,entry.u)}</span></div>
     <div class="range" dir="ltr"><bdi>${fmt(entry.lo,entry.u)}</bdi><span>${rivenLabel("to")}</span><bdi>${fmt(entry.hi,entry.u)}</bdi>${entry.doubleRange?` <span class="heavycrit-range">${entry.doubleRange} <span class="doubled-label">(${rivenLabel(entry.doubledLabel)})</span></span>`:''}${entry.name==='Weakpoint Damage'?` <span class="weakpoint-bug-range">(<bdi>${fmt(entry.lo*1.5,entry.u)}</bdi> ${rivenLabel('to')} <bdi>${fmt(entry.hi*1.5,entry.u)}</bdi>) <span class="weakpoint-bug-detail">(Multiplied by 1.5x due to weakpoint values being bugged)</span></span>`:''}</div>${entry.name==='Weakpoint Damage'?'<button type="button" class="weakpoint-learn weakpoint-result-link" data-weakpoint-info>How Does Weakpoint Damage Work?</button>':''}<div class="bar"><i></i></div>
     <div class="mid" dir="ltr"> ${rivenLabel("Center")} ${fmt(entry.e,entry.u)} \u00b7 ${+entry.base.toFixed(4)} \u00d7 ${entry.neg?cfg.m:cfg.b} \u00d7 (0.9 ${rivenLabel('to')} 1.1)</div>

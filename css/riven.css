@@ -48,6 +48,7 @@
 .cl li.bad{color:var(--neg);opacity:.9;cursor:not-allowed}
 .cl li.bad:hover{background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg)}
 .cb.splv input{color:var(--gold)}
+#res .card.spliced :is(.name,.range){color:var(--gold)}
 .sps{margin-top:5px;font-size:.78rem;font-weight:600;color:var(--gold)}.sps a{color:inherit;text-decoration:underline;text-underline-offset:2px}.sps a:hover{color:var(--acc)}
 #tip{position:fixed;z-index:100;max-width:240px;padding:7px 10px;font-size:.8rem;font-weight:600;color:#fff;background:#b3263a;border:1px solid #ff8a97;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none}
 #tip[hidden]{display:none}
