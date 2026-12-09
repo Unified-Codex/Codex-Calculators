@@ -24,7 +24,7 @@
           const stages=Array.isArray(job.standingStages)?job.standingStages:[];
           const xp=stages.length&&stages.every(x=>Number.isFinite(x)&&x>=0)?stages.reduce((a,b)=>a+b,0):0;
           const rotation=table.match(/Table([ABC])Rewards/)?.[1];
-          rows.push({board:narmer?'e':board,origin:board,end,mission,title,tier,levels:levels.join('–'),
+          rows.push({board,end,mission,title,tier,levels:levels.join('–'),
             path:steel?'steel':'base',task:'',xp,rotation,stages:stages.length});
         }
       }

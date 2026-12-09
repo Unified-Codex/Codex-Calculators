@@ -64,7 +64,8 @@ try {
     };
     await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
       board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
-        {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]}]),
+        {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]},
+        {id:'AttritionBountyExt'+bountyExpiry,type:'For the Unum (Narmer)',enemyLevels:[50,70]}]),
       board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
       board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
       ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
@@ -72,7 +73,7 @@ try {
     await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:true,expiry:new Date(bountyExpiry).toISOString()}));
     await ctx.route('https://oracle.browse.wf/location-bounties',route=>bountyRoute(route,{expiry:bountyExpiry,CetusSyndicate:{
       TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']
-    }}));
+    },SolarisSyndicate:{BountyWarehouse:['/VenusTheftJobResource']}}));
     await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
       ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}],
       EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
@@ -435,7 +436,7 @@ try {
         case 'bounties':{
           await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
           const cards=$('#btBoards article');
-          assert.equal(await cards.count(),18);
+          assert.equal(await cards.count(),20);
           const nightcap=$('#btBoards section[data-board="n"]');
           await nightcap.locator('.bt-pin').click();
           assert.equal(await $('#btBoards section').first().getAttribute('data-board'),'n');
@@ -446,12 +447,12 @@ try {
           assert.equal(await $('#btBoard option[value="n"]').count(),0);
           assert.equal(await $('#btMission optgroup[label*="Nightcap"]').count(),0);
           await $('#btReset').click();
-          assert.equal(await cards.count(),15);
+          assert.equal(await cards.count(),17);
           await $('#btHiddenTitle').click();
           await $('#btRestore [data-board="n"]').click();
           assert.equal(await nightcap.locator('.bt-pin').getAttribute('aria-pressed'),'true');
           await nightcap.locator('.bt-pin').click();
-          assert.equal(await cards.count(),18);
+          assert.equal(await cards.count(),20);
           assert(!(await $('#btBoard').innerText()).includes('Steel Meridian'));
           assert((await $('#btBoard').innerText()).includes('Entrati · Necralisk'));
           assert(!(await $('#btMission').innerText()).includes('Terrorem'));
@@ -460,6 +461,19 @@ try {
           assert((await cetus.locator('article').first().innerText()).includes('Search and Rescue'));
           assert((await cetus.locator('article').last().innerText()).includes('Narmer'));
           assert((await cetus.innerText()).includes('Tent A · Tent C'));
+          for(const [b,local,foreign] of [['e','Unum','Crush'],['v','Crush','Unum']]){
+            const panel=$('#btBoards section[data-board="'+b+'"]');
+            assert.deepEqual(await panel.locator('.bt-subgroup > summary').allTextContents(),['Field bounties','Narmer']);
+            const narmer=panel.locator('.bt-subgroup[data-tier="N"] article');
+            assert.equal(await narmer.count(),1);
+            assert((await narmer.innerText()).includes(local));
+            await $('#btBoard').selectOption(b);
+            await $('#btTier').selectOption('N');
+            assert.equal(await cards.count(),1);
+            const options=await $('#btMission').innerText();
+            assert(options.includes(local)&&!options.includes(foreign));
+            await $('#btReset').click();
+          }
           await $('#btBoard').selectOption('n');
           assert.equal(await cards.count(),3);
           await cards.first().locator('summary').click();

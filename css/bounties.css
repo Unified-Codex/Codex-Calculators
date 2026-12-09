@@ -26,7 +26,9 @@ html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
 #btBoards details p{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:.9rem}
 #btBoards details b{display:block;margin:10px 0 5px}
 #btBoards .bt-earn{color:var(--pos);font-size:.9rem;margin:4px 0}
-#btBoards .bt-group{font-size:1rem;color:var(--acc);margin:18px 8px 6px}
+#btBoards details.bt-subgroup{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:0 10px}
+#btBoards .bt-subgroup>summary{font-size:1rem;font-weight:700;padding:12px 4px}
+#btBoards .bt-subgroup article{padding-inline:4px}
 #btBoards .bt-site{color:var(--acc)}
 #btBoards .bt-info{font-size:.9rem;margin:8px 0;color:var(--mute)}
 #bountiesApp #btSave,#bountiesApp a,#btCount{color:var(--acc)}
