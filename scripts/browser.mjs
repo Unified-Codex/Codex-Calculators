@@ -380,6 +380,30 @@ try {
           assert(await $('#arbPlanned').isHidden());
           await $('#arbSearch').fill('');
           await $('#arbView').selectOption('all');
+          await $('#arbFiltersLabel').click();
+          await config.selectOption('all');
+          await $('#arbFiltersLabel').click();
+          await $('#arbPlanAll').click();
+          const plannedCount=await $('#arbPlannedRows article').count();
+          assert(plannedCount>10);
+          for(const host of ['#arbNow','#arbRows','#arbPlannedRows']){
+            const first=$(host+' article').first();
+            await first.locator('.ar-copy').click();
+            await first.locator('.ar-copy').filter({hasText:'Copied'}).waitFor();
+            const line=await page.evaluate(()=>navigator.clipboard.readText());
+            assert(line.includes(await first.locator('.ar-place b').innerText())&&!line.includes('\n'));
+          }
+          await $('#arbCopy').click();
+          await $('#arbCopy').filter({hasText:'Copied'}).waitFor();
+          const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
+          assert.equal(lines.length,10);
+          const names=await $('#arbPlannedRows .ar-place b').allTextContents();
+          assert(lines.every((line,i)=>line.includes(' - '+names[i]+' (')));
+          assert.equal(names.length,plannedCount);
+          await $('#arbClear').click();
+          await $('#arbFiltersLabel').click();
+          await config.selectOption('c:Pair');
+          await $('#arbFiltersLabel').click();
           break;
         }
         case 'fissures':{

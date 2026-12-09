@@ -26,3 +26,16 @@ window.arbitrationCountdown={
   pl:['za %','d','godz.','min','s'],ru:['через %','д','ч','мин','с'],zh:['%后','天','小时','分','秒'],
   ja:['%後','日','時間','分','秒'],ar:['بعد %','ي','س','د','ث']
 };
+window.arbitrationBulkCopy={
+  en:['Copy All Planned for Discord','Next 10 missions only'],
+  es:['Copiar todos los arbitrajes planificados para Discord','Solo las próximas 10 misiones'],
+  pt:['Copiar todas as Arbitragens planejadas para o Discord','Apenas as próximas 10 missões'],
+  fr:['Copier tous les arbitrages planifiés pour Discord','Seulement les 10 prochaines missions'],
+  de:['Alle geplanten Schiedsgerichte für Discord kopieren','Nur die nächsten 10 Missionen'],
+  it:['Copia tutti gli arbitrati pianificati per Discord','Solo le prossime 10 missioni'],
+  pl:['Kopiuj wszystkie zaplanowane Arbitraże na Discorda','Tylko 10 najbliższych misji'],
+  ru:['Скопировать все запланированные арбитражи для Discord','Только ближайшие 10 миссий'],
+  zh:['复制全部已计划的仲裁到 Discord','仅复制接下来的 10 个任务'],
+  ja:['予定している仲裁をすべてDiscord用にコピー','直近の10件のみ'],
+  ar:['نسخ كل مهام التحكيم المخطط لها لديسكورد','المهام العشر القادمة فقط']
+};
