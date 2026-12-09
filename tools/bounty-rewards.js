@@ -27,7 +27,7 @@
         const a=value(base,r.board),b=value(Math.ceil(base*1.5),r.board)+' · 1 '+d[4];
         return path==='base'?a:path==='steel'?b:w[9]+' · '+a+'\n'+w[10]+' · '+b;
       }
-      if(r.tier==='field')return d[17];
+      if(r.tier==='field')return '';
       return r.xp?value(r.xp,r.board):'';
     }
     function fill(parent,r,steel){

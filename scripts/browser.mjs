@@ -459,7 +459,7 @@ try {
         case 'bounties':{
           await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
           const cards=$('#btBoards article');
-          assert.equal(await cards.count(),20);
+          assert.equal(await cards.count(),21);
           const nightcap=$('#btBoards section[data-board="n"]');
           const boardOrder=await $('#btBoard option').allTextContents();
           await nightcap.locator('.bt-pin').click();
@@ -473,12 +473,12 @@ try {
           assert.equal(await $('#btBoard option[value="n"]').count(),0);
           assert.equal(await $('#btMission optgroup[label*="Nightcap"]').count(),0);
           await $('#btReset').click();
-          assert.equal(await cards.count(),17);
+          assert.equal(await cards.count(),18);
           await $('#btHiddenTitle').click();
           await $('#btRestore [data-board="n"]').click();
           assert.equal(await nightcap.locator('.bt-pin').getAttribute('aria-pressed'),'true');
           await nightcap.locator('.bt-pin').click();
-          assert.equal(await cards.count(),20);
+          assert.equal(await cards.count(),21);
           assert(!(await $('#btBoard').innerText()).includes('Steel Meridian'));
           assert((await $('#btBoard').innerText()).includes('Entrati · Necralisk'));
           assert(!(await $('#btMission').innerText()).includes('Terrorem'));
@@ -486,7 +486,17 @@ try {
           const cetus=$('#btBoards section').filter({hasText:'Ostrons'});
           assert((await cetus.locator('article').first().innerText()).includes('Search and Rescue'));
           assert((await cetus.locator('article').last().innerText()).includes('Narmer'));
-          assert((await cetus.innerText()).includes('Tent A · Tent C'));
+          const tents=cetus.locator('.bt-tent');
+          assert.deepEqual(await tents.evaluateAll(list=>list.map(x=>x.dataset.tent)),['TentA','TentB','TentC']);
+          assert.deepEqual(await tents.locator('strong').allTextContents(),['Capture the Grineer Agent','Find the Hidden Artifact','Capture the Grineer Agent']);
+          await tents.first().locator('button').click();
+          assert.equal(await tents.locator('button[aria-pressed="true"]').count(),2);
+          assert.equal(await $('#btSaved > div').count(),1);
+          await $('#btSearch').fill('Tent C');
+          assert.equal(await tents.count(),1);
+          assert.equal(await tents.first().getAttribute('data-tent'),'TentC');
+          await tents.first().locator('button').click();
+          await $('#btReset').click();
           for(const [b,local,foreign] of [['e','Unum','Crush'],['v','Crush','Unum']]){
             const panel=$('#btBoards section[data-board="'+b+'"]');
             assert.deepEqual(await panel.locator('.bt-subgroup > summary').allTextContents(),['Field bounties','Narmer']);
