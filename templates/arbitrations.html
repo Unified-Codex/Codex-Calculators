@@ -11,9 +11,7 @@
   </section>
   <div class="ar-layout">
   <div class="ar-query">
-  <div class="ar-line ar-head"><h2 id="arbSchedule"></h2><div class="ar-line"><span id="arbZone"></span>
-      <button type="button" id="arbColors" aria-haspopup="dialog" aria-controls="arbColorDialog"></button>
-    </div></div>
+  <div class="ar-line ar-head"><h2 id="arbSchedule"></h2><span id="arbZone"></span></div>
     <dialog id="arbColorDialog" aria-labelledby="arbColorTitle">
       <form id="arbColorForm">
         <h2 id="arbColorTitle"></h2>
@@ -47,7 +45,9 @@
     <div class="ar-line ar-controls"><label id="arbCompareLabel" for="arbCompareSearch"></label><div class="codex-zone-picker" id="arbZonePicker"><div class="codex-zone-field"><input type="text" id="arbCompareSearch" role="combobox" aria-label="Search and select timezone" aria-autocomplete="list" aria-expanded="false" aria-haspopup="listbox" aria-controls="arbCompareResults" autocomplete="off" spellcheck="false" placeholder="Search city or timezone"><button type="button" id="arbCompareToggle" class="codex-zone-toggle" aria-label="Show timezones" aria-controls="arbCompareResults" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 6 5 5 5-5"/></svg></button></div><div id="arbCompareResults" class="codex-zone-results" role="listbox" aria-label="Timezones" hidden></div><select id="arbCompare" hidden aria-hidden="true" tabindex="-1"></select></div><button id="arbReset" type="button"></button></div>
   </details>
   <div class="ar-results">
-  <div class="ar-line ar-actions"><span id="arbCount"></span><button id="arbPlanAll" type="button"></button><button type="button" id="arbCopy"></button><button type="button" id="arbClear"></button></div>
+  <div class="ar-line ar-actions"><span id="arbCount"></span><button id="arbPlanAll" type="button"></button><button type="button" id="arbCopy"></button><button type="button" id="arbClear"></button>
+    <button type="button" id="arbColors" aria-haspopup="dialog" aria-controls="arbColorDialog"></button>
+  </div>
   <div id="arbMessage" role="status"></div><textarea id="arbManual" readonly hidden></textarea>
   <div id="arbRows"></div>
   <button id="arbMore" type="button" hidden></button>
