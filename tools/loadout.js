@@ -155,7 +155,11 @@ function renderExcluded(){if(!catalog){dom.excludeList.textContent=tr('loading')
  if(!filtered.length)dom.excludeList.textContent=tr('noMatch');
  for(const item of filtered.slice(0,shown)){
   const label=document.createElement('label');label.className='lr-exclude-row';const input=document.createElement('input');input.type='checkbox';input.checked=settings.excluded.includes(keyOf(cat,item));input.setAttribute('aria-label',tr('exclude')+' · '+item.name);
-  input.addEventListener('change',()=>{const key=keyOf(cat,item);settings.excluded=input.checked?[...new Set([...settings.excluded,key])]:settings.excluded.filter(x=>x!==key);reconcileIncarnonModifier();save();dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;renderSlots();renderMods();});
+  input.addEventListener('change',()=>{const key=keyOf(cat,item);
+   const locked=input.checked&&settings.locks.includes(cat)&&settings.rolls[cat]&&keyOf(cat,settings.rolls[cat])===key;
+   settings.excluded=input.checked?[...new Set([...settings.excluded,key])]:settings.excluded.filter(x=>x!==key);reconcileIncarnonModifier();save();
+   if(locked)setStatus(()=>tr('cleared')+' · '+item.name);
+   dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;renderSlots();renderMods();});
   label.append(input,document.createTextNode(item.name));dom.excludeList.append(label);
  }
  dom.more.hidden=filtered.length<=shown;dom.more.textContent=tr('remaining')+' · '+Math.max(0,filtered.length-shown);

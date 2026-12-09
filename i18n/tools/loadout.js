@@ -1,4 +1,5 @@
 window.loadoutWords={
+  cleared: {"en":"Excluded item removed and unlocked","es":"Objeto excluido retirado y desbloqueado","pt":"Item excluído removido e desbloqueado","fr":"Élément exclu retiré et déverrouillé","de":"Ausgeschlossener Gegenstand entfernt und entsperrt","it":"Elemento escluso rimosso e sbloccato","pl":"Wykluczony przedmiot usunięto i odblokowano","ru":"Исключённый предмет убран и разблокирован","zh":"已移除排除项并解锁","ja":"除外したアイテムを外してロックを解除しました","ar":"تمت إزالة العنصر المستبعد وإلغاء قفله"},
   gear: {"en":"Equipment","es":"Equipo","pt":"Equipamento","fr":"Équipement","de":"Ausrüstung","it":"Equipaggiamento","pl":"Ekwipunek","ru":"Снаряжение","zh":"装备","ja":"装備","ar":"المعدات"},
   saved: {"en":"Saved copy","es":"Copia guardada","pt":"Cópia salva","fr":"Copie enregistrée","de":"Gespeicherte Kopie","it":"Copia salvata","pl":"Zapisana kopia","ru":"Сохранённая копия","zh":"已保存副本","ja":"保存済みデータ","ar":"نسخة محفوظة"},
   starter: {"en":"Starter list","es":"Lista inicial","pt":"Lista inicial","fr":"Liste initiale","de":"Startliste","it":"Elenco iniziale","pl":"Lista początkowa","ru":"Начальный список","zh":"初始列表","ja":"初期リスト","ar":"القائمة الأولية"},

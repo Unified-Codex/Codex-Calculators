@@ -40,23 +40,40 @@
   }
   function localize(){const L=language();open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();}
   function feedback(text,ok=false){status.textContent=text;status.className=ok?'feedback-success':'feedback-error';}
+  const retryText={
+    en:['Could not load spam verification.','Retry'],es:['No se pudo cargar la verificación.','Reintentar'],
+    pt:['Não foi possível carregar a verificação.','Tentar novamente'],fr:['Vérification indisponible.','Réessayer'],
+    de:['Überprüfung konnte nicht geladen werden.','Erneut versuchen'],it:['Verifica non disponibile.','Riprova'],
+    pl:['Nie udało się wczytać weryfikacji.','Ponów próbę'],ru:['Не удалось загрузить проверку.','Повторить'],
+    zh:['无法加载验证。','重试'],ja:['認証を読み込めません。','再試行'],ar:['تعذّر تحميل التحقق.','إعادة المحاولة']
+  };
+  function retryChallenge(){
+    challengeToken='';
+    const [error,label]=retryText[window.codexResolvedLanguage?.()]||retryText.en;
+    feedback(error);
+    const retry=document.createElement('button');
+    retry.id='feedbackRetry';retry.type='button';retry.textContent=label;
+    retry.onclick=()=>{feedback('');mountChallenge();message.focus()};
+    verifySlot.replaceChildren(retry);
+  }
   function mountChallenge(){
     if(!configured()){verifySlot.textContent='Spam verification is not configured yet.';return;}
     if(widgetId!==null)return;
+    document.getElementById('feedbackRetry')?.remove();
     const render=()=>{
       if(widgetId!==null||!window.turnstile)return;
-      widgetId=window.turnstile.render(verifySlot,{
+      try{widgetId=window.turnstile.render(verifySlot,{
         sitekey:TURNSTILE_SITE_KEY,theme:'auto',
         callback(token){challengeToken=token;},
         'expired-callback'(){challengeToken='';},
         'error-callback'(){challengeToken='';}
-      });
+      })}catch{widgetId=null;retryChallenge()}
     };
     if(window.turnstile){render();return;}
     if(!document.getElementById('codexTurnstileApi')){
       const el=document.createElement('script');el.id='codexTurnstileApi';
       el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      const fail=()=>{clearTimeout(timer);el.onload=el.onerror=null;el.remove();feedback('Could not load spam verification.')};
+      const fail=()=>{clearTimeout(timer);el.onload=el.onerror=null;el.remove();retryChallenge()};
       const timer=setTimeout(fail,10000);
       el.async=true;
       el.onload=()=>{clearTimeout(timer);if(!window.turnstile)return fail();render()};

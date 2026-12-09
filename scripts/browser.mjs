@@ -135,15 +135,16 @@ try {
     stage = 'feedback retry';
     let verificationRequests=0;
     await ctx.route('https://challenges.cloudflare.com/**',route=>{
-      if(++verificationRequests===1)return route.abort();
+      if(++verificationRequests<=2)return route.abort();
       return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node){node.dataset.mounted='yes';return 1},reset(){}}"});
     });
     await $('#feedbackOpen').click();
     await wait(()=>document.querySelector('#feedbackDialog').textContent.includes('Could not load spam verification.'));
     await $('#feedbackClose').click();
     await $('#feedbackOpen').click();
+    await $('#feedbackRetry').click();
     await wait(()=>document.querySelector('#feedbackTurnstile').dataset.mounted==='yes');
-    assert.equal(verificationRequests,2);
+    assert.equal(verificationRequests,3);
     await $('#feedbackClose').click();
     stage = 'offline catalogs';
     // A new visitor who only opens the hub should have both complete catalogs.
@@ -242,7 +243,11 @@ try {
           await $('#circuitWeekCards .circuit-star[aria-pressed=false]').first().click();
           const lists=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-circuit-wishlist-v1')));
           assert(lists.normal.includes('Trinity')&&lists.normal.length===2);
-          assert.deepEqual(lists.steel,['Braton']);break;
+          assert.deepEqual(lists.steel,['Braton']);
+          await page.reload();await welcome();
+          await wait(()=>document.querySelector('#circuitWeekCards .circuit-star'));
+          assert.equal(await $('[data-circuit-path][aria-pressed="true"]').getAttribute('data-circuit-path'),'normal');
+          assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-circuit-wishlist-v1'))),lists);break;
         }
         case 'coin':
           const outcomes=await page.evaluate(async()=>{
@@ -274,7 +279,10 @@ try {
           const prior=await saved();
           await $('#lrImport').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":2,"excluded":[],"genesis":{}}')});
           await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Invalid'));
-          assert.equal(await saved(),prior);break;
+          assert.equal(await saved(),prior);
+          await $('#lrImport').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from('{"version":1,"excluded":[]}')});
+          await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Imported'));
+          assert.deepEqual(JSON.parse(await saved()).excluded,[]);break;
         }
         case 'nightwave':{
           assert.equal(await $('#nwTargetRank').inputValue(),'30');

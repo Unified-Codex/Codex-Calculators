@@ -123,7 +123,13 @@ const arcana=Object.keys(context.window.bountyRewards).filter(k=>k.endsWith(' Ar
 assert.equal(arcana.length,3);
 for(const [i,name] of arcana.entries()){
   const levels=name.match(/Level (\d+) - (\d+)/).slice(1).join('–');
-  assert.equal(context.window.bountyPayouts.source({board:'d',levels,arcana:true,tier:'A'+(i+1)}),name);
+  const payout=context.window.bountyPayouts.source;
+  assert.equal(payout({board:'d',levels,arcana:true,tier:'A'+(i+1)}),name);
+  const vault=payout({board:'d',levels,tier:'V'+(i+1)});
+  const tables=context.window.bountyRewards;
+  assert(tables[name]['Rotation A · Stage 1']?.length);
+  assert(tables[vault]['Rotation A · Final Stage']?.length);
+  assert(!tables[vault]['Rotation A · Stage 1']);
 }
 // Matching Tent C must alert once even when the identical Tent A row arrived first.
 let sounds=0;
