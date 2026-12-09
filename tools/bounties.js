@@ -27,7 +27,7 @@
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
   // Older versions filed both planets' Narmer jobs under Cetus.
   for(const f of preferences)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
-  const collapsed=new Set();
+  const expanded=new Set();
   let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
     const a=read('-boards-'+i,null);
@@ -73,8 +73,8 @@
     const kind=nodes[r.mission]?labels.en[nodes[r.mission][2]]:'';
     const type=kind?'type:'+kind:'';
     const name=missionName(r.mission);
-    const location=r.sites?.map(site=>site.replace(/^Tent/,d[8]+' ').replace(/^Chamber/,d[23]+' ')
-      .replace(/^Bounty/,'').replace(/([a-z])([A-Z])/g,'$1 $2')).join(' · ')||'';
+    const location=(r.site||'').replace(/^Tent/,d[8]+' ').replace(/^Chamber/,d[23]+' ')
+      .replace(/^Bounty/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
     const objective=taskName(r.task);
     const search=fold([boardName(r.board),window.bountyWords.en.split('|')[28+order.indexOf(r.board)],name,objective,
       r.title,location,r.board==='d'?'Deimos Cambion Drift':'',r.board==='e'?'Plains of Eidolon':'',r.board==='v'?'Orb Vallis':'',
@@ -230,6 +230,9 @@
       if(count)apply.className='bt-live';
       chip.append(apply,click('×',w[15]+' · '+label,()=>toggle(f)));fav.append(chip);
     }
+    const labelsByGroup=new Map([
+      ['field',d[7]],['hunt',d[10]],['heist',d[9]],['V',w[24]],['A','Arcana'],['N','Narmer']
+    ]);
     let count=0;
     for(const board of visibleBoards().sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)))){
       const group=visible.filter(r=>r.board===board&&match(r,filter));
@@ -243,26 +246,33 @@
       section.dataset.board=board;section.classList.toggle('bt-pinned',isPinned);
       head.className='bt-line';head.append(create('h2',name),actions);section.append(head);
       let end=Infinity;
-      const subgroups=new Map(),tents=new Map();
-      function container({tier,tent,location}){
-        if(tier!=='field'&&tier!=='N')return section;
-        if(!subgroups.has(tier)){
-          const key=board+'-'+tier,sub=create('details');
-          sub.className='bt-subgroup';sub.dataset.tier=tier;
-          sub.open=!collapsed.has(key);
-          sub.append(create('summary',tierName(tier)));
-          if(tier==='field')sub.append(create('small',d[17]));
-          sub.ontoggle=()=>{if(sub.isConnected)sub.open?collapsed.delete(key):collapsed.add(key)};
-          subgroups.set(tier,sub);
+      const subgroups=new Map(),sites=new Map();
+      function disclosure(id,label,className){
+        const key=board+'-'+id,el=create('details');
+        el.className=className;
+        el.append(create('summary',label));
+        el.open=expanded.has(key);
+        el.ontoggle=()=>{
+          if(el.isConnected)el.open?expanded.add(key):expanded.delete(key);
+        };
+        return el;
+      }
+      function container({tier,site,location}){
+        const id=tier.replace(/^([VA])\d+$/,'$1');
+        if(!labelsByGroup.has(id))return section;
+        if(!subgroups.has(id)){
+          const sub=disclosure(id,labelsByGroup.get(id),'bt-subgroup');
+          sub.dataset.tier=id;
+          if(id==='field')sub.append(create('small',pathName('base')+' · '+d[17]));
+          subgroups.set(id,sub);
         }
-        if(!tent)return subgroups.get(tier);
-        if(!tents.has(tent)){
-          const block=create('div'),heading=create('h3',location);
-          block.className='bt-tent';block.dataset.tent=tent;
-          heading.append(create('small',pathName('base')));
-          block.append(heading);tents.set(tent,block);
+        if(!site)return subgroups.get(id);
+        if(!sites.has(site)){
+          const block=disclosure('field-'+site,location,'bt-location');
+          block.dataset.site=site;
+          sites.set(site,block);
         }
-        return tents.get(tent);
+        return sites.get(site);
       }
       for(const r of group){
         const liked=saved.some(f=>match(r,f));
@@ -273,8 +283,7 @@
         const star=click(exact?'★':'☆',(exact?w[15]:w[12])+' · '+r.name+' · '+tierName(r.tier),()=>toggle(existing||rule));
         star.setAttribute('aria-pressed',String(exact));
         if(liked)card.className='bt-match';
-        if(r.location&&!r.tent){const loc=create('small',r.location);loc.className='bt-site';content.append(loc)}
-        if(!r.tent)content.append(create('small',[!['field','N'].includes(r.tier)&&tierName(r.tier),r.path!=='both'&&pathName(r.path),r.levels,r.ally,r.fixed?d[18]:'',r.tier==='hunt'?d[27]:''].filter(Boolean).join(' · ')));
+        if(!r.site)content.append(create('small',[!labelsByGroup.has(r.tier)&&tierName(r.tier),r.path!=='both'&&pathName(r.path),r.levels,r.ally,r.fixed?d[18]:'',r.tier==='hunt'?d[27]:''].filter(Boolean).join(' · ')));
         content.append(create('strong',r.name));
         if(r.objective)content.append(create('span',r.objective));
         for(const s of payout.earnings(r).split('\n').filter(Boolean)){
@@ -285,8 +294,8 @@
         card.append(content,star);container(r).append(card);count++;
         if(r.end&&r.tier!=='hunt')end=Math.min(end,r.end);
       }
-      for(const site of [...tents.keys()].sort())subgroups.get('field').append(tents.get(site));
-      for(const tier of ['field','N'])if(subgroups.has(tier))section.append(subgroups.get(tier));
+      for(const site of [...sites.keys()].sort())subgroups.get('field').append(sites.get(site));
+      for(const tier of labelsByGroup.keys())if(subgroups.has(tier))section.append(subgroups.get(tier));
       if(board==='n'&&!only&&!filter.task&&(!filter.board||filter.board==='n')){
         const candidates=rows.filter(r=>r.board==='n'&&match(r,filter));
         if(candidates.length){
@@ -316,10 +325,10 @@
   function rebuild(){
     const current=feeds.flatMap((f,source)=>f.rows.map(r=>({...r,source}))).filter(r=>r.end>Date.now()&&!r.clock);
     const arcana=current.filter(r=>r.tier.startsWith('V')).map(r=>({...r,arcana:true,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
-    // Show each offering at its own tent. Favorites and sound alerts still use the shared mission ID.
+    // Each field location lists its own offers. Favorites and alerts still share the mission ID.
     rows=[...current,...arcana,...permanent].sort((a,b)=>priority(a)-priority(b))
-      .flatMap(r=>r.board==='e'&&r.tier==='field'&&r.sites?.length
-        ?[...new Set(r.sites)].map(tent=>({...r,tent,sites:[tent]})):[r]).map(decorate);
+      .flatMap(r=>r.tier==='field'&&r.sites?.length
+        ?[...new Set(r.sites)].map(site=>({...r,site})):[r]).map(decorate);
     configure();render();
   }
   async function refresh(){
