@@ -107,6 +107,29 @@ try {
     };
     if (!values.tool) {
     assert.equal(await $('html').getAttribute('data-pal'),width===1440?'wally':'lotus');
+    stage='manual theme priority';
+    const paletteState=()=>page.evaluate(()=>{
+      const root=document.documentElement,style=getComputedStyle(root);
+      return [root.dataset.pal||'',style.colorScheme,style.getPropertyValue('--bg').trim(),
+        style.getPropertyValue('--acc').trim(),document.querySelector('#tl [aria-checked=true]')?.dataset.k];
+    });
+    const themeIds=await $('#tl [data-k]').evaluateAll(items=>items.map(item=>item.dataset.k));
+    assert(themeIds.includes('')&&themeIds.includes('lotus')&&themeIds.includes('wally'));
+    for(const id of themeIds){
+      const scheme=id==='lotus'?'light':'dark';
+      await page.emulateMedia({colorScheme:scheme});
+      await $('#tb').click();await $('#tl [data-k="'+id+'"]').click();
+      const selected=await paletteState();
+      assert.equal(selected[0],id);assert.equal(selected[1],scheme);assert.equal(selected[4],id);
+      if(id==='')assert.equal(selected[2],'#12111c');
+      await page.emulateMedia({colorScheme:scheme==='dark'?'light':'dark'});
+      assert.deepEqual(await paletteState(),selected,'System override for '+(id||'Tenno Void'));
+      if(id===''||id==='lotus'){
+        await page.reload();await welcome();
+        assert.deepEqual(await paletteState(),selected,'Theme lost on reload for '+(id||'Tenno Void'));
+      }
+    }
+    await page.emulateMedia({colorScheme:width===1440?'dark':'light'});
     await $('#tb').click();await $('#tl [data-k="gold"]').click();
     const zoneInput=$('#codexTimezoneSearch');
     await zoneInput.click();
