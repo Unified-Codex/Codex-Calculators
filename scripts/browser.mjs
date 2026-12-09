@@ -233,6 +233,7 @@ try {
           assert((await slots.nth(2).locator('small').innerText()).includes('Weapon Recoil'));
           await $('#rollClear').click();
           await selectStat(0,'Impact Damage');
+          await $('#rollIPTitle').click();
           await $('#rollIPChecks input').first().check();
           assert.equal(await slots.nth(0).locator('input:checked').count(),0);
           await $('#rollClear').click();
