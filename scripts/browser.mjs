@@ -436,6 +436,21 @@ try {
           await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
           const cards=$('#btBoards article');
           assert.equal(await cards.count(),18);
+          const nightcap=$('#btBoards section[data-board="n"]');
+          await nightcap.locator('.bt-pin').click();
+          assert.equal(await $('#btBoards section').first().getAttribute('data-board'),'n');
+          await $('#btOnly').check();
+          assert.equal(await cards.count(),3);
+          await nightcap.locator('.bt-hide').click();
+          assert.equal(await cards.count(),0);
+          assert.equal(await $('#btBoard option[value="n"]').count(),0);
+          await $('#btReset').click();
+          assert.equal(await cards.count(),15);
+          await $('#btHiddenTitle').click();
+          await $('#btRestore [data-board="n"]').click();
+          assert.equal(await nightcap.locator('.bt-pin').getAttribute('aria-pressed'),'true');
+          await nightcap.locator('.bt-pin').click();
+          assert.equal(await cards.count(),18);
           assert(!(await $('#btBoard').innerText()).includes('Steel Meridian'));
           assert((await $('#btBoard').innerText()).includes('Entrati · Necralisk'));
           assert(!(await $('#btMission').innerText()).includes('Terrorem'));
@@ -488,6 +503,8 @@ try {
             assert.equal(await $('#calcChoiceTitle-bounties').textContent(),await $('#btTitle').textContent());
             assert(await overflow()<=3,'Bounty layout '+lang);
           }
+          await nightcap.locator('.bt-pin').click();
+          await $('#btBoards section[data-board="e"] .bt-hide').click();
           break;
         }
         case 'fissures':{
@@ -587,7 +604,13 @@ try {
     await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
     await $('#dropsApp [data-calc-back]').click();
     await enter('bounties');
+    assert.equal(await $('#btBoards section').first().getAttribute('data-board'),'n');
+    assert.equal(await $('#btBoards section[data-board="e"]').count(),0);
+    await $('#btHiddenTitle').click();
+    await $('#btRestore [data-board="e"]').click();
     await $('#btOnly').check();
+    assert.equal(await $('#btBoards article').count(),5);
+    await $('#btBoards section[data-board="n"] .bt-pin').click();
     assert.equal(await $('#btBoards .bt-match').count(),2);
     await $('#bountiesApp [data-calc-back]').click();
     await enter('arbitrations');

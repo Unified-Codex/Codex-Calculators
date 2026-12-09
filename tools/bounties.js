@@ -14,8 +14,10 @@
     try{return JSON.parse(localStorage.getItem(key+suffix))??fallback}catch{return fallback}
   };
   const write=(suffix,value)=>{
-    try{localStorage.setItem(key+suffix,JSON.stringify(value))}catch{if(!suffix)$('Notice').textContent=w[20]}
+    try{localStorage.setItem(key+suffix,JSON.stringify(value))}catch{if(!suffix||suffix==='-hidden')$('Notice').textContent=w[20]}
   };
+  const hiddenIds=read('-hidden',[]);
+  const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&!document.hidden;
@@ -77,13 +79,25 @@
     mission:$('Mission').value,task:$('Task').value,search:$('Search').value.trim()});
   const signature=r=>['board','path','tier','mission','task','search'].map(k=>r[k]||'').join('\u0000');
   const index=r=>saved.findIndex(f=>signature(f)===signature(r));
+  const boardOnly=r=>r.board&&signature(r)===signature({board:r.board});
+  const pinned=board=>index({board})>=0;
+  const visibleBoards=()=>order.filter(b=>!hidden.has(b)).sort((a,b)=>Number(pinned(b))-Number(pinned(a)));
+  function hideBoard(board,hide){
+    if(hide)hidden.add(board);else hidden.delete(board);
+    write('-hidden',[...hidden]);
+    const rule=filters();
+    if(hidden.has(rule.board))rule.board='';
+    configure(rule);render();
+  }
   function toggle(r){
     const i=index(r);
     if(i<0)saved.push(r);else saved.splice(i,1);
-    write('',saved);render();
+    write('',saved);
+    if(boardOnly(r))configure();
+    render();
   }
   function configure(rule=filters()){
-    const within=b=>!rule.board||rule.board===b;
+    const within=b=>!hidden.has(b)&&(!rule.board||rule.board===b);
     const choices=new Map(),objectives=new Map(),tiers=new Set();
     const path=p=>!rule.path||p==='both'||p===rule.path;
     const accepts=t=>!rule.tier||rule.tier===t;
@@ -126,7 +140,7 @@
     const sorted=m=>[...m].sort((a,b)=>a[1].localeCompare(b[1],lang));
     const sequence=['1','2','3','4','5','6','7','field','hunt','heist','V1','V2','V3','A1','A2','A3','N'];
     const sortedTiers=[...tiers].sort((a,b)=>sequence.indexOf(a)-sequence.indexOf(b));
-    options={Board:order.map(b=>[b,boardName(b)]),Path:['base','steel'].map(p=>[p,pathName(p)]),
+    options={Board:visibleBoards().map(b=>[b,boardName(b)]),Path:['base','steel'].map(p=>[p,pathName(p)]),
       Tier:sortedTiers.map(t=>[t,tierName(t)]),Mission:sorted(choices),Task:sorted(objectives)};
     for(const id of fields){
       const select=$(id),value=rule[id.toLowerCase()]||'';
@@ -143,22 +157,41 @@
   function render(){
     const filter=filters(),only=$('Only').checked,host=$('Boards'),fav=$('Saved');
     host.replaceChildren();fav.replaceChildren();
+    const [pin,unpin,hide,hiddenTitle,show]=window.bountyGroupLabels[lang];
+    const visible=rows.filter(r=>!hidden.has(r.board));
+    const missionRules=saved.filter(f=>!boardOnly(f)&&(!filter.path||!f.path||filter.path===f.path));
+    $('Hidden').hidden=!hidden.size;
+    $('HiddenTitle').textContent=hiddenTitle+' ('+hidden.size+')';
+    $('Restore').replaceChildren();
+    for(const b of hidden){
+      const label=show+' · '+boardName(b);
+      const restore=click(label,label,()=>hideBoard(b,false));
+      restore.dataset.board=b;$('Restore').append(restore);
+    }
     $('Save').disabled=!describe(filter)||index(filter)>=0;
     for(const f of saved){
-      const label=describe(f),count=rows.filter(r=>match(r,f)).length;
+      if(hidden.has(f.board))continue;
+      const label=describe(f),count=visible.filter(r=>match(r,f)).length;
       const chip=create('div'),apply=click('★ '+label+' ('+count+')',label,()=>{configure(f);render()});
       if(count)apply.className='bt-live';
       chip.append(apply,click('×',w[15]+' · '+label,()=>toggle(f)));fav.append(chip);
     }
     let count=0;
-    for(const board of order){
-      const group=rows.filter(r=>r.board===board&&match(r,filter));
+    for(const board of visibleBoards()){
+      const group=visible.filter(r=>r.board===board&&match(r,filter));
       const section=create('section'),head=create('div'),time=create('time');
-      head.className='bt-line';head.append(create('h2',boardName(board)),time);section.append(head);
+      const isPinned=pinned(board),actions=create('div'),name=boardName(board);
+      const star=click(isPinned?'★':'☆',(isPinned?unpin:pin)+' · '+name,()=>toggle({board}));
+      star.className='bt-pin';star.setAttribute('aria-pressed',String(isPinned));
+      const hideButton=click(hide,hide+' · '+name,()=>hideBoard(board,true));
+      hideButton.className='bt-hide';actions.className='bt-board-actions';
+      actions.append(time,star,hideButton);
+      section.dataset.board=board;section.classList.toggle('bt-pinned',isPinned);
+      head.className='bt-line';head.append(create('h2',name),actions);section.append(head);
       let end=Infinity,narmer=false;
       for(const r of group){
-        const liked=saved.some(f=>(!filter.path||!f.path||filter.path===f.path)&&match(r,f));
-        if(only&&!liked)continue;
+        const liked=missionRules.some(f=>match(r,f));
+        if(only&&!isPinned&&!liked)continue;
         const rule={board,path:r.path==='both'?filter.path:r.path,tier:r.tier,mission:r.mission,task:r.taskKey};
         const exact=index(rule)>=0,card=create('article'),content=create('div');
         const star=click(exact?'★':'☆',(exact?w[15]:w[12])+' · '+r.name+' · '+tierName(r.tier),()=>toggle(rule));
@@ -191,7 +224,7 @@
       else if(board==='n'||group.every(r=>r.fixed))time.textContent=d[18];
       if(section.childElementCount>1)host.append(section);
     }
-    $('Count').textContent=count+' / '+rows.length;
+    $('Count').textContent=count+' / '+visible.length;
     if(!host.children.length)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
     const stamp=Math.max(...feeds.map(x=>x.stamp));
     const status=busy?w[16]:[failed?w[18]:'',cached&&rows.length?w[19]:'',stamp&&rows.length?w[25]+' '+window.codexTime.format(stamp,{hour:'numeric',minute:'2-digit'},lang):''].filter(Boolean).join(' · ');

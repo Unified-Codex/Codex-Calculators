@@ -1,3 +1,16 @@
+window.bountyGroupLabels={
+  en:['Favorite group','Unfavorite group','Hide','Hidden groups','Show'],
+  es:['Marcar grupo como favorito','Quitar grupo de favoritos','Ocultar','Grupos ocultos','Mostrar'],
+  pt:['Favoritar grupo','Remover grupo dos favoritos','Ocultar','Grupos ocultos','Mostrar'],
+  fr:['Ajouter le groupe aux favoris','Retirer le groupe des favoris','Masquer','Groupes masqués','Afficher'],
+  de:['Gruppe zu Favoriten hinzufügen','Gruppe aus Favoriten entfernen','Ausblenden','Ausgeblendete Gruppen','Einblenden'],
+  it:['Aggiungi gruppo ai preferiti','Rimuovi gruppo dai preferiti','Nascondi','Gruppi nascosti','Mostra'],
+  pl:['Dodaj grupę do ulubionych','Usuń grupę z ulubionych','Ukryj','Ukryte grupy','Pokaż'],
+  ru:['Добавить группу в избранное','Убрать группу из избранного','Скрыть','Скрытые группы','Показать'],
+  zh:['收藏分组','取消收藏分组','隐藏','已隐藏分组','显示'],
+  ja:['グループをお気に入りに追加','グループをお気に入りから削除','非表示','非表示のグループ','表示'],
+  ar:['إضافة المجموعة إلى المفضلة','إزالة المجموعة من المفضلة','إخفاء','المجموعات المخفية','إظهار']
+};
 window.bountyDetails={
   "en": "Rewards|Standing|Mother Tokens|Voidplume Quills|Steel Essence|Stage|Final stage|Field bounties|Tent|Heist|Eidolon Hunt|Nightcap · Deepmines (Nokko)|Critter Liberation|Corporate Restructuring|Weed the Garden|Check Nightcap in game for the active Steel Path mission. One of these three rotates every 2½ hours.|Possible Steel Path rewards|Field rewards depend on your starting tier.|Permanent|No direct Standing|Shared rotations show both paths. Field boards use your session’s tier.|Rotation|No published drop table|Chamber|First completion|Repeat|Phase|Night only|Mushrooms|Exchange value",
   "es": "Recompensas|Reputación|Símbolos de Madre|Plumas del Vacío: Cálamo|Esencia de Acero|Etapa|Etapa final|Contratos de campo|Tienda|Golpe|Caza de Eidolones|Nightcap · Minas profundas (Nokko)|Liberación de criaturas|Reestructuración empresarial|Deshierbar el jardín|Consulta a Nightcap para ver la misión activa del Camino de Acero. Cambia cada 2½ h entre estas tres.|Posibles recompensas del Camino de Acero|Las recompensas dependen del nivel inicial.|Permanente|Sin reputación directa|Las rotaciones compartidas muestran ambas rutas. Los puestos usan el nivel de la sesión.|Rotación|Sin tabla publicada|Cámara|Primera vez|Repetición|Fase|Solo de noche|Hongos|Valor de canje",
