@@ -284,3 +284,8 @@ a.upd.patreon svg{fill:currentColor}
 .calc-choice[data-open-calculator="relic"] .choice-icon-mask{--icon-art:url("../tool-relic.png")}
 .calc-choice[data-open-calculator="coin"] .choice-icon-mask{--icon-art:url("../assets/relic.png")}
 .calc-choice[data-open-calculator="nightwave"] .choice-icon-mask{--icon-art:url("../tool-nightwave.png")}
+
+.roll-output details{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere}
+.roll-output summary{color:var(--acc);cursor:pointer}
+.roll-output small{display:block;color:var(--mute);line-height:1.5}
+.roll-output .roll-resultline{font-size:1.2rem;color:var(--pos)}

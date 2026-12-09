@@ -11,7 +11,21 @@
   </section>
   <div class="ar-layout">
   <div class="ar-query">
-  <div class="ar-line ar-head"><h2 id="arbSchedule"></h2><span id="arbZone"></span></div>
+  <div class="ar-line ar-head"><h2 id="arbSchedule"></h2><div class="ar-line"><span id="arbZone"></span>
+      <button type="button" id="arbColors" aria-haspopup="dialog" aria-controls="arbColorDialog"></button>
+    </div></div>
+    <dialog id="arbColorDialog" aria-labelledby="arbColorTitle">
+      <form id="arbColorForm">
+        <h2 id="arbColorTitle"></h2>
+        <div id="arbSwatches"></div>
+        <select id="arbColorMode"></select>
+        <div class="ar-line ar-controls">
+          <button type="button" id="arbColorReset"></button>
+          <button type="button" id="arbColorCancel"></button>
+          <button type="submit" id="arbColorSave"></button>
+        </div>
+      </form>
+    </dialog>
   <div class="ar-line ar-controls"><input id="arbSearch" type="search" maxlength="100" autocomplete="off"><select id="arbDays"></select><select id="arbView"></select></div>
   </div>
   <details class="ar-panel" id="arbFilters"><summary id="arbFiltersLabel"></summary>

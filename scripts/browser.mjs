@@ -214,7 +214,33 @@ try {
             getComputedStyle(document.querySelector('#s1')).color,
           ]);
           assert.deepEqual(spliceColors.slice(0,2),[spliceColors[2],spliceColors[2]]);
-          await $('#rollCostOpen').click();await $('#rollCostClose').click();break;
+          await $('#rollCostOpen').click();
+          await $('#rollClear').click();
+          await $('#rollLayout').selectOption('3/1');
+          const slots=$('#rollSlots .roll-slot');
+          const selectStat=(index,name)=>slots.nth(index).getByText(name,{exact:true}).click();
+          await selectStat(0,'Critical Chance');
+          await selectStat(1,'Critical Damage');
+          await selectStat(2,'Damage / Melee Damage');
+          await selectStat(3,'Weapon Recoil');
+          await $('#rollBudget').fill('3500');
+          await $('#rollCompute').click();
+          assert((await $('#rollOutput').innerText()).includes('12,484,349'));
+          assert.equal(await $('#rollOutput tr').count(),3);
+          await $('#rollCycles').fill('0');
+          assert.equal(await $('#rollOutput').innerText(),'');
+          await $('#rollLayout').selectOption('2/1');
+          assert((await slots.nth(2).locator('small').innerText()).includes('Weapon Recoil'));
+          await $('#rollClear').click();
+          await selectStat(0,'Impact Damage');
+          await $('#rollIPChecks input').first().check();
+          assert.equal(await slots.nth(0).locator('input:checked').count(),0);
+          await $('#rollClear').click();
+          await $('#rollLayout').selectOption('2/0');
+          await slots.first().getByText(/^Gas Damage/).click();
+          await $('#rollCompute').click();
+          assert((await $('#rollOutput').innerText()).includes('Heat Damage'));
+          await $('#rollCostClose').click();break;
         case 'weekly': await $('#weeklyList .weekly-check').first().waitFor({state:'attached'});break;
         case 'duplicate':
           await $('#duplicateCritMultiplier').fill('2');await $('#duplicateCritMultiplier').press('Enter');
@@ -231,6 +257,20 @@ try {
         case 'arbitrations':{
           await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto')&&!document.querySelector('#arbRefresh').disabled);
           assert.equal(arbRequests,1);
+          const gradeRow=$('#arbNow .ar-row');
+          await $('#arbColors').click();
+          assert.equal(await $('#arbSwatches input').count(),6);
+          await $('#arbSwatches input[name=S]').fill('#e83782');
+          await $('#arbColorMode').selectOption('row');
+          await $('#arbColorSave').click();
+          assert.equal(await gradeRow.getAttribute('data-tint'),'row');
+          assert.equal(await gradeRow.locator('.ar-rank').evaluate(el=>getComputedStyle(el).color),'rgb(232, 55, 130)');
+          await $('#arbColors').click();await $('#arbColorMode').selectOption('off');
+          await $('#arbColorSave').click();
+          assert.equal(await gradeRow.getAttribute('data-tint'),null);
+          await $('#arbColors').click();await $('#arbColorMode').selectOption('grade');
+          await $('#arbColorSave').click();
+          assert.equal(await gradeRow.getAttribute('data-tint'),'grade');
           assert.equal(await $('#arbDiscord').getAttribute('href'),'https://discord.gg/arbitrations');
           assert.equal(await $('#arbPreset,#arbProfile,#arbSave,#arbRemove,#arbWatch').count(),0);
           assert.equal(await $('#arbNext article').count(),0);
@@ -428,6 +468,7 @@ try {
     await $('#dropsApp [data-calc-back]').click();
     await enter('arbitrations');
     await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
+    assert.equal(await $('#arbNow .ar-rank').evaluate(el=>getComputedStyle(el).color),'rgb(232, 55, 130)');
     assert.equal(await $('#arbConfig').inputValue(),'c:Pair');
     assert.equal(await $('#arbMatrix input:checked').count(),2);
     assert((await $('#arbNext').innerText()).includes('Terrorem'));

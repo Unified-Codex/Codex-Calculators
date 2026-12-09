@@ -5,6 +5,14 @@ const {nodes,labels}=window.arbitrationData,engine=window.arbitrationSchedule;
 const grades=['S','A','B','C','D','F','?'],key='codex-arbitrations-v1';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const prefs=read(key,{}),favorites=new Set(prefs.favorites||[]),plan=new Set(prefs.plan||[]);
+const paletteKey=key+'-palette';
+const defaults={S:'#eab84f',A:'#57bf91',B:'#66aaff',C:'#b594ed',D:'#ed945f',F:'#e65a75'};
+const savedPalette=read(paletteKey,{});
+let colorMode=['row','grade','off'].includes(savedPalette.mode)?savedPalette.mode:'grade';
+let colors={...defaults};
+for(const g of Object.keys(defaults)){
+  if(/^#[0-9a-f]{6}$/i.test(savedPalette.colors?.[g]))colors[g]=savedPalette.colors[g];
+}
 const overrides=prefs.grades||{},hidden=new Set(prefs.hidden||[]);
 const tones=new Map(prefs.tones||[]);
 const toneFor=id=>tones.get(id)??sound;
@@ -58,6 +66,34 @@ function editor(){
 }
 const reflectComparison=window.codexTime.bindComparison($('ZonePicker'),()=>{formatters();change()});
 let comparisonReady=false;
+function colorControls(){
+  $('Colors').textContent=$('ColorTitle').textContent=words[60];
+  $('ColorCancel').textContent=words[56];
+  $('ColorSave').textContent=words[23];
+  $('ColorReset').textContent=words[36];
+  $('ColorMode').setAttribute('aria-label',words[60]);
+  opt('ColorMode',[['row',words[61]],['grade',words[62]],['off',words[63]]],colorMode);
+  $('Swatches').replaceChildren();
+  for(const g of Object.keys(defaults)){
+    const label=el('label',g),input=el('input');
+    input.type='color';input.name=g;input.value=colors[g];
+    label.append(input);$('Swatches').append(label);
+  }
+}
+$('Colors').onclick=()=>{colorControls();$('ColorDialog').showModal()};
+$('ColorCancel').onclick=()=>$('ColorDialog').close();
+$('ColorReset').onclick=()=>{
+  $('ColorMode').value='grade';
+  for(const input of $('Swatches').querySelectorAll('input'))input.value=defaults[input.name];
+};
+$('ColorForm').onsubmit=e=>{
+  e.preventDefault();
+  colorMode=$('ColorMode').value;
+  colors=Object.fromEntries(new FormData(e.currentTarget));
+  $('ColorDialog').close();render();
+  try{localStorage.setItem(paletteKey,JSON.stringify({mode:colorMode,colors}))}
+  catch{$('Message').textContent=words[59]}
+};
 function configure(){
   const c=filters(),compare=$('Compare').value;
   lang=window.codexResolvedLanguage?.()||'en';words=(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|');
@@ -74,7 +110,7 @@ function configure(){
   opt('Node',sorted,$('Node').value||sorted[0][0]);
   reflectComparison(comparisonReady?compare:prefs.compare||'',words[41],words[27]);
   comparisonReady=true;
-  $('Test').disabled=!sound;editor();configOptions();matrix();formatters();if(inView())render();
+  $('Test').disabled=!sound;editor();configOptions();colorControls();matrix();formatters();if(inView())render();
 }
 function configOptions(){
   const options=[['basic',words[52]],['all',words[17]],...Array.from(configs.keys(),id=>[id,id.slice(2)])];
@@ -160,6 +196,10 @@ function star(n){
 }
 function row(r){
   const n=items[r.index],card=el('article',null,'ar-row'),date=moment(r.epoch),g=rank(n);
+  if(colors[g]&&colorMode!=='off'){
+    card.style.setProperty('--grade-color',colors[g]);
+    card.dataset.tint=colorMode;
+  }
   card.classList.toggle('is-fav',favorites.has(n.id));
   const when=el('div',timeFmt.format(date),'ar-when'),place=el('div',null,'ar-place'),type=el('div',n.type,'ar-type');
   if(compareFmt)when.append(el('small',compareFmt.format(date)));

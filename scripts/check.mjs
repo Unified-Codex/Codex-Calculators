@@ -63,7 +63,7 @@ assert.equal(arb.nodes.filter(n=>n[5]==='?').length,47);
 assert([...arb.rotation].every(c=>arb.nodes[c.charCodeAt(0)-35]));
 for(const lang of ['en',...languages]){
   const labels=context.window.arbitrationWords[lang].split('|');
-  assert(labels.length===60&&labels.every(Boolean),lang+' Arbitration interface');
+  assert(labels.length===64&&labels.every(Boolean),lang+' Arbitration interface');
   for(const n of arb.nodes)assert(n.slice(1,5).every(i=>arb.labels[lang][i]),lang+' '+n[0]);
 }
 assert.equal(arbMath.rows(1796706000)[0].id,'SolNode87');
@@ -79,6 +79,7 @@ const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
+execFileSync(process.execPath,['scripts/check-kuva.mjs'],{stdio:'inherit'});
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);

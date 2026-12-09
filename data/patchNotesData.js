@@ -1,5 +1,22 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "6.5.1",
+  "releaseOrder": "6.25.12",
+  "content": "Kuva estimates now compare lock changes and immediate splice results. See expected cycles, budget odds and 50%, 90% and 95% costs. Customize Arbitration grade colors and tint entire rows, color only the grade or turn colors off.",
+  "translations": {
+    "es": "Se mejoraron las estimaciones de Kuva con bloqueos y fusiones, ciclos y costes por probabilidad. Personaliza los colores de Arbitrajes para filas, rangos o sin color.",
+    "pt": "Estimativas de Kuva com bloqueios, fusões, ciclos e custos por probabilidade. Personalize as cores de Arbitragens por linha, categoria ou sem cor.",
+    "fr": "Estimations de Kuva avec verrouillages, fusions, cycles et coûts par probabilité. Personnalisez la couleur des lignes ou des rangs des Arbitrages, ou désactivez-la.",
+    "de": "Kuva-Schätzungen berücksichtigen Sperrwechsel, Spleißen, Zyklen und Kosten nach Wahrscheinlichkeit. Farben für Zeile oder Rang im Schiedsgericht anpassen oder abschalten.",
+    "it": "Stime Kuva con blocchi, fusioni, cicli e costi per probabilità. Personalizza i colori delle righe o dei gradi degli Arbitrati oppure disattivali.",
+    "pl": "Obliczenia Kuvy uwzględniają blokady, łączenie, cykle i koszty według szans. Zmień kolory wierszy lub ocen Arbitraży albo je wyłącz.",
+    "ru": "Расчёт Кувы учитывает закрепление, сращивание, циклы и затраты для разных вероятностей. Настройте цвет строк или рангов Арбитражей либо отключите его.",
+    "zh": "赤毒估算现考虑切换锁定和拼接结果，显示循环次数、预算概率和各概率所需成本。仲裁可自定义整行或评级颜色，也可关闭。",
+    "ja": "Kuva計算でロック切替と合成結果を考慮し、サイクル数や確率別コストを表示。仲裁は行全体、ランクのみ、色なしから選べます。",
+    "ar": "تشمل تقديرات الكوفا تبديل التثبيت والدمج والدورات وتكاليف الاحتمالات. خصص ألوان صفوف التحكيمات أو الرتب فقط أو أوقفها."
+  }
+},
+{
   "version": "6.5",
   "releaseOrder": "6.25.10",
   "content": "Void Fissures tracks active missions and shared Railjack Void Storms by difficulty, relic tier and time left. Star nodes for live highlights and sound alerts, including your own audio.<br><br>Arbitration Tracker shows the current hour and upcoming missions. Search by mission or node, save grade filters, set alerts for favorites and copy their times for Discord.<br><br>Riven splices now move to the new slot when you select a different spliced stat. Spliced result cards show their name and range in gold. Timezone menus are searchable, and the default theme follows your device.",

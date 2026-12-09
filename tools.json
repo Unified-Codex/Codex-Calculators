@@ -5,6 +5,7 @@
     "pageTitle": "Riven Stat Range Calculator",
     "scripts": [
       "i18n/tools/roll-cost.js",
+      "tools/kuva-model.js",
       "tools/roll-cost.js"
     ]
   },

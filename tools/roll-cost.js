@@ -6,9 +6,10 @@ const { dict } = window.codex_roll_cost_strings;
 const locale=()=>{let v=$('rivenLanguage')?.value||'auto';if(v==='auto'){v=(window.codexResolvedLanguage?.()||document.documentElement.lang||'en').split('-')[0].toLowerCase();}return dict[v]?v:'en'};
 const { rollExtras } = window.codex_roll_cost_strings;
 
-let t=dict.en, chosen=[], lastFocus=null;
+let t=dict.en, chosen=[], previousLayout=null, lastFocus=null;
+function invalidate(){$('rollOutput').replaceChildren()}
 const fmt=n=>!Number.isFinite(n)?'—':n>=1e12?n.toExponential(2):Math.round(n).toLocaleString();
-const pct=p=>p<=0?'0%':p>=1?'100%':(100*p).toPrecision(p<.000001?3:4)+'%';
+const pct=p=>p<=0?'0%':p>=.9999?'99.99%':Number((100*p).toPrecision(4))+'%';
 const layouts=[{id:'2/0',p:2,n:0},{id:'2/1',p:2,n:1},{id:'3/0',p:3,n:0},{id:'3/1',p:3,n:1}];
 const physical=['Impact Damage','Puncture Damage','Slash Damage'];
 const spliced=new Set(SR.map(row=>row[0]));
@@ -36,6 +37,8 @@ function updateSlotExclusivity(){
   if(spliced.has(S[i][0])&&spliceOwner<0)spliceOwner=k;
  }));
  $('rollSlots').querySelectorAll('.roll-slot').forEach((card,k)=>{
+  card.querySelector('small').textContent=chosen[k].size
+    ? [...chosen[k]].map(id=>rivenLabel(S[id][0])).join(' / '):t[10];
   const scroller=card.querySelector('.roll-slot-options');
   const rows=[...scroller.querySelectorAll('label')];
   for(const row of rows){
@@ -43,7 +46,7 @@ function updateSlotExclusivity(){
    const selectedElsewhere=owners.has(i)&&owners.get(i)!==k;
    const otherSplice=spliced.has(S[i][0])&&spliceOwner>=0&&spliceOwner!==k;
    cb.disabled=selectedElsewhere||otherSplice;
-   cb.title=cb.disabled?'Stat already selected elsewhere':'';
+   cb.title=otherSplice?rivenUi('Only one Spliced stat allowed per riven'):selectedElsewhere?rivenUi('Stat already selected elsewhere'):'';
    row.title=cb.title;
    row.style.opacity=cb.disabled?'0.48':'';
    row.style.cursor=cb.disabled?'not-allowed':'';
@@ -57,19 +60,23 @@ function updateSlotExclusivity(){
  });
 }
 function buildSlots(){
- const cfg=layout(),old=chosen;
- chosen=Array.from({length:cfg.p+cfg.n},(_,i)=>old[i]||new Set());
+ invalidate();
+ const cfg=layout(),old=chosen,prior=previousLayout||cfg;
+ chosen=Array.from({length:cfg.p},(_,i)=>i<prior.p&&old[i]?old[i]:new Set());
+ if(cfg.n)chosen.push(prior.n&&old[prior.p]?old[prior.p]:new Set());
+ previousLayout=cfg;
+ const ex=exclusions();
  // Normalize persisted selections: a stat may occupy only one box, and
  // every spliced-stat alternative must share the same positive box.
  const used=new Set();let spliceOwner=-1;
  chosen.forEach((set,k)=>{for(const i of [...set]){
   const isSplice=spliced.has(S[i][0]);
-  if(used.has(i)||(isSplice&&(k>=cfg.p||(spliceOwner>=0&&spliceOwner!==k)))){
+  if(!avail(i,st.w)||ex.has(S[i][0])||(k>=cfg.p&&NONEG.has(S[i][0]))||used.has(i)||(isSplice&&(k>=cfg.p||(spliceOwner>=0&&spliceOwner!==k)))){
    set.delete(i);continue;
   }
   used.add(i);if(isSplice)spliceOwner=k;
  }});
- const root=$('rollSlots');root.replaceChildren();const ex=exclusions();
+ const root=$('rollSlots');root.replaceChildren();
  for(let k=0;k<chosen.length;k++){
   const neg=k>=cfg.p,card=document.createElement('div');card.className='roll-slot';
   const title=document.createElement('strong');title.textContent=(neg?t[9]:t[8])+' '+(neg?k-cfg.p+1:k+1);card.append(title);
@@ -79,266 +86,92 @@ function buildSlots(){
   const allowed=(neg?ORDN:ORD).filter(i=>isStatEligible(i,neg,ex)||(spliced.has(S[i][0])&&avail(i,st.w)&&!neg));
   for(const i of allowed){
    const line=document.createElement('label'),cb=document.createElement('input');line.dataset.priority=String(allowed.indexOf(i));cb.type='checkbox';cb.value=i;cb.checked=chosen[k].has(i);
-   cb.addEventListener('change',()=>{if(cb.checked){const otherSplice=spliced.has(S[i][0])&&chosen.some((set,j)=>j!==k&&[...set].some(v=>spliced.has(S[v][0])));const alreadyElsewhere=chosen.some((set,j)=>j!==k&&set.has(i));if(otherSplice||alreadyElsewhere){cb.checked=false;return}chosen[k].add(i)}else{chosen[k].delete(i)}updateSlotExclusivity()});
-   const name=document.createElement('span');name.textContent=S[i][0]+(spliced.has(S[i][0])?' ✧':'');line.append(cb,name);scroller.append(line);
+   cb.addEventListener('change',()=>{if(cb.checked){const otherSplice=spliced.has(S[i][0])&&chosen.some((set,j)=>j!==k&&[...set].some(v=>spliced.has(S[v][0])));const alreadyElsewhere=chosen.some((set,j)=>j!==k&&set.has(i));if(otherSplice||alreadyElsewhere){cb.checked=false;return}chosen[k].add(i)}else{chosen[k].delete(i)}invalidate();updateSlotExclusivity()});
+   const name=document.createElement('span');name.textContent=rivenLabel(S[i][0])+(spliced.has(S[i][0])?' ✧':'');line.append(cb,name);scroller.append(line);
   }
   card.append(scroller);root.append(card);
  }
  updateSlotExclusivity();
 }
-// Positive and negative slots are UNORDERED. Count each distinct set of
-// rolled stats once, using uniform draws without replacement.
-const probCache=new Map();
-function matchesSlots(values,slots){
- if(values.length!==slots.length)return false;
- const used=new Set();
- function go(k){if(k===slots.length)return true;
-  for(const v of values){if(used.has(v)||slots[k].size&&!slots[k].has(v))continue;
-   used.add(v);if(go(k+1))return true;used.delete(v)}return false;
- }return go(0);
-}
-function probability(choices,cfg,excluded,fixed=-1){
- const key=[cfg.p,cfg.n,fixed,[...excluded].sort().join('|'),choices.map(x=>[...x].sort((a,b)=>a-b).join(',')).join('/')].join(':');
- if(probCache.has(key))return probCache.get(key);
- const pos=S.map((r,i)=>i).filter(i=>isStatEligible(i,false,excluded));
- const neg=new Set(S.map((r,i)=>i).filter(i=>isStatEligible(i,true,excluded)));
- if(fixed>=0&&!pos.includes(fixed))return 0;
- const draws=cfg.p-(fixed>=0?1:0),pool=pos.filter(i=>i!==fixed);
- if(pool.length<draws)return 0;
- let total=0,count=0;
- const picked=[];
- const visit=(start)=>{
-  if(picked.length===draws){count++;
-   const all=fixed>=0?[fixed,...picked]:picked;
-   if(!matchesSlots(all,choices.slice(0,cfg.p)))return;
-   if(!cfg.n){total++;return}
-   const candidates=[...neg].filter(i=>!all.includes(i));
-   if(!candidates.length)return;
-   if(cfg.n===1){const accepted=choices[cfg.p];total+=candidates.filter(i=>!accepted.size||accepted.has(i)).length/candidates.length;return}
-   // Future-proof for layouts with multiple negatives.
-   let favorable=0,possible=0;
-   for(let i=0;i<candidates.length;i++)for(let j=i+1;j<candidates.length;j++){
-    possible++;if(matchesSlots([candidates[i],candidates[j]],choices.slice(cfg.p)))favorable++;
-   }
-   total+=possible?favorable/possible:0;return;
-  }
-  for(let i=start;i<=pool.length-(draws-picked.length);i++){
-   picked.push(pool[i]);visit(i+1);picked.pop();
-  }
- };visit(0);
- const result=count?total/count:0;probCache.set(key,result);return result;
-}
-function anyDrawChance(poolSize,draws,wanted){
- if(!wanted||draws<=0)return 0;let miss=1;
- for(let i=0;i<draws;i++)miss*=(poolSize-wanted-i)/(poolSize-i);
- return Math.max(0,Math.min(1,1-miss));
-}
-function cost(cycle,locked){return (cycle<1?900:cycle<2?1000:cycle<3?1200:cycle<4?1400:cycle<5?1700:cycle<6?2000:cycle<7?2350:cycle<8?2750:cycle<9?3150:3500)*(locked?2:1)}
-function costForExpected(steps,start,locked){if(!Number.isFinite(steps))return Infinity;const count=Math.min(steps,10000);let sum=0,i=0;for(;i<Math.min(20,Math.ceil(count));i++)sum+=Math.max(0,Math.min(1,count-i))*cost(start+i,locked);if(count>i)sum+=(count-i)*cost(start+i,locked);return sum}
-function budgetProb(p,budget,start,locked){let tries=0;while(tries<100000&&budget>=cost(start+tries,locked)){budget-=cost(start+tries,locked);tries++}return tries? -Math.expm1(tries*Math.log1p(-p)):0}
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// A strategy is a sequence of geometric waiting stages. The DP below keeps
-// the probability of occupying each stage at each paid cycle, rather than
-// rounding expected stage durations and mispricing subsequent cycles.
-function strategyResult(stages,start,budget){
- if(!stages.length||stages.some(s=>!(s.p>0)))return null;
- let states=Array(stages.length+1).fill(0);states[0]=1;
- let expected=0,cycles=0;const cap=14;
- for(let i=0;i<cap;i++){
-   let next=Array(states.length).fill(0);
-   for(let j=0;j<stages.length;j++){
-     expected+=states[j]*cost(start+i,stages[j].lock);
-     next[j]+=states[j]*(1-stages[j].p);
-     next[j+1]+=states[j]*stages[j].p;
-   }
-   next[stages.length]+=states[stages.length];states=next;
- }
- // Cycle costs have reached their 3500 Kuva plateau; the expected
- // remaining cost follows exactly from the geometric holding times.
- for(let j=0;j<stages.length;j++){
-  let visits=0;for(let k=0;k<=j;k++)visits+=states[k];
-  expected+=3500*(stages[j].lock?2:1)*visits/stages[j].p;
- }
- if(budget===null)return {kuva:expected,success:null,stages};
- // Budget success is an exact finite-state DP over stage and Kuva spent.
- // At very large budgets, stop once the remaining failure mass is tiny.
- let dist=new Map([['0,0',1]]), success=0, spentCycle=0;
- const queue=[{stage:0,spent:0,prob:1}];let active=queue;
- for(let i=0;i<20000&&active.length;i++){
-  const next=new Map();for(const q of active){
-   const price=cost(start+i,stages[q.stage].lock),newSpent=q.spent+price;
-   if(newSpent>budget)continue;
-   const passed=q.prob*stages[q.stage].p,failed=q.prob-passed;
-   if(q.stage===stages.length-1)success+=passed;
-   else if(passed>1e-15){const key=(q.stage+1)+','+newSpent;next.set(key,(next.get(key)||0)+passed)}
-   if(failed>1e-15){const key=q.stage+','+newSpent;next.set(key,(next.get(key)||0)+failed)}
-  }
-  if(next.size>250000)break;
-  active=[...next].map(([key,prob])=>{let a=key.split(',');return {stage:+a[0],spent:+a[1],prob}});
-  if(1-success<1e-11)break;
- }
- return {kuva:expected,success:Math.min(1,success),stages};
-}
-// Probability of rolling at least one compatible second ingredient while
-// preserving the chosen layout, with one manually locked positive OR negative.
-function spliceSecondChance(locked,lockNegative,pairs,cfg,positive,negative){
- const complements=new Set();
- for(const pair of pairs){if(pair.a===locked)complements.add(pair.b);if(pair.b===locked)complements.add(pair.a)}
- if(!complements.size)return 0;
- const pSlots=cfg.p-(lockNegative?0:1),nSlots=cfg.n-(lockNegative?1:0);
- if(pSlots<0||nSlots<0)return 0;
- const pPool=positive.filter(i=>i!==locked);
- const nPool=negative.filter(i=>i!==locked);
- if(pPool.length<pSlots)return 0;
- const selected=[];let total=0,good=0;
- const visit=(from)=>{
-  if(selected.length===pSlots){
-   const negatives=nSlots?nPool.filter(i=>!selected.includes(i)):[-1];
-   if(!negatives.length)return;
-   const already=selected.some(i=>complements.has(i));
-   for(const ni of negatives){total+=1/negatives.length;if(already||(ni>=0&&complements.has(ni)))good+=1/negatives.length}
-   return;
-  }
-  for(let j=from;j<=pPool.length-(pSlots-selected.length);j++){selected.push(pPool[j]);visit(j+1);selected.pop()}
- };visit(0);
- return total?good/total:0;
-}
 function compute(){
- const cfg=layout(),ex=exclusions(),start=Math.max(0,Math.trunc(+$('rollCycles').value||0)),budget=$('rollBudget').value.trim()===''?null:Math.max(0,+$('rollBudget').value||0),out=$('rollOutput');
- probCache.clear();
- const pos=S.map((r,i)=>i).filter(i=>isStatEligible(i,false,ex));
- const target=chosen.map(x=>new Set(x));
- const recipes=new Map();for(const [result,a,b] of SR){if(!recipes.has(result))recipes.set(result,[]);recipes.get(result).push([a,b]);}
- const spliceRequests=target.slice(0,cfg.p).map((set,k)=>({k,ids:[...set].filter(i=>recipes.has(S[i][0]))})).filter(x=>x.ids.length);
- const plans=[];const notes=[];
- const add=(family,name,stages,detail)=>{
-  const result=strategyResult(stages,start,budget);
-  if(result&&Number.isFinite(result.kuva))plans.push({family,name,...result,detail});
+ const cfg=layout(),ex=exclusions(),out=$('rollOutput');
+ invalidate();
+ for(const field of [$('rollBudget'),$('rollCycles')])if(!field.reportValidity())return;
+ const start=Number($('rollCycles').value);
+ const budget=$('rollBudget').value===''?null:Number($('rollBudget').value);
+ const ids=S.map((_,i)=>i);
+ const pos=ids.filter(i=>isStatEligible(i,false,ex));
+ const neg=ids.filter(i=>isStatEligible(i,true,ex));
+ const slots=chosen.slice(0,cfg.p);
+ const negative=cfg.n?chosen[cfg.p]:null;
+ const spliceSlot=slots.findIndex(slot=>[...slot].some(i=>spliced.has(S[i][0])));
+ const pairs=[];
+ for(const [name,a,b] of SR){
+   if(!slots[spliceSlot]?.has(STAT_INDEX.get(name)))continue;
+   const left=STAT_INDEX.get(a),right=STAT_INDEX.get(b);
+   if(pos.includes(left)&&pos.includes(right))pairs.push([left,right]);
+ }
+ const options={slots,negative,pos,neg,pairs,spliceSlot,start,budget};
+ const result=window.kuvaModel.solve(options);
+ if(!result){out.textContent=t[18];return}
+ const words=window.codex_roll_cost_strings.results[locale()].split('|');
+ const line=(tag,text)=>{
+   const item=document.createElement(tag);
+   item.textContent=text;out.append(item);return item;
  };
- const pFull=probability(target,cfg,ex);
- if(pFull>0)add('direct','Direct random rolling',[{p:pFull/4,lock:false}],'Unrestricted layout; all desired stats must appear on the same roll.');
- if(!spliceRequests.length){
-  // 'Any desired stat' policy. Targets are unordered; the first matching
-  // positive can be locked. This avoids listing Crit Chance and Crit Damage
-  // as separate strategies when they have identical odds.
-  const wanted=new Set(target.slice(0,cfg.p).flatMap(x=>[...x]).filter(i=>pos.includes(i)));
-  const useful=[...wanted];
-  const firstP=anyDrawChance(pos.length,cfg.p,useful.length)/4;
-  if(firstP>0&&useful.length){
-   const finishes=useful.map(i=>({i,p:probability(target,cfg,ex,i)})).filter(x=>x.p>0);
-   if(finishes.length){
-    // Always choose the candidate with the highest modeled completion
-    // probability. When multiple are equally eligible, their identities are
-    // intentionally collapsed into one adaptive strategy.
-    const best=Math.max(...finishes.map(x=>x.p));
-    const equivalent=finishes.filter(x=>Math.abs(x.p-best)<1e-12);
-    // Restrict acquisition to candidates giving the same optimal continuation.
-    const getP=anyDrawChance(pos.length,cfg.p,equivalent.length)/4;
-    if(getP>0)add('lock','Lock any useful positive',[{p:getP,lock:false},{p:best,lock:true}],
-      'Accept whichever of '+equivalent.map(x=>S[x.i][0]).join(', ')+' appears first, lock it, then finish the unlocked traits.');
-    if(finishes.some(x=>x.p!==best))notes.push('Locking comparison uses the best equivalent group of desirable stats; not all intermediate rolls are optimally exploited.');
-   }
-  }
+ line('p',t[11]+' · '+fmt(result.kuva)+' Kuva').className='roll-resultline';
+ line('p',words[0]+' · '+Number(result.cycles.toFixed(2)).toLocaleString());
+ if(budget!==null)line('p',t[12]+' · '+pct(result.success));
+ const table=line('table','');
+ for(const [i,amount] of result.thresholds.entries()){
+   const row=table.insertRow();
+   row.insertCell().textContent=[50,90,95][i]+'%';
+   row.insertCell().textContent=fmt(amount)+' Kuva';
  }
- // Multiple accepted splice results in ONE positive slot are alternatives,
- // not multiple splices on the same Riven. Consider every compatible recipe.
- if(spliceRequests.length===1){
-  const {k,ids}=spliceRequests[0];
-  const remain=target.filter((_,j)=>j!==k),postCfg={p:cfg.p-1,n:cfg.n};
-  const finish=probability(remain,postCfg,ex);
-  const postPlans=[];
-  if(finish>0)postPlans.push({name:'Finish unlocked',stages:[{p:finish,lock:false}]});
-  const candidates=[...new Set(remain.slice(0,postCfg.p).flatMap(x=>[...x]).filter(i=>pos.includes(i)))];
-  const continuation=candidates.map(i=>({i,p:probability(remain,postCfg,ex,i)})).filter(x=>x.p>0);
-  if(continuation.length){
-   const best=Math.max(...continuation.map(x=>x.p));
-   const equivalent=continuation.filter(x=>Math.abs(x.p-best)<1e-12);
-   const first=anyDrawChance(pos.length,postCfg.p,equivalent.length);
-   if(first>0)postPlans.push({name:'Lock any useful positive',stages:[{p:first,lock:false},{p:best,lock:true}]});
-  }
-  const pairs=[];
-  for(const id of ids)for(const [a,b] of (recipes.get(S[id][0])||[])){
-   const ai=STAT_INDEX.get(a),bi=STAT_INDEX.get(b);
-   if(ai===undefined||bi===undefined||ai===bi)continue;
-   // A recipe is possible if each ingredient can occupy an allowed sign.
-   const possible=(i)=>isStatEligible(i,false,ex)||(cfg.n>0&&isStatEligible(i,true,ex));
-   if(possible(ai)&&possible(bi)&&!pairs.some(x=>x.a===ai&&x.b===bi||x.a===bi&&x.b===ai))pairs.push({a:ai,b:bi,name:S[id][0]});
-  }
-  if(pairs.length){
-   // Exact distribution over the *unordered* roll: positive choices are
-   // sampled without replacement; an eligible negative is selected from
-   // the negative pool excluding the already rolled positives.
-   const negative=S.map((_,i)=>i).filter(i=>isStatEligible(i,true,ex));
-   const counts=new Map(),completed={weight:0},first=new Map();
-   const ingredients=new Set(pairs.flatMap(x=>[x.a,x.b]));
-   const selected=[];let sampleTotal=0;
-   const process=()=>{
-    const negChoices=cfg.n?negative.filter(i=>!selected.includes(i)):[-1];
-    if(!negChoices.length)return;
-    const w=1/negChoices.length;
-    for(const ni of negChoices){
-     sampleTotal+=w;
-     const present=new Set(selected);if(ni>=0)present.add(ni);
-     if(pairs.some(x=>present.has(x.a)&&present.has(x.b))){completed.weight+=w;continue}
-     const useful=[...present].filter(i=>ingredients.has(i));
-     if(!useful.length)continue;
-     // If several ingredients appear without a complete recipe, the user
-     // can choose which one to lock. Use the one with best continuation.
-     const eligible=useful.map(i=>({i,negative:i===ni,p:spliceSecondChance(i,i===ni,pairs,cfg,pos,negative)}))
-       .filter(x=>x.p>0).sort((a,b)=>b.p-a.p);
-     if(!eligible.length)continue;
-     const best=eligible[0],key=best.i+':'+(best.negative?'N':'P');
-     const old=first.get(key)||{weight:0,p:best.p};old.weight+=w;first.set(key,old);
-    }
-   };
-   const choose=(from)=>{if(selected.length===cfg.p){process();return}
-    for(let i=from;i<=pos.length-(cfg.p-selected.length);i++){
-     selected.push(pos[i]);choose(i+1);selected.pop();
-    }
-   };choose(0);
-   if(sampleTotal>0){
-    const together=completed.weight/sampleTotal/4;
-    const singles=[...first.values()];
-    const singleWeight=singles.reduce((n,x)=>n+x.weight,0);
-    const initial=singleWeight/sampleTotal/4;
-    // Weighted geometric mean waiting time, respecting each ingredient's
-    // positive/negative eligibility and its available complement(s).
-    const other=singleWeight?singleWeight/singles.reduce((n,x)=>n+x.weight/x.p,0):0;
-    for(const follow of postPlans){
-     if(together>0)add('spliceTogether','Splice · any accepted recipe together'+(follow.name==='Finish unlocked'?'':' · then lock'),
-      [{p:together,lock:false},...follow.stages],
-      'Accept any completed compatible ingredient pair, with positive and negative pools modeled separately; '+follow.name.toLowerCase()+'.');
-     if(initial>0&&other>0)add('spliceSequential','Splice · lock any useful ingredient'+(follow.name==='Finish unlocked'?'':' · then lock'),
-      [{p:initial,lock:false},{p:other,lock:true},...follow.stages],
-      'Accept any ingredient of any selected splice recipe, including an eligible negative ingredient. Lock the most useful ingredient until a complementary stat rolls; '+follow.name.toLowerCase()+'.');
-    }
+ function priorities(title,locks){
+   if(!locks.length)return;
+   const groups=[];
+   for(const lock of locks){
+     if(!groups.length||Math.abs(groups.at(-1).value-lock.value)>.01)groups.push({value:lock.value,names:[]});
+     groups.at(-1).names.push((lock.negative?'− ':'+ ')+rivenLabel(S[lock.id][0]));
    }
-  }
-  notes.push('One spliced stat is produced, but any selected splice alternative may satisfy the same positive slot. Positive and negative eligibility are separate: elemental ingredients cannot roll negative; eligible Damage and Multishot ingredients can. A negative ingredient is replaced with a negative stat when spliced.');
-  notes.push('Multiple ingredient paths are combined without double-counting completed recipes. Sequential completion is an expected-value approximation after choosing a useful ingredient; intermediate multi-stat opportunities and globally optimal lock decisions remain unmodeled.');
- }else if(spliceRequests.length){notes.push('Several different positive slots request splice results. Only one splice may exist on a Riven, so an exact multi-splice target is impossible.');}
- if(!plans.length){out.textContent=t[18];return}
- // Keep one representative per genuinely different strategy family and
- // continuation policy. Alternate recipes remain eligible for comparison,
- // but don't create pages of near-duplicate rows.
- const dedup=new Map();
- for(const plan of plans){
-  const key=plan.family+'|'+plan.name;
-  const previous=dedup.get(key);
-  if(!previous||plan.kuva<previous.kuva)dedup.set(key,plan);
+   const details=line('details','');
+   const summary=document.createElement('summary');
+   summary.textContent=title+' · '+groups[0].names.join(' / ');
+   details.append(summary);
+   const list=document.createElement('ol');
+   for(const group of groups){
+     const item=document.createElement('li');
+     item.textContent=group.names.join(' / ');list.append(item);
+   }
+   details.append(list);
  }
- const selected=[...dedup.values()].sort((a,b)=>a.kuva-b.kuva);
- const title=document.createElement('p');title.className='roll-resultline';
- title.textContent='Lowest modeled cost: '+selected[0].name+' · '+fmt(selected[0].kuva)+' Kuva';
- const table=document.createElement('table');
- const head=document.createElement('tr');for(const heading of (budget===null?['Strategy',t[11]]:['Strategy',t[11],t[12]])){const th=document.createElement('th');th.textContent=heading;head.append(th)}
- const thead=document.createElement('thead');thead.append(head);table.append(thead);
- const tbody=document.createElement('tbody');
- for(const plan of selected){const tr=document.createElement('tr');for(const val of (budget===null?[plan.name,fmt(plan.kuva)]:[plan.name,fmt(plan.kuva),pct(plan.success)])){const td=document.createElement('td');td.textContent=val;tr.append(td)}tr.title=plan.detail;tbody.append(tr)}table.append(tbody);
- out.replaceChildren(title,table);
+ line('p',words[1]);
+ priorities(words[2],result.locks);
+ if(pairs.length){
+   line('p',words[3]+' · '+pairs.map(pair=>pair.map(i=>rivenLabel(S[i][0])).join(' + ')).join(' / '));
+   priorities(words[4],result.afterLocks);
+ }
+ if(result.direct>0){
+   const p=result.direct;
+   let expected=3500/p;
+   for(let i=start;i<9;i++)expected-=(3500-window.kuvaModel.price(i))*(1-p)**(i-start);
+   let direct=t[13]+' · '+fmt(expected)+' Kuva · '+t[19]+' '+pct(p);
+   if(budget!==null){
+     let left=budget,tries=0;
+     while(start+tries<9&&left>=window.kuvaModel.price(start+tries)){
+       left-=window.kuvaModel.price(start+tries++);
+     }
+     if(start+tries>=9)tries+=Math.floor(left/3500);
+     direct+=' · '+t[12]+' '+pct(-Math.expm1(tries*Math.log1p(-p)));
+   }
+   line('p',direct);
+ }
+ line('small',words[5]);
 }
 
-function open(){lastFocus=document.activeElement;labels();$('rollLayout').value=C[st.c]?.id||'3/1';syncExclusions();chosen=[];const cfg=layout();for(let k=0;k<cfg.p+cfg.n;k++){const i=st.sel[k];chosen.push(new Set(Number.isInteger(i)&&i>=0?[i]:[]))}buildSlots();$('rollOutput').replaceChildren();overlay.hidden=false;document.body.style.overflow='hidden';$('rollCostClose').focus()}
+function open(){lastFocus=document.activeElement;labels();$('rollLayout').value=C[st.c]?.id||'3/1';syncExclusions();chosen=[];previousLayout=null;const cfg=layout();for(let k=0;k<cfg.p+cfg.n;k++){const i=st.sel[k];chosen.push(new Set(Number.isInteger(i)&&i>=0?[i]:[]))}buildSlots();$('rollOutput').replaceChildren();overlay.hidden=false;document.body.style.overflow='hidden';$('rollCostClose').focus()}
 function close(){overlay.hidden=true;document.body.style.overflow='';lastFocus?.focus?.()}
-$('rollClear').addEventListener('click',()=>{chosen=chosen.map(()=>new Set());syncExclusions();buildSlots();$('rollOutput').replaceChildren()});$('rollCostOpen').addEventListener('click',open);$('rollCostClose').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close()});document.addEventListener('keydown',e=>{if(!overlay.hidden&&e.key==='Escape')close()});$('rollLayout').addEventListener('change',buildSlots);$('rollIPChecks').addEventListener('change',buildSlots);$('rollCompute').addEventListener('click',compute);$('rivenLanguage')?.addEventListener('change',()=>{labels();if(!overlay.hidden)buildSlots()});labels();
+$('rollClear').addEventListener('click',()=>{chosen=chosen.map(()=>new Set());syncExclusions();buildSlots();$('rollOutput').replaceChildren()});$('rollCostOpen').addEventListener('click',open);$('rollCostClose').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close()});document.addEventListener('keydown',e=>{if(!overlay.hidden&&e.key==='Escape')close()});for(const field of ['rollCycles','rollBudget'])$(field).addEventListener('input',invalidate);
+$('rollLayout').addEventListener('change',buildSlots);$('rollIPChecks').addEventListener('change',buildSlots);$('rollCompute').addEventListener('click',compute);$('rivenLanguage')?.addEventListener('change',()=>{labels();if(!overlay.hidden)buildSlots()});labels();
 })();
