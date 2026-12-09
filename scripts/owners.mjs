@@ -27,8 +27,8 @@ export const focus={
     options:['tools/riven/options.js#function cb','tools/riven/render.js#role="combobox"']
   },
   bounties:{
-    rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards'],
-    alerts:['tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle('],
+    rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards','scripts/browser/bounties.mjs#const rewards'],
+    alerts:['tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle(','scripts/check.mjs#const tentA='],
     groups:['tools/bounties.js#function container','tools/bounties.js#function disclosure','css/bounties.css#.bt-subgroup']
   },
   loadout:{
@@ -36,7 +36,7 @@ export const focus={
     locks:['tools/loadout.js#function reconcileIncarnonModifier','tools/loadout.js#function roll(','tools/loadout.js#function renderSlots']
   },
   weekly:{
-    pulses:['tools/weekly.js#const pulses','tools/weekly.js#function update(','data/weekly.js#netracells'],
+    pulses:['tools/weekly.js#const pulses','tools/weekly.js#function update(','data/weekly.js#netracells','scripts/browser.mjs#counts.netracells'],
     reset:['tools/weekly.js#function validatePeriods','tools/weekly.js#function tick(','tools/weekly.js#function watchWeek']
   },
   circuit:{wishlist:['tools/circuit.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},

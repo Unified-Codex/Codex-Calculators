@@ -1,3 +1,4 @@
+import {installFeeds} from './browser/feeds.mjs';
 import riven from './browser/riven.mjs';
 import arbitrations from './browser/arbitrations.mjs';
 import bounties from './browser/bounties.mjs';
@@ -51,58 +52,7 @@ try {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
     await ctx.route('https://**',route=>route.abort());
-    let arbRequests=0;
-    await ctx.route('https://browse.wf/arbys.txt',route=>{
-      arbRequests++;
-      if(arbRequests>1)return route.abort();
-      const first=Math.floor(Date.now()/3600000)*3600;
-      const body=Array.from({length:91*24+1},(_,i)=>(first+i*3600)+','+['SolNode25','SolNode711','SolNode87','SolNode450','SettlementNode11'][i%5]).join('\n');
-      return route.fulfill({body,headers:{'access-control-allow-origin':'*'}});
-    });
-    let bountyRequests=0;
-    let bountyExpiry=Date.now()+5400000;
-    const board=(tag,jobs=[],nodes=[])=>({id:bountyExpiry+tag+'Syndicate',expiry:new Date(bountyExpiry).toISOString(),jobs,nodes});
-    const bountyRoute=(route,json)=>{
-      if(++bountyRequests>4&&bountyRequests<=8)return route.abort();
-      return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
-    };
-    await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
-      board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
-        {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]},
-        {id:'AttritionBountyExt'+bountyExpiry,type:'For the Unum (Narmer)',enemyLevels:[50,70]}]),
-      board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
-      board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
-      ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
-    ]));
-    await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:false,expiry:new Date(bountyExpiry).toISOString()}));
-    await ctx.route('https://oracle.browse.wf/location-bounties',route=>bountyRoute(route,{expiry:bountyExpiry,CetusSyndicate:{
-      TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']
-    },SolarisSyndicate:{
-      BountyWarehouse:['/VenusTheftJobResource','/VenusIntelJobSpy'],BountyRepairBay:['/VenusTheftJobResource'],
-      BountyDigSite:['/VenusIntelJobResource'],BountyPufferFarm:['/VenusHelpingJobSpy'],
-      BountyCoolantCoil:['/VenusIntelJobRecovery'],BountySunDial:['/VenusWetworkJobSpy'],BountyNefsHead:['/VenusArtifactJobAmbush']
-    },EntratiSyndicate:{
-      ChamberA:['/DeimosAreaDefenseBounty','/DeimosAssassinateBounty'],ChamberB:['/DeimosAreaDefenseBounty'],
-      ChamberC:['/DeimosExcavateBounty'],TentA:['/DeimosPurifyBounty'],TentB:['/DeimosKeyPiecesBounty']
-    }}));
-    await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
-      ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}],
-      EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
-      HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'}]
-    }}));
-    let fissureRequests=0;
-    await ctx.route('https://api.warframestat.us/pc/fissures',route=>{
-      fissureRequests++;
-      if(fissureRequests===3)return route.abort();
-      const sample=Array.from({length:6},(_,i)=>({
-        id:String(i),node:'Test '+i+' (Earth)',missionType:'Capture',enemy:'Grineer',
-        isHard:i%2===1,isStorm:i===2||i===3,tier:'Lith',tierNum:1,
-        activation:new Date(Date.now()+(i===5?60000:-60000)).toISOString(),
-        expiry:new Date(Date.now()+(i===4?-1000:1800000)).toISOString()
-      }));
-      sample[3]={...sample[2],id:'3',isHard:true};
-      return route.fulfill({json:sample.filter(m=>m.id!=='3'||fissureRequests===1),headers:{'access-control-allow-origin':'*'}});
-    });
+    const feeds=await installFeeds(ctx);
     stage = 'homepage';
     await page.goto(url);
     const $=s=>page.locator(s);
@@ -182,6 +132,19 @@ try {
     },palettes);
     assert(colors>=3,'Vitus should follow the active palette');
     console.log('Vitus icon checked in',palettes.length+2,'themes');
+    stage = 'feedback retry';
+    let verificationRequests=0;
+    await ctx.route('https://challenges.cloudflare.com/**',route=>{
+      if(++verificationRequests===1)return route.abort();
+      return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node){node.dataset.mounted='yes';return 1},reset(){}}"});
+    });
+    await $('#feedbackOpen').click();
+    await wait(()=>document.querySelector('#feedbackDialog').textContent.includes('Could not load spam verification.'));
+    await $('#feedbackClose').click();
+    await $('#feedbackOpen').click();
+    await wait(()=>document.querySelector('#feedbackTurnstile').dataset.mounted==='yes');
+    assert.equal(verificationRequests,2);
+    await $('#feedbackClose').click();
     stage = 'offline catalogs';
     // A new visitor who only opens the hub should have both complete catalogs.
     await page.waitForFunction(async()=>{
@@ -242,8 +205,8 @@ try {
     for(const id of targets){
       stage = id;
       if(id==='drops')assert.equal(dropRequests,0,'Catalog fetched before opening Drops');
-      if(id==='fissures')assert.equal(fissureRequests,0);
-      if(id==='bounties')assert.equal(bountyRequests,0);
+      if(id==='fissures')assert.equal(feeds.fissures(),0);
+      if(id==='bounties')assert.equal(feeds.bounties(),0);
       if(id==='circuit')await page.evaluate(()=>{
         localStorage.setItem('codex-circuit-wishlist-v1',JSON.stringify({steel:['Braton'],normal:['Trinity']}));
         localStorage.setItem('codex-circuit-mode-v1','normal');
@@ -255,7 +218,15 @@ try {
       await enter(id);
       switch(id){
         case 'riven': await riven({$,page,wait});break;
-        case 'weekly': await $('#weeklyList .weekly-check').first().waitFor({state:'attached'});break;
+        case 'weekly':{
+          for(const name of ['eta','eda','netracells'])await $('#weekly-check-'+name).evaluate(box=>box.click());
+          assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
+          const counts=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts);
+          assert.equal(counts.netracells,1);
+          await page.reload();await welcome();
+          await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
+          assert(await $('#weekly-check-netracells').isChecked());break;
+        }
         case 'duplicate':
           await $('#duplicateCritMultiplier').fill('3');
           await $('#duplicateCritMultiplier').fill('2');
@@ -274,6 +245,19 @@ try {
           assert.deepEqual(lists.steel,['Braton']);break;
         }
         case 'coin':
+          const outcomes=await page.evaluate(async()=>{
+            const random=crypto.getRandomValues;
+            try{
+              const results=[];
+              for(const pair of [[0,1],[1,1],[0,0]]){
+                crypto.getRandomValues=bytes=>{bytes[0]=pair.shift()?0xffffffff:0;return bytes};
+                document.querySelector('#coinFlipOnce').click();await Promise.resolve();
+                results.push(document.querySelector('#coinOutcome').textContent);
+              }
+              return results;
+            }finally{crypto.getRandomValues=random}
+          });
+          assert.deepEqual(outcomes,['Lotus Wins','Natah Wins','The Void always wins in the end, Kiddo']);
           await $('#coinFlipTen').click();await $('#coinSummary').waitFor({state:'visible'});
           await page.evaluate(()=>Promise.all([...document.querySelectorAll('#coinDisc img')].map(i=>i.decode())));break;
         case 'gunco':await wait(()=>document.querySelector('#guncoResultsBody').children.length>0);break;
@@ -292,9 +276,23 @@ try {
           await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Invalid'));
           assert.equal(await saved(),prior);break;
         }
-        case 'nightwave':await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);break;
-        case 'arbitrations': await arbitrations({$,page,wait,overflow,width,ctx,checkOffsets,requests:()=>arbRequests});break;
-        case 'bounties': await bounties({$,page,wait,overflow,width,advanceExpiry:()=>{bountyExpiry+=9000000}});break;
+        case 'nightwave':{
+          assert.equal(await $('#nwTargetRank').inputValue(),'30');
+          await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);
+          const forecast=await page.evaluate(()=>{
+            const now=Date.now,fmt=window.codexTime.format;
+            try{
+              Date.now=()=>Date.UTC(2026,11,6,23,59);
+              window.codexTime.format=date=>new Date(date).toISOString();
+              for(const [id,value] of Object.entries({nwCurrentRank:0,nwTargetRank:1,nwProgress:0,nwWeeklies:0,nwElites:0}))document.getElementById(id).value=value;
+              document.getElementById('nwCalculate').click();
+              return document.getElementById('nwResult').textContent;
+            }finally{Date.now=now;window.codexTime.format=fmt}
+          });
+          assert(forecast.includes('2026-12-07T00:00:00.000Z'),forecast);break;
+        }
+        case 'arbitrations': await arbitrations({$,page,wait,overflow,width,ctx,checkOffsets,requests:feeds.arbitrations});break;
+        case 'bounties': await bounties({$,page,wait,overflow,width,advanceExpiry:feeds.advanceExpiry});break;
         case 'fissures': await fissures({$,page,wait,overflow});break;
         case 'teshin':await wait(()=>document.querySelector('#teshinWeeks').children.length>0);break;
         case 'drops':await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));

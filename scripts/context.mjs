@@ -19,7 +19,7 @@ function owners(id){
   const test='scripts/browser/'+id+'.mjs';
   return [...new Set([
     'templates/'+id+'.html',...tools[id].scripts.filter(p=>!p.startsWith('data/')),
-    ...(additional[id]||[]),...styles[id].split(' ').map(k=>'css/'+k+'.css'),
+    ...(additional[id]||[]),...(['arbitrations','bounties','fissures'].includes(id)?['scripts/browser/feeds.mjs']:[]),...styles[id].split(' ').map(k=>'css/'+k+'.css'),
     ...['i18n/tools/'+id+'.js','templates/icons/'+id+'.html'].filter(exists),
     exists(test)?test:"scripts/browser.mjs#case '"+id+"':",'tools.json'
   ])];

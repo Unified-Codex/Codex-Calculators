@@ -47,6 +47,22 @@ for(const group of ['CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS']){
   }
 }
 for(const p of all.filter(p=>p.startsWith('i18n/tools/')))run(p);
+function checkMessages(dict){
+  const ref=dict.en||dict.es;
+  const placeholders=s=>Array.from(s.matchAll(/\{[a-zA-Z_]+\}/g),m=>m[0]).sort();
+  for(const language of dict.en?['en',...languages]:languages){
+    const labels=dict[language];
+    assert(labels,language);
+    if(typeof ref==='string'){assert(labels.trim());continue}
+    assert.deepEqual(Object.keys(labels).sort(),Object.keys(ref).sort(),language);
+    for(const key of Object.keys(ref)){
+      assert(labels[key].trim(),language+' '+key);
+      assert.deepEqual(placeholders(labels[key]),placeholders(ref[key]),language+' '+key);
+    }
+  }
+}
+const {codex_relic_strings:relic,codex_weekly_strings:weekly,codex_circuit_strings:circuit,codex_coin_strings:coin}=context.window;
+for(const dict of [{en:relic.BASE,...relic.I18N},...Object.values(weekly),circuit.STRINGS,coin.labels])checkMessages(dict);
 for(const dict of [context.window.loadoutWords,context.window.duplicateWords])for(const entry of Object.values(dict))for(const lang of ['en',...languages])assert(entry[lang]?.trim(),lang);
 for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith('_strings'))){
   for(const [key,map] of Object.entries(dict)){
@@ -109,8 +125,23 @@ for(const [i,name] of arcana.entries()){
   const levels=name.match(/Level (\d+) - (\d+)/).slice(1).join('–');
   assert.equal(context.window.bountyPayouts.source({board:'d',levels,arcana:true,tier:'A'+(i+1)}),name);
 }
+// Matching Tent C must alert once even when the identical Tent A row arrived first.
+let sounds=0;
+context.setTimeout=()=>0;
+context.window.createFissureAudio=()=>({ready:()=>true,play:()=>sounds++,stop(){}});
+run('tools/bounty-alerts.js');
+const tentA={board:'e',tier:'field',mission:'same',taskKey:'',end:Date.now()+600000,search:'tent a',location:'Tent A',site:'TentA'};
+const tentC={...tentA,site:'TentC',location:'Tent C',search:'tent c'};
+for(const list of [[tentA,tentC],[tentC,tentA]]){
+  sounds=0;
+  const alerts=context.window.createBountyAlerts(()=>({}),()=>({sound:'void'}),()=>{});
+  const matches=row=>bt.alertMatch(row,{board:'e',tier:'field',mission:'same',search:'Tent C'});
+  alerts.observe(list,matches,true);alerts.observe(list,matches,true);
+  assert.equal(sounds,1);
+}
 run('data/arbitrations.js');run('tools/arbitration-schedule.js');
 const arb=context.window.arbitrationData,arbMath=context.window.arbitrationSchedule;
+assert.equal(arbMath.rows(arb.start+arb.rotation.length*3600,null).length,0);
 assert.equal(arb.nodes.length,88);
 assert.equal(new Set(arb.nodes.map(n=>n[0])).size,88);
 assert.equal(arb.nodes.filter(n=>n[5]==='?').length,47);
@@ -133,7 +164,7 @@ const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
-for(const suite of ['kuva','riven','offline'] /* independent regression suites */)execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
+for(const suite of ['kuva','riven','offline'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);

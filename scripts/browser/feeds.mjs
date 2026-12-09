@@ -1,0 +1,61 @@
+// Synthetic feeds only. The browser suite never depends on the current game rotation.
+export async function installFeeds(ctx){
+  let arbRequests=0;
+  await ctx.route('https://browse.wf/arbys.txt',route=>{
+    arbRequests++;
+    if(arbRequests>1)return route.abort();
+    const first=Math.floor(Date.now()/3600000)*3600;
+    const body=Array.from({length:91*24+1},(_,i)=>(first+i*3600)+','+['SolNode25','SolNode711','SolNode87','SolNode450','SettlementNode11'][i%5]).join('\n');
+    return route.fulfill({body,headers:{'access-control-allow-origin':'*'}});
+  });
+  let bountyRequests=0;
+  let bountyExpiry=Date.now()+5400000;
+  const board=(tag,jobs=[],nodes=[])=>({id:bountyExpiry+tag+'Syndicate',expiry:new Date(bountyExpiry).toISOString(),jobs,nodes});
+  const bountyRoute=(route,json)=>{
+    if(++bountyRequests>4&&bountyRequests<=8)return route.abort();
+    return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
+  };
+  await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
+    board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
+      {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]},
+      {id:'AttritionBountyExt'+bountyExpiry,type:'For the Unum (Narmer)',enemyLevels:[50,70]}]),
+    board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
+    board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
+    ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
+  ]));
+  await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:false,expiry:new Date(bountyExpiry).toISOString()}));
+  await ctx.route('https://oracle.browse.wf/location-bounties',route=>bountyRoute(route,{expiry:bountyExpiry,CetusSyndicate:{
+    TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']
+  },SolarisSyndicate:{
+    BountyWarehouse:['/VenusTheftJobResource','/VenusIntelJobSpy'],BountyRepairBay:['/VenusTheftJobResource'],
+    BountyDigSite:['/VenusIntelJobResource'],BountyPufferFarm:['/VenusHelpingJobSpy'],
+    BountyCoolantCoil:['/VenusIntelJobRecovery'],BountySunDial:['/VenusWetworkJobSpy'],BountyNefsHead:['/VenusArtifactJobAmbush']
+  },EntratiSyndicate:{
+    ChamberA:['/DeimosAreaDefenseBounty','/DeimosAssassinateBounty'],ChamberB:['/DeimosAreaDefenseBounty'],
+    ChamberC:['/DeimosExcavateBounty'],TentA:['/DeimosPurifyBounty'],TentB:['/DeimosKeyPiecesBounty']
+  }}));
+  await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
+    ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}],
+    EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
+    HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'}]
+  }}));
+  let fissureRequests=0;
+  await ctx.route('https://api.warframestat.us/pc/fissures',route=>{
+    fissureRequests++;
+    if(fissureRequests===3)return route.abort();
+    const sample=Array.from({length:6},(_,i)=>({
+      id:String(i),node:'Test '+i+' (Earth)',missionType:'Capture',enemy:'Grineer',
+      isHard:i%2===1,isStorm:i===2||i===3,tier:'Lith',tierNum:1,
+      activation:new Date(Date.now()+(i===5?60000:-60000)).toISOString(),
+      expiry:new Date(Date.now()+(i===4?-1000:1800000)).toISOString()
+    }));
+    sample[3]={...sample[2],id:'3',isHard:true};
+    return route.fulfill({json:sample.filter(m=>m.id!=='3'||fissureRequests===1),headers:{'access-control-allow-origin':'*'}});
+  });
+  return {
+    arbitrations:()=>arbRequests,
+    bounties:()=>bountyRequests,
+    fissures:()=>fissureRequests,
+    advanceExpiry:()=>{bountyExpiry+=9000000}
+  };
+}
