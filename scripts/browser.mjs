@@ -538,3 +538,7 @@ if (values.metrics) {
   console.log(JSON.stringify({mode, target: values.tool || 'all', toolCount: targets.length,
     viewports: [1440, 393], elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
 }
+
+await Promise.all(['https://api.warframestat.us/pc/syndicateMissions','https://oracle.browse.wf/bounty-cycle','https://api.warframe.com/cdn/worldState.php','https://api.warframestat.us/pc/cetusCycle'].map(async url=>{
+ try{const r=await fetch(url,{headers:{Origin:'https://unified-codex.github.io'},signal:AbortSignal.timeout(12000)});const j=await r.json();console.log('BountyCheck',url,r.status,r.headers.get('access-control-allow-origin'),JSON.stringify(j.bounties? [j.expiry-Date.now(),Object.keys(j.bounties)]:Array.isArray(j)?j.filter(x=>x.jobs?.length).map(x=>[x.syndicate,x.jobs.length,Date.parse(x.expiry)-Date.now(),x.jobs.map(v=>v.id)]):j.SyndicateMissions?j.SyndicateMissions.filter(v=>v.Jobs?.length).map(v=>v.Tag):j.isDay))}catch(e){console.log('BountyCheck',url,e.message)}
+}));
