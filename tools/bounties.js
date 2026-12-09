@@ -14,13 +14,14 @@
     try{return JSON.parse(localStorage.getItem(key+suffix))??fallback}catch{return fallback}
   };
   const write=(suffix,value)=>{
-    try{localStorage.setItem(key+suffix,JSON.stringify(value))}catch{if(!suffix||suffix==='-hidden')$('Notice').textContent=w[20]}
+    try{localStorage.setItem(key+suffix,JSON.stringify(value))}catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20]}
   };
   const hiddenIds=read('-hidden',[]);
   const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
-  const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&!document.hidden;
+  const alerts=window.createBountyAlerts($,read,write);
+  const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.length>0);
   const stored=read('',[]),saved=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
     &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
@@ -30,6 +31,7 @@
     const a=read('-boards-'+i,null);
     return Array.isArray(a?.rows)&&a.rows.every(r=>r&&(r.clock||typeof r.mission==='string')&&order.includes(r.board))?a:{rows:[],stamp:0};
   });
+  const initialized=feeds.map(()=>false);
   const boardName=b=>b==='n'?d[11]:w[28+order.indexOf(b)];
   const tierName=t=>({field:d[7],heist:d[9],hunt:d[10],N:'Narmer'})[t]||
     (t.startsWith('V')?w[24]+' '+t.slice(1):t.startsWith('A')?'Arcana '+t.slice(1):w[5]+' '+t);
@@ -269,7 +271,7 @@
     }
   }
   function rebuild(){
-    const current=feeds.flatMap(f=>f.rows).filter(r=>r.end>Date.now()&&!r.clock);
+    const current=feeds.flatMap((f,source)=>f.rows.map(r=>({...r,source}))).filter(r=>r.end>Date.now()&&!r.clock);
     const arcana=current.filter(r=>r.tier.startsWith('V')).map(r=>({...r,arcana:true,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
     rows=[...current,...arcana,...permanent].sort((a,b)=>priority(a)-priority(b)).map(decorate);
     configure();render();
@@ -290,10 +292,14 @@
     busy=false;cached=results.some(x=>x.status==='rejected');
     failed=cached||order.slice(0,6).some(b=>!feeds.some(f=>f.rows.some(r=>r.board===b&&!r.clock&&r.end>Date.now())));
     next=Date.now()+(failed?60000:300000);rebuild();
+    alerts.observe(rows,r=>initialized[r.source]&&results[r.source].status==='fulfilled'&&
+      !hidden.has(r.board)&&saved.some(f=>match(r,f)),active());
+    results.forEach((result,i)=>{if(result.status==='fulfilled')initialized[i]=true});
   }
   function translate(){
     lang=window.codexResolvedLanguage?.()||'en';if(!labels[lang])lang='en';
     w=window.bountyWords[lang].split('|');
+    alerts.translate(lang);
     d=window.bountyDetails[lang].split('|');w[22]=d[20];
     payout=window.bountyPayouts.display(d,w,lang);
     extra={Critter:['n',d[12],'1'],Corporate:['n',d[13],'2'],Garden:['n',d[14],'3'],

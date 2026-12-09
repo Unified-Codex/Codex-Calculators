@@ -11,6 +11,12 @@
     <div class="bt-actions"><button id="btSave" type="button"></button><button id="btReset" type="button"></button></div>
     <small id="btHint"></small>
     <div id="btSaved"></div>
+    <div class="bt-audio">
+      <label><span id="btSoundLabel"></span><select id="btSound"></select></label>
+      <label><span id="btVolumeLabel"></span><input id="btVolume" type="range" min="1" max="100" value="55"></label>
+      <button type="button" id="btPreview"></button>
+      <small id="btAudioNote" role="status"></small>
+    </div>
     <div class="bt-line"><label><input id="btOnly" type="checkbox"> <span id="btOnlyLabel"></span></label><span id="btCount"></span></div>
     <details id="btHidden" hidden>
       <summary id="btHiddenTitle"></summary>

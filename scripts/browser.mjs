@@ -56,10 +56,10 @@ try {
       return route.fulfill({body,headers:{'access-control-allow-origin':'*'}});
     });
     let bountyRequests=0;
-    const bountyExpiry=Date.now()+5400000;
+    let bountyExpiry=Date.now()+5400000;
     const board=(tag,jobs=[],nodes=[])=>({id:bountyExpiry+tag+'Syndicate',expiry:new Date(bountyExpiry).toISOString(),jobs,nodes});
     const bountyRoute=(route,json)=>{
-      if(++bountyRequests>4)return route.abort();
+      if(++bountyRequests>4&&bountyRequests<=8)return route.abort();
       return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
     };
     await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
@@ -510,9 +510,37 @@ try {
           assert.equal(await cards.count(),2);
           await $('#btBoard').selectOption('e');
           assert.equal(await cards.count(),1);
+          assert(await $('#btPreview').isDisabled());
+          await page.evaluate(()=>{
+            window.bountyNotes=0;
+            const proto=AudioContext.prototype,original=proto.createOscillator;
+            window.restoreBountyAudio=()=>{proto.createOscillator=original};
+            proto.createOscillator=function(...args){window.bountyNotes++;return original.apply(this,args)};
+          });
+          await $('#btSound').selectOption('orokin');
+          await $('#btVolume').fill('38');
+          await $('#btPreview').click();
+          const tones=()=>page.evaluate(()=>window.bountyNotes);
+          const initialNotes=await tones();
+          assert(initialNotes>0);
           await $('#btRefresh').click();
           await wait(()=>document.querySelector('#btStatus').textContent.includes('Saved rotation'));
           assert.equal(await cards.count(),1);
+          assert.equal(await tones(),initialNotes);
+          const refreshBoard=async()=>{
+            await $('#btRefresh').click();
+            await wait(()=>!document.querySelector('#btRefresh').disabled);
+          };
+          bountyExpiry+=9000000;
+          await refreshBoard();
+          assert.equal(await tones(),initialNotes+8,'One Orokin alert for both favorites');
+          await refreshBoard();
+          assert.equal(await tones(),initialNotes+8,'Duplicate alert on unchanged feed');
+          await $('#btSound').selectOption('');
+          bountyExpiry+=9000000;
+          await refreshBoard();
+          assert.equal(await tones(),initialNotes+8,'Silent mode');
+          await page.evaluate(()=>window.restoreBountyAudio());
           await $('#btReset').click();
           for(const lang of ['es','ar','auto']){
             await page.evaluate(l=>{const select=document.getElementById('rivenLanguage');select.value=l;select.dispatchEvent(new Event('change',{bubbles:true}))},lang);

@@ -16,6 +16,11 @@ html:not([data-calculator-view="bounties"]) #bountiesApp{display:none!important}
 #bountiesApp :is(button,select):hover{border-color:var(--acc)}
 #bountiesApp button:disabled{opacity:.5;cursor:default}
 #btSearch{display:block;width:100%;margin-top:18px}
+#bountiesApp .bt-audio{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+#bountiesApp .bt-audio label{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+#btVolume{width:100px;max-width:100%;accent-color:var(--acc)}
+#btAudioNote{flex:1 1 230px}
+@media(max-width:560px){#bountiesApp .bt-audio label:first-child{width:100%}#btSound{flex:1}#btAudioNote{flex-basis:100%}}
 #btBoards details{margin-top:6px;min-width:0}
 #btBoards summary{cursor:pointer;color:var(--acc);font-size:.92rem}
 #btBoards details p{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:.9rem}
