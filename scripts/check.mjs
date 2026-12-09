@@ -64,6 +64,8 @@ for(const lang of ['en',...languages]){
   const detail=context.window.bountyDetails[lang].split('|');
   const groups=context.window.bountyGroupLabels[lang];
   assert(groups.length===5&&groups.every(Boolean),lang+' bounty group controls');
+  const sites=context.window.bountySiteNames[lang];
+  assert(sites.length===8&&sites.every(Boolean),lang+' bounty field locations');
   assert(detail.length===30&&detail.every(Boolean),lang+' bounty details');
   assert(labels.length===bc.labels.en.length&&labels.every(Boolean),lang+' bounty catalog');
 }

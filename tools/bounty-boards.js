@@ -86,10 +86,10 @@
   function matchesSearch(row,query){
     const words=fold(query).trim().split(/\s+/);
     // In "Tent C", C identifies the tent. It must not match the C in Cetus.
-    if(row.tent){
+    if(/^(Tent|Chamber)[ABC]$/.test(row.site)){
       const phrase=' '+words.join(' ')+' ';
       const prefix=' '+fold(row.location.slice(0,-1));
-      if(['A','B','C'].some(id=>!row.tent.endsWith(id)&&phrase.includes(prefix+id.toLowerCase()+' ')))return false;
+      if(['A','B','C'].some(id=>!row.site.endsWith(id)&&phrase.includes(prefix+id.toLowerCase()+' ')))return false;
     }
     return words.every(s=>row.search.includes(s));
   }

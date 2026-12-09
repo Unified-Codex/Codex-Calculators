@@ -73,7 +73,14 @@ try {
     await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:true,expiry:new Date(bountyExpiry).toISOString()}));
     await ctx.route('https://oracle.browse.wf/location-bounties',route=>bountyRoute(route,{expiry:bountyExpiry,CetusSyndicate:{
       TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']
-    },SolarisSyndicate:{BountyWarehouse:['/VenusTheftJobResource']}}));
+    },SolarisSyndicate:{
+      BountyWarehouse:['/VenusTheftJobResource','/VenusChaosJobExcavation'],BountyRepairBay:['/VenusTheftJobResource'],
+      BountyCoolantCoil:['/VenusChaosJobExcavation'],BountyDigSite:['/VenusTheftJobResource'],BountyNefsHead:['/VenusChaosJobExcavation'],
+      BountyPufferFarm:['/VenusTheftJobResource'],BountySunDial:['/VenusChaosJobExcavation']
+    },EntratiSyndicate:{
+      ChamberA:['/DeimosAssassinateBounty','/DeimosCrpSurvivorBounty'],ChamberB:['/DeimosCrpSurvivorBounty'],
+      ChamberC:['/DeimosPurifyBounty'],TentA:['/DeimosPurifyBounty'],TentB:['/DeimosAssassinateBounty']
+    }}));
     await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
       ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}],
       EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
@@ -459,7 +466,8 @@ try {
         case 'bounties':{
           await wait(()=>document.querySelectorAll('#btBoards section').length===7&&!document.querySelector('#btRefresh').disabled);
           const cards=$('#btBoards article');
-          assert.equal(await cards.count(),21);
+          assert.equal(await cards.count(),34);
+          assert.equal(await $('#btBoards details[open]').count(),0);
           // Each board follows its own column, including after lazy reward tables change height.
           const boardRects=()=>$('#btBoards section').evaluateAll(async list=>{
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
@@ -501,35 +509,62 @@ try {
           assert.equal(await $('#btBoard option[value="n"]').count(),0);
           assert.equal(await $('#btMission optgroup[label*="Nightcap"]').count(),0);
           await $('#btReset').click();
-          assert.equal(await cards.count(),18);
+          assert.equal(await cards.count(),31);
           await $('#btHiddenTitle').click();
           await $('#btRestore [data-board="n"]').click();
           assert.equal(await nightcap.locator('.bt-pin').getAttribute('aria-pressed'),'true');
           await nightcap.locator('.bt-pin').click();
-          assert.equal(await cards.count(),21);
+          assert.equal(await cards.count(),34);
           assert(!(await $('#btBoard').innerText()).includes('Steel Meridian'));
           assert((await $('#btBoard').innerText()).includes('Entrati · Necralisk'));
           assert(!(await $('#btMission').innerText()).includes('Terrorem'));
           assert.equal(await $('#btMission option').filter({hasText:/^Void Armageddon$/}).count(),1);
           const cetus=$('#btBoards section').filter({hasText:'Ostrons'});
           assert((await cetus.locator('article').first().innerText()).includes('Search and Rescue'));
-          assert((await cetus.locator('article').last().innerText()).includes('Narmer'));
-          const tents=cetus.locator('.bt-tent');
-          assert.deepEqual(await tents.evaluateAll(list=>list.map(x=>x.dataset.tent)),['TentA','TentB','TentC']);
+          assert((await cetus.locator('article').last().textContent()).includes('Narmer'));
+          for(const [id,keys,site,label] of [
+            ['d',['ChamberA','ChamberB','ChamberC','TentA','TentB'],'ChamberA','Mother · Chamber A'],
+            ['v',['BountyCoolantCoil','BountyDigSite','BountyNefsHead','BountyPufferFarm','BountyRepairBay','BountySunDial','BountyWarehouse'],'BountyWarehouse','Warehouse']
+          ]){
+            const field=$('#btBoards section[data-board="'+id+'"] [data-tier="field"]');
+            const places=field.locator('.bt-location');
+            assert.deepEqual(await places.evaluateAll(list=>list.map(x=>x.dataset.site)),keys);
+            await field.locator(':scope > summary').click();
+            assert.equal(await field.locator('.bt-location[open]').count(),0);
+            const place=field.locator('[data-site="'+site+'"]');
+            assert((await place.locator(':scope > summary').innerText()).includes(label));
+            await place.locator(':scope > summary').click();
+            assert.equal(await field.locator('article:visible').count(),2);
+            await place.locator('article details > summary').first().click();
+            await wait(()=>document.querySelector('.bt-location[open] article details[open]')?.children.length>1);
+            await field.locator(':scope > summary').click();
+          }
+          await $('#btSearch').fill('Mother Chamber B');
+          assert.equal(await cards.count(),1);
+          assert.equal(await $('#btBoards .bt-location').getAttribute('data-site'),'ChamberB');
+          await $('#btReset').click();
+          await cetus.locator('[data-tier="field"] > summary').click();
+          const tents=cetus.locator('.bt-location');
+          assert.deepEqual(await tents.evaluateAll(list=>list.map(x=>x.dataset.site)),['TentA','TentB','TentC']);
           assert.deepEqual(await tents.locator('strong').allTextContents(),['Capture the Grineer Agent','Find the Hidden Artifact','Capture the Grineer Agent']);
+          await tents.first().locator(':scope > summary').click();
           await tents.first().locator('button').click();
           assert.equal(await tents.locator('button[aria-pressed="true"]').count(),2);
           assert.equal(await $('#btSaved > div').count(),1);
           await $('#btSearch').fill('Tent C');
           assert.equal(await tents.count(),1);
-          assert.equal(await tents.first().getAttribute('data-tent'),'TentC');
+          assert.equal(await tents.first().getAttribute('data-site'),'TentC');
+          await tents.first().locator(':scope > summary').click();
           await tents.first().locator('button').click();
           await $('#btReset').click();
           for(const [b,local,foreign] of [['e','Unum','Crush'],['v','Crush','Unum']]){
             const panel=$('#btBoards section[data-board="'+b+'"]');
-            assert.deepEqual(await panel.locator('.bt-subgroup > summary').allTextContents(),['Field bounties','Narmer']);
+            assert.deepEqual(await panel.locator('.bt-subgroup > summary').allTextContents(),b==='v'?['Heist','Field bounties','Narmer']:['Field bounties','Narmer']);
             const narmer=panel.locator('.bt-subgroup[data-tier="N"] article');
             assert.equal(await narmer.count(),1);
+            assert(await narmer.isHidden());
+            await panel.locator('[data-tier="N"] > summary').click();
+            assert(await narmer.isVisible());
             assert((await narmer.innerText()).includes(local));
             await $('#btBoard').selectOption(b);
             await $('#btTier').selectOption('N');

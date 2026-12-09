@@ -11,6 +11,20 @@ window.bountyGroupLabels={
   ja:['先頭に固定','固定を解除','非表示','非表示のグループ','表示'],
   ar:['تثبيت في الأعلى','إلغاء التثبيت','إخفاء','المجموعات المخفية','إظهار']
 };
+// Location keys follow the field rotation feed. Tent and Chamber use the existing tier labels.
+window.bountySiteNames={
+  en:['Mother','Nef’s Head','Warehouse','Repair Bay','Sundial','Puffer Farm','Coolant Coil','Dig Site'],
+  es:['Madre','Cabeza de Nef','Almacén','Taller de reparaciones','Reloj de sol','Granja de peces globo','Serpentín de refrigeración','Excavación'],
+  pt:['Mãe','Cabeça de Nef','Armazém','Oficina de reparos','Relógio de sol','Fazenda de baiacus','Serpentina de refrigeração','Área de escavação'],
+  fr:['Mère','Tête de Nef','Entrepôt','Atelier de réparation','Cadran solaire','Ferme de poissons-globes','Serpentin de refroidissement','Site de fouilles'],
+  de:['Mutter','Nefs Kopf','Lagerhaus','Reparaturbucht','Sonnenuhr','Kugelfischfarm','Kühlschlange','Ausgrabungsstätte'],
+  it:['Madre','Testa di Nef','Magazzino','Officina','Meridiana','Allevamento di pesci palla','Serpentina di raffreddamento','Sito di scavo'],
+  pl:['Matka','Głowa Nefa','Magazyn','Hala napraw','Zegar słoneczny','Hodowla rozdymek','Wężownica chłodząca','Wykopaliska'],
+  ru:['Мать','Голова Нефа','Склад','Ремонтный отсек','Солнечные часы','Ферма иглобрюхов','Охлаждающий змеевик','Место раскопок'],
+  zh:['母亲','内夫头像','仓库','维修区','日晷','河豚养殖场','冷却盘管','挖掘场'],
+  ja:['Mother','Nefの頭部','倉庫','修理区画','日時計','フグ養殖場','冷却コイル','発掘現場'],
+  ar:['الأم','رأس نيف','المستودع','ورشة الإصلاح','المزولة','مزرعة أسماك النفاخ','ملف التبريد','موقع الحفر']
+};
 window.bountyDetails={
   "en": "Rewards|Standing|Mother Tokens|Voidplume Quills|Steel Essence|Stage|Final stage|Field bounties|Tent|Heist|Eidolon Hunt|Nightcap · Deepmines (Nokko)|Critter Liberation|Corporate Restructuring|Weed the Garden|Check Nightcap in game for the active Steel Path mission. One of these three rotates every 2½ hours.|Possible Steel Path rewards|Field rewards depend on your starting tier.|Permanent|No direct Standing|Shared rotations show both paths. Field boards use your session’s tier.|Rotation|No published drop table|Chamber|First completion|Repeat|Phase|Night only|Mushrooms|Exchange value",
   "es": "Recompensas|Reputación|Símbolos de Madre|Plumas del Vacío: Cálamo|Esencia de Acero|Etapa|Etapa final|Contratos de campo|Tienda|Golpe|Caza de Eidolones|Nightcap · Minas profundas (Nokko)|Liberación de criaturas|Reestructuración empresarial|Deshierbar el jardín|Consulta a Nightcap para ver la misión activa del Camino de Acero. Cambia cada 2½ h entre estas tres.|Posibles recompensas del Camino de Acero|Las recompensas dependen del nivel inicial.|Permanente|Sin reputación directa|Las rotaciones compartidas muestran ambas rutas. Los puestos usan el nivel de la sesión.|Rotación|Sin tabla publicada|Cámara|Primera vez|Repetición|Fase|Solo de noche|Hongos|Valor de canje",
