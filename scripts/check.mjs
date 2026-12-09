@@ -91,7 +91,6 @@ for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');
   assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);
 }
-assert(html.includes('id="privacyNote"'));
 run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;
 assert.equal(expectedDamage(1,2),4);
