@@ -132,3 +132,7 @@ assert(JSON.stringify(decoded.rows)===JSON.stringify(data.rows),'Lossless catalo
 packed.columns[0][0]=-1;
 assert.throws(()=>context.window.decodeCodexDrops(packed));
 console.log('Passed syntax, registration, locale, data and calculator checks for '+ids.length+' tools');
+
+for(const url of ['https://oracle.browse.wf/location-bounties','https://api.warframestat.us/pc/syndicateMissions']){
+try{const r=await fetch(url,{headers:{Origin:'https://unified-codex.github.io'},signal:AbortSignal.timeout(12000)});const data=await r.json();console.log('BountyCheck',r.status,r.headers.get('access-control-allow-origin'),JSON.stringify(data.expiry?[data.expiry-Date.now(),Object.keys(data.CetusSyndicate)]:data.filter(x=>x.syndicate.includes('Nightcap')||x.jobs.length>0).map(x=>[x.syndicate,x.jobs.length,Date.parse(x.expiry)-Date.now()])))}
+catch(e){console.log('BountyCheck',e.message)}}
