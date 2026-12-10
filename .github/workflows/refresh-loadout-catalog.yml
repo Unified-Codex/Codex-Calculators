@@ -1,4 +1,4 @@
-name: Refresh Loadout Randomizer catalog
+name: Refresh Warframe equipment, Riven and Invigoration catalogs
 
 on:
   schedule:
@@ -32,7 +32,7 @@ jobs:
       - id: commit
         name: Commit only validated changes
         run: |
-          git add data/loadouts.json
+          git add data/loadouts.json data/riven-stats-and-weapons.js
           if git diff --cached --quiet; then
             echo 'No changes in the upstream catalog.'
             exit 0
@@ -40,7 +40,7 @@ jobs:
           bash scripts/check-refresh.sh
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Update Warframe loadout equipment catalog'
+          git commit -m 'Refresh verified Warframe equipment and Riven data'
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
   publish:

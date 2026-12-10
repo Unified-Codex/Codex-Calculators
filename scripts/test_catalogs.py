@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import build_loadout_catalog as equipment
 import build_drop_database as drops
+import watch_patches as watch
 from catalog_io import check_counts
 
 
@@ -49,11 +50,62 @@ class CatalogChecks(unittest.TestCase):
         allowed = equipment.clean(primaries, 'primary', datetime.date(2026,12,9))
         self.assertEqual([row['name'] for row in allowed], ['Vinquibus'])
 
+    def test_patch_watch(self):
+        html = b"""<a href="/patch-notes/pc/45-0-8">Update</a>
+            <a href="/patch-notes/pc/45-0-9">A</a>
+            <a href="https://www.warframe.com/en/patch-notes/pc/45-0-10">B</a>
+            <a href="/patch-notes/pc/45-0-10">Again</a>
+            <a href="https://example.com/en/patch-notes/pc/98-0-0">Ignore</a>"""
+        body = b'<div class="record"><div class="content">' + b'Patch note ' * 6 + b'</div></div>'
+        self.assertEqual(watch.versions(html.decode()), ['45-0-10', '45-0-9', '45-0-8'])
+        with patch.object(watch, 'download', side_effect=[html, body, body, body]):
+            state, report = watch.scan({'45-0-8': 'older'})
+            self.assertEqual(len(state), 3)
+            self.assertIn('Edited', report[-1])
+            self.assertIn('New', report[0])
+        with patch.object(watch, 'download', side_effect=[html, body, body]):
+            self.assertTrue(all('Unchanged' in line for line in watch.scan(state)[1]))
+        with self.assertRaises(ValueError):
+            watch.digest('<html>Request denied</html>')
+        with self.assertRaises(ValueError):
+            watch.versions('<html>No index</html>')
+
+    def test_riven_additions_only(self):
+        today = equipment.dt.date(2026, 12, 10)
+        item = dict(name='Fixture Prime', uniqueName='/Lotus/Weapons/Test/Fixture',
+                    productCategory='LongGuns', masterable=True, disposition=1, type='Shotgun',
+                    releaseDate='2026-12-09', omegaAttenuation=1.2, codexSecret=False)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'table.js'
+            original = 'const WP=[\n  ["Fixture",1,1.2]\n];\n'
+            path.write_text(original)
+            with patch.object(equipment, 'RIVEN_FILE', path):
+                for bad in (dict(item, releaseDate='2099-01-01'), dict(item, masterable=False),
+                            dict(item, type='Amp'), dict(item, disposition=None),
+                            dict(item, name='Other'), dict(item, omegaAttenuation=0.8)):
+                    equipment.append_rivens([bad], [item], today)
+                equipment.append_rivens([item], [dict(item, codexSecret=True)], today)
+                with self.assertRaises(ValueError):
+                    equipment.append_rivens([dict(item, type='Rifle')], [item], today)
+                self.assertEqual(path.read_text(), original)
+                for _ in range(2):
+                    equipment.append_rivens([item], [item], today)
+                self.assertEqual(path.read_text().count('["Fixture Prime",1,1.2]'), 1)
+                self.assertIn('["Fixture",1,1.2]', path.read_text())
+
+    def test_equipment_lag(self):
+        frames = {'Brysko': 'id', 'Unconfirmed': 'other'}
+        rows = []
+        parts = {f'Brysko {part} Blueprint' for part in ('Chassis', 'Systems', 'Neuroptics')}
+        for _ in range(2):
+            equipment.complete_frames(rows, frames, parts)
+        self.assertEqual([r['name'] for r in rows], ['Brysko'])
+
     def test_frame_export(self):
         import lzma
         index = lzma.compress(b'ExportWarframes_en.json!ab_+Cd-E\r\n', format=lzma.FORMAT_ALONE)
         data = [{'name': f'Frame{i}', 'parentName': f'/Lotus/Powersuits/A/A{i}BaseSuit',
-                 'productCategory': 'Suits'} for i in range(67)]
+                 'productCategory': 'Suits', 'codexSecret': False} for i in range(67)]
         data.append(dict(data[0], name='Frame0 Prime'))
         with patch.object(equipment, 'download', side_effect=[index, json.dumps({'ExportWarframes': data})]):
             self.assertEqual(len(equipment.download_frames()), 67)
@@ -84,6 +136,10 @@ class CatalogChecks(unittest.TestCase):
             data['source_hash'] = 'cosmetic-change'
             with patch.object(drops, 'OUTPUT', path), patch.object(drops, 'download', return_value=b'html'), patch.object(drops, 'convert', return_value=data):
                 drops.main()
+                self.assertEqual(original, path.read_bytes())
+                data['source_date'] = '01 December, 2020'
+                with self.assertRaises(ValueError):
+                    drops.main()
                 self.assertEqual(original, path.read_bytes())
                 data['source_date'] = '2099-01-01'
                 drops.main()

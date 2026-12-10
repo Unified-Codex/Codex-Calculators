@@ -131,19 +131,85 @@ def clean(items: list, key: str, now: dt.date) -> list:
     return sorted(output.values(), key=lambda x: (x['name'].casefold(), x['id']))
 
 
-def download_frames():
-    """The Oracle needs base suit IDs, which cannot be inferred from frame names."""
+def public_export(kind):
     raw = download('https://origin.warframe.com/PublicExport/index_en.txt.lzma', 30, 1_000_000)
     index = lzma.LZMADecompressor(memlimit=64_000_000).decompress(raw, max_length=2_000_000)
     manifest = next((s for s in index.decode().splitlines()
-                     if re.fullmatch(r'ExportWarframes_en\.json![\w+-]+', s)), None)
+                     if re.fullmatch(kind + r'_en\.json![\w+-]+', s)), None)
     if not manifest:
-        raise ValueError('Missing Warframe manifest')
+        raise ValueError('Missing ' + kind + ' manifest')
     payload = download('https://content.warframe.com/PublicExport/Manifest/' + manifest, 45)
+    return json.loads(payload, strict=False)[kind]
+
+
+RIVEN_FILE = ROOT / 'data' / 'riven-stats-and-weapons.js'
+RIVEN_TYPES = {
+    'LongGuns': {'Rifle': 0, 'Bow': 0, 'Sniper': 0, 'Launcher': 0, 'Shotgun': 1},
+    'Pistols': {'Pistol': 2, 'Throwing': 2, 'Dual Pistols': 2},
+    'SpaceGuns': {'Arch-Gun': 3},
+    'Melee': {'Melee': 4},
+}
+
+
+def riven_key(name):
+    return re.sub('[^a-z0-9]', '', name.casefold())
+
+
+def append_rivens(items, official, today):
+    """Only add independently matched entries. Preserve existing exceptions, codes and stat bases."""
+    text = RIVEN_FILE.read_text(encoding='utf8')
+    catalog = text.split('const WP=')[1].strip().removesuffix(';')
+    existing = json.loads(re.sub(r'(?m)^ *//.*$', '', catalog))
+    known = {riven_key(row[0]): row[1] for row in existing}
+    by_id = {item['uniqueName']: item for item in official}
+    additions = {}
+    for item in items:
+        source = by_id.get(item.get('uniqueName'))
+        name = item.get('name', '')
+        key = riven_key(name)
+        if key in known or not source or source.get('name') != name:
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &'.-]{1,75}", name) or key == 'stenazix':
+            continue
+        category = source.get('productCategory')
+        kind = RIVEN_TYPES.get(category, {}).get(item.get('type'))
+        if kind is None or category != item.get('productCategory') or source.get('codexSecret') is not False:
+            continue
+        if item.get('masterable') is not True or item.get('disposition') not in range(1, 6):
+            continue
+        if source.get('omegaAttenuation') != 1.2 or item.get('omegaAttenuation') != 1.2:
+            continue
+        try:
+            released = dt.date.fromisoformat(item.get('releaseDate') or '')
+        except (ValueError, TypeError):
+            continue
+        if released > today or not source['uniqueName'].startswith('/Lotus/Weapons/'):
+            continue
+        base = riven_key(family_name(name, 'melee' if kind == 4 else 'primary'))
+        if base in known and known[base] != kind:
+            raise ValueError('Conflicting Riven family classification for ' + name)
+        row = [name, kind, 1.2]
+        if additions.setdefault(key, row) != row:
+            raise ValueError('Ambiguous Riven entry for ' + name)
+    if not additions:
+        print('No verified Riven additions.')
+        return
+    if len(additions) > 15:
+        raise ValueError('Unexpected Riven batch size. Review before publishing.')
+    rows = [json.dumps(additions[key], separators=(',', ':')) for key in sorted(additions)]
+    prefix, end = text.rsplit('\n];', 1)
+    if end.strip() or not prefix.endswith(']'):
+        raise ValueError('Unexpected Riven table layout')
+    RIVEN_FILE.write_text(prefix + ',\n  ' + ',\n  '.join(rows) + '\n];' + end, encoding='utf8')
+    print('Added verified Riven entries:', ', '.join(rows))
+
+
+def download_frames():
+    """The Oracle needs base suit IDs, which cannot be inferred from frame names."""
     frames = {}
-    for row in json.loads(payload, strict=False)['ExportWarframes']:
+    for row in public_export('ExportWarframes'):
         name = row['name']
-        if row.get('productCategory') != 'Suits' or name.endswith((' Prime', ' Umbra')):
+        if row.get('productCategory') != 'Suits' or row.get('codexSecret') is not False or name.endswith((' Prime', ' Umbra')):
             continue
         parent = row.get('parentName', '')
         if not re.fullmatch(r'/Lotus/Powersuits/[\w]+/[\w]+BaseSuit', parent, re.ASCII):
@@ -156,14 +222,26 @@ def download_frames():
     return dict(sorted(frames.items()))
 
 
+def complete_frames(rows, frames, rewards):
+    """DE blueprints can confirm a frame before the community equipment feed catches up."""
+    present = {r['name'] for r in rows}
+    for name in frames.keys() - present:
+        if all(f'{name} {part} Blueprint' in rewards for part in ('Chassis', 'Systems', 'Neuroptics')):
+            rows.append({'id': 'family:warframe:' + name.casefold(), 'name': name, 'aliases': []})
+    rows.sort(key=lambda row: row['name'].casefold())
+
+
 def main():
     now = dt.datetime.now(dt.timezone.utc)
     all_categories = {}
+    candidates = []
     for key, files in SOURCE_FILES.items():
         raw = []
         for filename in files:
             fetched = download_category(filename)
             raw.extend(fetched)
+        if key in ('primary', 'secondary', 'melee', 'archgun'):
+            candidates.extend(raw)
         items = group_families(clean(raw, key, now.date()), key)
         if len(items) < MINIMUM_COUNTS[key]:
             raise RuntimeError(f'{key}: suspiciously small result ({len(items)})—refusing to publish')
@@ -178,16 +256,27 @@ def main():
     old = json.loads(TARGET.read_text(encoding='utf-8')) if TARGET.exists() else {}
     check_counts({k: len(v) for k, v in old.get('categories', {}).items()},
                  {k: len(v) for k, v in all_categories.items()})
+    if candidates:
+        weapons = public_export('ExportWeapons')
+        if len(weapons) < 700:
+            raise ValueError('Incomplete official equipment manifest')
+        append_rivens(candidates, weapons, now.date())
     frames = old.get('invigorationFrames', {})
     try:
         fresh = download_frames()
-        if not frames.keys() <= fresh.keys():
-            raise ValueError('Known frames missing from export')
+        if any(fresh.get(name) != path for name, path in frames.items()):
+            raise ValueError('Known frame missing or changed in export')
         frames = fresh
     except (OSError, ValueError, lzma.LZMAError, KeyError, TypeError, AttributeError) as error:
-        print(f'Keeping previous Invigoration frames ({error})')
+        raise RuntimeError('Frame export failed validation. Keeping previous catalogs.') from error
     if frames:
         result['invigorationFrames'] = frames
+        rewards = json.loads((ROOT / 'data/drops.json').read_bytes())['rows']
+        complete_frames(all_categories['warframe'], frames, {row[3] for row in rewards})
+    for group, previous in old.get('categories', {}).items():
+        current = {row['id'] for row in all_categories[group]}
+        if any(row['id'] not in current for row in previous):
+            raise ValueError('Equipment family disappeared in ' + group + '. Review before removal.')
     if all(old.get(k) == result.get(k) for k in ('categories', 'schema', 'source', 'invigorationFrames')):
         print('Equipment unchanged.')
         return

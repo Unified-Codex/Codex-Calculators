@@ -1,0 +1,27 @@
+name: Check Warframe PC patches
+on:
+  schedule:
+    - cron: '7 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: warframe-patch-index
+  cancel-in-progress: false
+jobs:
+  watch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .patch-watch/pc.json
+          key: wf-pc-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: wf-pc-v1-
+      - run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
+      - name: Check new and edited PC notes
+        run: python3 scripts/watch_patches.py

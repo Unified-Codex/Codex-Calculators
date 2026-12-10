@@ -14,7 +14,9 @@ Install through your browser's app menu or Add to Home Screen. Let the first onl
 
 Settings, saved builds and weekly progress use browser storage. The site uses Google Fonts and GoatCounter for the typeface and aggregate visits. Feedback uses Cloudflare Turnstile and a feedback endpoint. These services receive normal network requests. Do not include sensitive information in feedback.
 
-The scheduled jobs read [Digital Extremes drop tables](https://www.warframe.com/droptables) and [WFCD equipment data](https://github.com/WFCD/warframe-items). Published tables may lag hotfixes. The production build packs drop rows losslessly. Data changes are independent of site versions.
+Every four hours GitHub Actions checks [DE drop tables](https://www.warframe.com/droptables), [WFCD equipment](https://github.com/WFCD/warframe-items) and DE Public Export. The equipment job runs at minute 17 and drops at minute 43 UTC. New Riven entries must match the two equipment feeds by name, internal ID and category. Existing stat bases and manual exceptions are preserved. The frame catalog can fill a gap in the randomizer when all three frame component blueprints are in the drop tables. Only changed catalogs trigger the full checks in `scripts/check-refresh.sh` before a fast-forward push and Pages release. Data updates are independent of site versions.
+
+Every two hours a read-only job checks the [PC patch index](https://www.warframe.com/en/patch-notes/pc). The **Check Warframe PC patches** run summary shows new notes and changes to the latest two notes. GitHub caches the version numbers and content hashes. A missing cache establishes a fresh baseline. The job never executes note text or submits changes. When reviewing a patch, verify data against primary sources and check outstanding overrides in `js/drop-hotfix.js`. Tables can lag hotfixes. Leave unknown rates unset and review changes to mechanics separately.
 
 ## 6.25
 

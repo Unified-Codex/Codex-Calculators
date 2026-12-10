@@ -18,7 +18,7 @@ Read this first, including when using the GitHub connector without a checkout. T
 | Weekly task definitions | data/weekly.js |
 | Shared language, individual tools, equipment | i18n/rivenI18n.js, i18n/locales/<lang>.js, i18n/tools/<id>.js, i18n/equipment.js, i18n/interface.json |
 | Release, patch history, offline updates | version.js, data/patchNotesData.js, js/offline.js, templates/sw.js |
-| Daily data jobs | scripts/build_drop_database.py, scripts/build_loadout_catalog.py and their refresh workflows |
+| Scheduled checks | scripts/watch_patches.py (two hours, read only), scripts/build_drop_database.py and scripts/build_loadout_catalog.py (four hours), scripts/check-refresh.sh and their workflows |
 | Build, tests and deployment | scripts/{build,check,browser,production,release}.mjs and .github/workflows/verify-translations.yml |
 
 Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build outputs, along with css/bundle.css, build-assets.json and dist/. Rebuild them. Skip data/drops.json, data/loadouts.json, embedded artwork and generated files in routine searches. Keep full file contents, large patches and logs out of chat. Print short matches or summaries. For large GitHub responses filter inside the tool before returning text. Current source in GitHub takes precedence over old ZIPs.
@@ -61,4 +61,4 @@ Arbitration Tracker is independent of Fissures. Use tools/arbitrations.js for UI
 3. Run npm run check (no dependencies). For browser coverage use npm ci, npx playwright install --with-deps chromium, npm test and npm run production. For Python tests install beautifulsoup4==4.14.3 and run python3 scripts/test_catalogs.py.
 4. Push a release/<short-name> or codex/<short-name> candidate. For the GitHub connector create a tree based on current main, commit it and use non-forced ref updates with expected_sha. Query Actions with event push. Check verify and inspect only short excerpts on failure. No generated-file bot commit is required.
 5. For authorized releases fast-forward main only to the tested SHA. If main moved, integrate its changes and retest. Never force-push. Confirm the main publish job and public version. Check affected tools, update behavior and icons. Report any gaps.
-6. Scheduled catalog updates run static checks before pushing, then dispatch the release workflow only on changes. A rejected concurrent push must be rerun on current main. Keep this guide current. No ZIP unless requested.
+6. Scheduled catalog updates run static, source browser and production browser checks on changes before pushing, then dispatch the release workflow only on changes. A rejected concurrent push must be rerun on current main. Keep this guide current. No ZIP unless requested.

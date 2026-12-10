@@ -215,10 +215,22 @@ def convert(html):
     }
 
 
+def publication_date(value):
+    for fmt in ('%d %B %Y', '%Y-%m-%d'):
+        try:
+            return dt.datetime.strptime(value.replace(',', ''), fmt).date()
+        except ValueError:
+            pass
+    raise ValueError('Missing or invalid DE publication date')
+
+
 def main():
     html = download(Request(URL, headers={'User-Agent': 'CodexCalcsOfficialDropDB/1.1'}), 60).decode('utf-8', 'replace')
     current = convert(html)
     old = json.loads(OUTPUT.read_text(encoding='utf-8')) if OUTPUT.exists() else {}
+    stamp = publication_date(current['source_date'])
+    if old.get('source_date') and stamp < publication_date(old['source_date']):
+        raise ValueError('Refusing to roll the official drop table back')
     check_counts(old.get('coverage', {}), current['coverage'])
     if all(old.get(k) == current.get(k) for k in ('schema', 'source_date', 'sections', 'rows')):
         print(f'Official tables unchanged ({len(current["rows"])} entries).')
