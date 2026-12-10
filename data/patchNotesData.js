@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.7",
+  "content": "Restored the Steel Essence icon on the Steel Path Honors card when the hub first opens.",
+  "translations": {
+    "es": "El icono de Esencia de Acero vuelve a aparecer en la tarjeta de Honores del Camino de Acero al abrir la página principal.",
+    "pt": "O ícone de Essência de Aço voltou a aparecer no cartão de Honras do Caminho de Aço ao abrir a página inicial.",
+    "fr": "L’icône de l’Essence d’Acier s’affiche de nouveau sur la carte des Honneurs de la Route de l’Acier dès l’ouverture de l’accueil.",
+    "de": "Das Stahlessenz-Symbol auf der Karte für die Ehrungen des Stählernen Pfads erscheint wieder beim Öffnen der Startseite.",
+    "it": "L’icona dell’Essenza d’Acciaio è di nuovo visibile sulla scheda degli Onori del Sentiero d’Acciaio all’apertura della pagina iniziale.",
+    "pl": "Ikona Stalowej Esencji na karcie Honorów Stalowego Szlaku jest ponownie widoczna po otwarciu strony głównej.",
+    "ru": "Значок Эссенции Стали на карточке наград Стального Пути снова виден сразу при открытии главной страницы.",
+    "zh": "修复了首次打开主页时钢铁之路荣誉卡片上不显示钢铁精华图标的问题。",
+    "ja": "ホーム画面を開いたときに「鋼の道のり」の報酬カードにスティール・エッセンスのアイコンが表示されない問題を修正しました。",
+    "ar": "عادت أيقونة جوهر الفولاذ للظهور على بطاقة تكريمات المسار الفولاذي فور فتح الصفحة الرئيسية."
+  }
+},
+{
   "version": "7.1.6",
   "content": "Fixed Arbitration hour filters, invalid loadouts and negative crit chances. Incomplete bounty updates keep valid missions. Nightwave flags outdated estimates after reset. Improved weekly sync, offline updates and patch search.",
   "translations": {

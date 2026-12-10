@@ -57,6 +57,17 @@ try {
     const wait=fn=>page.waitForFunction(fn);
     async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
     await welcome();
+    if(targets.includes('teshin')){
+      stage='Steel Essence on first hub visit';
+      await $('[data-open-calculator="teshin"] .steel-essence-art').evaluate(async icon=>{
+        const background=getComputedStyle(icon).backgroundImage;
+        if(!icon.offsetWidth||!icon.offsetHeight||!background.startsWith('url('))throw Error('Missing Steel Essence on hub');
+        const image=new Image();
+        image.src=background.slice(5,-2);
+        await image.decode();
+        if(!image.naturalWidth||getComputedStyle(icon,'::after').maskImage!==background)throw Error('Missing Steel Essence artwork or tint');
+      });
+    }
     const checkOffsets = async selector => {
       const labels = await $(selector+' [role=option]').allTextContents();
       const offsets = labels.slice(1).map(text=>text.match(/^\(UTC[+-]\d\d:\d\d\)/)?.[0]);

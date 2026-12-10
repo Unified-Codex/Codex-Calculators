@@ -279,6 +279,23 @@ a.upd.patreon svg{fill:currentColor}
 .weakpoint-info-copy p{margin:0 0 1em}
 .weakpoint-info-copy a{color:#eac06a}
 
+/* Shared by the hub card and Steel Path Honors before the tool stylesheet loads. */
+.steel-essence-art{
+  --steel-essence-image: url("../assets/steel-essence.webp");
+  display:block;position:relative;width:34px;height:34px;flex:none;
+  background-image:var(--steel-essence-image);background-size:contain;background-repeat:no-repeat;background-position:center;
+  isolation:isolate;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 40%,transparent));
+}
+.steel-essence-art::after{
+  content:"";position:absolute;inset:0;background-color:var(--acc);
+  -webkit-mask-image:var(--steel-essence-image);mask-image:var(--steel-essence-image);
+  -webkit-mask-size:contain;mask-size:contain;
+  -webkit-mask-position:center;mask-position:center;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  mix-blend-mode:color;opacity:.70;pointer-events:none;
+}
+#calculatorHome .calc-choice[data-open-calculator="teshin"] .choice-icon .steel-essence-art{width:39px;height:39px}
+
 .calc-choice[data-open-calculator="riven"] .choice-icon-mask{--icon-art:url("../assets/riven.png")}
 .calc-choice[data-open-calculator="duplicate"] .choice-icon-mask{--icon-art:url("../assets/duplicate.png")}
 .calc-choice[data-open-calculator="relic"] .choice-icon-mask{--icon-art:url("../tool-relic.png")}
