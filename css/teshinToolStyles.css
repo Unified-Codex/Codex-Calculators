@@ -1,4 +1,7 @@
-#teshinApp .teshin-symbol .steel-essence-art{width:72px;height:72px}
+#teshinApp .teshin-symbol .steel-essence-art{
+  --steel-essence-image:url("../assets/icons/steel-essence-224.webp");
+  width:72px;height:72px
+}
 
 #teshinApp{max-width:none;min-height:100dvh;padding:18px max(14px,2vw) 55px;color:var(--text)}
 #teshinApp .teshin-shell{max-width:1210px;margin:0 auto}

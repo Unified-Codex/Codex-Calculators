@@ -106,13 +106,17 @@ async function cleanShells(activating=false){
     await caches.delete(name);
   }));
 }
-async function retiredAsset(request,version){
-  if(!version||version===self.CODEX_VERSION||!/^\d+(?:\.\d+)+$/.test(version))return;
-  const prefix='riven-calculator-shell-v'+version+'-';
+async function retiredAsset(request,clientId){
+  const url=new URL(request.url),version=url.searchParams.get('v');
+  // CSS image URLs have no version. Only an existing tab may reuse its retired artwork.
+  const artwork=clientId&&!url.search&&/\.(png|webp)$/.test(url.pathname);
+  if(!artwork&&(!version||version===self.CODEX_VERSION||!/^\d+(?:\.\d+)+$/.test(version)))return;
+  const prefix='riven-calculator-shell-v'+(artwork?'':version+'-');
   for(const name of (await caches.keys()).reverse()){
     if(!name.startsWith(prefix))continue;
     const cache=await caches.open(name);
-    if(!await cache.match(RETIRED))continue;
+    const record=await cache.match(RETIRED);
+    if(!record||(artwork&&!(await record.json()).includes(clientId)))continue;
     const hit=await cache.match(request);
     if(hit)return hit;
   }
@@ -161,9 +165,9 @@ async function serveRewards(){
   const ready=await (await caches.open(CATALOG_CACHE)).match(rewardURL);
   return ready||serveShellAsset(new Request(rewardURL));
 }
-async function serveShellAsset(request){
+async function serveShellAsset(request,clientId){
   const cached=await (await caches.open(SHELL_CACHE)).match(request)||
-    await retiredAsset(request,new URL(request.url).searchParams.get('v'));
+    await retiredAsset(request,clientId);
   if(cached)return cached;
   try{
     const response=await fetch(request);
@@ -238,5 +242,5 @@ self.addEventListener('fetch',event=>{
   if(catalogs.includes(url.href)){event.respondWith(catalogResponse(url.href,req.cache==='reload'));return;}
   if(url.searchParams.has('_release_check'))return;
   if(req.mode==='navigate'){if(isApp(url))event.respondWith(servePage(req));}
-  else event.respondWith(serveShellAsset(req));
+  else event.respondWith(serveShellAsset(req,event.clientId));
 });

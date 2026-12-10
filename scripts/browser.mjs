@@ -65,7 +65,7 @@ try {
         const image=new Image();
         image.src=background.slice(5,-2);
         await image.decode();
-        if(!image.naturalWidth||getComputedStyle(icon,'::after').maskImage!==background)throw Error('Missing Steel Essence artwork or tint');
+        if(image.naturalWidth!==128||getComputedStyle(icon,'::after').maskImage!==background)throw Error('Missing Steel Essence artwork or tint');
       });
     }
     const checkOffsets = async selector => {
@@ -212,11 +212,21 @@ try {
     await $('#patchSearch').fill('');
     await $('#versionClose').click();
     await page.evaluate(async()=>{
-      for(const icon of document.querySelectorAll('.choice-icon-mask')){
+      for(const id of ['riven','duplicate','relic','coin','nightwave']){
+        const icon=document.querySelector('[data-open-calculator="'+id+'"] .choice-icon-mask');
+        if(!icon?.offsetWidth||!icon.offsetHeight)throw Error('Missing card mask for '+id);
         const mask=getComputedStyle(icon).maskImage;
-        if(!mask.startsWith('url(')||!icon.offsetWidth)throw Error('Missing card mask');
-        const img=new Image();img.src=mask.slice(5,-2);await img.decode();
-        if(!img.naturalWidth)throw Error(img.src);
+        const img=new Image();
+        img.src=new URL('assets/icons/'+id+'.webp',document.baseURI).href;
+        if(mask!=='url("'+img.src+'")')throw Error('Wrong card mask for '+id);
+        await img.decode();
+        if(img.naturalWidth!==112||img.naturalHeight!==112)throw Error(img.src);
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=28;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(img,0,0,28,28);
+        const pixels=ctx.getImageData(0,0,28,28).data;
+        if(!pixels.some((v,i)=>i%4===3&&v>0)||!pixels.some((v,i)=>i%4===3&&v===0))throw Error('Blank or solid mask for '+id);
       }
     });
     for(const lang of ['es','fr','de','it','pl','zh','ru','ja','ar','pt','en','auto']){

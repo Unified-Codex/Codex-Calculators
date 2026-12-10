@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.8",
+  "content": "Smaller homepage icons reduce downloads while keeping theme colors and detailed Steel Essence artwork.",
+  "translations": {
+    "es": "Los iconos de la página principal descargan menos datos y conservan los colores del tema y los detalles de la Esencia de Acero.",
+    "pt": "Os ícones da página inicial usam menos dados e mantêm as cores do tema e os detalhes da Essência de Aço.",
+    "fr": "Les icônes de l’accueil sont plus légères et conservent les couleurs du thème et les détails de l’Essence d’Acier.",
+    "de": "Die Symbole auf der Startseite benötigen weniger Daten. Die Farben des Designs und die Details der Stahlessenz bleiben erhalten.",
+    "it": "Le icone della pagina iniziale sono più leggere e mantengono i colori del tema e i dettagli dell’Essenza d’Acciaio.",
+    "pl": "Ikony strony głównej pobierają mniej danych i zachowują kolory motywu oraz szczegóły Stalowej Esencji.",
+    "ru": "Значки на главной странице теперь загружают меньше данных, сохраняя цвета темы и детали Эссенции Стали.",
+    "zh": "减小了主页图标的文件大小，同时保留主题配色和钢铁精华的图像细节。",
+    "ja": "ホーム画面のアイコンを軽量化し、テーマカラーとスティール・エッセンスの細部を維持しました。",
+    "ar": "أصبحت أيقونات الصفحة الرئيسية أقل استهلاكًا للبيانات مع الحفاظ على ألوان السمة وتفاصيل جوهر الفولاذ."
+  }
+},
+{
   "version": "7.1.7",
   "content": "Restored the Steel Essence icon on the Steel Path Honors card when the hub first opens.",
   "translations": {

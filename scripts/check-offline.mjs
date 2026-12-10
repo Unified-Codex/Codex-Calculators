@@ -106,15 +106,19 @@ assert.equal(activations,0,'The active tab must retain its current controller');
 stores.delete(active);
 await install('changed-shell');
 assert.equal(activations,0,'Changed HTML still requires an update');
-// A former client keeps exact, versioned assets only for its lifetime.
+// Former clients can still load versioned scripts and their old CSS artwork.
 const legacyName='riven-calculator-shell-v7.0-abc',lazy=scope+'tools/relic.js?v=7.0';
 const legacy=await storage.open(legacyName);
 await legacy.put(scope+'__revisions__',new Response('{}'));
 await legacy.put(lazy,new Response('old tool'));
+activeWorker.iconRequest=new Request(scope+'assets/steel-essence.webp');
+await legacy.put(activeWorker.iconRequest.url,new Response('old icon'));
 activeWorker.self.clients.matchAll=async()=>[{id:'other',url:scope+'?tool=coin'}];
 await vm.runInContext('cleanShells(true)',activeWorker);
 activeWorker.lazyRequest=new Request(lazy);
 assert.equal(await vm.runInContext('serveShellAsset(lazyRequest).then(r=>r.text())',activeWorker),'old tool');
+assert.equal(await vm.runInContext("serveShellAsset(iconRequest,'other').then(r=>r.text())",activeWorker),'old icon');
+assert.equal(await vm.runInContext("retiredAsset(iconRequest,'new')",activeWorker),undefined);
 activeWorker.self.clients.matchAll=async()=>[{id:'new',url:scope}];
 await vm.runInContext('cleanShells()',activeWorker);
 assert(!stores.has(legacyName));
