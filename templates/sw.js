@@ -7,6 +7,8 @@ const APP_INDEX=new URL('./index.html',self.registration.scope).href;
 const APP_ORIGIN=new URL(self.registration.scope).origin;
 const REVISIONS=/*REVISIONS*/{};
 const CATALOG_CACHE='codex-calcs-catalogs-v3';
+const REWARD_FILE='data/bounty-rewards.js';
+const rewardURL=new URL('./'+REWARD_FILE+'?v='+self.CODEX_VERSION,self.registration.scope).href;
 const MARKER=new URL('./__revisions__',self.registration.scope).href;
 
 const CORE=/*ASSETS*/[];
@@ -41,14 +43,24 @@ async function precacheCore(){
     await cache.put(url,asset);
   }));
   await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
-  // Only an isolated reward refresh may take over without a release prompt.
-  const reward='data/bounty-rewards.js';
-  if(older.length===1&&priorName?.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&
+  // Share only an isolated reward refresh. Leave the running worker in control.
+  const reward=REWARD_FILE;
+  if(priorName?.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&
     REVISIONS[reward]&&revisions[reward]&&REVISIONS[reward]!==revisions[reward]&&
     Object.keys(REVISIONS).length===Object.keys(revisions).length&&
     Object.keys(REVISIONS).every(k=>k===reward||REVISIONS[k]===revisions[k])){
     const before=await prior.match(APP_INDEX),after=await cache.match(APP_INDEX);
-    if(before&&after&&await before.text()===await after.text())await self.skipWaiting();
+    if(before&&after&&await before.text()===await after.text()){
+      // A busy controller can delay activation. Publish the complete table to
+      // the current release separately, without modifying its immutable shell.
+      const updated=await cache.match(rewardURL);
+      if(updated){
+        await (await caches.open(CATALOG_CACHE)).put(rewardURL,updated);
+        for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){
+          client.postMessage({type:'REWARDS_READY',version:self.CODEX_VERSION,build:BUILD_ID});
+        }
+      }
+    }
   }
 }
 
@@ -64,6 +76,11 @@ self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const keys=await caches.keys();
     await Promise.all(keys.filter(key=>key.startsWith('riven-calculator-shell-')&&key!==SHELL_CACHE).map(key=>caches.delete(key)));
+    // When all tabs have closed, the new shell owns the current table.
+    const catalogs=await caches.open(CATALOG_CACHE);
+    for(const req of await catalogs.keys()){
+      if(new URL(req.url).pathname===new URL(rewardURL).pathname)await catalogs.delete(req);
+    }
     await self.clients.claim();
   })());
 });
@@ -94,6 +111,10 @@ async function servePage(request){
       status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}
     });
   }finally{clearTimeout(timer);}
+}
+async function serveRewards(){
+  const ready=await (await caches.open(CATALOG_CACHE)).match(rewardURL);
+  return ready||serveShellAsset(new Request(rewardURL));
 }
 async function serveShellAsset(request){
   const cached=await (await caches.open(SHELL_CACHE)).match(request);
@@ -165,6 +186,9 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(url.origin!==APP_ORIGIN||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
+  if(url.href===rewardURL||url.href.startsWith(rewardURL+'&catalog=')){
+    event.respondWith(serveRewards());return;
+  }
   if(catalogs.includes(url.href)){event.respondWith(catalogResponse(url.href,req.cache==='reload'));return;}
   if(url.searchParams.has('_release_check'))return;
   if(req.mode==='navigate'){if(isApp(url))event.respondWith(servePage(req));}

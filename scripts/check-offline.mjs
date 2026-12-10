@@ -53,15 +53,15 @@ const storage={
     };
   }
 };
-let activations=0;
+let activations=0,notice,activeWorker;
 async function install(build,fail=false){
   const calls=[],handlers={},revisions={'shared.js':'stable','data/bounty-rewards.js':build};
   const source=read('templates/sw.js')
     .replace("/*BUILD*/'dev'",JSON.stringify(build))
     .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
-    .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./data/bounty-rewards.js']));
+    .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./data/bounty-rewards.js?v=7.1']));
   const worker=vm.createContext({
-    self:{registration:{scope},CODEX_VERSION:'7.1',skipWaiting:()=>activations++,addEventListener:(k,fn)=>handlers[k]=fn},
+    self:{registration:{scope},CODEX_VERSION:'7.1',clients:{matchAll:async()=>[{postMessage:data=>notice=data}]},skipWaiting:()=>activations++,addEventListener:(k,fn)=>handlers[k]=fn},
     caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
       const path=new URL(request.url||request).pathname.split('/').pop();
       calls.push(path);
@@ -70,6 +70,7 @@ async function install(build,fail=false){
     }
   });
   vm.runInContext(source,worker);
+  if(build==='initial')activeWorker=worker;
   let job;
   handlers.install({waitUntil:promise=>job=promise});
   if(fail)await assert.rejects(job,/Missing shell asset/);
@@ -80,11 +81,14 @@ assert.deepEqual(await install('initial'),['bounty-rewards.js','index.html','sha
 const [active]=stores.keys();
 assert.deepEqual(await install('broken',true),['bounty-rewards.js','index.html']);
 assert.deepEqual([...stores.keys()],[active]);
-assert.equal(await stores.get(active).get(scope+'data/bounty-rewards.js').clone().text(),'initial');
+assert.equal(await stores.get(active).get(scope+'data/bounty-rewards.js?v=7.1').clone().text(),'initial');
 assert.match(await stores.get(active).get(home).clone().text(),/initial$/);
 assert.deepEqual(await install('next'),['bounty-rewards.js','index.html']);
-assert.equal(stores.size,2);
-assert.equal(activations,1,'Only a complete rewards-only update can activate automatically');
+assert.equal(stores.size,3);
+assert.equal(notice.type,'REWARDS_READY');
+assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWorker),'next');
+assert.equal(activations,0,'The active tab must retain its current controller');
 stores.delete(active);
 await install('changed-shell');
-assert.equal(activations,1,'Changed HTML still requires an update');
+assert.equal(activations,0,'Changed HTML still requires an update');
+assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWorker),'next');

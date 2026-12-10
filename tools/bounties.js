@@ -491,9 +491,10 @@
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',refresh);
   // An already open tracker may outlive a same-version catalog deployment.
-  navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+  navigator.serviceWorker?.addEventListener('message',({data})=>{
+    if(data?.type!=='REWARDS_READY'||data.version!==window.CODEX_VERSION)return;
     const script=document.createElement('script');
-    script.src='./data/bounty-rewards.js?v='+window.CODEX_VERSION;
+    script.src='./data/bounty-rewards.js?v='+window.CODEX_VERSION+'&catalog='+encodeURIComponent(data.build);
     script.onload=()=>{script.remove();rebuild()};
     script.onerror=()=>script.remove();
     document.head.append(script);
