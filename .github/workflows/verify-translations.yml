@@ -4,6 +4,8 @@ on:
     branches: [main, 'codex/**', 'release/**']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '23 */4 * * *'
 permissions:
   contents: read
 concurrency:
@@ -13,6 +15,7 @@ jobs:
   verify:
     outputs:
       version: ${{ steps.version.outputs.version }}
+      visits: ${{ steps.snapshot.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -38,6 +41,13 @@ jobs:
       - run: node scripts/browser.mjs
       - run: node scripts/production.mjs
       - run: node scripts/browser.mjs --dist
+      # Keep the changing public total out of the versioned offline shell.
+      - name: Add public visit snapshot to Pages
+        id: snapshot
+        if: github.event_name != 'pull_request'
+        run: |
+          node scripts/visit-snapshot.mjs
+          echo "digest=$(sha256sum dist/data/visits.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
@@ -65,12 +75,15 @@ jobs:
       - name: Confirm public release
         env:
           SITE: ${{ steps.publish.outputs.page_url }}
+          VISITS_SHA: ${{ needs.verify.outputs.visits }}
         run: |
           expected='${{ needs.verify.outputs.version }}'
           for attempt in {1..10}; do
             if curl -fsSL "${SITE%/}/version.js?check=$GITHUB_SHA-$attempt" | grep -F "CODEX_VERSION = \"$expected\""; then
               curl -fsSL "${SITE%/}/?check=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/public.html"
-              if grep -Fq "version.js?v=$expected\"" "$RUNNER_TEMP/public.html"; then exit 0; fi
+              if grep -Fq "version.js?v=$expected\"" "$RUNNER_TEMP/public.html" &&
+                 curl -fsSL "${SITE%/}/data/visits.json?check=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/visits.json" &&
+                 echo "$VISITS_SHA  $RUNNER_TEMP/visits.json" | sha256sum -c -; then exit 0; fi
             fi
             sleep 6
           done

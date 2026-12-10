@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import {createHash,webcrypto} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {packDrops} from './catalog.mjs';
+import {parseTotal,snapshot} from './visit-snapshot.mjs';
 const read=p=>fs.readFileSync(p,'utf8');
 const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',url=scope+'data/drops.json';
 const db=new Map([[home,new Response('known good')]]),listeners={};
@@ -14,6 +15,13 @@ const sandbox=vm.createContext({
   AbortController,URL,Response,Headers,Request,TextDecoder,setTimeout,clearTimeout,fetch:(...args)=>network(...args)
 });
 for(const file of ['js/catalog-validation.js','templates/sw.js'])vm.runInContext(read(file),sandbox);
+listeners.fetch({request:new Request(scope+'data/visits.json'),respondWith(){assert.fail('Visit snapshots must bypass cache-first handling')}});
+assert.equal(parseTotal('123,456'),123456);
+assert.equal(parseTotal('123 456'),123456);
+for(const value of ['12,34','-1','',0,1.5,null,'9007199254740992'])assert.throws(()=>parseTotal(value));
+const savedVisits={count:321,time:1000};
+assert.deepEqual(await snapshot(async url=>url.endsWith('/TOTAL.json')?{count:'invalid'}:savedVisits),savedVisits);
+assert.equal((await snapshot(async()=>({count:'12,345'}))).count,12345);
 const navigate=url=>{
   let reply;
   listeners.fetch({request:{method:'GET',mode:'navigate',url},respondWith:x=>reply=x});

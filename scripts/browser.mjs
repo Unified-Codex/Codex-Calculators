@@ -25,6 +25,11 @@ const prefix='/Codex-Calculators/';
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.json':'application/json'};
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
+  // The release job writes the real aggregate after both browser runs.
+  if(url.pathname===prefix+'data/visits.json'){
+    res.setHeader('Content-Type','application/json');
+    res.end(JSON.stringify({count:123456,time:Date.now()}));return;
+  }
   const p=path.resolve(dir,url.pathname.slice(prefix.length)||'index.html');
   if(!url.pathname.startsWith(prefix)||!p.startsWith(path.resolve(dir)+path.sep)||!fs.statSync(p,{throwIfNoEntry:false})?.isFile()){
     res.writeHead(404);res.end();return;
@@ -162,6 +167,8 @@ try {
     assert.equal(verificationRequests,3);
     await $('#feedbackClose').click();
     stage = 'offline catalogs';
+    // Third-party requests are blocked for this entire context.
+    await wait(()=>document.getElementById('vcn').textContent==='123,456');
     // A new visitor who only opens the hub should have both complete catalogs.
     await page.waitForFunction(async()=>{
       const cache=await caches.open('codex-calcs-catalogs-v3');
@@ -170,6 +177,7 @@ try {
     assert.equal(await $('script[src*="tools/drops.js"],script[src*="tools/loadout.js"]').count(),0);
     await ctx.setOffline(true);
     await page.reload();await welcome();
+    await wait(()=>document.getElementById('vcn').textContent==='≈123,456');
     assert.equal(await $('html').getAttribute('data-pal'),'gold');
     await $('[data-open-calculator="drops"]').click();
     await $('#ddSearch').fill('Calda Toroid');

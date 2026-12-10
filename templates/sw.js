@@ -236,6 +236,8 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(url.origin!==APP_ORIGIN||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;
+  // The counter keeps its own validated offline copy. Don't pin it to this release.
+  if(url.pathname===new URL('./data/visits.json',self.registration.scope).pathname)return;
   if(url.href===rewardURL||url.href.startsWith(rewardURL+'&catalog=')){
     event.respondWith(serveRewards());return;
   }

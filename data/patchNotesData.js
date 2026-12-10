@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.9",
+  "content": "Patch Notes now shows a saved visit total even when GoatCounter is blocked. Offline and older totals are marked with ≈.",
+  "translations": {
+    "es": "Las notas del parche muestran el total de visitas guardado aunque GoatCounter esté bloqueado. ≈ indica un dato antiguo o sin conexión.",
+    "pt": "As notas da atualização mostram o total salvo de visitas mesmo com o GoatCounter bloqueado. ≈ indica dados antigos ou offline.",
+    "fr": "Les notes de mise à jour affichent les visites enregistrées même si GoatCounter est bloqué. ≈ indique une valeur ancienne ou hors ligne.",
+    "de": "Die Patchnotes zeigen die gespeicherte Besuchszahl auch bei blockiertem GoatCounter. ≈ kennzeichnet ältere oder offline angezeigte Zahlen.",
+    "it": "Le note della patch mostrano le visite salvate anche se GoatCounter è bloccato. ≈ indica un dato precedente o offline.",
+    "pl": "Informacje o aktualizacji pokazują zapisaną liczbę odwiedzin nawet po zablokowaniu GoatCounter. ≈ oznacza starsze dane lub tryb offline.",
+    "ru": "В описании обновления видно сохранённое число посещений, даже если GoatCounter заблокирован. Знак ≈ обозначает устаревшие данные или автономный режим.",
+    "zh": "即使 GoatCounter 被屏蔽，更新日志也会显示已保存的访问总数。离线或较旧的数据以 ≈ 标记。",
+    "ja": "GoatCounter がブロックされていてもパッチノートに保存済みの訪問数を表示します。オフライン時や古い集計には ≈ が付きます。",
+    "ar": "تعرض ملاحظات التحديث عدد الزيارات المحفوظ حتى عند حظر GoatCounter. تشير ≈ إلى بيانات قديمة أو معروضة دون اتصال."
+  }
+},
+{
   "version": "7.1.8",
   "content": "Smaller homepage icons reduce downloads while keeping theme colors and detailed Steel Essence artwork.",
   "translations": {
