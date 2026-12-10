@@ -55,6 +55,10 @@ export default async function riven({$,page,wait}){
   await $('#rollOutput tr').first().waitFor({state:'attached'});
   assert((await $('#rollOutput').innerText()).includes('12,484,349'));
   assert.equal(await $('#rollOutput tr').count(),3);
+  await $('#rollCycles').fill('');
+  await $('#rollCompute').click();
+  assert(await $('#rollCycles').evaluate(input=>input.validity.valueMissing));
+  assert.equal(await $('#rollOutput').innerText(),'');
   await $('#rollCycles').fill('0');
   assert.equal(await $('#rollOutput').innerText(),'');
   await $('#rollLayout').selectOption('2/1');

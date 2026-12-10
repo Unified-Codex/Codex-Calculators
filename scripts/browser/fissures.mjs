@@ -1,3 +1,4 @@
+import {testClip} from './feeds.mjs';
 import assert from 'node:assert/strict';
 
 export default async function fissures({$,page,wait,overflow}){
@@ -28,11 +29,7 @@ export default async function fissures({$,page,wait,overflow}){
     await $('#fxSound').selectOption(sound);
     assert(await page.evaluate(()=>window.cueCount)>count);
   }
-  const wav=Buffer.alloc(1644);
-  wav.write('RIFF');wav.writeUInt32LE(1636,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
-  wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);
-  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(1600,40);
-  await $('#fxFile').setInputFiles({name:'test.wav',mimeType:'audio/wav',buffer:wav});
+  await $('#fxFile').setInputFiles(testClip());
   await wait(()=>document.querySelector('#fxSound').value==='custom');
   await $('#fxPreview').click();await $('#fxDelete').click();
   await wait(()=>document.querySelector('#fxDelete').hidden);

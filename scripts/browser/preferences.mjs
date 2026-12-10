@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {installFeeds} from './feeds.mjs';
+import {installFeeds,testClip} from './feeds.mjs';
 
 // An independent origin profile keeps this exercise out of the normal feed counters.
 export default async function preferences(browser,url){
@@ -30,6 +30,9 @@ export default async function preferences(browser,url){
       await a.locator(selector).first().evaluate(el=>el.click());
       await b.waitForFunction(selector=>document.querySelector(selector+'[aria-pressed="true"]'),selector);
       if(id==='bounties'){
+        await b.selectOption('#btBoard','z');
+        await a.locator('#btBoards section[data-board=z] .bt-hide').click();
+        await b.waitForFunction(()=>!btBoard.value&&btTier.options.length>1&&btMission.options.length>1&&btTask.options.length>1);
         await a.selectOption('#btSound','orokin',{force:true});
         await b.waitForFunction(()=>document.querySelector('#btSound').value==='orokin');
         await b.selectOption('#btSound','',{force:true});
@@ -40,6 +43,36 @@ export default async function preferences(browser,url){
       const stored=await a.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
       assert.equal((field?stored[field]:stored).length,2,id+' lost a favorite');
     }
+    await b.evaluate(()=>{
+      window.audioPeaks=[];
+      window.clipDecodes=0;
+      const decode=AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData=async function(...a){
+        const buffer=await decode.apply(this,a);
+        window.clipDecodes++;return buffer;
+      };
+      const start=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        audioPeaks.push(Math.max(...this.buffer.getChannelData(0)));
+        return start.apply(this,args);
+      };
+    });
+    for(const tab of tabs)await tab.click('#fxSummary');
+    for(const sample of [1000,25000]){
+      await a.setInputFiles('#fxFile',testClip(sample));
+      await b.waitForFunction(n=>window.clipDecodes>=n,sample===1000?1:2);
+      await b.waitForFunction(()=>fxSound.value==='custom');
+      await b.click('#fxPreview');
+    }
+    assert(await b.evaluate(()=>audioPeaks.length===2&&audioPeaks[1]>10*audioPeaks[0]));
+    await a.click('#fxDelete');
+    await b.waitForFunction(()=>fxSound.value==='void'&&!fxSound.querySelector('[value="custom"]'));
+    await a.evaluate(()=>{codexPreferences.write('codex-timezone-preference-v1','Asia/Tokyo')});
+    await b.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo');
+    await a.selectOption('#rivenLanguage','ja',{force:true});
+    await b.waitForFunction(()=>document.documentElement.lang==='ja');
+    await a.selectOption('#rivenLanguage','auto',{force:true});
+    await b.waitForFunction(()=>document.documentElement.lang==='en');
     const settings='codex-loadout-settings-v1',catalog='codex-loadout-catalog-v2';
     await open(a,'loadout');await a.waitForFunction(k=>!!localStorage.getItem(k),catalog);
     await open(b,'loadout');

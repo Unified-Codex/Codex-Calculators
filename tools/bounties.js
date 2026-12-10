@@ -22,9 +22,20 @@
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const alerts=window.createBountyAlerts($,read,write,key,view);
   const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.some(f=>f.mission&&f.tier));
+  const safeId=id=>typeof id==='string'&&!Object.hasOwn(Object.prototype,id);
+  function validRow(r){
+    if(!r||!order.includes(r.board)||!Number.isSafeInteger(r.end)||r.end>Date.now()+26*3600000)return false;
+    if(r.clock===true)return true;
+    if(![r.mission,r.tier,r.task].every(safeId)||!['base','steel','both'].includes(r.path))return false;
+    if(['title','levels','ally','rotation','site'].some(k=>r[k]!=null&&typeof r[k]!=='string'))return false;
+    if(['xp','stages'].some(k=>r[k]!=null&&!Number.isFinite(r[k])))return false;
+    if(r.tier==='field')return Array.isArray(r.sites)&&r.sites.length>0&&r.sites.every(s=>typeof s==='string'&&/^(Tent[ABC]|Chamber[ABC]|Bounty\w+)$/.test(s));
+    return !r.sites;
+  }
   function preferences(){
   const stored=read('',[]),rules=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
-    &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
+    &&[x.mission??'',x.task??'',x.tier??''].every(safeId)
+      &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
     &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
   // Older versions filed both planets' Narmer jobs under Cetus.
   for(const f of rules)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
@@ -38,9 +49,7 @@
     if(Array.isArray(a?.rows))for(const r of a.rows){
       if(r?.tier==='N'&&['e','v'].includes(r.origin))r.board=r.origin;
     }
-    return Array.isArray(a?.rows)&&a.rows.every(r=>r&&Number.isFinite(r.end)&&order.includes(r.board)&&
-      (r.clock===true||typeof r.mission==='string'&&typeof r.tier==='string'&&typeof r.task==='string'&&
-       typeof r.path==='string'&&(!r.sites||Array.isArray(r.sites)&&r.sites.every(site=>typeof site==='string'))))?a:{rows:[],stamp:0};
+    return Array.isArray(a?.rows)?{stamp:a.stamp,rows:a.rows.filter(validRow)}:{rows:[],stamp:0};
   });
   const initialized=feeds.map(()=>false);
   let tau;
@@ -124,9 +133,7 @@
   function hideBoard(board,hide){
     if(hide)hidden.add(board);else hidden.delete(board);
     write('-hidden',[...hidden]);
-    const rule=menuState();
-    if(hidden.has(rule.board))rule.board='';
-    configure(rule);render();
+    configure();render();
   }
   function toggle(r){
     if(legacyFavorite===r)legacyFavorite=null;
@@ -136,7 +143,10 @@
     render();
   }
   function configure(rule=menuState()){
-    rule={...rule};
+    if(hidden.has(rule.board)||hidden.has(rule.mission?.split('|')[1])){
+      legacyFavorite=null;
+      rule={search:rule.search};
+    }else rule={...rule};
     const within=b=>!hidden.has(b)&&(!rule.board||rule.board===b);
     const boards=visibleBoards().filter(within);
     const groups=()=>new Map(boards.map(b=>[b,new Map()]));
@@ -405,7 +415,13 @@
         if(old.board!==board||old.end<=now)continue;
         if(fresh.length){
           if(parse===cetus||!fresh.some(r=>r.end===old.end))continue;
-          if(fresh.some(r=>parse===field?r.mission===old.mission:r.tier===old.tier))continue;
+          if(parse===field){
+            // Missions can span multiple tents. Retain only missing locations.
+            const sites=old.sites.filter(site=>!fresh.some(r=>r.sites.includes(site)));
+            if(sites.length){rows.push({...old,sites,retained:true});incomplete=true}
+            continue;
+          }
+          if(fresh.some(r=>r.tier===old.tier))continue;
         }
         rows.push({...old,retained:true});incomplete=true;
       }
@@ -427,7 +443,7 @@
         if(!reply.ok)throw Error();
         const json=await reply.json(),now=Date.now();
         const incoming=parse(json,now);
-        if(!incoming.length)throw Error();
+        if(!incoming.length||!incoming.every(validRow))throw Error('Invalid bounty data');
         const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now);
         for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
           const content=list=>JSON.stringify(list.filter(r=>r.board===board));

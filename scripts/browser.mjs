@@ -1,3 +1,4 @@
+import recovery from './browser/recovery.mjs';
 import preferences from './browser/preferences.mjs';
 import {installFeeds} from './browser/feeds.mjs';
 // Run against a disposable HTTP origin with the same subpath as GitHub Pages.
@@ -283,6 +284,8 @@ try {
     if(!values.tool&&width===1440){
       stage='cross-tab preferences and shared links';
       await preferences(browser,url);
+      stage='tracker recovery';
+      await recovery(browser,url);
     }
     assert.equal(errors.length, 0, errors.slice(0, 3).join(' | '));
     console.log(mode + ' ' + width + 'px · ' + (values.tool || targets.length + ' tools') + ' passed');

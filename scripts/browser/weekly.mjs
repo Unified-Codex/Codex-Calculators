@@ -26,5 +26,21 @@ export default async function weekly({$,page,wait,welcome}){
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast),3);
   await page.selectOption('#rivenLanguage','auto',{force:true});
   await wait(()=>document.documentElement.lang==='en');
+  const countsAtReset=await page.evaluate(()=>{
+    const original=Date.now;
+    try{
+      const next=Date.UTC(2030,0,7);
+      Date.now=()=>next-10;
+      document.dispatchEvent(new Event('visibilitychange'));
+      const add=()=>document.querySelector('[data-w-id="catulast"][data-w-change="1"]');
+      add().focus();add().click();add().click();
+      const count=()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast;
+      const previous=count();
+      Date.now=()=>next+10;
+      add().click();
+      return [previous,count(),document.activeElement===add()];
+    }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
+  });
+  assert.deepEqual(countsAtReset,[2,1,true]);
   assert.equal(calls,0,'Repeated countdown updates reused the reset label');
 }

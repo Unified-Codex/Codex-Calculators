@@ -3,7 +3,7 @@ import {home,notes,icons} from './bundles.mjs';
 import {buildLocales,languages,localeFile} from './locales.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {shell} from './shell.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -87,12 +87,7 @@ for(const p of [...core].filter(p=>p.includes('.css?'))){
 }
 const files=[...core].sort();
 const paths=files.map(p=>p.split('?')[0].slice(2));
-const revisions=Object.fromEntries(paths.map(p=>[p,createHash('sha256').update(readBytes(p)).digest('hex').slice(0,24)]));
-function readBytes(p){return /\.(css|js|json)$/.test(p)?read(p):fs.readFileSync(p)}
-output('build-assets.json',JSON.stringify([...new Set(['index.html','sw.js','version.js','data/loadouts.json','data/drops.json',...paths])].sort(),null,2)+'\n');
-// Catalog-only publishes can change the offline shell within the same public version.
-const buildId=createHash('sha256').update(html).update(JSON.stringify(revisions)).digest('hex').slice(0,24);
-const worker=read('templates/sw.js').replace("/*BUILD*/'dev'",JSON.stringify(buildId)).replace('/*REVISIONS*/{}',JSON.stringify(revisions))
-  .replace('/*ASSETS*/[]',JSON.stringify(files,null,2));
-output('sw.js',worker);
+const assets=[...new Set(['index.html','version.js','data/loadouts.json','data/drops.json',...paths])].sort();
+output('build-assets.json',JSON.stringify({assets,files},null,2)+'\n');
+output('sw.js',shell(read('templates/sw.js'),files,p=>fs.readFileSync(p)));
 console.log(version,ids.length+' tools',core.size+' cached dependencies');

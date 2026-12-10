@@ -520,7 +520,20 @@ chooser.value=pref;
 }
 populate();
 function zone(){return pref==='auto'?browser:pref}
-function format(date,options={},language){let loc=language||document.documentElement.lang||'en';if(loc==='zh')loc='zh-CN';if(loc==='pt')loc='pt-BR';const opts={...options,timeZone:zone()};try{return new Intl.DateTimeFormat(loc,opts).format(new Date(date))}catch{return new Date(date).toUTCString()}}
+const formats=new Map();
+function format(date,options={},language){
+  let loc=language||document.documentElement.lang||'en';
+  if(loc==='zh')loc='zh-CN';if(loc==='pt')loc='pt-BR';
+  const opts={...options,timeZone:zone()};
+  try{
+    const key=JSON.stringify([loc,opts]);
+    if(!formats.has(key)){
+      if(formats.size>=32)formats.delete(formats.keys().next().value);
+      formats.set(key,new Intl.DateTimeFormat(loc,opts));
+    }
+    return formats.get(key).format(new Date(date));
+  }catch{return new Date(date).toUTCString()}
+}
 window.codexTime={zone,format,detected:browser,city:id=>list.find(z=>z.value===canonical(id)||z.value===id)?.city||id};
 function bindPicker({chooser,field,picker,results,toggle,zones,pref,commit}){
 let matches=[];let active=-1;let isOpen=false;
@@ -633,10 +646,18 @@ return (value,label,hint)=>{
   close();reflect();
 };
 }
-bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
+const reflectZone=bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
   pref=value;window.codexPreferences.write(KEY,pref);
   document.dispatchEvent(new Event('codex-timezone-change'));
 }});
+window.codexPreferences.watch(KEY,value=>{
+  const next=resolve(value)||'auto';
+  if(next===pref)return;
+  pref=next;
+  if(!zones.some(z=>z.value===pref))zones.push(addZone(value));
+  reflectZone(pref,zones[0].label,field.placeholder);
+  document.dispatchEvent(new Event('codex-timezone-change'));
+});
 window.codexTime.bindComparison=(picker,commit)=>{
   prepareZones();
   const chooser=picker.querySelector('select');

@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {installFeeds} from './feeds.mjs';
+
+export default async function recovery(browser,url){
+  const ctx=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+  try{
+    await ctx.route('https://**',route=>route.abort());
+    await installFeeds(ctx);
+    const page=await ctx.newPage(),errors=[];
+    page.setDefaultTimeout(8000);
+    page.on('pageerror',e=>errors.push(e.message));
+    const open=async id=>{
+      await page.goto(url+'?tool='+id);
+      await page.waitForFunction(id=>!document.getElementById(id+'App').hasAttribute('aria-busy'),id);
+      await page.evaluate(()=>document.querySelector('#shareWelcomeClose').click());
+    };
+    const reply=(r,json)=>r.fulfill({json,headers:{'access-control-allow-origin':'*'}});
+    const expiry=Date.now()+3600000;
+    const sites={TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']};
+    const jobs=[231,230,232,233,235].map(n=>({node:'SolNode'+n}));
+    await page.route('**/location-bounties',r=>reply(r,{expiry,CetusSyndicate:sites}));
+    await page.route('**/bounty-cycle',r=>reply(r,{expiry,bounties:{ZarimanSyndicate:jobs}}));
+    await open('bounties');
+    await page.waitForFunction(()=>!btRefresh.disabled&&btBoards.querySelector('[data-site="TentC"]'));
+    jobs[0].challenge='/constructor';
+    delete sites.TentC;
+    await page.click('#btRefresh');
+    await page.waitForFunction(()=>!btRefresh.disabled);
+    const locations=page.locator('#btBoards [data-board=e] .bt-location');
+    assert.equal(await locations.count(),3);
+    await page.evaluate(()=>{
+      const read=i=>JSON.parse(localStorage['codex-bounties-v1-boards-'+i]);
+      if(read(1).rows.some(r=>r.task==='constructor'))throw Error('Invalid objective saved');
+      if(!read(2).rows.some(r=>r.retained&&r.sites.includes('TentC')))throw Error('Lost unexpired tent');
+      const bad=read(1);
+      bad.rows[0].task='constructor';bad.rows[1].site=42;
+      localStorage['codex-bounties-v1-boards-1']=JSON.stringify(bad);
+    });
+    jobs[0].challenge='/ZarimanExterminateFastCompleteChallenge';
+    await open('bounties');
+    await page.waitForFunction(()=>!btRefresh.disabled&&btBoards.querySelector('[data-board=z]')&&
+      localStorage['codex-bounties-v1-boards-1'].includes('ZarimanExterminateFastCompleteChallenge'));
+
+    // A pending reload must not discard future plans against the bundled fallback.
+    await open('arbitrations');
+    const key='codex-arbitrations-v1';
+    const loaded=()=>page.waitForFunction(k=>!!localStorage[k+'-schedule']&&!arbRefresh.disabled,key);
+    await loaded();
+    const pick=page.locator('#arbRows input').nth(24);
+    await pick.focus();await page.keyboard.press('Space');
+    assert(await pick.evaluate(el=>el.checked&&document.activeElement===el));
+    const plan=()=>page.evaluate(k=>JSON.parse(localStorage[k]).plan,key);
+    const before=await plan();
+    assert.equal(before.length,1);
+    await page.evaluate(k=>localStorage.removeItem(k+'-schedule'),key);
+    await installFeeds(ctx);
+    await open('arbitrations');
+    await loaded();
+    assert(await pick.isChecked());
+    await page.fill('#arbSearch','a');
+    assert.deepEqual(await plan(),before);
+    // Restoring a slow locale must never write it back over a newer selection.
+    const second=await ctx.newPage();
+    const locale='riven-language-preference';
+    await page.selectOption('#rivenLanguage','ja',{force:true});
+    await page.waitForFunction(()=>document.documentElement.lang==='ja');
+    const delayed=Promise.withResolvers();
+    await second.route('**/i18n/generated-ja.js*',route=>delayed.resolve(route));
+    const request=second.waitForRequest('**/i18n/generated-ja.js*',{timeout:8000});
+    const opening=second.goto(url,{waitUntil:'domcontentloaded'});
+    await request;
+    const paused=await delayed.promise;
+    await page.selectOption('#rivenLanguage','en',{force:true});
+    await second.waitForFunction(()=>document.documentElement.lang==='en'&&!rivenLanguage.hasAttribute('aria-busy'),null,{timeout:8000});
+    await paused.continue();
+    await opening;
+    await second.waitForFunction(()=>!!window.codexLocaleMaps.ja);
+    assert.equal(await second.evaluate(k=>localStorage.getItem(k),locale),'en');
+    assert.deepEqual(errors,[]);
+  }finally{await ctx.close()}
+}

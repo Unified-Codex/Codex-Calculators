@@ -22,8 +22,10 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   let cue=ids.includes(prefs.sound)?prefs.sound:'void',only=false,labels,mode=0,custom=null,clipLoading=false;
   volume.value=Number(prefs.volume)||55;
   const feedback=i=>get('AudioStatus').textContent=labels[i]||'';
+  // A clip can change while every visible preference stays the same.
+  let clipRevision=prefs.clipRevision||'',clipRequest=0;
   const persist=()=>{
-    try{localStorage.setItem(storageKey,JSON.stringify({nodes:[...favorites.values()],sound:cue,volume:volume.value}))}
+    try{localStorage.setItem(storageKey,JSON.stringify({nodes:[...favorites.values()],sound:cue,volume:volume.value,clipRevision}))}
     catch{feedback(19);get('Alerts').open=true}
   };
   const armed=()=>!!(cue&&favorites.size);
@@ -124,16 +126,25 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   get('Preview').addEventListener('click',()=>{feedback(-1);unlock();play()});
   get('File').addEventListener('change',async e=>{
     const file=e.target.files[0];if(!file)return;
+    const request=++clipRequest;
     e.target.value='';player.unlock();clipLoading=true;
     try{
       if(file.size>2097152)throw Error();
       const buffer=await player.decode(file);
-      await clips.save(file);player.clip(buffer);custom=file;cue='custom';persist();options();feedback(-1);play();visibility();
-    }catch{feedback(18)}finally{clipLoading=false}
+      if(request!==clipRequest)return;
+      await clips.save(file);
+      if(request!==clipRequest)return;
+      clipRevision=crypto.randomUUID();
+      player.clip(buffer);custom=file;cue='custom';persist();options();feedback(-1);play();visibility();
+    }catch{if(request===clipRequest)feedback(18)}finally{if(request===clipRequest)clipLoading=false}
   });
   get('Delete').addEventListener('click',async()=>{
     try{
-      await clips.remove();custom=null;player.stop();player.clip(null);
+      const request=++clipRequest;clipLoading=false;
+      await clips.remove();
+      if(request!==clipRequest)return;
+      clipRevision=crypto.randomUUID();
+      custom=null;player.stop();player.clip(null);
       if(cue==='custom')cue='void';
       persist();options();feedback(-1);
     }catch{feedback(19)}
@@ -146,17 +157,25 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     volume.value=Number(next.volume)||55;
     if(prev!==cue)player.stop();
     player.volume(Number(volume.value));
-    if(cue==='custom'&&!custom)void restore();
+    if(clipRevision!==(next.clipRevision||'')){
+      clipRevision=next.clipRevision||'';
+      player.stop();player.clip(null);custom=null;
+      void restore();
+    }else if(cue==='custom'&&!custom&&!clipLoading)void restore();
     options();render();visibility();
   });
   async function restore(){
+    const request=++clipRequest;
     clipLoading=true;
     try{
       const file=await clips.load();
-      if(file){custom=file;player.clip(await player.decode(file))}
-      else if(cue==='custom')cue='void';
-    }catch{if(cue==='custom'){cue='void';feedback(18)}}
-    finally{clipLoading=false;options()}
+      if(request!==clipRequest)return;
+      const buffer=file?await player.decode(file):null;
+      if(request!==clipRequest)return;
+      custom=file||null;player.clip(buffer);
+      if(!custom&&cue==='custom')cue='void';
+    }catch{if(request===clipRequest&&cue==='custom'){cue='void';feedback(18)}}
+    finally{if(request===clipRequest){clipLoading=false;options()}}
   }
   document.addEventListener('click',()=>{
     if(armed()&&!player.ready()&&document.documentElement.dataset.calculatorView==='fissures')unlock();

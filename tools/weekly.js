@@ -76,14 +76,16 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     return changed;
   }
   function inform(text){message.textContent=tr(text)}
-  function update(id,amount){
-    validatePeriods();
+  function update(id,action){
+    const reset=validatePeriods();
     const task=valid[id];if(!task)return;
     const limit=allowance(task);
+    // Resolve the action only after rolling over the old period.
+    const amount=action==='max'?(complete(task)?0:limit):typeof action==='boolean'?(action?limit:0):value(task)+Number(action);
     const next=Math.max(0,Math.min(limit,amount));
-    if(next===value(task))return;
+    if(next===value(task)){if(reset)render();return}
     const nextPulse=pulses()+(next-value(task))*(task.cost||0);
-    if(nextPulse>5){inform('Search Pulse limit reached. Undo another activity to free pulses.');return}
+    if(nextPulse>5){if(reset)render();inform('Search Pulse limit reached. Undo another activity to free pulses.');return}
     state.counts[id]=next;
     inform('');save();render();
   }
@@ -96,6 +98,8 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     </div>`;
   }
   function render(){
+    const focus=document.activeElement,taskId=focus.dataset?.wId;
+    const prior=taskId?[...list.querySelectorAll('.weekly-check')].findIndex(box=>box.dataset.wId===taskId):-1;
     const active=TASKS.filter(task=>!hidden.has(task.id));
     const done=active.filter(complete).length;
     $('weeklyTotal').textContent=`${fmt(done)} / ${fmt(active.length)} ${tr('completed')}`;
@@ -121,6 +125,12 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     wrap.querySelectorAll('[data-wt]:not(.weekly-note)').forEach(el=>{el.textContent=el.classList.contains('weekly-footer')?(FOOTER_TRANSLATIONS[locale()]||el.dataset.wt):tr(el.dataset.wt)});
     wrap.querySelectorAll('[data-weekly-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.weeklyFilter===filter)));
     tickClock();
+    if(prior>=0){
+      const boxes=list.querySelectorAll('.weekly-check');
+      const box=$('weekly-check-'+taskId);
+      const step=focus.dataset.wChange&&box?.closest('.weekly-task')?.querySelector('[data-w-change="'+focus.dataset.wChange+'"]:enabled');
+      (step||box||boxes[Math.min(prior,boxes.length-1)]||wrap.querySelector('[data-weekly-filter][aria-pressed="true"]'))?.focus({preventScroll:true});
+    }
   }
 const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown above shows your selected timezone; no account connection is required.","es":"Warframe se reinicia los lunes a las 00:00 UTC. El contador muestra tu zona horaria seleccionada; no requiere conectar tu cuenta.","pt":"O reinício semanal de Warframe é na segunda às 00:00 UTC. A contagem acima usa o fuso horário selecionado; não exige conectar a conta.","fr":"La réinitialisation hebdomadaire de Warframe a lieu le lundi à 00 h UTC. Le compteur utilise votre fuseau choisi, sans connexion au compte.","de":"Warframe setzt montags um 00:00 UTC zurück. Der Countdown zeigt deine gewählte Zeitzone; keine Kontoverbindung nötig.","it":"Warframe si azzera il lunedì alle 00:00 UTC. Il conto alla rovescia mostra il fuso orario scelto; non serve collegare l’account.","ru":"Еженедельный сброс Warframe — в понедельник в 00:00 UTC. Таймер показывает выбранный часовой пояс; вход в аккаунт не требуется.","pl":"Reset tygodniowy Warframe odbywa się w poniedziałek o 00:00 UTC. Odliczanie używa wybranej strefy czasowej; konto nie jest wymagane.","zh":"Warframe 每周一 00:00 UTC 重置。上方倒计时按所选时区显示，无需连接游戏账号。","ja":"Warframeの週次リセットは月曜00:00 UTCです。上の表示は選択したタイムゾーンに対応し、アカウント連携は不要です。","ar":"تُعاد أنشطة Warframe أسبوعياً يوم الاثنين الساعة 00:00 بالتوقيت العالمي. يظهر العد التنازلي حسب المنطقة الزمنية المختارة دون ربط الحساب."};
   let resetLabelKey='';
@@ -141,14 +151,14 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   list.addEventListener('change',e=>{
     if(!e.target.matches('.weekly-check'))return;
     const id=e.target.dataset.wId,task=valid[id];
-    update(id,e.target.checked?allowance(task):0);
+    update(id,e.target.checked);
     // If pulse cap blocks an update, restore the checkbox immediately.
     e.target.checked=complete(task);
   });
   list.addEventListener('click',e=>{
     const btn=e.target.closest('[data-w-change]');if(!btn)return;
     const task=valid[btn.dataset.wId];if(!task)return;
-    update(task.id,btn.dataset.wChange==='max'?(complete(task)?0:allowance(task)):value(task)+Number(btn.dataset.wChange));
+    update(task.id,btn.dataset.wChange);
   });
   wrap.querySelectorAll('[data-weekly-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.weeklyFilter;render()}));
   $('weeklyClear').addEventListener('click',()=>{

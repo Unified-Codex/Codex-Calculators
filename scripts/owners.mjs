@@ -8,10 +8,10 @@ export const styles={
 export const shared={
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css'],
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
-  preferences:['js/preferences.js','scripts/browser/preferences.mjs'],
+  preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
   translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
   release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','.github/workflows/verify-translations.yml'],
-  offline:['templates/sw.js','js/offline.js','js/catalog-validation.js','scripts/check-offline.mjs'],
+  offline:['templates/sw.js','scripts/shell.mjs','js/offline.js','js/catalog-validation.js','scripts/check-offline.mjs'],
   hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/homeToolPersonalizationStyles.css'],
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
 };

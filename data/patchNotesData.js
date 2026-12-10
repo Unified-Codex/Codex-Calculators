@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.5",
+  "content": "Fixed Arbitration plans, weekly resets and blank Kuva cycle counts. Bounties recover from incomplete updates. Settings and custom fissure sounds now sync across tabs.",
+  "translations": {
+    "es": "Se corrigieron los planes de Arbitrajes, los reinicios semanales y los ciclos de Kuva en blanco. Los contratos toleran actualizaciones incompletas. Los ajustes y sonidos de fisuras se sincronizan entre pestañas.",
+    "pt": "Corrigidos os planos de Arbitragens, as reinicializações semanais e o campo vazio de ciclos de Kuva. Os contratos se recuperam de atualizações incompletas. Configurações e sons de Fissuras são sincronizados entre abas.",
+    "fr": "Correction des Arbitrages planifiés, des réinitialisations hebdomadaires et du champ vide des cycles de Kuva. Les mises à jour incomplètes des mises à prix sont mieux gérées. Les réglages et sons des Fissures se synchronisent entre onglets.",
+    "de": "Geplante Schiedsgerichte, wöchentliche Zurücksetzungen und leere Kuva-Zyklusfelder korrigiert. Aufträge vertragen unvollständige Updates. Einstellungen und Riss-Sounds werden zwischen Tabs synchronisiert.",
+    "it": "Corretti gli Arbitrati pianificati, i reset settimanali e il campo vuoto dei cicli Kuva. Le taglie gestiscono aggiornamenti incompleti. Impostazioni e suoni delle Fratture si sincronizzano tra schede.",
+    "pl": "Poprawiono plany Arbitraży, cotygodniowe resety i puste pole liczby cykli Kuvy. Zlecenia lepiej obsługują niepełne aktualizacje. Ustawienia i dźwięki Szczelin synchronizują się między kartami.",
+    "ru": "Исправлены планы Арбитражей, еженедельный сброс и пустое поле циклов Кувы. Заказы лучше обрабатывают неполные обновления. Настройки и звуки Разломов синхронизируются между вкладками.",
+    "zh": "修复了仲裁计划、每周重置和赤毒循环次数留空的问题。赏金任务可从不完整的更新中恢复。设置和自定义裂缝提示音现可跨标签页同步。",
+    "ja": "仲裁の予定、週間リセット、Kuvaサイクル数が空欄の場合の処理を修正。依頼の更新が不完全でも復旧できるようになり、設定と亀裂のカスタム通知音がタブ間で同期されます。",
+    "ar": "أُصلحت خطط التحكيم وإعادة الضبط الأسبوعية وحقل دورات الكوفا الفارغ. تتعافى المكافآت من التحديثات غير المكتملة، وتتم الآن مزامنة الإعدادات وأصوات الشقوق المخصصة بين علامات التبويب."
+  }
+},
+{
   "version": "7.1.4",
   "content": "Added Tau gear and Catulast’s weekly Aya. Fixed bounty tiers, alerts, drop searches, loadout locks and daily reward updates.",
   "translations": {

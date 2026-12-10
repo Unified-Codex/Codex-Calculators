@@ -48,7 +48,9 @@ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;
 const moment=t=>new Date(t*1000);
+const minutes=new Map();
 function formatters(){
+  minutes.clear();
   const zone=window.codexTime.zone(),clock={hour:'numeric',minute:'2-digit'},date={weekday:'short',month:'short',day:'numeric'};
   timeFmt=new Intl.DateTimeFormat(lang,{...clock,timeZone:zone});
   dateFmt=new Intl.DateTimeFormat(lang,{...date,timeZone:zone});
@@ -206,6 +208,7 @@ function row(r){
     card.style.setProperty('--grade-color',colors[g]);
     card.dataset.tint=colorMode;
   }
+  card.dataset.slot=r.key;
   card.classList.toggle('is-fav',favorites.has(n.id));
   const when=el('div',timeFmt.format(date),'ar-when'),place=el('div',null,'ar-place'),type=el('div',n.type,'ar-type');
   if(compareFmt)when.append(el('small',compareFmt.format(date)));
@@ -276,15 +279,16 @@ function upcoming(t){
     controls.append(label,select,preview);card.append(controls,copy);next.append(card);
   }
 }
+let scheduledPlan=[];
 function planned(t){
+  scheduledPlan=plan.size?all.filter(r=>plan.has(r.key)):[];
   const [bulk,limitLabel]=window.arbitrationBulkCopy[lang]||window.arbitrationBulkCopy.en;
   $('Copy').textContent=bulk;
-  $('CopyLimit').textContent=plan.size>10?limitLabel:'';
-  $('Planned').hidden=!plan.size;
-  $('PlannedTitle').textContent=(window.arbitrationPlanTitle[lang]||window.arbitrationPlanTitle.en)+' ('+plan.size+')';
+  $('CopyLimit').textContent=scheduledPlan.length>10?limitLabel:'';
+  $('Planned').hidden=!scheduledPlan.length;
+  $('PlannedTitle').textContent=(window.arbitrationPlanTitle[lang]||window.arbitrationPlanTitle.en)+' ('+scheduledPlan.length+')';
   const frame=document.createDocumentFragment();
-  for(const r of all){
-    if(!plan.has(r.key))continue;
+  for(const r of scheduledPlan){
     const card=row(r),when=card.querySelector('.ar-when');
     when.prepend(el('small',dateFmt.format(moment(r.epoch))));
     const timer=el('time');
@@ -304,7 +308,9 @@ function schedule(t){
     if(r.epoch>=end||hidden.has(n.id)||view==='fav'&&!favorites.has(n.id))return false;
     if(selected.size&&!selected.has(nodes[n.i][3]+':'+rank(n)))return false;
     if(!matchesSearch(n))return false;
-    return !$('Exclude').checked||!engine.excluded(minuteFmt.format(moment(r.epoch)),$('From').value,$('Until').value);
+    if(!$('Exclude').checked)return true;
+    if(!minutes.has(r.epoch))minutes.set(r.epoch,minuteFmt.format(moment(r.epoch)));
+    return !engine.excluded(minutes.get(r.epoch),$('From').value,$('Until').value);
   });
   visible=matches.slice(0,limit);
   let day='';
@@ -315,19 +321,29 @@ function schedule(t){
   }
   if(!visible.length)frame.append(el('p',words[34]));
   host.replaceChildren(frame);$('More').hidden=visible.length>=matches.length;
-  $('Count').textContent=visible.length+' / '+matches.length+' · '+words[18]+' '+plan.size;
-  $('PlanAll').disabled=!visible.length;$('Copy').disabled=$('Clear').disabled=!plan.size;
+  $('Count').textContent=visible.length+' / '+matches.length+' · '+words[18]+' '+scheduledPlan.length;
+  $('PlanAll').disabled=!visible.length;$('Copy').disabled=$('Clear').disabled=!scheduledPlan.length;
 }
 function render(){
   if(!inView())return;
+  const focus=document.activeElement,card=focus.closest('.ar-row[data-slot]');
+  const host=card?.parentElement,index=card?[...card.children].indexOf(focus):-1;
   const t=now(),hour=Math.floor(t/3600);
- if(renderHour!==hour||renderFeed!==cache){
- renderHour=hour;renderFeed=cache;
-  all=engine.rows(t,cache);
-  const available=new Set(all.map(r=>r.key));
-  for(const k of plan)if(!available.has(k))plan.delete(k);
- }
- const current=all.find(r=>r.epoch<=t&&t<r.epoch+3600),head=el('div',null,'ar-line');
+  if(renderHour!==hour||renderFeed!==cache){
+    renderHour=hour;renderFeed=cache;
+    all=engine.rows(t,cache);
+    minutes.clear();
+    // A fallback schedule cannot invalidate saved plans. Reconcile only
+    // slots covered by the current feed, and always expire past hours.
+    const fresh=cache?.checked>t-21600;
+    const available=new Set(all.map(r=>r.key));
+    for(const k of plan){
+      const epoch=Number(k.split('-')[0]);
+      const covered=fresh&&epoch>=cache.start&&epoch<cache.start+cache.rotation.length*3600&&epoch<=all.at(-1)?.epoch;
+      if(!Number.isSafeInteger(epoch)||epoch%3600||epoch<hour*3600||(covered&&!available.has(k)))plan.delete(k);
+    }
+  }
+  const current=all.find(r=>r.epoch<=t&&t<r.epoch+3600),head=el('div',null,'ar-line');
   $('Manual').hidden=true;
   $('Now').replaceChildren(head);$('Refresh').disabled=busy;
   $('Status').textContent=(cache?.checked&&!error?words[3]+' '+dateFmt.format(moment(cache.checked))+' '+timeFmt.format(moment(cache.checked)):words[4])+(busy?' …':'');
@@ -340,6 +356,11 @@ function render(){
     }
   }else head.append(el('small',words[42]));
   searchFavorites();upcoming(t);planned(t);schedule(t);countdown();
+  if(index>=0){
+    const slot='[data-slot="'+CSS.escape(card.dataset.slot)+'"]';
+    const next=host.querySelector(slot)||$('Rows').querySelector(slot)||host.querySelector('.ar-row');
+    (next?.children[index]||$('Search')).focus({preventScroll:true});
+  }
 }
 function untilMission(s){
   const [pattern,d,h,m,sec]=window.arbitrationCountdown[lang]||window.arbitrationCountdown.en;
@@ -383,12 +404,12 @@ async function copyText(text,target){
   try{
     await navigator.clipboard.writeText(text);
     target.textContent=words[32];target.disabled=true;
-    setTimeout(()=>{target.textContent=label;target.disabled=target===$('Copy')&&!plan.size},1600);
+    setTimeout(()=>{target.textContent=label;target.disabled=target===$('Copy')&&!scheduledPlan.length},1600);
   }catch{
     const box=$('Manual');box.hidden=false;box.value=text;box.focus();box.select();
   }
 }
-$('Copy').onclick=()=>copyText(all.filter(r=>plan.has(r.key)).slice(0,10).map(discord).join('\n'),$('Copy'));
+$('Copy').onclick=()=>copyText(scheduledPlan.slice(0,10).map(discord).join('\n'),$('Copy'));
 $('PlanAll').onclick=()=>{for(const r of visible)plan.add(r.key);change()};
 $('Clear').onclick=()=>{plan.clear();$('Manual').hidden=true;change()};
 $('More').onclick=()=>{limit+=48;schedule(now())};

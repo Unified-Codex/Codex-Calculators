@@ -78,6 +78,13 @@ function applyLanguage(){
   document.dispatchEvent(new CustomEvent('codex-language-changed',{detail:{language:active}}));
 }
 let request=0;
+const restored=new WeakSet();
+function syncChoice(value,save){
+ select.value=value;
+ const change=new Event('change',{bubbles:true});
+ if(!save)restored.add(change);
+ select.dispatchEvent(change);
+}
 function choose(value,save){
  const lang=value==='auto'?browserLang():value;
  const id=++request;
@@ -90,18 +97,20 @@ function choose(value,save){
  select.setAttribute('aria-busy','true');
  loadLanguage(lang).then(()=>{
   if(request!==id)return;
-  select.value=value;
-  select.dispatchEvent(new Event('change',{bubbles:true}));
+  syncChoice(value,save);
  }).catch(()=>{
   if(request!==id)return;
   select.removeAttribute('aria-busy');
-  select.value=active;
+  select.value=preferred;
  });
  return false;
 }
 select.addEventListener('change',event=>{
- if(!choose(select.value,true))event.stopImmediatePropagation();
+ if(!choose(select.value,!restored.has(event)))event.stopImmediatePropagation();
 },true);
+window.codexPreferences.watch(STORAGE,value=>{
+ syncChoice(supported.includes(value)?value:'auto',false);
+});
 window.addEventListener('languagechange',()=>{
  if(preferred==='auto')choose('auto',false);
 });

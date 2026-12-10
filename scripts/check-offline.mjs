@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {createHash,webcrypto} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {packDrops} from './catalog.mjs';
 const read=p=>fs.readFileSync(p,'utf8');
@@ -55,31 +56,38 @@ const storage={
 };
 let activations=0,notice,activeWorker;
 async function install(build,fail=false){
-  const calls=[],handlers={},revisions={'shared.js':'stable','data/bounty-rewards.js':build};
+  const hash=data=>createHash('sha256').update(data).digest('hex').slice(0,24);
+  const calls=[],handlers={},revisions={'shared.js':hash('stable'),'data/bounty-rewards.js':hash(build)};
   const source=read('templates/sw.js')
     .replace("/*BUILD*/'dev'",JSON.stringify(build))
     .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
     .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./data/bounty-rewards.js?v=7.1']));
   const worker=vm.createContext({
     self:{registration:{scope},CODEX_VERSION:'7.1',clients:{matchAll:async()=>[{postMessage:data=>notice=data}]},skipWaiting:()=>activations++,addEventListener:(k,fn)=>handlers[k]=fn},
-    caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
+    crypto:webcrypto,caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
       const path=new URL(request.url||request).pathname.split('/').pop();
       calls.push(path);
       if(path==='index.html')return new Response('<meta name="riven-version" content="7.1">'+(build==='next'?'initial':build),{headers:{'Content-Type':'text/html'}});
-      return new Response(build,{status:fail&&path==='bounty-rewards.js'?503:200});
+      if(path==='shared.js')return new Response('stable');
+      if(fail==='html')return new Response('<html>Temporary outage</html>',{headers:{'Content-Type':'text/html'}});
+      if(fail==='stale')return new Response('initial');
+      return new Response(build,{status:fail?503:200});
     }
   });
   vm.runInContext(source,worker);
   if(build==='initial')activeWorker=worker;
   let job;
   handlers.install({waitUntil:promise=>job=promise});
-  if(fail)await assert.rejects(job,/Missing shell asset/);
+  if(fail)await assert.rejects(job,/Missing or invalid shell asset/);
   else await job;
   return calls.sort();
 }
 assert.deepEqual(await install('initial'),['bounty-rewards.js','index.html','shared.js']);
 const [active]=stores.keys();
 assert.deepEqual(await install('broken',true),['bounty-rewards.js','index.html']);
+await install('bad-page','html');
+await install('stale-response','stale');
+assert.equal(notice,undefined);
 assert.deepEqual([...stores.keys()],[active]);
 assert.equal(await stores.get(active).get(scope+'data/bounty-rewards.js?v=7.1').clone().text(),'initial');
 assert.match(await stores.get(active).get(home).clone().text(),/initial$/);

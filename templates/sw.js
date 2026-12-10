@@ -21,6 +21,11 @@ async function isShell(response){
   const html=await response.clone().text();
   return html.match(/<meta\s+name=["']riven-version["']\s+content=["']([\d.]+)["']/i)?.[1]===self.CODEX_VERSION;
 }
+async function matchesRevision(response,key){
+  if(!response?.ok)return false;
+  const digest=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
+  return Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('')===REVISIONS[key];
+}
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
   // A complete build is immutable. Never write into an active shell during install.
@@ -35,13 +40,18 @@ async function precacheCore(){
     if(!marker)continue;
     revisions=await marker.json();prior=candidate;priorName=name;break;
   }
-  await Promise.all(CORE.map(async path=>{
+  const results=await Promise.allSettled(CORE.map(async path=>{
     const key=path.split('?')[0].slice(2),url=new URL(path,self.registration.scope).href;
     const saved=prior&&revisions[key]===REVISIONS[key]?await prior.match(url,{ignoreSearch:true}):null;
-    const asset=saved||await fetch(url,{cache:'no-cache'});
-    if(!asset.ok)throw Error('Missing shell asset '+key);
+    let asset=saved;
+    if(!asset||!await matchesRevision(asset,key)){
+      asset=await fetch(url,{cache:'no-cache'});
+      if(!await matchesRevision(asset,key))throw Error('Missing or invalid shell asset '+key);
+    }
     await cache.put(url,asset);
   }));
+  const failed=results.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
   await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
   // Share only an isolated reward refresh. Leave the running worker in control.
   const reward=REWARD_FILE;

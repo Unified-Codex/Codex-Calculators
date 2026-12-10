@@ -48,9 +48,10 @@
       // Oracle has no explicit tier. Reject the entire ambiguous board.
       if(!Array.isArray(jobs)||jobs.length!==sizes[board]||
         !jobs.every(job=>/^SolNode\d+$/.test(clean(job?.node))&&
+          (job.challenge==null||typeof job.challenge==='string'&&!Object.hasOwn(Object.prototype,clean(job.challenge.split('/').pop())))&&
           (!catalog.nodes[job.node]||catalog.nodes[job.node][0]===board)))continue;
       for(const [i,job] of jobs.entries()){
-        const mission=clean(job?.node),task=clean(job?.challenge?.split?.('/').pop());
+        const mission=clean(job?.node),task=clean(job.challenge?.split('/').pop());
         const ally=clean(job.ally).split('/').pop().replace(/AllyAgent$/,'');
         rows.push({board,end,mission,task,ally,tier:String(i+1),path:'both'});
       }
