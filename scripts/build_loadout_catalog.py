@@ -102,6 +102,9 @@ def clean(items: list, key: str, now: dt.date) -> list:
             continue
         if name.lower() in {'none', 'unknown', 'unarmed', 'fists', 'placeholder'}:
             continue
+        # Some exports put the Drifter's Amp among Warframe primaries.
+        if key == 'primary' and (name.strip().casefold() == 'sirocco' or item.get('type') in {'Amp', 'Operator Amp'}):
+            continue
         if key == 'warframe' and item.get('type') != 'Warframe':
             continue
         # Only already-introduced equipment, not entries from a future release.

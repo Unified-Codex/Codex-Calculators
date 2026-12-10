@@ -58,7 +58,7 @@
     }
     return rows;
   }
-  function field(data,now){
+  function field(data,now,damaged=new Set()){
     if(!valid(data?.expiry,now))return [];
     const groups=new Map();
     for(const [tagName,board] of [['CetusSyndicate','e'],['SolarisSyndicate','v'],['EntratiSyndicate','d']]){
@@ -66,7 +66,10 @@
         if(!Array.isArray(paths)||!/^(Tent[ABC]|Chamber[ABC]|Bounty\w+)$/.test(site))continue;
         for(const p of paths){
           const mission=clean(p).split('/').pop();
-          if(catalog.missions[mission]?.[0]!==board)continue;
+          if(catalog.missions[mission]?.[0]!==board){
+            damaged.add(board+'|'+site);
+            continue;
+          }
           if(!groups.has(mission))groups.set(mission,{board,end:data.expiry,mission,path:'base',tier:'field',task:'',sites:[]});
           groups.get(mission).sites.push(site);
         }

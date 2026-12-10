@@ -90,7 +90,7 @@ function filterPatchNotes(){
   $('patchSearchStatus').hidden=!searching;
   if(!searching){$('patchSearchResults').innerHTML='';return;}
   const found=PATCH_SEARCH_INDEX.filter(item=>terms.every(term=>item.haystack.includes(term)))
-    .sort((a,b)=>comparePatchVersions(b.note.version,a.note.version));
+    .sort((a,b)=>comparePatchNotes(b.note,a.note));
   $('patchSearchResults').innerHTML=found.length?found.map(item=>patchCard(item.note,true)).join(''):'<p class="patch-search-empty">'+rivenUi('No matching patch notes. Try a different version or keyword.')+'</p>';
   $('patchSearchStatus').textContent=found.length+rivenUi(found.length===1?' matching update':' matching updates');
 }

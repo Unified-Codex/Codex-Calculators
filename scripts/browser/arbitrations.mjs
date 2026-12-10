@@ -161,4 +161,28 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await $('#arbFiltersLabel').click();
   await config.selectOption('c:Pair');
   await $('#arbFiltersLabel').click();
+  // Check the browser formatter and the filter together, including midnight.
+  await page.evaluate(()=>{
+    const set=(el,v)=>{el.value=v;el.dispatchEvent(new Event('change'))};
+    set(arbConfig,'all');set(arbView,'all');set(arbDays,'1');
+    if(arbExclude.checked)arbExclude.click();
+    const slots=()=>Array.from(arbRows.querySelectorAll('article'),el=>el.dataset.slot);
+    const all=slots();
+    try{
+      if(all.length<20)throw Error('Missing hourly test data');
+      const clock=new Intl.DateTimeFormat('en-US',{timeZone:codexTime.zone(),hour:'2-digit',hourCycle:'h23'});
+      arbExclude.click();
+      for(const [from,to] of [[22,6],[2,5]]){
+        set(arbFrom,String(from).padStart(2,'0')+':00');set(arbUntil,String(to).padStart(2,'0')+':00');
+        const expected=all.filter(id=>{
+          const h=Number(clock.format(Number(id.split('-')[0])*1000));
+          return from>to?h>=to&&h<from:h<from||h>=to;
+        });
+        if(slots().join()!==expected.join())throw Error('Incorrect hour exclusion '+from+' to '+to);
+      }
+    }finally{
+      if(arbExclude.checked)arbExclude.click();
+      set(arbFrom,'22:00');set(arbUntil,'06:00');set(arbDays,'30');set(arbConfig,'c:Pair');
+    }
+  });
 }

@@ -15,11 +15,13 @@ const CORE=/*ASSETS*/[];
 function isApp(url){
   return url.origin===APP_ORIGIN&&[self.registration.scope,APP_INDEX].includes(url.origin+url.pathname);
 }
-async function isShell(response){
+async function isShell(response,exact=true){
   if(!response.ok||!/^text\/html\b/i.test(response.headers.get('content-type')||''))return false;
   if(response.url&&!isApp(new URL(response.url)))return false;
   const html=await response.clone().text();
-  return html.match(/<meta\s+name=["']riven-version["']\s+content=["']([\d.]+)["']/i)?.[1]===self.CODEX_VERSION;
+  const version=html.match(/<meta\s+name=["']riven-version["']\s+content=["'](\d+(?:\.\d+)+)["']/i)?.[1];
+  return !!version&&(!exact||version===self.CODEX_VERSION)&&html.includes('id="calculatorHome"')&&
+    html.includes('src="./js/generated-home.js?v='+version+'"')&&/<\/html>\s*$/i.test(html);
 }
 async function matchesRevision(response,key){
   if(!response?.ok)return false;
@@ -82,10 +84,42 @@ self.addEventListener('install',event=>{
   }));
   // Keep an existing active session in place until the user accepts an update.
 });
+// A tab can still request lazy tools from its original release after another
+// tab updates. Remember only client IDs present when a shell was retired.
+const RETIRED=new URL('./__retired_clients__',self.registration.scope).href;
+async function cleanShells(activating=false){
+  const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE);
+  if(!older.length)return;
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const live=new Set(windows.filter(c=>isApp(new URL(c.url))).map(c=>c.id));
+  await Promise.all(older.map(async name=>{
+    const cache=await caches.open(name);
+    const record=await cache.match(RETIRED);
+    // During normal operation a cache without a retirement marker may be installing.
+    if(!record&&!activating)return;
+    if(record){
+      if((await record.json()).some(id=>live.has(id)))return;
+    }else if(live.size&&!name.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&await cache.match(MARKER)){
+      await cache.put(RETIRED,new Response(JSON.stringify([...live])));
+      return;
+    }
+    await caches.delete(name);
+  }));
+}
+async function retiredAsset(request,version){
+  if(!version||version===self.CODEX_VERSION||!/^\d+(?:\.\d+)+$/.test(version))return;
+  const prefix='riven-calculator-shell-v'+version+'-';
+  for(const name of (await caches.keys()).reverse()){
+    if(!name.startsWith(prefix))continue;
+    const cache=await caches.open(name);
+    if(!await cache.match(RETIRED))continue;
+    const hit=await cache.match(request);
+    if(hit)return hit;
+  }
+}
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
-    const keys=await caches.keys();
-    await Promise.all(keys.filter(key=>key.startsWith('riven-calculator-shell-')&&key!==SHELL_CACHE).map(key=>caches.delete(key)));
+    await cleanShells(true).catch(()=>{});
     // When all tabs have closed, the new shell owns the current table.
     const catalogs=await caches.open(CATALOG_CACHE);
     for(const req of await catalogs.keys()){
@@ -96,7 +130,7 @@ self.addEventListener('activate',event=>{
 });
 self.addEventListener('message',event=>{
   if(event.data?.type==='CACHE_CATALOGS'){
-    event.waitUntil(Promise.allSettled(catalogs.map(url=>catalogResponse(url,false,true))));
+    event.waitUntil(Promise.allSettled([cleanShells(),...catalogs.map(url=>catalogResponse(url,false,true))]));
   }
   if(event.data?.type==='SKIP_WAITING')self.skipWaiting();
   if(event.data?.type==='GET_VERSION')event.ports?.[0]?.postMessage({type:'RIVEN_SW_VERSION',version:CACHE_VERSION});
@@ -114,7 +148,8 @@ async function servePage(request){
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
     const result=await fetch(request,{cache:'no-store',signal:controller.signal});
-    if(!result.ok)throw new Error('Navigation unavailable');
+    // A valid newer page can load while its worker waits for activation.
+    if(!await isShell(result,false))throw new Error('Navigation unavailable');
     return result;
   }catch(error){
     return (await (await caches.open(SHELL_CACHE)).match(APP_INDEX))||new Response('Offline copy not ready. Reconnect and open the calculator once.',{
@@ -127,7 +162,8 @@ async function serveRewards(){
   return ready||serveShellAsset(new Request(rewardURL));
 }
 async function serveShellAsset(request){
-  const cached=await (await caches.open(SHELL_CACHE)).match(request);
+  const cached=await (await caches.open(SHELL_CACHE)).match(request)||
+    await retiredAsset(request,new URL(request.url).searchParams.get('v'));
   if(cached)return cached;
   try{
     const response=await fetch(request);

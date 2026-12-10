@@ -20,9 +20,16 @@ const navigate=url=>{
   return reply;
 };
 assert.equal(navigate(scope+'manifest.json'),undefined);
-await navigate(home);
-network=()=>new Response('<meta name="riven-version" content="9.0">',{headers:{'Content-Type':'text/html'}});
-await navigate(scope+'?tool=weekly');
+const markup=(version,extra='')=>'<html><meta name="riven-version" content="'+version+'"><main id="calculatorHome"></main>'+
+  '<script src="./js/generated-home.js?v='+version+'"></script>'+extra+'</html>';
+const html=body=>new Response(body,{headers:{'Content-Type':'text/html'}});
+assert.equal(await (await navigate(home)).text(),'known good');
+for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
+  network=()=>html(body);
+  assert.equal(await (await navigate(scope+'?tool=weekly')).text(),'known good');
+}
+network=()=>html(markup('9.0'));
+assert.equal(await (await navigate(scope+'?tool=weekly')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const packed=packDrops(JSON.parse(read('data/drops.json')));
@@ -50,7 +57,7 @@ const storage={
     const entries=stores.get(name);
     return {
       put:async(k,v)=>entries.set(k,v),
-      match:async k=>entries.get(k)?.clone()
+      match:async k=>entries.get(k.url||k)?.clone()
     };
   }
 };
@@ -67,7 +74,7 @@ async function install(build,fail=false){
     crypto:webcrypto,caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
       const path=new URL(request.url||request).pathname.split('/').pop();
       calls.push(path);
-      if(path==='index.html')return new Response('<meta name="riven-version" content="7.1">'+(build==='next'?'initial':build),{headers:{'Content-Type':'text/html'}});
+      if(path==='index.html')return html(markup('7.1',build==='next'?'initial':build));
       if(path==='shared.js')return new Response('stable');
       if(fail==='html')return new Response('<html>Temporary outage</html>',{headers:{'Content-Type':'text/html'}});
       if(fail==='stale')return new Response('initial');
@@ -90,7 +97,7 @@ await install('stale-response','stale');
 assert.equal(notice,undefined);
 assert.deepEqual([...stores.keys()],[active]);
 assert.equal(await stores.get(active).get(scope+'data/bounty-rewards.js?v=7.1').clone().text(),'initial');
-assert.match(await stores.get(active).get(home).clone().text(),/initial$/);
+assert.equal(await stores.get(active).get(home).clone().text(),markup('7.1','initial'));
 assert.deepEqual(await install('next'),['bounty-rewards.js','index.html']);
 assert.equal(stores.size,3);
 assert.equal(notice.type,'REWARDS_READY');
@@ -99,4 +106,16 @@ assert.equal(activations,0,'The active tab must retain its current controller');
 stores.delete(active);
 await install('changed-shell');
 assert.equal(activations,0,'Changed HTML still requires an update');
+// A former client keeps exact, versioned assets only for its lifetime.
+const legacyName='riven-calculator-shell-v7.0-abc',lazy=scope+'tools/relic.js?v=7.0';
+const legacy=await storage.open(legacyName);
+await legacy.put(scope+'__revisions__',new Response('{}'));
+await legacy.put(lazy,new Response('old tool'));
+activeWorker.self.clients.matchAll=async()=>[{id:'other',url:scope+'?tool=coin'}];
+await vm.runInContext('cleanShells(true)',activeWorker);
+activeWorker.lazyRequest=new Request(lazy);
+assert.equal(await vm.runInContext('serveShellAsset(lazyRequest).then(r=>r.text())',activeWorker),'old tool');
+activeWorker.self.clients.matchAll=async()=>[{id:'new',url:scope}];
+await vm.runInContext('cleanShells()',activeWorker);
+assert(!stores.has(legacyName));
 assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWorker),'next');

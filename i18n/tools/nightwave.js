@@ -11,5 +11,18 @@ ru:{title:'Прогноз ранга Ночной волны',sub:'Самая р
 zh:{title:'午夜电波等级预计日期',sub:'假设完成所有可用任务，估算最早达到目标等级的日期。',progressTitle:'等级进度',rank:'当前等级',rankHint:'0 = 新赛季',progress:'下一等级进度',progressHint:'声望：0–9999',target:'目标等级',weekTitle:'本周任务',weekly:'剩余每周任务',weeklyHint:'尚未完成的普通任务',elite:'剩余精英每周任务',calculate:'计算预计日期',language:'语言',card:'估算达到午夜电波目标等级的时间。',invalid:'请检查输入值。',already:'已达成',alreadyDesc:'当前声望已达到目标等级。',today:'本周可达成',todayDesc:'完成剩余每周任务即可达成。',estimated:'预计日期',days:'每日重置',weeks:'每周重置',start:'初始声望',finish:'最终声望',needed:'所需声望',after:'任务后声望',out:'超出范围',outDesc:'无法在十年内估算日期。'},
 ja:{title:'Nightwaveランク到達予測',sub:'利用可能な課題をすべて達成した場合の最短到達日を推定します。',progressTitle:'ランク進行状況',rank:'現在のランク',rankHint:'0 = 新シーズン',progress:'次のランクまでの進行度',progressHint:'地位ポイント：0～9999',target:'目標ランク',weekTitle:'今週の課題',weekly:'残りの週間課題',weeklyHint:'未完了の通常課題',elite:'残りのエリート週間課題',calculate:'到達日を計算',language:'言語',card:'Nightwaveの目標ランクへの到達日を推定します。',invalid:'入力値を確認してください。',already:'達成済み',alreadyDesc:'現在のポイントで目標ランクに到達しています。',today:'今週達成可能',todayDesc:'残りの週間課題を完了すれば達成できます。',estimated:'到達予定日',days:'デイリー更新回数',weeks:'週間更新回数',start:'開始時ポイント',finish:'到達時ポイント',needed:'必要ポイント',after:'課題完了後ポイント',out:'計算範囲外',outDesc:'10年以内の到達日を算出できませんでした。'},
 ar:{title:'توقع رتبة نايت ويف',sub:'تقدير أقرب موعد للوصول إلى الرتبة المستهدفة مع إكمال كل المهام المتاحة.',progressTitle:'تقدم الرتبة',rank:'الرتبة الحالية',rankHint:'0 = موسم جديد',progress:'التقدم للرتبة التالية',progressHint:'السمعة: 0–9999',target:'الرتبة المستهدفة',weekTitle:'الأسبوع الحالي',weekly:'المهام الأسبوعية المتبقية',weeklyHint:'المهام العادية غير المكتملة',elite:'مهام النخبة الأسبوعية المتبقية',calculate:'احسب الموعد',language:'اللغة',card:'توقع موعد الوصول إلى رتبتك المستهدفة في نايت ويف.',invalid:'تحقق من القيم المدخلة.',already:'تم الوصول',alreadyDesc:'سمعتك الحالية تكفي للوصول إلى الرتبة المستهدفة.',today:'يمكن الوصول هذا الأسبوع',todayDesc:'يكفي إكمال المهام الأسبوعية المتبقية.',estimated:'الموعد المتوقع',days:'إعادات الضبط اليومية',weeks:'إعادات الضبط الأسبوعية',start:'السمعة الأولية',finish:'السمعة عند الوصول',needed:'السمعة المطلوبة',after:'السمعة بعد المهام',out:'خارج النطاق',outDesc:'تعذر حساب موعد خلال عشر سنوات.'}}
-return { EN, changes };
+const reset={
+ en:'A daily reset has passed. Check your rank and remaining acts, then recalculate.',
+ es:'Ha pasado el reinicio diario. Revisa tu rango y los desafíos pendientes y vuelve a calcular.',
+ pt:'Ocorreu a redefinição diária. Confira seu nível e os atos restantes e recalcule.',
+ fr:'La réinitialisation quotidienne a eu lieu. Vérifiez votre rang et les défis restants, puis relancez le calcul.',
+ de:'Die tägliche Zurücksetzung ist erfolgt. Prüfe deinen Rang und die verbleibenden Aufgaben und berechne die Zeit erneut.',
+ it:'È avvenuto il ripristino giornaliero. Controlla il grado e gli atti rimasti, poi ricalcola.',
+ pl:'Nastąpił dzienny reset. Sprawdź rangę i pozostałe akty, a następnie oblicz ponownie.',
+ ru:'Произошёл ежедневный сброс. Проверьте ранг и оставшиеся задания, затем повторите расчёт.',
+ zh:'已完成每日重置。请核对等级和剩余任务，然后重新计算。',
+ ja:'デイリーリセットが行われました。ランクと残りのアクトを確認して再計算してください。',
+ ar:'تمت إعادة الضبط اليومية. تحقق من رتبتك والمهام المتبقية ثم أعد الحساب.'
+};
+return { EN, changes, reset };
 })();

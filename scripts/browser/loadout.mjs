@@ -21,4 +21,35 @@ export default async function loadout({$,page,wait}){
   await $('#lrImport').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from('{"version":1,"excluded":[]}')});
   await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Imported'));
   assert.deepEqual(JSON.parse(await saved()).excluded,[]);
+  await wait(()=>!!localStorage.getItem('codex-loadout-catalog-v2')&&!lrRefresh.disabled);
+  const items=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-loadout-catalog-v2')).categories.primary);
+  assert(!items.some(x=>x.name==='Sirocco'));
+  assert(items.some(x=>x.name==='Vinquibus'));
+  // Constrain the real pool, without relying on the order of random draws.
+  const only=async names=>{
+    const excluded=items.filter(x=>!names.includes(x.name)).map(x=>x.id.replace('family:primary:','primary|'));
+    await $('#lrImport').setInputFiles({name:'pool.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({version:2,excluded,only:'none'}))});
+    await page.waitForFunction(count=>JSON.parse(localStorage.getItem('codex-loadout-settings-v1')).excluded.length===count,excluded.length);
+  };
+  await only(['Vinquibus']);
+  await $('#lrRollAll').click();
+  const primary=$('[data-lr-result=primary]'),melee=$('[data-lr-result=melee]');
+  assert.equal(await primary.textContent(),'Vinquibus');
+  assert.equal(await melee.textContent(),'Vinquibus');
+  assert(await $('[data-lr-roll=melee]').isDisabled()&&await $('[data-lr-lock=melee]').isDisabled());
+  await only(['Vinquibus','Braton']);
+  await $('[data-lr-roll=primary]').click();
+  assert.equal(await primary.textContent(),'Braton');
+  assert(await $('[data-lr-lock=melee]').isEnabled());
+  await $('[data-lr-lock=melee]').check();
+  const locked=await melee.textContent();
+  await $('#lrRollAll').click();
+  assert.equal(await primary.textContent(),'Braton');
+  assert.equal(await melee.textContent(),locked);
+  await $('[data-lr-lock=melee]').uncheck();
+  await $('[name=lrOnly][value=primary]').check();
+  await $('#lrRollAll').click();
+  assert.equal(await primary.textContent(),'Braton');
+  await only([]);
 }

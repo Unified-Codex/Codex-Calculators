@@ -54,13 +54,22 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     saveHidden();render();
   }
   function restore(){
+    // Removing the saved entry must also clear the previous tab's in-memory copy.
+    let restored=false;
     try{
       const saved=JSON.parse(localStorage.getItem(KEY)||'null');
       if(saved&&saved.counts&&typeof saved.counts==='object'&&!Array.isArray(saved.counts)){
+        restored=true;
         state={week:typeof saved.week==='string'?saved.week:'',friday:typeof saved.friday==='string'?saved.friday:'',counts:{}};
         for(const [id,v] of Object.entries(saved.counts))if(valid[id]&&Number.isInteger(v)&&v>=0&&v<=(valid[id].max||1))state.counts[id]=v;
       }
-    }catch(e){}
+    }catch(e){if(dirty)return}
+    if(!restored){
+      const now=Date.now();
+      state={week:String(periodStart(now,'weekly')),friday:String(periodStart(now,'friday')),counts:{}};
+      dirty=false;
+      return;
+    }
     validatePeriods();
     // No unchecked assumption: clean corrupted counts that exceed the shared five.
     if(pulses()>5){delete state.counts.netracells;save()}
@@ -177,7 +186,8 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   document.addEventListener('visibilitychange',watchWeek);
   document.addEventListener('calculator-view-change',watchWeek);
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
-  window.addEventListener('storage',e=>{if(e.key===KEY){restore();render()}else if(e.key===HIDDEN_KEY){restoreHidden();render()}});
+  window.codexPreferences.watch(KEY,()=>{restore();inform('');render()});
+  window.codexPreferences.watch(HIDDEN_KEY,()=>{restoreHidden();render()});
   // Accessible for non-production verification; no destructive public API.
   window.__weeklyTrackerTest={periodStart,tasks:TASKS.map(t=>({id:t.id,max:t.max||1,cost:t.cost||0,period:t.period||'weekly'})),hiddenIds:()=>[...hidden]};
 })();

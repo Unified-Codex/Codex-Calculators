@@ -34,13 +34,26 @@ function setSaved(key,val){try{localStorage.setItem(key,val);return true;}catch{
 function parseJSON(text){try{return JSON.parse(text);}catch{return null;}}
 function currentIncarnon(){return ['primary','secondary','melee'].some(cat=>{if(!enabled(cat)||!catalog)return false;const result=settings.rolls[cat];if(!result)return false;const item=(catalog.categories[cat]||[]).find(i=>keyOf(cat,i)===familyKey(cat,result.name));return item&&!settings.excluded.includes(keyOf(cat,item))&&(isNative(cat,item)||(isGenesis(cat,item)&&settings.genesis.includes(keyOf(cat,item))));});}
 function eligibleModifier(id){if(id==='no-incarnon')return currentIncarnon();if(id==='no-companion')return settings.companion;return true;}
+const sirocco=item=>item&&keyOf('primary',item)==='primary|sirocco';
+const dual=item=>item&&keyOf('primary',item)==='primary|vinquibus';
+const linked=()=>settings.only==='none'&&dual(settings.rolls.primary);
+function reconcileSlots(){
+ // Resolve legacy collisions in favor of a locked melee. Hidden slots may
+ // retain their independent rolls while a single-weapon challenge is active.
+ if(sirocco(settings.rolls.primary)||dual(settings.rolls.primary)&&
+    (settings.only==='primary'||linked()&&settings.locks.includes('melee')&&settings.rolls.melee)){
+   settings.rolls.primary=null;
+ }
+ if(linked())settings.rolls.melee=null;
+ settings.locks=settings.locks.filter(cat=>settings.rolls[cat]);
+}
 function reconcileIncarnonModifier(){
  const excluded=new Set(settings.excluded);
  for(const cat of CAT){
   const item=settings.rolls[cat];
   if(item&&excluded.has(keyOf(cat,item)))settings.rolls[cat]=null;
  }
- settings.locks=settings.locks.filter(cat=>settings.rolls[cat]);
+ reconcileSlots();
  settings.modifiers=settings.modifiers.filter(id=>{
   if(id==='no-incarnon'&&!fullCatalog)return true;
   return eligibleModifier(id);
@@ -55,6 +68,9 @@ function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s|
  settings.only=['none','primary','secondary','melee'].includes(s.only)?s.only:'none';
  settings.rolls=(s.rolls&&typeof s.rolls==='object')?Object.fromEntries(CAT.map(c=>[c,(s.rolls[c]&&typeof s.rolls[c].name==='string')?{name:s.rolls[c].name.slice(0,95),id:String(s.rolls[c].id||'').slice(0,200)}:null])):{};
  for(const p of ['companion','archgun'])settings[p]=s[p]!==false;
+ const previous=settings.rolls.primary,melee=settings.rolls.melee;
+ reconcileSlots();
+ if(previous!==settings.rolls.primary||melee!==settings.rolls.melee)save();
 }
 function save(){window.codexPreferences.write(KEY,JSON.stringify(settings));}
 // Apply launch additions to starter, offline and daily catalogs. Prefer provider entries.
@@ -62,7 +78,7 @@ const launchFamilies={warframe:['Brysko'],primary:['Vondar'],melee:['Dabormu','R
 function validate(data,strict=true){if(!data||typeof data!=='object'||!data.categories||typeof data.categories!=='object')return null;
  const result={schema:2,source:data.source||'WFCD/warframe-items',updated_at:String(data.updated_at||''),categories:{}};
  for(const cat of CAT){const arr=data.categories[cat];if(!Array.isArray(arr))return null;
- const families=makeFamilies(arr,cat);
+ const families=makeFamilies(arr,cat).filter(item=>cat!=='primary'||!sirocco(item));
  if(!families.length||strict&&families.length<MIN[cat])return null;
  const originalSize=families.length;
  for(const name of launchFamilies[cat]||[]){
@@ -108,9 +124,10 @@ async function check(force=false){
  }finally{clearTimeout(timer);checking=false;dom.refresh.disabled=false}
 }
 function pool(cat){if(!catalog)return [];
- return (catalog.categories[cat]||[]).filter(i=>!settings.excluded.includes(keyOf(cat,i)));
+ const blockDual=cat==='primary'&&(settings.only!=='none'||settings.locks.includes('melee'));
+ return (catalog.categories[cat]||[]).filter(i=>!(blockDual&&dual(i))&&!settings.excluded.includes(keyOf(cat,i)));
 }
-function enabled(cat){if(cat==='companion')return settings.companion&&!settings.modifiers.includes('no-companion');if(cat==='archgun')return settings.archgun&&settings.only==='none';if(settings.only!=='none'&&['primary','secondary','melee'].includes(cat))return settings.only===cat;return true;}
+function enabled(cat){if(cat==='melee'&&linked())return false;if(cat==='companion')return settings.companion&&!settings.modifiers.includes('no-companion');if(cat==='archgun')return settings.archgun&&settings.only==='none';if(settings.only!=='none'&&['primary','secondary','melee'].includes(cat))return settings.only===cat;return true;}
 function roll(cat,bypassLock=false){if(!enabled(cat)||!catalog||(!bypassLock&&settings.locks.includes(cat)))return;
  const list=pool(cat);if(!list.length){settings.rolls[cat]=null;setStatus('empty');return;}
  const current=settings.rolls[cat];const choices=list.length>1?list.filter(i=>i.id!==current?.id):list;
@@ -118,8 +135,10 @@ function roll(cat,bypassLock=false){if(!enabled(cat)||!catalog||(!bypassLock&&se
 }
 function rollAll(){if(!catalog){setStatus('unavailable');return;}
  for(const cat of CAT)roll(cat);reconcileIncarnonModifier();save();renderSlots();renderMods();}
-function renderSlots(){for(const cat of CAT){const slot=app.querySelector(`[data-lr-slot="${cat}"]`),active=enabled(cat),result=settings.rolls[cat];if(!slot)continue;
- slot.classList.toggle('is-disabled',!active);const name=slot.querySelector('[data-lr-result]');name.textContent=active?(result?.name||'—'):tr('unequipped');
+function renderSlots(){
+ for(const radio of dom.only)if(radio.value==='primary')radio.disabled=!!dual(settings.rolls.primary)&&settings.locks.includes('primary');
+ for(const cat of CAT){const slot=app.querySelector(`[data-lr-slot="${cat}"]`),active=enabled(cat),result=settings.rolls[cat];if(!slot)continue;
+ slot.classList.toggle('is-disabled',!active);const name=slot.querySelector('[data-lr-result]');name.textContent=cat==='melee'&&linked()?'Vinquibus':active?(result?.name||'—'):tr('unequipped');
  const count=slot.querySelector('[data-lr-count]');count.textContent=catalog?(active?tr('families')+' · '+pool(cat).length:tr('disabled')):tr('loading');
  const lock=slot.querySelector('[data-lr-lock]');lock.checked=settings.locks.includes(cat);lock.disabled=!active||!result;
  slot.querySelector('[data-lr-roll]').disabled=!catalog||!active||settings.locks.includes(cat);
@@ -193,12 +212,17 @@ loadSettings();syncForm();
 window.codexPreferences.watch(KEY,()=>{
  loadSettings();reconcileIncarnonModifier();syncFormValues();renderSlots();renderMods();renderExcluded();
 });
-app.querySelectorAll('[data-lr-roll]').forEach(btn=>btn.addEventListener('click',()=>{roll(btn.dataset.lrRoll,true);reconcileIncarnonModifier();save();renderSlots();renderMods();}));
+app.querySelectorAll('[data-lr-roll]').forEach(btn=>btn.addEventListener('click',()=>{
+ const wasLinked=linked();
+ roll(btn.dataset.lrRoll,true);
+ if(wasLinked&&!linked())roll('melee');
+ reconcileIncarnonModifier();save();renderSlots();renderMods();
+}));
 app.querySelectorAll('[data-lr-lock]').forEach(btn=>btn.addEventListener('change',()=>{settings.locks=btn.checked?[...new Set([...settings.locks,btn.dataset.lrLock])]:settings.locks.filter(x=>x!==btn.dataset.lrLock);save();renderSlots();}));
 dom.rollAll.addEventListener('click',rollAll);
 $('lrClearRoll').addEventListener('click',()=>{settings.rolls={};reconcileIncarnonModifier();save();renderSlots();renderMods();});
 $('lrSurprise').addEventListener('click',()=>{const selection=MODS.map(x=>x[0]).filter(eligibleModifier);if(!selection.length)return;const chosen=selection[Math.floor(Math.random()*selection.length)];settings.modifiers=[chosen];save();renderMods();renderSlots();});
-$('lrClearModifiers').addEventListener('click',()=>{settings.modifiers=[];settings.only='none';save();syncFormValues();renderMods();renderSlots();});
+$('lrClearModifiers').addEventListener('click',()=>{settings.modifiers=[];settings.only='none';reconcileSlots();save();syncFormValues();renderMods();renderSlots();});
 dom.category.addEventListener('change',()=>{shown=90;dom.search.value='';renderExcluded();});
 dom.search.addEventListener('input',()=>{shown=90;renderExcluded();});
 dom.more.addEventListener('click',()=>{shown+=90;renderExcluded();});

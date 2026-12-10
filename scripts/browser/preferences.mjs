@@ -80,6 +80,14 @@ export default async function preferences(browser,url){
     await b.waitForFunction(()=>document.querySelector('#lrExcludeList input:checked'));
     await b.locator('#lrRollAll').evaluate(el=>el.click());
     assert.equal((await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),settings)).excluded.length,1);
+    const weekly='codex-calcs-weekly-tracker-v1';
+    await open(a,'weekly');await open(b,'weekly');
+    await a.locator('#weekly-check-eta').evaluate(el=>el.click());
+    await b.waitForFunction(()=>document.querySelector('#weekly-check-eta').checked);
+    await a.evaluate(k=>localStorage.removeItem(k),weekly);
+    await b.waitForFunction(()=>!document.querySelector('#weekly-check-eta').checked);
+    await b.locator('#weekly-check-eda').evaluate(el=>el.click());
+    assert.deepEqual(await b.evaluate(k=>JSON.parse(localStorage.getItem(k)).counts,weekly),{eda:1});
     await open(a,'relic');await open(b,'relic');
     await a.fill('#relicRuns','17');
     await b.waitForFunction(()=>document.querySelector('#relicRuns').value==='17');

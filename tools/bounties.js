@@ -404,10 +404,10 @@
   }
   // Check each provider independently. A field location or hunt cannot stand
   // in for the regular board. Keep unexpired slots from the same rotation.
-  function combine(parse,incoming,previous,now){
+  function combine(parse,incoming,previous,now,damaged){
     const expected=parse===oracle?['z','c','h']:parse===cetus?['e']:['e','v','d'];
     const rows=incoming.slice();
-    let incomplete=false;
+    let incomplete=damaged.size>0;
     for(const board of expected){
       const fresh=incoming.filter(r=>r.board===board);
       if(!fresh.length)incomplete=true;
@@ -416,8 +416,9 @@
         if(fresh.length){
           if(parse===cetus||!fresh.some(r=>r.end===old.end))continue;
           if(parse===field){
-            // Missions can span multiple tents. Retain only missing locations.
-            const sites=old.sites.filter(site=>!fresh.some(r=>r.sites.includes(site)));
+            // A partial site can confirm individual missions, but cannot cancel the rest.
+            const sites=old.sites.filter(site=>!fresh.some(r=>r.sites.includes(site)&&
+              (!damaged.has(board+'|'+site)||r.mission===old.mission)));
             if(sites.length){rows.push({...old,sites,retained:true});incomplete=true}
             continue;
           }
@@ -442,9 +443,10 @@
         const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
         if(!reply.ok)throw Error();
         const json=await reply.json(),now=Date.now();
-        const incoming=parse(json,now);
+        const damaged=new Set();
+        const incoming=parse(json,now,damaged);
         if(!incoming.length||!incoming.every(validRow))throw Error('Invalid bounty data');
-        const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now);
+        const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now,damaged);
         for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
           const content=list=>JSON.stringify(list.filter(r=>r.board===board));
           if(content(rows)!==content(feeds[i].rows))changed.add(board);

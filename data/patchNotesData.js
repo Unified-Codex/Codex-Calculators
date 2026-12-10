@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.6",
+  "content": "Fixed Arbitration hour filters, invalid loadouts and negative crit chances. Incomplete bounty updates keep valid missions. Nightwave flags outdated estimates after reset. Improved weekly sync, offline updates and patch search.",
+  "translations": {
+    "es": "Corregidos los filtros horarios de Arbitrajes, los equipamientos incompatibles y las probabilidades de crítico negativas. Los contratos conservan misiones válidas y Onda Nocturna avisa tras el reinicio. Mejoras en la sincronización semanal, las actualizaciones sin conexión y la búsqueda de parches.",
+    "pt": "Corrigidos os filtros de horário das Arbitragens, equipamentos incompatíveis e chances críticas negativas. Contratos preservam missões válidas e a Nightwave avisa após a redefinição. Melhorias na sincronização semanal, nas atualizações offline e na busca de versões.",
+    "fr": "Correction des filtres horaires des Arbitrages, des équipements incompatibles et des chances critiques négatives. Les mises à prix conservent les missions valides. Les Ondes Nocturnes signalent les estimations périmées. Amélioration de la synchronisation hebdomadaire, des mises à jour hors ligne et de la recherche des versions.",
+    "de": "Zeitfilter für Schiedsgerichte, ungültige Ausrüstungen und negative kritische Trefferchancen korrigiert. Gültige Aufträge bleiben bei unvollständigen Daten erhalten. Nightwave meldet veraltete Schätzungen. Wöchentliche Synchronisierung, Offline-Updates und Versionssuche verbessert.",
+    "it": "Corretti i filtri orari degli Arbitrati, gli equipaggiamenti incompatibili e le probabilità critiche negative. Le taglie conservano le missioni valide e Nightwave segnala le stime scadute. Migliorate la sincronizzazione settimanale, le modifiche offline e la ricerca delle versioni.",
+    "pl": "Poprawiono filtry godzin Arbitraży, błędne zestawy i ujemne szanse na trafienie krytyczne. Zlecenia zachowują ważne misje. Nightwave sygnalizuje nieaktualne prognozy. Ulepszono synchronizację tygodniową, aktualizacje offline i wyszukiwanie wersji.",
+    "ru": "Исправлены фильтры времени Арбитражей, несовместимое снаряжение и отрицательный шанс критического удара. При неполном обновлении заказов сохраняются доступные миссии. «Ночная Волна» отмечает устаревшие прогнозы. Улучшены синхронизация еженедельных задач, автономные обновления и поиск по версиям.",
+    "zh": "修正仲裁时间筛选、无效配装和负暴击率。赏金任务数据不完整时保留有效任务。每日重置后，午夜电波会提示重新估算。改进每周任务同步、离线更新和版本搜索。",
+    "ja": "仲裁の時間フィルター、不正な装備の組み合わせ、負のクリティカル率を修正。依頼の更新が不完全な場合も有効なミッションを保持。Nightwave はリセット後に再計算を促します。週間タスクの同期、オフライン更新、パッチ検索を改善。",
+    "ar": "تم تصحيح تصفية أوقات التحكيم والعتاد غير المتوافق وفرص الضربات الحرجة السالبة. تبقى المهام الصالحة عند نقص بيانات المكافآت، وتنبّهك نايت ويف بعد إعادة الضبط. تحسنت المزامنة الأسبوعية والتحديثات دون اتصال والبحث في الإصدارات."
+  }
+},
+{
   "version": "7.1.5",
   "content": "Fixed Arbitration plans, weekly resets and blank Kuva cycle counts. Bounties recover from incomplete updates. Settings and custom fissure sounds now sync across tabs.",
   "translations": {

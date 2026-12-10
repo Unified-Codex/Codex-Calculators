@@ -18,6 +18,10 @@ export default async function duplicate({$,wait,page}){
   });
   assert.deepEqual(labels,[]);
   await $('#duplicateCritMultiplier').fill('3');
+  await $('#dupeBase').fill('25');
+  await $('#dupeRiven').fill('-162');
+  assert.deepEqual((await $('#dupeCurrent strong').allTextContents()).slice(1),['0.0%','0.0%']);
+  assert.doesNotMatch(await $('#dupeRankResults').textContent(),/-\d/);
   await $('#dupeBase').fill('50');
   await $('#dupeRiven').fill('100');
   await $('#dupeGalvSteel').evaluate(el=>el.click());

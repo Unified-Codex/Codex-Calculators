@@ -54,7 +54,8 @@ function formatters(){
   const zone=window.codexTime.zone(),clock={hour:'numeric',minute:'2-digit'},date={weekday:'short',month:'short',day:'numeric'};
   timeFmt=new Intl.DateTimeFormat(lang,{...clock,timeZone:zone});
   dateFmt=new Intl.DateTimeFormat(lang,{...date,timeZone:zone});
-  minuteFmt=new Intl.DateTimeFormat('en-GB',{...clock,timeZone:zone,hourCycle:'h23'});
+  // Match the zero-padded HH:mm values returned by the time controls.
+  minuteFmt=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:zone,hourCycle:'h23'});
   compareFmt=$('Compare').value?new Intl.DateTimeFormat(lang,{...clock,weekday:'short',timeZone:$('Compare').value}):null;
   $('Zone').textContent=window.codexTime.city(zone)+(compareFmt?' / '+window.codexTime.city($('Compare').value):'');
 }

@@ -44,6 +44,11 @@ class CatalogChecks(unittest.TestCase):
         self.assertEqual([(item['name'],item['aliases']) for item in result],
                          [('Pangolin Sword',['Pangolin Prime'])])
 
+        primaries = [dict(name=n, uniqueName='/Lotus/'+n, type=t) for n,t in
+                     [('Sirocco','Pistol'),('Test Amp','Amp'),('Vinquibus','Rifle')]]
+        allowed = equipment.clean(primaries, 'primary', datetime.date(2026,12,9))
+        self.assertEqual([row['name'] for row in allowed], ['Vinquibus'])
+
     def test_equipment_noop(self):
         fixture = json.loads(equipment.TARGET.read_bytes())
         fixture['updated_at'] = '2020-01-01T00:00:00Z'

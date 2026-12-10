@@ -13,6 +13,18 @@ export default async function nightwave({$,page,wait}){
       return document.getElementById('nwResult').textContent;
     }finally{Date.now=now;window.codexTime.format=fmt}
   });
+  // Simulate an uninterrupted tab returning after the weekly reset.
+  const reset=await page.evaluate(()=>{
+    const now=Date.now;
+    try{
+      Date.now=()=>Date.UTC(2030,0,6,23,59);nwCalculate.click();
+      Date.now=()=>Date.UTC(2030,0,7);
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('codex-timezone-change'));
+      return nwResult.textContent;
+    }finally{Date.now=now}
+  });
+  assert.match(reset,/reset has passed/);
   await $('#nwTargetRank').fill('0');
   assert(await $('#nwResult').isHidden());
   assert.equal(await $('#nwResult').textContent(),'');

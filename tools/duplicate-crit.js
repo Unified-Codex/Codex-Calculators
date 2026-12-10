@@ -30,7 +30,7 @@
   const rawBase=Number(base.value),rawRiven=Number(riven.value);
   let add=rawRiven*(heavy?2:1)+(selected('dupeHotShot')?300:0);
   for(const [id,rank] of choices){let value=bonus(id,rank);if(heavy&&id!=='dupeBloodRush')value*=2;add+=value}
-  return rawBase*(1+add/100)+(selected('dupeAvenger')?45:0);
+  return Math.max(0,rawBase*(1+add/100)+(selected('dupeAvenger')?45:0));
  }
  function makeOptions(){
   const activeMods=mods.filter(selected),lists=activeMods.map(id=>Array.from({length:ranks[id]+2},(_,n)=>[id,n-1]));

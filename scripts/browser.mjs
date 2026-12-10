@@ -194,6 +194,11 @@ try {
     for (const tier of ['Major','Minor','Micro']) {
       assert((await $('#versionPopup .patch-level').allTextContents()).includes(tier),tier+' patch-note label');
     }
+    await $('#patchSearch').fill('6.');
+    const versions=await $('#patchSearchResults h3').allTextContents();
+    const position=v=>versions.findIndex(s=>s.startsWith('Version '+v));
+    assert(position('6.6')>=0&&position('6.6')<position('6.23.2'),'Search must respect releaseOrder');
+    await $('#patchSearch').fill('');
     await $('#versionClose').click();
     await page.evaluate(async()=>{
       for(const icon of document.querySelectorAll('.choice-icon-mask')){
