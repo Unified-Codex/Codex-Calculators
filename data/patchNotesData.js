@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "8.1",
+  "content": "New Helminth Invigorations tool. Predict this week and next, correct your three frames in order, or see Codex’s offers. Confirmed offers and predictions are labeled separately.",
+  "translations": {
+    "es": "Nueva herramienta de vigorizaciones de Helminth. Consulta esta semana y la próxima, corrige tus tres Warframes en orden o mira las ofertas de Codex. Las ofertas confirmadas se distinguen de las predicciones.",
+    "pt": "Nova ferramenta de revigorações do Helminte. Veja esta semana e a próxima, corrija seus três Warframes na ordem ou confira as ofertas do Codex. As ofertas confirmadas e as previsões têm rótulos diferentes.",
+    "fr": "Nouvel outil de revigorations du Helminth. Consultez cette semaine et la suivante, corrigez vos trois Warframes dans l’ordre ou voyez les offres de Codex. Les offres confirmées et les prévisions sont distinguées.",
+    "ru": "Новый инструмент усилений Гельминта. Посмотрите прогноз на две недели, исправьте трёх варфреймов по порядку или узнайте предложения Codex. Подтверждённые предложения и прогнозы отмечены отдельно.",
+    "de": "Neues Tool für Helminth-Stärkungen. Sieh diese und nächste Woche, korrigiere deine drei Warframes in Reihenfolge oder prüfe die Angebote von Codex. Bestätigte Angebote und Prognosen sind separat markiert.",
+    "it": "Nuovo strumento per i rinvigorimenti Helminth. Consulta questa settimana e la prossima, correggi i tre Warframe in ordine o guarda le offerte di Codex. Le offerte confermate e le previsioni sono indicate separatamente.",
+    "pl": "Nowe narzędzie wzmocnień Helmintha. Sprawdź ten i następny tydzień, popraw trzy Warframe’y w kolejności lub zobacz oferty Codex. Potwierdzone oferty i prognozy są oznaczone osobno.",
+    "zh": "新增 Helminth 活化工具。预测本周和下周的活化，按顺序修正三款战甲，或查看 Codex 的活化。已确认的结果和预测分别标注。",
+    "ja": "Helminth 活性化ツールを追加。今週と来週の予測、3体のWarframeの順番に沿った修正、Codexの活性化の確認ができます。確認済みと予測を区別して表示します。",
+    "ar": "أداة جديدة لتعزيزات هيلمينث. توقّع هذا الأسبوع والأسبوع القادم، أو صحّح الإطارات الثلاثة بالترتيب، أو اطّلع على عروض Codex. تظهر العروض المؤكدة والتوقعات بعلامتين مختلفتين."
+  }
+},
+{
   "version": "8.0.2",
   "content": "The dashboard’s Arbitration panel defaults to Favorites Only. All shows the current hour and the next two hours without filters. Your choice is saved.",
   "translations": {

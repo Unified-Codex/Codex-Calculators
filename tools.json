@@ -229,5 +229,19 @@
       "tools/duplicate.js",
       "tools/duplicate-crit.js"
     ]
+  },
+  "invigorations": {
+    "title": "Helminth Invigorations",
+    "description": "Predict this week’s and next week’s Warframes and buffs.",
+    "pageTitle": "Helminth Invigorations | Codex Calcs",
+    "scripts": [
+      "data/invigorations.js",
+      "i18n/tools/invigorations.js",
+      "tools/invigoration-model.js",
+      "tools/invigorations.js"
+    ],
+    "styles": [
+      "css/invigorations.css"
+    ]
   }
 }

@@ -1,0 +1,59 @@
+// A Monday UTC reset changes both the week seed and the meaning of the three input slots.
+window.invigorationsModel=(()=>{
+  const {frames,values,codex}=window.invigorationsData;
+  const week=604800000,monday=Date.UTC(1970,0,5),anchor=Date.parse(codex.monday+'T00:00:00Z');
+  const start=ms=>monday+Math.floor((ms-monday)/week)*week;
+  const names=new Map(Object.entries(frames).map(([name,id])=>[id,name]));
+  const valid=slots=>Array.isArray(slots)&&slots.length===3&&new Set(slots).size===3&&
+    slots.every(n=>typeof n==='string'&&Object.hasOwn(frames,n));
+  const clean=value=>value.split('#')[0].trim();
+  const suitNames=offers=>offers.map(row=>row[0]);
+  function parse(data){
+    const upgrade=(path,type)=>{
+      const prefix='/Lotus/Upgrades/Invigorations/'+type+'/'+type+'Invigoration';
+      const id=typeof path==='string'&&path.startsWith(prefix)&&path.slice(prefix.length);
+      if(!id||!Object.hasOwn(values,id))throw Error('Unknown upgrade');
+      return id;
+    };
+    const {suits,offensiveUpgrades:off,defensiveUpgrades:utility}=data;
+    if(![suits,off,utility].every(list=>Array.isArray(list)&&list.length===3)||!valid(suits.map(id=>names.get(id))))throw Error('Invalid offers');
+    return suits.map((id,i)=>[names.get(id),upgrade(off[i],'Offensive'),upgrade(utility[i],'Utility')]);
+  }
+  async function lookup(name,slots,next,signal){
+    const query=encodeURIComponent(JSON.stringify({n:name,s:slots.map(x=>frames[x]),p:next}));
+    const response=await fetch('https://oracle.browse.wf/invigorations?'+query,
+      {credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});
+    if(!response.ok)throw Error('Oracle unavailable');
+    return parse(await response.json());
+  }
+  // Carry history forward only one reset. An older forecast is never a confirmed visit.
+  function history(saved,now){
+    if(!saved||typeof saved.name!=='string'||!valid(saved.slots))return null;
+    if(saved.week===now&&['previous','current'].includes(saved.mode))return saved;
+    if(saved.week===now-week&&saved.mode==='current')return {...saved,mode:'previous'};
+    return null;
+  }
+  async function predict({name,mode,slots,now,signal}){
+    const useCodex=name===codex.name&&mode==='auto';
+    const verified=useCodex&&now===anchor;
+    const previous=mode==='previous'?slots:useCodex&&now===anchor+week?suitNames(codex.confirmed):
+      useCodex&&now===anchor+2*week?suitNames(codex.forecast):[];
+    let current;
+    try{
+      current=verified?codex.confirmed:await lookup(name,previous,false,signal);
+    }catch(error){
+      if(!useCodex||now!==anchor+week||signal?.aborted)throw error;
+      current=codex.forecast;
+    }
+    // The three buff pairs belong to slots. A frame correction replaces only the names.
+    const offers=mode==='current'?current.map(([,a,b],i)=>[slots[i],a,b]):current;
+    let next=null;
+    try{
+      next=await lookup(name,suitNames(offers),true,signal);
+    }catch{
+      if(verified)next=codex.forecast;
+    }
+    return {name,now,offers,next,source:verified?'verified':mode==='current'?'entered':previous.length?'forecast':'estimate'};
+  }
+  return {start,week,anchor,clean,valid,history,parse,predict,suitNames};
+})();

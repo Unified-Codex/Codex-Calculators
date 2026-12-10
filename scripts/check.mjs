@@ -63,6 +63,9 @@ function checkMessages(dict){
   }
 }
 const {codex_relic_strings:relic,codex_weekly_strings:weekly,codex_circuit_strings:circuit,codex_coin_strings:coin}=context.window;
+checkMessages(context.window.invigorationsWords);
+assert.equal(registry.invigorations.description,context.window.invigorationsWords.en.about);
+assert.equal(registry.invigorations.title,context.window.invigorationsWords.en.title);
 checkMessages(context.window.dashboardWords);
 assert.equal(registry.dashboard.description,context.window.dashboardWords.en.about);
 assert.equal(registry.dashboard.title,context.window.dashboardWords.en.title);

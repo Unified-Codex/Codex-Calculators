@@ -1,0 +1,28 @@
+<main id="invigorationsApp" aria-labelledby="invTitle">
+  {{shortBack}}
+  <div data-localized>
+    <header class="iv-heading">
+      <h1 id="invTitle" data-iv="title">Helminth Invigorations</h1>
+      <button id="invCodex" type="button" aria-pressed="false"></button>
+    </header>
+    <form id="invForm" class="iv-panel" novalidate>
+      <div class="iv-inputs">
+        <label><span data-iv="name"></span><input id="invName" type="text" required maxlength="64" dir="auto" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Tenno"></label>
+        <label><span data-iv="source"></span><select id="invMode"><option value="auto" data-iv="auto"></option><option value="current" data-iv="current"></option><option value="previous" data-iv="previous"></option></select></label>
+        <button id="invRun" type="submit" data-iv="run"></button>
+      </div>
+      <p class="iv-help" id="invHelp"></p>
+      <div class="iv-slots" id="invSlots" hidden></div>
+      <div class="iv-meta">
+        <label><input type="checkbox" id="invRemember"><span data-iv="remember"></span></label>
+        <span data-iv="privacy"></span>
+      </div>
+    </form>
+    <p id="invStatus" role="status"></p>
+    <div id="invResults" hidden>
+      <div class="iv-identity"><h2 id="invUser" dir="auto"></h2><button type="button" id="invCorrect" data-iv="correct"></button></div>
+      <div id="invWeeks"></div>
+    </div>
+    <footer class="iv-footer"><a href="https://browse.wf/invigorations" target="_blank" rel="noopener noreferrer">browse.wf Oracle ↗</a><span id="invReset"></span></footer>
+  </div>
+</main>
