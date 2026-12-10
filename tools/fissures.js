@@ -13,6 +13,9 @@
   let vocabulary=new Map();
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
   const group=m=>m.isStorm?2:m.isHard?1:0;
+  // Tau is a display tab. Keep actual paths for stars, saved nodes and alerts.
+  const TAU=3;
+  const isTau=m=>!m.isStorm&&(/^TauNode\d+$/.test(m.nodeKey)||/^TauNode\d+$/.test(m.node)||/\((?:Fornax|Perita|Tau)\)$/.test(m.node));
   const live=(m,now)=>m.start<=now&&now<m.end;
   function normalize(data){
     if(!Array.isArray(data))throw Error('Expected missions');
@@ -52,7 +55,7 @@
       time.classList.toggle('fx-soon',seconds<=300);
     }
   }
-  const favorites=window.createFissureFavorites({get,group,names,render,visibility});
+  const favorites=window.createFissureFavorites({get,group,isTau,TAU,names,render,visibility});
   let boundary=Infinity;
   function render(){
     const now=Date.now(),current=missions.filter(m=>live(m,now));
@@ -60,20 +63,27 @@
     if(!failed&&!pending&&active())favorites.check(current);
     boundary=Infinity;
     for(const m of missions)for(const t of [m.start,m.end])if(t>now)boundary=Math.min(boundary,t);
+    const tabs=[[],[],[],[]];
+    for(const m of current)tabs[isTau(m)?TAU:group(m)].push(m);
     [...modes.children].forEach((b,i)=>{
       b.setAttribute('aria-pressed',String(i===mode));
-      const n=current.filter(m=>group(m)===i).length;
-      const marked=current.some(m=>group(m)===i&&favorites.watched(m));
+      const n=tabs[i].length;
+      const marked=tabs[i].some(favorites.watched);
       b.classList.toggle('fx-watched',marked);
-      b.replaceChildren((marked?'★ ':'')+words[2+i],element('b',!updated?'—':n));
+      b.replaceChildren((marked?'★ ':'')+(i===TAU?words[19]:words[2+i]),element('b',!updated?'—':n));
     });
     const note=get('Note');
     note.hidden=mode!==2;
     note.textContent=note.hidden?'':words[16];
-    const list=current.filter(m=>group(m)===mode&&favorites.show(m)&&(!tier.value||m.tier===tier.value));
-    list.sort((a,b)=>Number(favorites.watched(b))-Number(favorites.watched(a))||(sort.value==='tier'?(a.tierNum||99)-(b.tierNum||99):0)||a.end-b.end);
+    const list=tabs[mode].filter(m=>favorites.show(m)&&(!tier.value||m.tier===tier.value));
+    list.sort((a,b)=>(mode===TAU?group(a)-group(b):0)||Number(favorites.watched(b))-Number(favorites.watched(a))||(sort.value==='tier'?(a.tierNum||99)-(b.tierNum||99):0)||a.end-b.end);
     const fragment=document.createDocumentFragment();
+    let lastPath;
     for(const m of list){
+      if(mode===TAU&&lastPath!==group(m)){
+        lastPath=group(m);
+        fragment.append(element('h2',words[2+lastPath]));
+      }
       const card=element('article'),where=element('div'),kind=element('div'),ends=element('div'),time=element('time');
       const node=m.node.match(/^(.+) \(([^()]+)\)$/);
       where.append(element('b',node?names(node[1]):m.node));
@@ -132,7 +142,7 @@
       if(pending){pending.abort();pending=null;nextCheck=0}
     }else if(!timer){render();tick();timer=setInterval(tick,1000)}
   }
-  for(let i=0;i<3;i++){
+  for(let i=0;i<=TAU;i++){
     const b=element('button');b.type='button';b.dataset.mode=i;
     b.addEventListener('click',()=>{mode=i;render()});modes.append(b);
   }

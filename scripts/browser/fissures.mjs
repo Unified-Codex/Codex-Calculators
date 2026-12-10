@@ -40,7 +40,7 @@ export default async function fissures({$,page,wait,overflow}){
   assert(await $('#fxPreview').isDisabled());
   assert(await overflow()<=3);
   await $('#fxSummary').click();
-  assert.equal(await $('#fxModes button').count(),3);
+  assert.equal(await $('#fxModes button').count(),4);
   for(let i=0;i<3;i++){
     await $('#fxModes button').nth(i).click();
     assert.equal(await $('#fxRows article').count(),1);
@@ -68,19 +68,43 @@ export default async function fissures({$,page,wait,overflow}){
   assert.match(await $('#fxStatus').textContent(),/Last known/);
   assert.match(await $('#fxRows').innerText(),/Test 2/);
   await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
-    headers:{'access-control-allow-origin':'*'},json:[104,124,155,156].map((id,i)=>({
-      id:String(id),node:'TauNode'+id,enemy:'TauNode'+id,tier:'Omnia',
-      missionType:['Void Cascade','Survival','Defense','Convoy_defense'][i],isStorm:false,isHard:i%2===0,
+    headers:{'access-control-allow-origin':'*'},json:[104,124,155,156,155,0].map((id,i)=>({
+      id:'fissure'+i,node:id?'TauNode'+id:'Circulus (Lua)',enemy:id?'TauNode'+id:'Grineer',tier:'Omnia',
+      missionType:['Void Cascade','Survival','Defense','Convoy_defense','Defense','Survival'][i],isStorm:false,isHard:i===0||i===2||i===5,
       activation:new Date(Date.now()-1000).toISOString(),expiry:new Date(Date.now()+600000).toISOString()
     }))
   }),{times:1});
   await $('#fxRefresh').click();
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
-  for(const [mode,a,b] of [[0,'Survival','Convoy'],[1,'Void Cascade','Harvest']]){
-    await $('#fxModes button').nth(mode).click();
-    const text=await $('#fxRows').innerText();
-    assert(text.includes('Fornax')&&text.includes('Perita')&&text.includes(a)&&text.includes(b));
-    assert(!text.includes('TauNode'));
-  }
+  const modes=$('#fxModes button');
+  assert.deepEqual(await $('#fxModes b').allTextContents(),['0','1','0','5']);
+  await modes.nth(1).click();
+  assert.match(await $('#fxRows').innerText(),/Circulus/);
+  await $('#fxSearch').fill('tau');
+  assert.equal(await $('#fxSuggestions .fx-star').count(),0);
+  assert.equal(await $('#fxRows article').count(),0);
+  await modes.nth(3).click();
+  assert.match(await modes.nth(3).textContent(),/Tau/);
+  assert.deepEqual(await $('#fxRows h2').allTextContents(),['Base Path','Steel Path']);
+  const text=await $('#fxRows').innerText();
+  for(const name of ['Fornax','Perita','Convoy','Harvest','Survival','Void Cascade'])assert(text.includes(name));
+  assert(!/TauNode|Circulus/.test(text));
+  assert.equal(await $('#fxSuggestions .fx-star').count(),3);
+  assert.match(await $('#fxSuggestions').innerText(),/Steel Path.*Basalt/);
+  await $('#fxSearch').fill('Coral');
+  const stars=$('#fxRows .fx-star');
+  assert.equal(await stars.count(),2);
+  await stars.nth(1).click();
+  assert.deepEqual(await stars.evaluateAll(nodes=>nodes.map(b=>b.dataset.favorite)),['0|coral (perita)','1|coral (perita)']);
+  assert.equal(await stars.first().getAttribute('aria-pressed'),'false');
+  assert.equal(await modes.nth(3).evaluate(el=>el.classList.contains('fx-watched')),true);
+  await $('#fxSaved').click();
+  assert.deepEqual(await $('#fxRows h2').allTextContents(),['Steel Path']);
+  assert.equal(await $('#fxRows article').count(),1);
+  await $('#fxSaved').click();
+  await $('#fxTier').selectOption('Lith');
+  assert.equal(await $('#fxRows h2').count(),0);
+  await $('#fxTier').selectOption('');
+  assert.equal(await $('#fxRows article').count(),5);
   assert(await overflow()<=3);
 }

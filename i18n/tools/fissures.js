@@ -233,6 +233,7 @@ window.codexFissures={
   ]
 };
 for(const [lang,words] of Object.entries(window.codexFissures)){
+  words.push(({ru:'Тау',ar:'تاو'})[lang]||'Tau');
   const pack=window.codexPacks?.[lang]?.CODEX_NEW_TOOL_I18N;
   if(pack)for(const i of [0,1])pack[window.codexFissures.en[i]]=words[i];
 }

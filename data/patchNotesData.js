@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.3",
+  "content": "Tau fissures now have their own tab with separate Base Path and Steel Path lists. Existing favorites and alerts stay on their original path.",
+  "translations": {
+    "es": "Las fisuras de Tau tienen su propia pestaña con listas separadas para la ruta normal y el Camino de Acero. Los favoritos y las alertas conservan su ruta original.",
+    "pt": "As fissuras de Tau agora têm uma aba própria com listas separadas para o caminho normal e o Caminho de Aço. Favoritos e alertas mantêm o caminho original.",
+    "fr": "Les fissures de Tau ont leur propre onglet avec deux listes, une pour le parcours normal et une pour la Route de l’Acier. Les favoris et les alertes gardent leur parcours initial.",
+    "de": "Tau-Risse haben jetzt einen eigenen Reiter mit getrennten Listen für den normalen Pfad und den Stahlpfad. Favoriten und Benachrichtigungen behalten ihren bisherigen Pfad.",
+    "it": "Le fratture di Tau hanno una scheda dedicata con elenchi separati per il percorso normale e il Percorso d’Acciaio. Preferiti e avvisi mantengono il percorso originale.",
+    "pl": "Szczeliny Tau mają teraz własną kartę z osobnymi listami dla zwykłej i Stalowej Ścieżki. Ulubione i powiadomienia pozostają na dotychczasowej ścieżce.",
+    "ru": "Для разрывов Тау появилась отдельная вкладка со списками для обычного и Стального Пути. Избранное и оповещения сохраняют прежний путь.",
+    "zh": "Tau 裂缝现已移至独立标签页，分别列出普通模式和钢铁之路的任务。已有收藏和提醒仍对应原来的模式。",
+    "ja": "Tauの亀裂を専用タブに移し、通常と鋼の道のりに分けて表示します。お気に入りと通知の対象は変わりません。",
+    "ar": "أصبح لشقوق تاو تبويب خاص بقائمتين منفصلتين للمسار العادي والمسار الفولاذي. تبقى المفضلات والتنبيهات مرتبطة بمسارها الأصلي."
+  }
+},
+{
   "version": "7.1.2",
   "content": "Tau brings a Fornax bounty timer and reward guide, searchable Brysko drops and named Omnia fissures. Riven physical damage values increased by 50%. Opening Cetus field bounties now expands all three tents.",
   "translations": {

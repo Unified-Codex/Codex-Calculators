@@ -1,4 +1,4 @@
-window.createFissureFavorites=({get,group,names,render,visibility})=>{
+window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   const storageKey='codex-fissure-favorites-v1',historyKey='codex-fissure-heard-v1';
   const search=get('Search'),saved=get('Saved'),suggestions=get('Suggestions');
   const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(),clips=window.fissureClips;
@@ -9,11 +9,11 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
   function readNodes(prefs){
     favorites.clear();
     if(Array.isArray(prefs.nodes))for(const item of prefs.nodes){
-        if(![0,1,2].includes(item?.mode)||typeof item.node!=='string')continue;
+      if(![0,1,2].includes(item?.mode)||typeof item.node!=='string')continue;
       const tau=window.codexTauFissures.get(item.node);
       const saved=tau?{...item,node:tau[0],missionType:tau[1]}:item;
       favorites.set(key(saved.mode,saved.node),saved);
-  }
+    }
   }
   readNodes(prefs);
   const watched=m=>favorites.has(key(group(m),m.node));
@@ -70,9 +70,8 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
     });
     return b;
   }
-  const tauNodes=new Set([...window.codexTauFissures.values()].map(([name])=>name));
   const matches=m=>{
-    const text=normalize([tauNodes.has(m.node)?'Tau Omnia':'',m.node,m.tier,m.missionType,names(m.missionType),m.enemy,names(m.enemy||'')].join(' '));
+    const text=normalize([isTau(m)?'Tau Omnia':'',m.node,m.tier,m.missionType,names(m.missionType),m.enemy,names(m.enemy||'')].join(' '));
     return normalize(search.value).split(/\s+/).every(part=>text.includes(part));
   };
   function draw(current,selected,words){
@@ -80,20 +79,24 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
     const liveKeys=new Set(current.map(m=>key(group(m),m.node)));
     const results=new Map();
     if(only)for(const [id,item] of favorites){
-      if(item.mode===mode&&!liveKeys.has(id)&&matches(item))results.set(id,item);
+      if((isTau(item)?TAU:item.mode)===mode&&!liveKeys.has(id)&&matches(item))results.set(id,item);
     }
     if(!only&&search.value.trim())for(const [node,missionType,rail] of window.codexFissureNodes){
-      if(rail!==Number(mode>=2))continue;
-      const item={mode,node,missionType},id=key(mode,node);
-      if(!liveKeys.has(id)&&matches(item))results.set(id,item);
+      if(rail!==Number(mode===2))continue;
+      const item={node,missionType};
+      if(isTau(item)!==(mode===TAU)||!matches(item))continue;
+      for(const path of mode===TAU?[0,1]:[mode]){
+        const id=key(path,node);
+        if(!liveKeys.has(id))results.set(id,{...item,mode:path});
+      }
     }
     suggestions.replaceChildren();suggestions.hidden=!results.size;
     if(results.size){
-      const heading=document.createElement('small');heading.textContent=labels[16]+' · '+words[mode+2];
+      const heading=document.createElement('small');heading.textContent=labels[16]+' · '+(mode===TAU?words[19]:words[mode+2]);
       suggestions.append(heading);
       for(const item of results.values()){
         const row=document.createElement('div'),title=document.createElement('span');
-        title.textContent=item.node+' · '+names(item.missionType);
+        title.textContent=(mode===TAU?words[item.mode+2]+' · ':'')+item.node+(item.missionType?' · '+names(item.missionType):'');
         row.append(star(item),title);suggestions.append(row);
       }
     }
@@ -156,5 +159,5 @@ window.createFissureFavorites=({get,group,names,render,visibility})=>{
     if(armed()&&!player.ready()&&document.documentElement.dataset.calculatorView==='fissures')unlock();
   },true);
   return {translate,restore,armed,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
-    star:m=>star({mode:group(m),node:m.node,missionType:m.missionType})};
+    star:m=>star({mode:group(m),node:m.node,missionType:m.missionType,nodeKey:isTau(m)?m.nodeKey:undefined})};
 };
