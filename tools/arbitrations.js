@@ -28,8 +28,8 @@ const selectedConfig=id=>id==='all'||configs.has(id)?id:'basic';
 let active=selectedConfig(savedConfigs.active),draft='',copying=false;
 const baseline=()=>engine.baseline(active,configs);
 let selected=baseline();
-// Unsaved checkbox edits and the active view apply until the tracker is reloaded.
-window.codexArbitrationView=()=>({selected,view:$('View').value});
+// Share unsaved grade edits while each screen keeps its own view.
+window.codexArbitrationGrades=()=>selected;
 function heard(){try{const v=localStorage.getItem(key+'-heard')||'';return v.startsWith('"')?JSON.parse(v):v}catch{return ''}}
 let sound=isTone(prefs.sound)?prefs.sound:'',lastAlert=heard(),renderFeed;
 cache=engine.validate(cache);

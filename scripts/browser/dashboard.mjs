@@ -27,23 +27,61 @@ export default async function({$,page,wait,overflow,width}){
   assert.deepEqual(transitions,[['Cold',0],['Warm',400000],['Warm',400000],['Cold',1600000],['Warm',2000000],['Warm',400000]]);
   assert.equal(await card('incursions').locator('.dash-row').count(),6);
   assert.equal(await card('news').locator('a').count(),0);
-  assert.equal(await card('arb').locator('.dash-row').count(),3);
-  // The fixture has a Tyana Pass every five hours. The card must look beyond three slots.
+  const arb=card('arb'),fav=arb.getByRole('button',{name:'Favorites Only',exact:true});
+  const all=arb.getByRole('button',{name:'All',exact:true});
+  assert.equal(await fav.getAttribute('aria-pressed'),'true');
+  if(await page.evaluate(()=>!JSON.parse(localStorage.getItem('codex-arbitrations-v1'))?.favorites?.length)){
+    assert.match(await arb.innerText(),/Star a node/);
+    assert.equal(await arb.locator('.dash-row').count(),0);
+  }
+  await all.click();
+  await arb.locator('.dash-row').nth(2).waitFor();
+  assert.equal(await all.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-dashboard-v1')).selection.arb),'all');
+  const snapshot=async()=>{
+    const expected=await page.evaluate(()=>{
+      const cache=JSON.parse(localStorage.getItem('codex-arbitrations-v1-schedule'));
+      const engine=window.arbitrationSchedule,items=engine.names('en');
+      return engine.rows(Date.now()/1000,cache).slice(0,3).map(r=>items[r.index].type+' · '+items[r.index].node);
+    });
+    assert.deepEqual(await arb.locator('.dash-name').allTextContents(),expected);
+    assert.match(await arb.locator('.dash-desc').first().innerText(),/^Now/);
+  };
+  await snapshot();
+  // A tracker search and the Planned view cannot narrow the All snapshot.
   await card('arb').locator('.dash-open').click();
   await $('#arbitrationsApp').waitFor({state:'visible'});
   await $('#arbSearch').fill('Tyana Pass');
+  const star=$('#arbRows .ar-star').first();
+  if(await star.getAttribute('aria-pressed')==='false')await star.click();
+  await $('#arbView').selectOption('plan');
   await page.goBack();
-  await card('arb').locator('.dash-name').filter({hasText:'Tyana Pass'}).nth(2).waitFor();
-  assert.equal(await card('arb').locator('.dash-row').count(),3);
-  assert.doesNotMatch(await card('arb').innerText(),/Now|Callisto/);
+  await arb.locator('.dash-row').nth(2).waitFor();
+  assert.equal(await all.getAttribute('aria-pressed'),'true');
+  await snapshot();
+  // Favorites looks beyond the next two hours for repeated Tyana Pass slots.
+  await fav.click();
+  await arb.locator('.dash-name').filter({hasText:'Tyana Pass'}).nth(2).waitFor();
+  await arb.locator('.dash-tab[aria-pressed=true]').filter({hasText:'Favorites Only'}).waitFor();
+  assert.equal(await arb.locator('.dash-star').count(),3);
+  assert.equal(await $('#arbView').inputValue(),'plan');
   await card('arb').locator('.dash-open').click();
+  await $('#arbView').selectOption('all');
   await $('#arbSearch').fill('no-such-node');
   await page.goBack();
-  await card('arb').getByText('No matches').waitFor();
+  await arb.getByText('No matches').waitFor();
+  await all.click();
+  await arb.locator('.dash-row').nth(2).waitFor();
+  await snapshot();
+  await fav.click();
+  await arb.getByText('No matches').waitFor();
   await card('arb').locator('.dash-open').click();
   await $('#arbSearch').fill('');
   await page.goBack();
-  await card('arb').locator('.dash-row').first().waitFor();
+  await arb.locator('.dash-row').nth(2).waitFor();
+  assert.equal(await arb.locator('.dash-star').count(),3);
+  await all.click();
+  await arb.locator('.dash-tab[aria-pressed=true]').filter({hasText:'All'}).waitFor();
   assert.equal(await $('#dashResets time').count(),2);
   assert(await overflow()<=3,'Dashboard horizontal overflow '+width);
   // The grid uses 1999 dates even west of UTC. Each day owns all of its options.
@@ -154,5 +192,6 @@ export default async function({$,page,wait,overflow,width}){
   await weekly.click();
   await $('#dashEdit').click();await $('#dashReset').click();await $('#dashDone').click();
   await card('arb').waitFor();
+  assert.equal(await fav.getAttribute('aria-pressed'),'true');
   assert.equal(await card('cycles').locator('time').count(),5);
 }

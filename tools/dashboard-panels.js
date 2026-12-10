@@ -52,13 +52,19 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   const pathId=Object.hasOwn(groups,selection.fissures)&&/^[0-3]$/.test(selection.fissures)?+selection.fissures:[0,1,3,2].find(i=>groups[i].length)||0;
   make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!feed.time});
 
-  const engine=window.arbitrationSchedule,arb=read('codex-arbitrations-v1'),config=read('codex-arbitrations-v1-configs');
+  const engine=window.arbitrationSchedule,arb=read('codex-arbitrations-v1');
   const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites)),items=engine.names(lang);
   const hour=Math.floor(now/3600000)*3600;
   const roster=engine.rows(hour,feed.schedule);
   const rank=n=>engine.grades.includes(arb.grades?.[n.id])?arb.grades[n.id]:n.grade;
-  const active=window.codexArbitrationView?.()||{selected:engine.baseline(config.active,engine.profiles(config.entries))};
-  const matches=engine.match(Math.floor(now/1000),items,{...arb,...active,hidden:new Set(array(arb.hidden)),favorites:nodes,plan,rank});
+  const view=selection.arb==='all'?'all':'fav';
+  // All is a three-hour snapshot. Only Favorites searches ahead with tracker filters.
+  function favoriteFilter(){
+    const config=read('codex-arbitrations-v1-configs');
+    const selected=window.codexArbitrationGrades?.()||engine.baseline(config.active,engine.profiles(config.entries));
+    return engine.match(Math.floor(now/1000),items,{...arb,view:'fav',selected,hidden:new Set(array(arb.hidden)),favorites:nodes,plan,rank});
+  }
+  const matches=view==='all'?r=>r.epoch<hour+3*3600:favoriteFilter();
   const arbRow=(r,label)=>{
     const n=items[r.index];
     return {title:join(n.type,n.node),desc:join(label,n.planet,n.faction),star:nodes.has(r.id)||plan.has(r.key),tag:rank(n)};
@@ -74,7 +80,8 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   const favorite=roster.find(r=>nodes.has(r.id)||plan.has(r.key));
   if(favorite)starred.push({...arbRow(favorite,join(w.arb,favorite.epoch===hour?w.current:w.next)),end:(favorite.epoch===hour?hour+3600:favorite.epoch)*1000,tool:'arbitrations'});
   make('arb',arbRows,{end:first&&(first.epoch===hour?hour+3600:first.epoch)*1000,tool:'arbitrations',
-    unknown:!roster.length,empty:(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|')[34]});
+    tabs:[['fav',w.arbFav],['all',w.arbAll]],selected:view,unknown:!roster.length,
+    empty:view==='fav'&&!nodes.size?w.arbEmpty:(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|')[34]});
 
   const rules=table.preferences(read('codex-bounties-v1'));
   const pins=new Set(rules.filter(f=>f.board&&!f.tier&&!f.path&&!f.mission&&!f.task&&!f.search).map(r=>r.board));

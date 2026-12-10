@@ -6,7 +6,7 @@ window.createDashboardLayout=(paint)=>{
   function restore(saved={}){
     const valid=list=>Array.isArray(list)?list.filter(id=>ids.includes(id)):[];
     const selection={};
-    for(const id of ['fissures','bounties'])if(typeof saved.selection?.[id]==='string')selection[id]=saved.selection[id];
+    for(const id of ['fissures','arb','bounties'])if(typeof saved.selection?.[id]==='string')selection[id]=saved.selection[id];
     return {order:[...new Set([...valid(saved.order),...ids])],hidden:valid(saved.hidden),closed:valid(saved.closed),selection};
   }
   const state=restore(prefs.readJSON(key,{})),list=$('dashOrder'),dialog=$('dashDialog');

@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "8.0.2",
+  "content": "The dashboard’s Arbitration panel defaults to Favorites Only. All shows the current hour and the next two hours without filters. Your choice is saved.",
+  "translations": {
+    "es": "El panel de Arbitrajes muestra Solo favoritos por defecto. Todos muestra la hora actual y las dos siguientes sin filtros. Tu elección se guarda.",
+    "pt": "O painel de Arbitragens começa em Só favoritos. Todos mostra a hora atual e as duas seguintes sem filtros. Sua escolha é salva.",
+    "fr": "Le panneau des Arbitrages affiche les favoris par défaut. Tous affiche l’heure en cours et les deux suivantes sans filtre. Votre choix est mémorisé.",
+    "ru": "Панель Арбитражей по умолчанию показывает только избранное. «Все» показывает текущий час и два следующих без фильтров. Выбор сохраняется.",
+    "de": "Das Dashboard zeigt bei Schiedsgerichten zunächst nur Favoriten. „Alle“ zeigt die aktuelle und die nächsten zwei Stunden ohne Filter. Deine Wahl wird gespeichert.",
+    "it": "Il pannello Arbitrati mostra inizialmente solo i preferiti. Tutti mostra l’ora in corso e le due successive senza filtri. La scelta viene salvata.",
+    "pl": "Panel Arbitraży domyślnie pokazuje tylko ulubione. Wybierz „Wszystkie”, aby bez filtrów zobaczyć bieżącą godzinę i dwie kolejne. Wybór jest zapisywany.",
+    "zh": "仲裁面板默认仅显示收藏的节点。选择“全部”即可查看当前及接下来两个小时的仲裁任务，不应用筛选条件。面板会记住你的选择。",
+    "ja": "仲裁パネルの初期設定は「お気に入りのみ」です。「すべて」では現在と次の2時間分の仲裁をフィルターなしで表示します。選択は保存されます。",
+    "ar": "تعرض لوحة التحكيم المفضلة فقط افتراضيًا. يعرض خيار «الكل» مهام الساعة الحالية والساعتين التاليتين دون مرشحات. يُحفظ اختيارك."
+  }
+},
+{
   "version": "8.0.1",
   "content": "Live Dashboard uses your Arbitration filters, separates Nightwave tiers, combines Earth and the Plains, and keeps Orb Vallis ticking between updates. Vendors appear above rewards. Fixed the default checkbox and removed placeholder descriptions. Track Netracells one run at a time on both screens.",
   "translations": {

@@ -1,5 +1,18 @@
 window.dashboardWords=(()=>{
-  const keys=["introTitle","introMessage","gotIt","winter","spring","summer","autumn","todo","prize","override","birthday","choose","personal","deviation","risk","elite","crimson","amber","azure","anemic","title","about","cycles","fissures","arb","bounties","weekly","favorites","circuit","vendors","sortie","hunt","incursions","news","events","invasions","deep","temporal","nightwave","calendar","edit","done","hint","reset","up","down","more","less","daily","week","checking","updated","saved","partial","none","empty","start","end","refresh","pulses","purchased","day","night","warm","cold","anger","fear","joy","envy","sorrow","next","current","unavailable","open","offers","actDaily","actWeekly","actElite"];
+  const keys=["introTitle","introMessage","gotIt","winter","spring","summer","autumn","todo","prize","override","birthday","choose","personal","deviation","risk","elite","crimson","amber","azure","anemic","title","about","cycles","fissures","arb","bounties","weekly","favorites","circuit","vendors","sortie","hunt","incursions","news","events","invasions","deep","temporal","nightwave","calendar","edit","done","hint","reset","up","down","more","less","daily","week","checking","updated","saved","partial","none","empty","start","end","refresh","pulses","purchased","day","night","warm","cold","anger","fear","joy","envy","sorrow","next","current","unavailable","open","offers","actDaily","actWeekly","actElite","arbFav","arbAll","arbEmpty"];
+  const arbitration={
+  "en": "Favorites Only|All|Star a node in Arbitration Tracker to see its upcoming missions here.",
+  "es": "Solo favoritos|Todos|Marca un nodo como favorito en el rastreador de Arbitrajes para ver aquí sus próximas misiones.",
+  "pt": "Só favoritos|Todos|Adicione um nodo aos favoritos no rastreador de Arbitragens para ver aqui as próximas missões.",
+  "fr": "Favoris uniquement|Tous|Ajoutez un nœud aux favoris dans le suivi des Arbitrages pour voir ses prochaines missions ici.",
+  "ru": "Только избранное|Все|Добавьте узел в избранное в трекере Арбитражей, чтобы видеть здесь его ближайшие миссии.",
+  "de": "Nur Favoriten|Alle|Markiere einen Knoten im Schiedsgericht-Tracker als Favorit, um hier seine nächsten Missionen zu sehen.",
+  "it": "Solo preferiti|Tutti|Aggiungi un nodo ai preferiti nel registro degli Arbitrati per vedere qui le prossime missioni.",
+  "pl": "Tylko ulubione|Wszystkie|Dodaj węzeł do ulubionych w harmonogramie Arbitraży, aby zobaczyć tu jego najbliższe misje.",
+  "zh": "仅收藏|全部|在仲裁追踪器中收藏节点，即可在此查看该节点即将开放的任务。",
+  "ja": "お気に入りのみ|すべて|仲裁トラッカーでノードをお気に入りに追加すると、今後のミッションがここに表示されます。",
+  "ar": "المفضلة فقط|الكل|أضف عقدة إلى المفضلة في متتبع التحكيم لعرض مهامها القادمة هنا."
+};
   const tiers={
   "en": "Daily|Weekly|Elite Weekly",
   "es": "Diario|Semanal|Semanal de élite",
@@ -97,7 +110,7 @@ window.dashboardWords=(()=>{
   "ar": "لوحة المتابعة المباشرة|تابع المهام النشطة ودورات العالم والتناوبات المفضلة والتقدم الأسبوعي.|دورات العالم|شقوق الفويد|التحكيم|المكافآت|التقدم الأسبوعي|المفضلة|الدائرة|التجار|الطلعة|صيد الأركون|توغلات المسار الفولاذي|الأخبار|التنبيهات والفعاليات|الغزوات|أرخميديا العميقة|أرخميديا الزمنية|نايت ويف|تقويم 1999|تخصيص|تم|اسحب لإعادة الترتيب وأزل العلامة لإخفاء اللوحة.|إعادة ضبط الترتيب|تحريك لأعلى|تحريك لأسفل|عرض المزيد|عرض أقل|إعادة الضبط اليومية|إعادة الضبط الأسبوعية|جار التحديث…|آخر تحديث|آخر بيانات معروفة|بعض البيانات غير متاحة|لا يوجد نشاط|لا توجد مفضلات نشطة|البدء|النهاية|تحديث|نبضات البحث|تم الشراء|نهار|ليل|دافئ|بارد|غضب|خوف|فرح|حسد|حزن|التالي|الآن|غير متاح|فتح|العروض"
 };
   return Object.fromEntries(Object.entries(rows).map(([lang,row])=>{
-    const values=intro[lang].concat((details[lang]+'|'+row+'|'+tiers[lang]).split('|'));
+    const values=intro[lang].concat((details[lang]+'|'+row+'|'+tiers[lang]+'|'+arbitration[lang]).split('|'));
     if(values.length!==keys.length)throw Error('Dashboard language '+lang);
     return [lang,Object.fromEntries(keys.map((key,i)=>[key,values[i]]))];
   }));
