@@ -1,18 +1,18 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
   "version": "8.0",
-  "content": "Live Dashboard is now the start page. A one-time tour highlights Back to Tools. The 15 tools have a new order for everyone, with five per row on desktop. Drag cards to personalize the layout again. Archon Hunts now show the in-game shard icons.",
+  "content": "Live Dashboard is now the start page. A one-time tour highlights Back to Tools. The 15 tools have a new order for everyone, with five per row on desktop. Drag cards to personalize the layout again. Archon Hunts now show the in-game shard icons. Tool icons fill more of each badge.",
   "translations": {
-    "es": "El panel en vivo es ahora la página inicial. Una guía muestra cómo volver a las herramientas. Se restableció el orden de las 15 herramientas, con cinco por fila en escritorio. Puedes volver a ordenarlas. Las cacerías muestran los iconos de los fragmentos del juego.",
-    "pt": "O painel ao vivo é a nova página inicial. Uma apresentação destaca o botão para voltar às ferramentas. As 15 ferramentas ganharam uma nova ordem, com cinco por linha no computador. Arraste para reorganizar. As caçadas mostram os ícones dos fragmentos do jogo.",
-    "fr": "Le tableau de bord en direct devient la page d’accueil. Un guide indique comment revenir aux outils. Les 15 outils ont été réorganisés pour tous, cinq par ligne sur ordinateur. Déplacez-les à votre guise. La chasse affiche les icônes de fragments du jeu.",
-    "ru": "Стартовой страницей стала сводка в реальном времени. Подсказка покажет, как вернуться к инструментам. Все 15 инструментов расположены в новом порядке, по пять в ряд на ПК. Порядок можно снова изменить. В охоте показаны игровые значки осколков.",
-    "de": "Das Live-Dashboard ist die neue Startseite. Ein Hinweis zeigt den Weg zurück zu den Tools. Die 15 Tools wurden für alle neu angeordnet, am PC je fünf pro Reihe. Die Reihenfolge lässt sich wieder ändern. Archon-Jagden zeigen die Splittersymbole aus dem Spiel.",
-    "it": "Il pannello in tempo reale è la nuova pagina iniziale. Una guida mostra come tornare agli strumenti. I 15 strumenti hanno un nuovo ordine per tutti, cinque per riga su computer. Trascinali per riordinarli. Le cacce mostrano le icone dei frammenti del gioco.",
-    "pl": "Panel na żywo jest nową stroną startową. Wskazówka pokaże, jak wrócić do narzędzi. Wszystkie 15 narzędzi ma nową kolejność, po pięć w rzędzie na komputerze. Możesz znów je ułożyć. Polowania pokazują ikony odłamków z gry.",
-    "zh": "实时总览现为默认首页。首次引导会突出显示返回工具按钮。所有用户的 15 个工具已重新排序，桌面端每行五个。可再次拖动调整顺序。执刑官猎杀现显示游戏中的源力石图标。",
-    "ja": "ライブダッシュボードが初期ページになりました。初回ガイドでツール一覧への戻り方を案内します。全員のツール15個を新しい順に並べ、PCでは1行5個表示します。ドラッグで再度変更できます。アルコン討伐にゲーム内の欠片アイコンを追加しました。",
-    "ar": "أصبحت لوحة المتابعة المباشرة صفحة البداية. يوضح دليل لمرة واحدة زر العودة للأدوات. أعدنا ترتيب الأدوات الـ15 للجميع، بخمس أدوات في كل صف على الكمبيوتر. يمكنك سحبها لترتيبها مجددًا. يعرض صيد الأركون أيقونات الشظايا من اللعبة."
+    "es": "El panel en vivo es ahora la página inicial. Una guía muestra cómo volver a las herramientas. Se restableció el orden de las 15 herramientas, con cinco por fila en escritorio. Puedes volver a ordenarlas. Las cacerías muestran los iconos de los fragmentos del juego. Los iconos de las herramientas son más grandes.",
+    "pt": "O painel ao vivo é a nova página inicial. Uma apresentação destaca o botão para voltar às ferramentas. As 15 ferramentas ganharam uma nova ordem, com cinco por linha no computador. Arraste para reorganizar. As caçadas mostram os ícones dos fragmentos do jogo. Os ícones das ferramentas estão maiores.",
+    "fr": "Le tableau de bord en direct devient la page d’accueil. Un guide indique comment revenir aux outils. Les 15 outils ont été réorganisés pour tous, cinq par ligne sur ordinateur. Déplacez-les à votre guise. La chasse affiche les icônes de fragments du jeu. Les icônes des outils sont plus grandes.",
+    "ru": "Стартовой страницей стала сводка в реальном времени. Подсказка покажет, как вернуться к инструментам. Все 15 инструментов расположены в новом порядке, по пять в ряд на ПК. Порядок можно снова изменить. В охоте показаны игровые значки осколков. Значки инструментов стали крупнее.",
+    "de": "Das Live-Dashboard ist die neue Startseite. Ein Hinweis zeigt den Weg zurück zu den Tools. Die 15 Tools wurden für alle neu angeordnet, am PC je fünf pro Reihe. Die Reihenfolge lässt sich wieder ändern. Archon-Jagden zeigen die Splittersymbole aus dem Spiel. Die Werkzeugsymbole sind größer.",
+    "it": "Il pannello in tempo reale è la nuova pagina iniziale. Una guida mostra come tornare agli strumenti. I 15 strumenti hanno un nuovo ordine per tutti, cinque per riga su computer. Trascinali per riordinarli. Le cacce mostrano le icone dei frammenti del gioco. Le icone degli strumenti sono più grandi.",
+    "pl": "Panel na żywo jest nową stroną startową. Wskazówka pokaże, jak wrócić do narzędzi. Wszystkie 15 narzędzi ma nową kolejność, po pięć w rzędzie na komputerze. Możesz znów je ułożyć. Polowania pokazują ikony odłamków z gry. Ikony narzędzi są większe.",
+    "zh": "实时总览现为默认首页。首次引导会突出显示返回工具按钮。所有用户的 15 个工具已重新排序，桌面端每行五个。可再次拖动调整顺序。执刑官猎杀现显示游戏中的源力石图标。工具图标现已放大。",
+    "ja": "ライブダッシュボードが初期ページになりました。初回ガイドでツール一覧への戻り方を案内します。全員のツール15個を新しい順に並べ、PCでは1行5個表示します。ドラッグで再度変更できます。アルコン討伐にゲーム内の欠片アイコンを追加しました。ツールのアイコンを大きくしました。",
+    "ar": "أصبحت لوحة المتابعة المباشرة صفحة البداية. يوضح دليل لمرة واحدة زر العودة للأدوات. أعدنا ترتيب الأدوات الـ15 للجميع، بخمس أدوات في كل صف على الكمبيوتر. يمكنك سحبها لترتيبها مجددًا. يعرض صيد الأركون أيقونات الشظايا من اللعبة. أصبحت أيقونات الأدوات أكبر."
   }
 },
 {

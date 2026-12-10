@@ -227,6 +227,16 @@ try {
     await $('#patchSearch').fill('');
     await $('#versionClose').click();
     await page.evaluate(async()=>{
+      for(const card of document.querySelectorAll('[data-open-calculator]')){
+        const badge=card.querySelector('.choice-icon'),art=badge.firstElementChild;
+        if(badge.offsetWidth!==42||badge.offsetHeight!==42)throw Error('Tool badge changed size');
+        if(art.tagName==='svg'){
+          const rect=art.getBBox(),view=art.viewBox.baseVal;
+          const scale=Math.min(art.clientWidth/view.width,art.clientHeight/view.height);
+          const longest=Math.max(rect.width,rect.height)*scale;
+          if(longest<26||longest>38)throw Error('Icon size '+card.dataset.openCalculator+' '+longest);
+        }
+      }
       for(const id of ['riven','duplicate','relic','coin','nightwave']){
         const icon=document.querySelector('[data-open-calculator="'+id+'"] .choice-icon-mask');
         if(!icon?.offsetWidth||!icon.offsetHeight)throw Error('Missing card mask for '+id);
@@ -237,10 +247,16 @@ try {
         await img.decode();
         if(img.naturalWidth!==112||img.naturalHeight!==112)throw Error(img.src);
         const canvas=document.createElement('canvas');
-        canvas.width=canvas.height=28;
+        // Measure visible pixels, accounting for the different padding in each source.
+        const size=parseFloat(getComputedStyle(icon).maskSize);
+        canvas.width=canvas.height=size;
         const ctx=canvas.getContext('2d');
-        ctx.drawImage(img,0,0,28,28);
-        const pixels=ctx.getImageData(0,0,28,28).data;
+        ctx.drawImage(img,0,0,size,size);
+        const pixels=ctx.getImageData(0,0,size,size).data;
+        const coords=[];
+        for(let i=0;i<size*size;i++)if(pixels[4*i+3]>64)coords.push(Math.floor(i/size));
+        const height=Math.max(...coords)-Math.min(...coords)+1;
+        if(height<29||height>37)throw Error('Mask height '+id+' '+height);
         if(!pixels.some((v,i)=>i%4===3&&v>0)||!pixels.some((v,i)=>i%4===3&&v===0))throw Error('Blank or solid mask for '+id);
       }
     });

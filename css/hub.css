@@ -15,8 +15,11 @@
 .calc-choice:hover,.calc-choice:focus-visible{transform:translateY(-2px);border-color:var(--acc);box-shadow:0 12px 34px rgba(0,0,0,.18)}
 .calc-choice:active{transform:translateY(0)}
 .calc-choice .choice-icon{display:grid;place-items:center;width:42px;height:42px;margin-bottom:18px;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel2));border:1px solid color-mix(in srgb,var(--acc) 28%,var(--line));border-radius:12px}
-.calc-choice .choice-icon-mask{display:block;width:28px;height:28px;background-color:currentColor;mask-image:var(--icon-art);-webkit-mask-image:var(--icon-art);mask-size:contain;-webkit-mask-size:contain;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;mask-position:center;-webkit-mask-position:center;filter:none}
-.calc-choice .choice-icon svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+.calc-choice .choice-icon-mask{display:block;width:40px;height:40px;background-color:currentColor;mask-image:var(--icon-art);-webkit-mask-image:var(--icon-art);mask-size:var(--art-size);-webkit-mask-size:var(--art-size);mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;mask-position:center;-webkit-mask-position:center;filter:none}
+.calc-choice .choice-icon svg{width:36px;height:36px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65}
+.calc-choice[data-open-calculator="fissures"] .choice-icon svg{width:33px;height:33px}
+.calc-choice:is([data-open-calculator="loadout"],[data-open-calculator="gunco"],[data-open-calculator="bounties"]) .choice-icon svg{width:38px;height:38px}
+.calc-choice[data-open-calculator="dashboard"] .choice-icon svg{width:33px;height:33px}
 .calc-choice .choice-icon img{width:28px;height:28px;display:block;object-fit:contain;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--acc) 28%, transparent))}
 .calc-choice .choice-title{font-size:1.28rem;font-weight:700;display:block;margin:0 0 7px}
 .calc-choice .choice-description{font-size:.9rem;line-height:1.55;color:var(--mute);display:block}
@@ -294,13 +297,15 @@ a.upd.patreon svg{fill:currentColor}
   -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
   mix-blend-mode:color;opacity:.70;pointer-events:none;
 }
-#calculatorHome .calc-choice[data-open-calculator="teshin"] .choice-icon .steel-essence-art{width:39px;height:39px}
+.calc-choice[data-open-calculator="teshin"] .choice-icon .steel-essence-art{width:40px;height:40px;transform:translateY(-1px)}
 
-.calc-choice[data-open-calculator="riven"] .choice-icon-mask{--icon-art:url("../assets/icons/riven.webp")}
-.calc-choice[data-open-calculator="duplicate"] .choice-icon-mask{--icon-art:url("../assets/icons/duplicate.webp")}
-.calc-choice[data-open-calculator="relic"] .choice-icon-mask{--icon-art:url("../assets/icons/relic.webp")}
-.calc-choice[data-open-calculator="coin"] .choice-icon-mask{--icon-art:url("../assets/icons/coin.webp")}
-.calc-choice[data-open-calculator="nightwave"] .choice-icon-mask{--icon-art:url("../assets/icons/nightwave.webp")}
+/* Fit the painted part of each transparent source into the same 42px badge. */
+
+.calc-choice[data-open-calculator="riven"] .choice-icon-mask{--art-size:37px;transform:translate(0px,1px);--icon-art:url("../assets/icons/riven.webp")}
+.calc-choice[data-open-calculator="duplicate"] .choice-icon-mask{--art-size:62px;transform:translate(0px,-1px);--icon-art:url("../assets/icons/duplicate.webp")}
+.calc-choice[data-open-calculator="relic"] .choice-icon-mask{--art-size:44px;transform:translate(-1px,-1px);--icon-art:url("../assets/icons/relic.webp")}
+.calc-choice[data-open-calculator="coin"] .choice-icon-mask{--art-size:38px;transform:translate(-1px,2px);--icon-art:url("../assets/icons/coin.webp")}
+.calc-choice[data-open-calculator="nightwave"] .choice-icon-mask{--art-size:42px;transform:translate(1px,0px);--icon-art:url("../assets/icons/nightwave.webp")}
 
 .roll-output details{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:9px;overflow-wrap:anywhere}
 .roll-output summary{color:var(--acc);cursor:pointer}

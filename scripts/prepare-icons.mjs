@@ -12,7 +12,7 @@ const output=path('assets/icons/');
 await mkdir(output,{recursive:true});
 const webp={lossless:true,effort:6};
 
-// These 28px masks use only transparency. CSS supplies the theme color.
+// These masks use only transparency. CSS supplies the theme color.
 const masks={
   riven:'assets/riven.png',
   duplicate:'assets/duplicate.png',
