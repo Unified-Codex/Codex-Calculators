@@ -27,7 +27,9 @@
       "i18n/tools/teshin.js",
       "tools/teshin.js",
       "tools/dashboard-data.js",
+      "data/archimedea-effects.js",
       "tools/dashboard-panels.js",
+      "tools/dashboard-details.js",
       "tools/dashboard-layout.js",
       "tools/dashboard.js"
     ],

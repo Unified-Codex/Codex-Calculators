@@ -102,12 +102,27 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   make('baro',trader,{title:"Baro Ki’Teer",end:waiting?arrives:until(baro),unknown:!trader.length});
   for(const [id,source] of [['sortie',ws.sortie],['hunt',ws.archonHunt]]){
     const jobs=until(source)?array(id==='sortie'?source.variants:source.missions):[];
-    make(id,jobs.map((m,i)=>({title:(i+1)+'. '+mission(m.missionType||m.type),desc:join(m.node,m.modifier)})),{summary:text(source?.boss)&&jobs.length?source.boss:'',end:until(source),unknown:!jobs.length});
+    const boss=jobs.length?text(source.boss):'';
+    const archon=id==='hunt'&&boss.toLowerCase().match(/\b(amar|nira|boreal)\b/)?.[1];
+    const shard=({amar:'crimson',nira:'amber',boreal:'azure'})[archon];
+    make(id,jobs.map((m,i)=>({title:(i+1)+'. '+mission(m.missionType||m.type),desc:join(m.node,m.modifier)})),{summary:boss,shard,end:until(source),unknown:!jobs.length});
+  }
+  function modifier(m,kind){
+    const key=text(m?.key),name=text(m?.name)||key;
+    if(!name)return null;
+    const raw=text(m.description),effects=window.codexArchimedeaEffects;
+    const fallback=key==='AnemicShields'?w.anemic:Object.hasOwn(effects,key)?effects[key]:'';
+    const desc=raw&&raw!==name&&raw!==key&&!/^(?:\[PH\]|<PH>|\/Lotus\/)/i.test(raw)?raw:fallback;
+    return {name,kind,desc:desc.replace('enemies burts','enemies burst')||w.unavailable};
   }
   for(const [id,key] of [['deep','CTLAB'],['temporal','CTHEX']]){
     const run=rowsOf(ws.archimedeas).find(x=>text(x.typeKey||x.type).toUpperCase().replace(/[^A-Z]/g,'')===key);
-    const list=array(run?.missions).map((m,i)=>({title:join((i+1)+'. '+mission(m.missionType),m.deviation?.name),desc:join(...array(m.risks).map(r=>r.name))}));
-    make(id,list,{summary:join(...array(run?.personalModifiers).map(m=>m.name)),end:until(run),unknown:!run});
+    const personal=array(run?.personalModifiers).map(m=>modifier(m,'personal')).filter(Boolean);
+    const list=array(run?.missions).map((m,i)=>({
+      title:(i+1)+'. '+mission(m.missionType),
+      modifiers:[modifier(m.deviation,'deviation'),...array(m.risks).map(r=>modifier(r,r.isHard?'elite':'risk'))].filter(Boolean)
+    }));
+    make(id,list,{personal,end:until(run),unknown:!run});
   }
   const inc=feed.incursions;
   make('incursions',inc?.end>now?inc.nodes.map(id=>{
@@ -135,9 +150,24 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   }));
   const nw=rowsOf(ws.nightwave?.activeChallenges).sort((a,b)=>time(a)-time(b));
   make('nightwave',nw.map(x=>({title:x.title,desc:x.desc,tag:x.reputation?.toLocaleString(lang),end:time(x)})),{tool:'nightwave',limit:4});
-  const calendar=until(ws.calendar)?array(ws.calendar.days):[];
-  make('calendar',calendar.flatMap(day=>array(day.events).map(e=>({title:join(e.challenge?.title||e.reward||e.upgrade?.name||e.type),
-    desc:text(e.challenge?.description),tag:text(day.date).slice(5,10)}))),{end:until(ws.calendar),limit:4});
+  // Dates are fixed days in 1999. Only the season reset belongs to the player's timezone.
+  const birthdays={'01-01':'Kaya','02-14':'Lettie','03-15':'Minerva','05-23':'Amir','06-15':'Flare',
+    '07-10':'Aoi','11-02':'Eleanor','11-03':'Arthur','12-04':'Quincy','12-21':'Velimir'};
+  const days=new Map();
+  for(const day of until(ws.calendar)?array(ws.calendar.days):[]){
+    const date=text(day.date).slice(0,10),ms=Date.parse(date+'T00:00:00Z');
+    if(!date.startsWith('1999-')||!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==date)continue;
+    const birthday=birthdays[date.slice(5)],entries=days.get(ms)||[];
+    for(const e of array(day.events)){
+      const kind=e.challenge?'todo':e.upgrade?'override':e.reward?'prize':e.dialogueName||e.type==='Birthday'?'birthday':'';
+      const item=e.challenge||e.upgrade;
+      const title=text(item?.title)||text(item?.name)||text(e.reward)||text(e.dialogueName)||text(e.type);
+      if(title)entries.push({kind:kind||'todo',title,desc:text(item?.description)});
+    }
+    if(birthday&&!entries.some(e=>e.kind==='birthday'))entries.push({kind:'birthday',title:birthday});
+    if(entries.length)days.set(ms,entries);
+  }
+  make('calendar',[],{days:new Map([...days].sort(([a],[b])=>a-b)),end:until(ws.calendar),unknown:!until(ws.calendar)});
   const msg=ws.kinepage,ts=Date.parse(msg?.timestamp);
   make('kine',msg&&translated(msg)?[{title:translated(msg),desc:Number.isFinite(ts)?stamp(ts):''}]:[],{title:'KinePage'});
   return {cards,weekEnd:week.end};

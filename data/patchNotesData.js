@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.2.1",
+  "content": "Browse the 1999 calendar by month and select a date to see tasks, reward choices and Hex Overrides. Hover or tap Archimedea modifiers for effects. Archon Hunts now show the shard color.",
+  "translations": {
+    "es": "El calendario de 1999 muestra tareas, premios y mejoras por fecha. Pasa el cursor o toca los modificadores de Arquímedea para ver sus efectos. La cacería indica el color del fragmento.",
+    "pt": "O calendário de 1999 mostra tarefas, prêmios e melhorias por data. Passe o cursor ou toque nos modificadores de Arquimédia para ver os efeitos. A caçada mostra a cor do fragmento.",
+    "fr": "Le calendrier 1999 affiche les tâches, récompenses et bonus par date. Survolez ou touchez les modificateurs d’Archimédie pour voir leurs effets. La chasse indique la couleur du fragment.",
+    "ru": "В календаре 1999 года задания, награды и усиления сгруппированы по датам. Наведите курсор или нажмите на модификатор Архимедии, чтобы увидеть эффект. Охота показывает цвет осколка.",
+    "de": "Der Kalender 1999 zeigt Aufgaben, Preise und Boni nach Datum. Archimedea-Modifikatoren zeigen ihre Effekte beim Überfahren oder Antippen. Die Archon-Jagd zeigt die Splitterfarbe.",
+    "it": "Il calendario 1999 mostra attività, premi e bonus per data. Passa il mouse o tocca i modificatori di Archimedea per leggerne gli effetti. La caccia mostra il colore del frammento.",
+    "pl": "Kalendarz 1999 pokazuje zadania, nagrody i premie według daty. Najedź na modyfikator Archimedei lub dotknij go, aby poznać efekt. Polowanie pokazuje kolor odłamka.",
+    "zh": "1999 日历按月显示，选择日期即可查看任务、奖励选项和增益。悬停或轻触深层及时序科研的调整项可查看效果。执刑官猎杀现显示源力石颜色。",
+    "ja": "1999カレンダーで日付を選ぶとタスク、報酬、強化を表示。アルキメデアのモディファイアにカーソルを合わせるかタップして効果を確認できます。アルコン討伐に欠片の色を追加。",
+    "ar": "يعرض تقويم 1999 المهام والجوائز والتعزيزات حسب التاريخ. مرّر المؤشر أو اضغط على معدّلات أرخميديا لعرض تأثيراتها. يعرض صيد الأركون لون الشظية."
+  }
+},
+{
   "version": "7.2",
   "content": "Live Dashboard brings 20 panels together with live timers, tracker favorites and weekly checkoffs. Hide, reorder or collapse panels and set it as your default page.",
   "translations": {

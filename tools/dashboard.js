@@ -17,6 +17,7 @@
     b.type='button';b.onclick=fn;b.dataset.focus=key;
     return b;
   }
+  const details=window.createDashboardDetails({root,el,button,queue});
   function clock(end){
     const item=el('time');
     item.dataset.end=end;item.dateTime=new Date(end).toISOString();
@@ -54,6 +55,7 @@
     const body=el('div','body');
     body.append(el('strong','name',row.title||'—'));
     if(row.desc)body.append(el('span','desc',row.desc));
+    if(row.modifiers)body.append(details.modifiers(row.modifiers,key,w));
     box.append(body);
     if(row.tag||row.end>now){
       const side=el('div','side');
@@ -95,7 +97,20 @@
       for(const [value,label] of card.options)menu.add(new Option(label,value));
       menu.value=card.selected;menu.onchange=()=>select(menu.value);section.append(menu);
     }
-    if(card.summary)section.append(el('div','summary',card.summary));
+    if(card.days?.size){
+      section.append(details.calendar(card,w,lang));
+      return section;
+    }
+    if(card.summary){
+      const summary=el('div','summary',card.summary);
+      if(card.shard)summary.append(details.shard(card.shard,w));
+      section.append(summary);
+    }
+    if(card.personal?.length){
+      const area=el('div','summary');
+      area.append(el('strong','name',w.personal),details.modifiers(card.personal,id+'-personal',w));
+      section.append(area);
+    }
     if(id==='weekly'&&notice){
       const alert=el('div','warning',notice);alert.setAttribute('role','alert');section.append(alert);
     }
@@ -144,9 +159,11 @@
     columns=columnCount();
     const stacks=Array.from({length:Math.min(order.length,columns)},()=>el('div','stack'));
     order.forEach((id,i)=>stacks[i%stacks.length].append(panel(id,cards[id],now)));
+    const effect=details.snapshot();
     grid.replaceChildren(...stacks);
     if(!order.length)grid.append(button('more',w.edit,()=>$('dashEdit').click(),'edit'));
     if(focus)grid.querySelector('[data-focus="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
+    details.restore(effect);
     tick(now);
   }
   function columnCount(){return grid.clientWidth>=1080?3:grid.clientWidth>=704?2:1}
@@ -156,7 +173,7 @@
   function watch(){
     clearInterval(timer);timer=null;
     if(!visible()){
-      feed.pause();notice='';
+      details.hide();feed.pause();notice='';
       if($('dashDialog').open)$('dashDialog').close();
       return;
     }

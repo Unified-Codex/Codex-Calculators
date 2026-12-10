@@ -24,7 +24,7 @@ export const focus={
   dashboard:{
     feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','scripts/browser/feeds.mjs'],
     layout:['tools/dashboard-layout.js','tools/dashboard.js','css/dashboard.css','scripts/browser/dashboard.mjs'],
-    cards:['tools/dashboard-panels.js','i18n/tools/dashboard.js','templates/dashboard.html']
+    cards:['tools/dashboard-panels.js','tools/dashboard-details.js','data/archimedea-effects.js','i18n/tools/dashboard.js','templates/dashboard.html']
   },
   riven:{
     grades:['tools/riven/grades.js#function gradeBoundaries','tools/riven/render.js#gradeTable','scripts/check-riven.mjs#gradeBoundaries'],

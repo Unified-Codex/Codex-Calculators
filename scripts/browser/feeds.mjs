@@ -36,11 +36,21 @@ export async function installFeeds(ctx){
     const missions=[{node:'Test (Earth)',missionType:'Capture',type:'Capture'}];
     const fissures=['Earth','Lua','Veil','Fornax'].map((name,i)=>({...active,id:'mission-'+i,
       node:'Test ('+name+')',missionType:'Capture',tier:'Lith',isHard:i===1,isStorm:i===2,enemy:'Grineer'}));
+    const archimedeas=['C T_ L A B','C T_ H E X'].map(typeKey=>({...active,typeKey,
+      personalModifiers:[{key:'AnemicShields',name:'Anemic Shields',description:'[PH] Anemic Shields Desc'}],
+      missions:[{missionType:'Defense',deviation:{name:'Test deviation',description:'Deviation effect'},
+        risks:[{name:'Test risk',description:'Risk effect'},{name:'Elite test',description:'Elite effect',isHard:true}]}]}));
+    const calendar={...active,season:'Fall',days:[
+      {date:'1999-10-03T00:00:00Z',events:[{challenge:{title:'Check in',description:'Complete a task'}}]},
+      {date:'1999-10-12T00:00:00Z',events:[{reward:'First prize'},{reward:'Second prize'}]},
+      {date:'1999-11-02T00:00:00Z',events:[]},
+      {date:'1999-12-25T00:00:00Z',events:[{upgrade:{title:'Test buff',description:'Bonus effect'}}]}
+    ]};
     const json={timestamp:date(0),fissures,syndicateMissions:syndicates(),
       cetusCycle:{...cycle('night'),isDay:false,expiry:new Date(bountyExpiry).toISOString()},earthCycle:cycle('day'),
       vallisCycle:cycle('cold'),cambionCycle:cycle('vome'),duviriCycle:cycle('joy'),zarimanCycle:cycle('corpus'),
-      sortie:{...active,variants:missions},archonHunt:{...active,missions},voidTrader:{...active,location:'Relay'},
-      alerts:[],events:[],dailyDeals:[],invasions:[],archimedeas:[],news:[{date:date(-1000),message:'Update',link:'javascript:alert(1)'}],
+      sortie:{...active,variants:missions},archonHunt:{...active,missions,boss:'Archon Nira'},voidTrader:{...active,location:'Relay'},
+      alerts:[],events:[],dailyDeals:[],invasions:[],archimedeas,calendar,news:[{date:date(-1000),message:'Update',link:'javascript:alert(1)'}],
       nightwave:{activeChallenges:[{...active,title:'Patrol'}]}};
     return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   });
