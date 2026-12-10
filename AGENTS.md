@@ -48,7 +48,9 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 
 Keep catalog downloads outside the startup path. js/offline.js schedules them after load and templates/sw.js shares downloads with both tools. Test first use offline after visiting only the hub.
 
-Void Fissures uses tools/fissures.js, css/fissures.css and i18n/tools/fissures.js. The latter registers hub strings before the shared translator starts. Both paths use one Railjack rotation and share one favorite per node. Keep non-Railjack modes separate. Use fixtures for deterministic browser tests. Favorites are keyed by path and node. Keep private audio in IndexedDB, use tools/fissure-audio.js for synthesized sounds and data/fissure-nodes.js only for suggestions.
+Live Dashboard uses tools/dashboard-data.js for visible-only polling, tools/dashboard-panels.js for panel data, tools/dashboard-layout.js for saved panel settings and tools/dashboard.js for the view. Reuse tracker models and local preferences. Keep alert permission and audio controls in the individual trackers. Test dashboard-first and tracker-first loading with synthetic feeds.
+
+Void Fissures uses tools/fissure-model.js, tools/fissures.js, css/fissures.css and i18n/tools/fissures.js. The latter registers hub strings before the shared translator starts. Both paths use one Railjack rotation and share one favorite per node. Keep non-Railjack modes separate. Use fixtures for deterministic browser tests. Favorites are keyed by path and node. Keep private audio in IndexedDB, use tools/fissure-audio.js for synthesized sounds and data/fissure-nodes.js only for suggestions.
 
 Arbitration Tracker is independent of Fissures. Use tools/arbitrations.js for UI and preferences, tools/arbitration-schedule.js for hourly parsing, data/arbitrations.js for the compact offline snapshot and i18n/tools/arbitrations.js for UI text. The shared audio factory is stateless. Preserve separate storage and the credits in templates/arbitrations.html. Unknown grades use ?, never an automatic F. See README for source checks.
 

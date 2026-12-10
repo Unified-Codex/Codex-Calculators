@@ -19,7 +19,8 @@ if (values.tool && !Object.hasOwn(registry, values.tool)) {
 }
 const {chromium} = await import('playwright');
 const started = performance.now();
-const targets = values.tool ? [values.tool] : toolIds;
+// Exercise independent trackers before the dashboard shares their cached results.
+const targets = values.tool ? [values.tool] : [...toolIds.filter(id=>id!=='dashboard'),'dashboard'];
 const mode = values.dist ? 'dist' : 'source';
 const prefix='/Codex-Calculators/';
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.json':'application/json'};
@@ -314,6 +315,11 @@ try {
     assert((await $('#arbNext').innerText()).includes('Terrorem'));
     assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
     assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');
+    await $('#arbitrationsApp [data-calc-back]').click();
+    await enter('dashboard');
+    await $('#dashGrid [data-panel=fissures] .dash-row').first().waitFor();
+    await wait(()=>document.querySelector('#dashStatus').classList.contains('stale'));
+    assert.equal(await $('#dashGrid .dash-card').count(),20);
     }
     if(!values.tool&&width===1440){
       stage='cross-tab preferences and shared links';

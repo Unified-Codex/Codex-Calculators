@@ -48,6 +48,7 @@ function tag(name){const node=document.createElement('span');node.className='cir
   button.setAttribute('aria-label',codexEquipmentName(name)+' — '+(isWanted(name)?t('wanted'):t('notWanted')));
   button.title=isWanted(name)?t('wanted'):t('notWanted');button.addEventListener('click',()=>toggleWanted(name));
   const label=document.createElement('span');label.textContent=codexEquipmentName(name);node.append(button,label);return node;}
+window.codexCircuitNow=type=>getGroups(type)[rot(type,weekIndex())].map(name=>({name,wanted:wanted[type].includes(name)}));
 function weekData(offset){const idx=weekIndex()+offset;const date=ANCHOR+idx*WEEK;return {date,rotation:rot(mode,idx),names:getGroups(mode)[rot(mode,idx)]};}
 function setText(key,id){const n=$(id);if(n)n.textContent=t(key);}
 function renderLabels(){page.querySelectorAll('[data-circuit-t]').forEach(el=>el.textContent=t(el.dataset.circuitT));

@@ -1,0 +1,128 @@
+// The dashboard uses one world-state request and independent rotation feeds.
+// An unavailable source must not erase another board's still-active rotation.
+window.createDashboardFeed=paint=>{
+  const prefs=window.codexPreferences,boards=window.bountyBoards;
+  const minute=60000,day=86400000,key='codex-live-data-v1',arbKey='codex-arbitrations-v1-schedule';
+  const saved=prefs.readJSON(key,{}),now=Date.now();
+  const valid=saved.world&&typeof saved.world==='object'&&Number.isFinite(saved.time)&&saved.time<=now+minute&&now-saved.time<day;
+  const cachedArb=prefs.readJSON(arbKey);
+  const safeMission=m=>Number.isSafeInteger(m?.end)&&Number.isSafeInteger(m.start)&&typeof m.node==='string';
+  const state={
+    world:valid&&saved.world||{}, time:valid?saved.time:0,
+    missions:valid&&Array.isArray(saved.missions)?saved.missions.filter(safeMission):[],
+    boards:[[],[],[],[]], schedule:window.arbitrationSchedule.validate(cachedArb),
+    incursions:saved.incursions?.end>now&&saved.incursions.end<=now+day&&Array.isArray(saved.incursions.nodes)&&saved.incursions.nodes.every(id=>typeof id==='string'&&/Node\d+$/.test(id))?saved.incursions:null,
+    busy:false,failed:new Set(),checked:false
+  };
+  for(let i=0;i<4;i++){
+    const other=prefs.readJSON('codex-bounties-v1-boards-'+i,{});
+    const cached=valid&&saved.boards?.[i];
+    const rows=Array.isArray(cached)&&cached.some(r=>r?.end>now)?cached:other.rows;
+    if(Array.isArray(rows))state.boards[i]=rows.filter(r=>boards.validRow(r)&&r.end>now);
+  }
+  function store(){
+    const {world,time,missions,boards,incursions}=state;
+    try{localStorage.setItem(key,JSON.stringify({world,time,missions,boards,incursions}))}catch{}
+  }
+  function merge(i,parse,data){
+    const now=Date.now(),damaged=new Set(),fresh=parse(data,now,damaged);
+    if(!fresh.length)throw Error('No current rotation');
+    const result=boards.combine(parse,fresh,state.boards[i],now,damaged);
+    state.boards[i]=result.rows;
+    return result.incomplete;
+  }
+  function world(data){
+    const stamp=Date.parse(data?.timestamp);
+    if(!Number.isFinite(stamp)||stamp>Date.now()+5*minute||stamp<Date.now()-30*minute||
+       stamp<state.time||!Array.isArray(data.fissures)&&!data.cetusCycle)throw Error('Invalid world state');
+    let partial=false;
+    const next={...state.world};
+    for(const name of ['alerts','events','invasions','news','dailyDeals','archimedeas']){
+      if(Array.isArray(data[name]))next[name]=data[name].filter(x=>x&&typeof x==='object');
+      else partial=true;
+    }
+    for(const name of ['earthCycle','cetusCycle','cambionCycle','vallisCycle','zarimanCycle','duviriCycle',
+      'sortie','archonHunt','voidTrader','nightwave','kinepage','calendar']){
+      const value=data[name];
+      if(value&&typeof value==='object'&&!Array.isArray(value))next[name]=value;
+      else if(name!=='kinepage'&&name!=='calendar')partial=true;
+    }
+    // These catalogs can be very large. Keep just the active challenges and vendor offers.
+    if(next.nightwave)delete next.nightwave.possibleChallenges;
+    if(next.voidTrader)delete next.voidTrader.schedule;
+    if(next.duviriCycle)delete next.duviriCycle.choices;
+    try{
+      const fx=window.codexFissureModel.normalize(data.fissures,state.missions);
+      state.missions=fx.rows;partial||=fx.partial;
+    }catch{partial=true}
+    for(const [i,parser,part] of [[0,boards.world,data.syndicateMissions],[3,boards.cetus,data.cetusCycle]]){
+      try{if(merge(i,parser,part))partial=true}catch{partial=true}
+    }
+    state.time=stamp;state.world=next;state.checked=true;
+    return partial;
+  }
+  function incursions(text){
+    const start=Math.floor(Date.now()/day)*day;
+    const row=text.split('\n').find(line=>line.startsWith(start/1000+';'));
+    const nodes=row?.trim().split(';')[1]?.split(',');
+    if(nodes?.length!==6||!nodes.every(id=>/^(?:Sol|Clan)Node\d+$/.test(id)))throw Error('No daily schedule');
+    state.incursions={nodes,end:start+day};
+  }
+  function arbitration(text){
+    const schedule=window.arbitrationSchedule.parse(text,Math.floor(Date.now()/1000));
+    state.schedule=schedule;
+    try{localStorage.setItem(arbKey,JSON.stringify(schedule))}catch{}
+  }
+  const urls={
+    world:['https://api.warframestat.us/pc',world],
+    oracle:['https://oracle.browse.wf/bounty-cycle',json=>merge(1,boards.oracle,json)],
+    field:['https://oracle.browse.wf/location-bounties',json=>merge(2,boards.field,json)],
+    arbitration:['https://browse.wf/arbys.txt',arbitration,true],
+    incursions:['https://browse.wf/sp-incursions.txt',incursions,true]
+  };
+  const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};
+  let current;
+  async function refresh(force=false){
+    if(current||!navigator.onLine)return;
+    const names=Object.keys(urls).filter(k=>force||Date.now()>=due[k]);
+    if(!names.length)return;
+    const job=current=new AbortController();
+    state.busy=true;paint();
+    await Promise.allSettled(names.map(async name=>{
+      const [url,parse,text]=urls[name],task=new AbortController();
+      const stop=()=>task.abort();
+      job.signal.addEventListener('abort',stop);
+      const timeout=setTimeout(stop,12000);
+      try{
+        const response=await fetch(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:task.signal});
+        if(!response.ok)throw Error();
+        const payload=await (text?response.text():response.json());
+        if(job!==current)return;
+        const incomplete=parse(payload);
+        if(incomplete)state.failed.add(name);else state.failed.delete(name);
+        const now=Date.now();
+        if(name==='incursions')due[name]=state.incursions.end;
+        else if(name==='arbitration')due[name]=now+360*minute;
+        else if(name==='world'){
+          const ends=Object.entries(state.world).filter(([k])=>k.endsWith('Cycle')).map(([,v])=>Date.parse(v.expiry));
+          const soon=Math.min(now+2*minute,...ends.filter(Number.isFinite).map(t=>t+1000));
+          due[name]=Math.max(now+15000,soon);
+        }
+        else due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
+        if(incomplete)due[name]=Math.min(due[name],now+minute);
+      }catch{
+        if(current!==job)return;
+        state.failed.add(name);due[name]=Date.now()+minute;
+      }finally{
+        clearTimeout(timeout);
+        if(current===job)paint();
+      }
+    }));
+    if(current!==job)return;
+    current=null;state.busy=false;store();paint();
+  }
+  function pause(){
+    const job=current;current=null;job?.abort();state.busy=false;
+  }
+  return {state,refresh,pause};
+};

@@ -1,0 +1,79 @@
+html:not([data-calculator-view="dashboard"]) #dashboardApp{display:none!important}
+#dashboardApp{max-width:1480px;margin:auto;min-height:100dvh;overflow-wrap:anywhere;padding:20px clamp(12px,2vw,30px) 60px;--rim:color-mix(in srgb,var(--line) 68%,transparent);--tint:color-mix(in srgb,var(--acc) 9%,var(--panel))}
+#dashboardApp :is(button,select,input,label){cursor:pointer}
+#dashboardApp :is(button,select){font:inherit;color:var(--text);border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:9px 14px;min-height:40px;max-width:100%}
+#dashboardApp :is(button,a,select):focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#dashboardApp :is(button:enabled:hover,a:hover,button[aria-pressed=true]){border-color:var(--acc);background:var(--tint);color:var(--acc)}
+#dashboardApp button:disabled{cursor:default;opacity:.55}
+#dashboardApp input[type=checkbox]{width:19px;height:19px;flex:none;margin:0;accent-color:var(--acc)}
+.dash-top,.dash-top label,.dash-bar,.dash-actions,#dashResets,#dashResets>div,.dash-head,.dash-row,.dash-tabs{display:flex;align-items:center;gap:10px}
+.dash-top,.dash-bar{flex-wrap:wrap;justify-content:space-between}
+.dash-top label{font-weight:600;font-size:.92rem}
+.dash-main>.dash-bar{margin:24px 0 18px}
+#dashTitle{font-size:clamp(1.8rem,3vw,2.5rem);padding:0;line-height:1.2}
+#dashStatus{font-size:.87rem;color:var(--mute);display:flex;align-items:center;gap:8px}
+#dashStatus:before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--pos)}
+#dashStatus.stale:before{background:var(--mute)}
+#dashboardApp #dashRefresh{font:1.45rem/1 system-ui;min-width:46px}
+#dashboardApp :is(#dashEdit,#dashDone){background:var(--tint);border-color:var(--acc);color:var(--acc);font-weight:700}
+#dashResets{flex-wrap:wrap;gap:1px;border:1px solid var(--line);border-radius:14px;background:var(--line);overflow:hidden;margin:0 0 18px}
+#dashResets>div{flex:1 1 365px;align-self:stretch;background:var(--tint);padding:13px 18px;flex-wrap:wrap}
+#dashResets span{font-size:.88rem;color:var(--mute)}
+#dashboardApp time{white-space:nowrap;display:inline-block;font-variant-numeric:tabular-nums;font-size:.87rem;font-weight:600;color:var(--text)}
+#dashResets time,.dash-fold time{margin-inline-start:auto}
+#dashResets time{color:var(--acc);font-size:1rem}
+#dashboardApp time.soon{color:var(--neg)}
+#dashGrid{display:flex;align-items:start;gap:16px}
+.dash-stack{display:grid;grid-template-columns:minmax(0,1fr);flex:1;min-width:0;gap:16px}
+.dash-card{border:1px solid var(--line);background:var(--panel);border-radius:16px;overflow:hidden}
+.dash-head{gap:0;background:linear-gradient(100deg,var(--tint),var(--panel))}
+.dash-head:not(:last-child){border-bottom:1px solid var(--line)}
+.dash-head h2,#dashDialog h2{margin:0;font-size:1.08rem;flex:1;min-width:0}
+#dashboardApp .dash-fold{width:100%;min-height:54px;display:flex;align-items:center;gap:10px;border:none;text-align:start;background:none;padding:10px 15px}
+.dash-chevron{width:8px;height:8px;flex:none;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 3px 0 1px}
+[aria-expanded=false] .dash-chevron{transform:rotate(-45deg);margin-top:0}
+.dash-count{color:var(--acc);font-size:.83rem;white-space:nowrap;margin-inline-start:auto}
+#dashboardApp .dash-open{border-inline-start:1px solid var(--rim);align-self:stretch;display:grid;place-items:center;width:46px;font:1.24rem system-ui;text-decoration:none;color:var(--acc)}
+.dash-row,.dash-summary,.dash-empty,.dash-warning{padding:11px 16px;font-size:.91rem;line-height:1.35}
+.dash-row+.dash-row,.dash-summary+.dash-row{border-top:1px solid var(--rim)}
+#dashboardApp .dash-row{color:inherit;text-decoration:none;min-height:46px}
+#dashboardApp label.dash-row:hover{background:var(--tint)}
+.dash-star,.dash-summary{color:var(--acc)}
+.dash-body{flex:1;min-width:0}
+.dash-name{font-weight:600}
+.dash-desc,.dash-empty,.complete .dash-name,#dashCredit,#dashHint{color:var(--mute)}
+.dash-desc{display:block;font-size:.84rem;margin-top:2px}
+.dash-empty{padding:20px 16px}
+.dash-warning{color:var(--neg)}
+.dash-side{display:grid;gap:3px;justify-items:end;text-align:end;max-width:45%}
+.dash-tag{color:var(--acc);border-radius:6px;background:var(--tint);font-size:.78rem;font-weight:600;padding:3px 7px}
+.dash-side[data-cycle]{grid-template-columns:1fr 72px;align-items:center;max-width:58%}
+.dash-side:is([data-cycle=day],[data-cycle=warm],[data-cycle=joy]) .dash-tag{color:var(--pos);background:color-mix(in srgb,var(--pos) 9%,var(--panel))}
+.dash-tabs{padding:10px;gap:5px;flex-wrap:wrap}
+#dashboardApp .dash-tab{flex:1 1 41%;padding:6px;font-size:.83rem;font-weight:600;min-height:34px}
+#dashboardApp .dash-select{width:calc(100% - 24px);margin:12px 12px 2px;background:var(--panel2)}
+#dashboardApp .dash-more{width:100%;border:none;border-top:1px solid var(--line);border-radius:0;color:var(--acc);font-weight:600;font-size:.87rem}
+#dashCredit{text-align:center;margin-top:24px;font-size:.82rem}
+#dashCredit a{color:inherit}
+#dashDialog{width:min(490px,95vw);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:16px;max-height:92dvh;overscroll-behavior:contain}
+#dashDialog[open]{display:flex;flex-direction:column}
+#dashDialog::backdrop{background:#0009}
+#dashHint{font-size:.9rem;margin:10px 0}
+#dashOrder{overflow:auto;overscroll-behavior:contain;min-height:60px}
+#dashOrder>div,#dashOrder label{display:flex;align-items:center;gap:6px}
+#dashOrder>div{border-top:1px solid var(--line);padding:5px 3px}
+#dashOrder label{flex:1;gap:10px;min-height:40px}
+#dashOrder button{padding:5px;width:40px;font-size:1.2rem}
+#dashOrder .moving{background:var(--tint);color:var(--acc)}
+.dash-grip{touch-action:none;cursor:grab;user-select:none;color:var(--mute);font:1.45rem/40px system-ui;width:32px;text-align:center}
+#dashReset{margin-top:14px}
+@media(max-width:600px){
+  .dash-main>.dash-bar{margin:18px 0 12px}
+  .dash-actions{width:100%}
+  #dashEdit{flex:1}
+  #dashResets>div{padding:10px 12px;font-size:.88rem;gap:5px 10px}
+  #dashResets span{font-size:.8rem}
+  .dash-row{padding:10px 12px}
+  .dash-stack{gap:12px}
+  #dashboardApp .dash-fold{padding:10px 12px;font-size:1rem}
+}

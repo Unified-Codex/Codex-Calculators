@@ -63,6 +63,9 @@ function checkMessages(dict){
   }
 }
 const {codex_relic_strings:relic,codex_weekly_strings:weekly,codex_circuit_strings:circuit,codex_coin_strings:coin}=context.window;
+checkMessages(context.window.dashboardWords);
+assert.equal(registry.dashboard.description,context.window.dashboardWords.en.about);
+assert.equal(registry.dashboard.title,context.window.dashboardWords.en.title);
 for(const dict of [{en:relic.BASE,...relic.I18N},...Object.values(weekly),circuit.STRINGS,coin.labels])checkMessages(dict);
 for(const dict of [context.window.loadoutWords,context.window.duplicateWords])for(const entry of Object.values(dict))for(const lang of ['en',...languages])assert(entry[lang]?.trim(),lang);
 for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith('_strings'))){

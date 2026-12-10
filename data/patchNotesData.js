@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.2",
+  "content": "Live Dashboard brings 20 panels together with live timers, tracker favorites and weekly checkoffs. Hide, reorder or collapse panels and set it as your default page.",
+  "translations": {
+    "es": "El panel en vivo reúne 20 secciones con temporizadores, favoritos y tareas semanales. Oculta, ordena o contrae secciones y elígelo como página de inicio.",
+    "pt": "O painel ao vivo reúne 20 seções com contagens regressivas, favoritos e tarefas semanais. Oculte, reordene ou recolha seções e defina-o como página inicial.",
+    "fr": "Le tableau de bord en direct réunit 20 panneaux avec comptes à rebours, favoris et suivi hebdomadaire. Masquez, déplacez ou repliez les panneaux et choisissez-le comme page par défaut.",
+    "ru": "На новой панели 20 разделов с таймерами, избранным и еженедельными задачами. Разделы можно скрывать, перемещать и сворачивать, а панель сделать стартовой страницей.",
+    "de": "Das Live-Dashboard vereint 20 Bereiche mit Timern, Favoriten und Wochenaufgaben. Bereiche lassen sich ausblenden, verschieben und einklappen. Das Dashboard kann als Startseite dienen.",
+    "it": "La dashboard in tempo reale riunisce 20 pannelli con timer, preferiti e attività settimanali. Nascondi, riordina o comprimi i pannelli e impostala come pagina iniziale.",
+    "pl": "Panel na żywo zawiera 20 sekcji z licznikami czasu, ulubionymi i zadaniami tygodniowymi. Ukrywaj, przestawiaj i zwijaj sekcje oraz ustaw panel jako stronę startową.",
+    "zh": "实时面板整合了 20 个分区，显示倒计时、收藏和每周任务进度。你可以隐藏、排序或折叠分区，也可以将其设为默认首页。",
+    "ja": "ライブダッシュボードにタイマー、お気に入り、週間タスクなど20個のパネルをまとめました。非表示、並べ替え、折りたたみのほか、初期ページにも設定できます。",
+    "ar": "تجمع لوحة المتابعة المباشرة 20 قسمًا للمؤقتات والمفضلة والمهام الأسبوعية. يمكنك إخفاء الأقسام وترتيبها وطيّها وتعيين اللوحة صفحةً افتراضية."
+  }
+},
+{
   "version": "7.1.9",
   "content": "Patch Notes now shows a saved visit total even when GoatCounter is blocked. Offline and older totals are marked with ≈.",
   "translations": {

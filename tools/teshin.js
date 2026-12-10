@@ -34,6 +34,10 @@ const stateAt=now=>{
 let currentWeek=Number.NaN;
 const PURCHASE_KEY='codex-teshin-weekly-purchase-v1';
 function purchased(week){try{const data=JSON.parse(localStorage.getItem(PURCHASE_KEY)||'{}');return data.start===week&&data.bought===true;}catch{return false}}
+window.codexHonorsNow=()=>{
+  const week=stateAt(Date.now());
+  return {...REWARDS[week.number],end:week.end,bought:purchased(week.start)};
+};
 function savePurchase(start,bought){window.codexPreferences.write(PURCHASE_KEY,JSON.stringify({start,bought}))}
 function el(tag,cls,txt){const node=document.createElement(tag);if(cls)node.className=cls;if(txt!==undefined)node.textContent=txt;return node}
 function formatDuration(ms){let left=Math.max(0,Math.ceil(ms/1000));const days=Math.floor(left/86400);left%=86400;const hours=Math.floor(left/3600);left%=3600;const minutes=Math.floor(left/60),secs=left%60;

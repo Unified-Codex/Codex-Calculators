@@ -37,10 +37,17 @@
     if(view!=='home'&&!supported.includes(view))return;
     if(document.documentElement.getAttribute('data-calculator-view')===view)return;
     if(view==='home'&&history.state?.fromHub){history.back();return;}
+    const from=document.documentElement.dataset.calculatorView;
+    if(from==='dashboard'&&view!=='home')history.replaceState({...history.state,codexTool:from},'',routeURL(from));
     const method=view==='home'?'replaceState':'pushState';
-    history[method]({codexTool:view,fromHub:view!=='home'},'',routeURL(view));
+    history[method]({codexTool:view,fromHub:from==='home'},'',routeURL(view));
     show(view);
   }
+  document.getElementById('dashboardApp')?.addEventListener('click',event=>{
+    const link=event.target.closest('[data-dashboard-tool]');
+    if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button)return;
+    event.preventDefault();navigate(link.dataset.dashboardTool);
+  });
   document.querySelectorAll('[data-open-calculator]').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.openCalculator)));
   document.querySelectorAll('[data-calc-back]').forEach(button=>button.addEventListener('click',()=>{syncDefault();navigate('home');}));
   window.addEventListener('popstate',event=>{

@@ -1,0 +1,144 @@
+// Turn the shared tracker models and public feeds into plain text rows.
+// Dynamic text is inserted with textContent. Only approved news URLs may navigate.
+window.dashboardPanels=(feed,lang,selection,now)=>{
+  const w=window.dashboardWords[lang],ws=feed.world,fx=window.codexFissureModel;
+  const read=key=>window.codexPreferences.readJSON(key,{});
+  const array=x=>Array.isArray(x)?x.filter(Boolean):[];
+  const text=x=>typeof x==='string'?x.trim():'';
+  const join=(...parts)=>parts.filter(x=>typeof x==='number'||text(x)).join(' · ');
+  const tr=key=>key?window.rivenLongTranslate?.(key)||key:'';
+  const time=x=>Date.parse(x?.expiry),current=x=>x&&!(Date.parse(x.activation)>now)&&(!x.expiry||time(x)>now);
+  const rowsOf=list=>array(list).filter(current);
+  const local=window.codexMissionTerms[lang].split('|');
+  const names=new Map(window.codexMissionTerms.en.split('|').map((key,i)=>[key,local[i]]));
+  names.set('Exterminate',names.get('Extermination'));
+  const mission=key=>names.get(key)||tr(text(key));
+  const path=window.codexFissures[lang],modes=[path[2],path[3],path[4],path[19]];
+  const labels=window.codexBountyLabels(lang),starred=[];
+  const cards={},make=(id,rows,options={})=>cards[id]={title:w[id]||id,rows,...options};
+  const stamp=date=>window.codexTime.format(date,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'},lang);
+  const until=x=>current(x)?time(x):undefined;
+  const table=window.bountyBoards;
+  const week=window.codexWeeklies.summary();
+  const cycles=[['cetus','Plains of Eidolon'],['vallis','Orb Vallis'],['cambion','Cambion Drift'],['duviri','Duviri'],['zariman','Zariman'],['earth','Earth']];
+  make('cycles',cycles.map(([key,title])=>{
+    const c=ws[key+'Cycle'],state=text(c?.state).toLowerCase();
+    const tag=Object.hasOwn(w,state)?w[state]:tr(state.charAt(0).toUpperCase()+state.slice(1));
+    const end=until(c);
+    return {title:tr(title),tag:end?tag:'—',end,cycle:state};
+  }),{limit:6});
+  const savedFx=array(read('codex-fissure-favorites-v1').nodes).filter(r=>[0,1,2].includes(r.mode)&&typeof r.node==='string');
+  const watches=new Set(savedFx.map(r=>fx.key(r.mode,window.codexTauFissures.get(r.node)?.[0]||r.node)));
+  const groups=[[],[],[],[]];
+  for(const m of feed.missions){
+    if(!m||typeof m.node!=='string'||!fx.live(m,now))continue;
+    const mode=fx.group(m),tau=fx.isTau(m),star=watches.has(fx.key(mode,m.node));
+    const row={title:join(m.tier,mission(m.missionType)),desc:join(m.node,tau?modes[mode]:'',mission(m.enemy)),end:m.end,star};
+    groups[tau?3:mode].push(row);
+    if(star)starred.push({...row,desc:join(modes[mode],m.node),tool:'fissures'});
+  }
+  const byEnd=(a,b)=>Number(!!b.star)-Number(!!a.star)||a.end-b.end;
+  const tabs=[0,1,3,2].map(i=>[String(i),modes[i]+' ('+groups[i].length+')']);
+  const pathId=Object.hasOwn(groups,selection.fissures)&&/^[0-3]$/.test(selection.fissures)?+selection.fissures:[0,1,3,2].find(i=>groups[i].length)||0;
+  make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!feed.time});
+
+  const arb=read('codex-arbitrations-v1'),data=window.arbitrationData,words=data.labels[lang]||data.labels.en;
+  const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites));
+  const hour=Math.floor(now/3600000)*3600;
+  const roster=window.arbitrationSchedule.rows(hour,feed.schedule);
+  const arbRow=(r,label)=>{
+    const [,a,b,c,d,base]=data.nodes[r.index],grade=arb.grades?.[r.id];
+    return {title:join(words[c],words[a]),desc:join(label,words[b],words[d]),star:nodes.has(r.id)||plan.has(r.key),
+      tag:['S','A','B','C','D','F','?'].includes(grade)?grade:base};
+  };
+  const arbRows=roster.filter(r=>r.epoch>=hour&&r.epoch<hour+3*3600).map(r=>arbRow(r,r.epoch===hour?w.current:stamp(r.epoch*1000)));
+  const favorite=roster.find(r=>nodes.has(r.id)||plan.has(r.key));
+  if(favorite)starred.push({...arbRow(favorite,join(w.arb,favorite.epoch===hour?w.current:w.next)),end:(favorite.epoch===hour?hour+3600:favorite.epoch)*1000,tool:'arbitrations'});
+  make('arb',arbRows,{end:(hour+3600)*1000,tool:'arbitrations',unknown:!arbRows.length});
+
+  const rules=table.preferences(read('codex-bounties-v1'));
+  const pins=new Set(rules.filter(f=>f.board&&!f.tier&&!f.path&&!f.mission&&!f.task&&!f.search).map(r=>r.board));
+  const filters=rules.filter(f=>f.mission||f.tier||f.path||f.task||f.search);
+  const hidden=new Set(array(read('codex-bounties-v1-hidden')));
+  const boards=table.order.filter(id=>!hidden.has(id)).sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)));
+  const activeRows=feed.boards.flat().filter(r=>r.end>now&&boards.includes(r.board));
+  const arcana=activeRows.filter(r=>r.tier?.startsWith('V')).map(r=>({...r,arcana:true,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
+  const options=boards.map(id=>[id,(pins.has(id)?'★ ':'')+labels.boardName(id)]);
+  const chosen=boards.includes(selection.bounties)?selection.bounties:boards.find(id=>activeRows.some(r=>r.board===id))||boards[0];
+  const offers=[],boardEnd=activeRows.find(r=>r.board===chosen)?.end;
+  for(const entry of [...activeRows,...arcana,...table.permanent].sort((a,b)=>table.priority(a)-table.priority(b))){
+    if(entry.clock||!boards.includes(entry.board))continue;
+    for(const site of new Set(entry.sites||[''])){
+      const r=labels.decorate({...entry,site}),star=filters.some(f=>table.match(r,f));
+      const row={title:join(r.name||r.title,r.location),desc:join(r.objective,r.ally,r.levels,r.rotation?labels.d[21]+' '+r.rotation:''),tag:labels.tierName(r.tier),star};
+      if(star)starred.push({...row,desc:join(labels.boardName(r.board),row.desc),end:r.end,tool:'bounties'});
+      if(r.board===chosen)offers.push({...row,end:!r.end||r.end===boardEnd?null:r.end});
+    }
+  }
+  if(chosen==='t')offers.push({title:'Tau · Fornax',desc:window.fornaxTerms[lang].split('|')[0],tool:'bounties'});
+  make('bounties',offers.sort((a,b)=>Number(b.star)-Number(a.star)),{tool:'bounties',options,selected:chosen,end:boardEnd,limit:6,unknown:!!chosen&&!boardEnd});
+  const circuit=['normal','steel'].map((type,i)=>{
+    const drops=window.codexCircuitNow(type).map(r=>{
+      const name=window.codexEquipmentName(r.name);
+      if(r.wanted)starred.push({title:name,desc:join(w.circuit,modes[i]),end:week.end,tool:'circuit',star:true});
+      return (r.wanted?'★ ':'')+name;
+    });
+    return {title:modes[i],desc:join(...drops)};
+  });
+  make('circuit',circuit,{tool:'circuit',end:week.end});
+  const tasks=week.tasks.map(t=>({title:t.title,task:t.id,done:t.done,tag:t.id==='netracells'||t.max>1?t.count+' / '+t.max:''}));
+  make('weekly',tasks,{tool:'weekly',unknown:false,limit:6,summary:week.pulses+' / 5 '+w.pulses,tag:tasks.filter(t=>t.done).length+' / '+tasks.length});
+  make('favorites',starred.sort((a,b)=>(a.end||Infinity)-(b.end||Infinity)),{limit:5,tag:String(starred.length),empty:w.empty,unknown:false});
+
+  const honors=window.codexHonorsNow(),baro=ws.voidTrader;
+  const vendors=[{title:tr(honors.name),desc:join('Teshin',honors.price+' '+labels.d[4],honors.bought?'✓ '+w.purchased:''),tool:'teshin',end:honors.end}];
+  for(const deal of rowsOf(ws.dailyDeals)){
+    vendors.push({title:join('Darvo',deal.item),desc:join(deal.salePrice+' Platinum','−'+deal.discount+'%',(deal.total-deal.sold)+' / '+deal.total),end:time(deal)});
+  }
+  make('vendors',vendors);
+  const arrives=Date.parse(baro?.activation),waiting=now<arrives;
+  const trader=time(baro)>now?[{title:baro.location,desc:join(waiting?w.start:w.end,stamp(waiting?arrives:time(baro)))}]:[];
+  if(!waiting&&trader.length)for(const item of array(baro.inventory))trader.push({title:item.item,desc:join(item.ducats+' Ducats',item.credits?.toLocaleString(lang)+' Cr')});
+  make('baro',trader,{title:"Baro Ki’Teer",end:waiting?arrives:until(baro),unknown:!trader.length});
+  for(const [id,source] of [['sortie',ws.sortie],['hunt',ws.archonHunt]]){
+    const jobs=until(source)?array(id==='sortie'?source.variants:source.missions):[];
+    make(id,jobs.map((m,i)=>({title:(i+1)+'. '+mission(m.missionType||m.type),desc:join(m.node,m.modifier)})),{summary:text(source?.boss)&&jobs.length?source.boss:'',end:until(source),unknown:!jobs.length});
+  }
+  for(const [id,key] of [['deep','CTLAB'],['temporal','CTHEX']]){
+    const run=rowsOf(ws.archimedeas).find(x=>text(x.typeKey||x.type).toUpperCase().replace(/[^A-Z]/g,'')===key);
+    const list=array(run?.missions).map((m,i)=>({title:join((i+1)+'. '+mission(m.missionType),m.deviation?.name),desc:join(...array(m.risks).map(r=>r.name))}));
+    make(id,list,{summary:join(...array(run?.personalModifiers).map(m=>m.name)),end:until(run),unknown:!run});
+  }
+  const inc=feed.incursions;
+  make('incursions',inc?.end>now?inc.nodes.map(id=>{
+    const [title,kind]=window.codexIncursionNodes[id]||[id,''];
+    return {title,tag:mission(kind)};
+  }):[],{end:inc?.end,unknown:!(inc?.end>now),limit:6});
+
+  const translated=x=>text(x.translations?.[lang])||text(x.message);
+  const news=array(ws.news).filter(x=>Date.parse(x.date)>0&&Date.parse(x.date)<=now).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  make('news',news.map(x=>{
+    let href;
+    try{
+      const link=new URL(x.link);
+      if(link.protocol==='https:'&&(/(^|\.)warframe\.com$/.test(link.hostname)||['wrfr.me','discord.com'].includes(link.hostname)))href=link.href;
+    }catch{}
+    return {title:translated(x),desc:stamp(Date.parse(x.date)),href};
+  }),{limit:4});
+  const reward=r=>join(...array(r?.items).map(text),...array(r?.countedItems).map(x=>x.count>1?x.count+'× '+x.type:x.type),r?.credits?r.credits.toLocaleString(lang)+' Cr':'');
+  const liveEvents=rowsOf(ws.events).map(e=>({title:e.description,desc:join(e.node,e.tooltip),end:time(e)}));
+  for(const a of rowsOf(ws.alerts))liveEvents.unshift({title:join(mission(a.mission?.type),a.mission?.node),desc:reward(a.mission?.reward),end:time(a)});
+  make('events',liveEvents,{unknown:!Array.isArray(ws.alerts)||!Array.isArray(ws.events)});
+  make('invasions',rowsOf(ws.invasions).filter(x=>!x.completed).map(x=>{
+    const a=reward(x.attacker?.reward),d=reward(x.defender?.reward);
+    return {title:join(x.node,x.desc),desc:a&&d&&a!==d?a+' / '+d:a||d,tag:Number.isFinite(x.completion)?Math.floor(x.completion)+'%':''};
+  }));
+  const nw=rowsOf(ws.nightwave?.activeChallenges).sort((a,b)=>time(a)-time(b));
+  make('nightwave',nw.map(x=>({title:x.title,desc:x.desc,tag:x.reputation?.toLocaleString(lang),end:time(x)})),{tool:'nightwave',limit:4});
+  const calendar=until(ws.calendar)?array(ws.calendar.days):[];
+  make('calendar',calendar.flatMap(day=>array(day.events).map(e=>({title:join(e.challenge?.title||e.reward||e.upgrade?.name||e.type),
+    desc:text(e.challenge?.description),tag:text(day.date).slice(5,10)}))),{end:until(ws.calendar),limit:4});
+  const msg=ws.kinepage,ts=Date.parse(msg?.timestamp);
+  make('kine',msg&&translated(msg)?[{title:translated(msg),desc:Number.isFinite(ts)?stamp(ts):''}]:[],{title:'KinePage'});
+  return {cards,weekEnd:week.end};
+};

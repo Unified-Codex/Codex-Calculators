@@ -1,4 +1,40 @@
 {
+  "dashboard": {
+    "title": "Live Dashboard",
+    "description": "See active missions, world cycles, favorite rotations and weekly progress in one place.",
+    "pageTitle": "Live Dashboard | Codex Calcs",
+    "scripts": [
+      "i18n/tools/dashboard.js",
+      "i18n/tools/fissure-missions.js",
+      "data/fissure-nodes.js",
+      "tools/fissure-model.js",
+      "data/arbitrations.js",
+      "tools/arbitration-schedule.js",
+      "data/incursions.js",
+      "data/bounties.js",
+      "data/fornax.js",
+      "i18n/tools/fornax.js",
+      "i18n/tools/bounty-details.js",
+      "tools/bounty-boards.js",
+      "tools/fornax.js",
+      "tools/bounty-labels.js",
+      "data/weekly.js",
+      "i18n/tools/weekly.js",
+      "tools/weekly.js",
+      "data/incarnon.js",
+      "i18n/tools/circuit.js",
+      "tools/circuit.js",
+      "i18n/tools/teshin.js",
+      "tools/teshin.js",
+      "tools/dashboard-data.js",
+      "tools/dashboard-panels.js",
+      "tools/dashboard-layout.js",
+      "tools/dashboard.js"
+    ],
+    "styles": [
+      "css/dashboard.css"
+    ]
+  },
   "riven": {
     "title": "Rivens",
     "description": "Calculate weapon Riven stat ranges, spliced combinations, and saved builds.",
@@ -149,6 +185,7 @@
       "tools/fissure-clips.js",
       "tools/fissure-audio.js",
       "tools/fissure-favorites.js",
+      "tools/fissure-model.js",
       "tools/fissures.js"
     ]
   },
@@ -170,6 +207,7 @@
       "tools/bounty-boards.js",
       "tools/bounty-rewards.js",
       "tools/fornax.js",
+      "tools/bounty-labels.js",
       "tools/bounties.js"
     ],
     "styles": [

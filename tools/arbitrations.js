@@ -35,7 +35,7 @@ const baseline=()=>active==='basic'?recommended:new Set(configs.get(active)||[])
 let selected=new Set(baseline());
 function heard(){try{const v=localStorage.getItem(key+'-heard')||'';return v.startsWith('"')?JSON.parse(v):v}catch{return ''}}
 let sound=isTone(prefs.sound)?prefs.sound:'',lastAlert=heard(),renderFeed;
-if(cache&&(typeof cache.rotation!=='string'||cache.rotation.length!==91*24+1||!Number.isSafeInteger(cache.start)||cache.start%3600||!Number.isSafeInteger(cache.checked)||cache.checked>Date.now()/1000||[...cache.rotation].some(c=>!nodes[c.charCodeAt(0)-35])))cache=null;
+cache=engine.validate(cache);
 const now=()=>Math.floor(Date.now()/1000);
 const inView=()=>document.documentElement.dataset.calculatorView==='arbitrations';
 const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(klass)e.className=klass;return e};

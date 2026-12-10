@@ -28,5 +28,9 @@ window.arbitrationSchedule=(()=>{
   function excluded(time,from,to){
     return from<to?time>=from&&time<to:from>to&&(time>=from||time<to);
   }
-  return {parse,rows,excluded};
+  function validate(cache){
+    if(cache&&(typeof cache.rotation!=='string'||cache.rotation.length!==91*24+1||!Number.isSafeInteger(cache.start)||cache.start%3600||!Number.isSafeInteger(cache.checked)||cache.checked>Date.now()/1000||[...cache.rotation].some(c=>!nodes[c.charCodeAt(0)-35])))cache=null;
+    return cache||null;
+  }
+  return {parse,rows,excluded,validate};
 })();

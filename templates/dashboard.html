@@ -1,0 +1,16 @@
+<main id="dashboardApp" aria-labelledby="dashTitle">
+  <div class="dash-top">{{shortBack}}<label><input id="dashDefault" type="checkbox"><span>Set as default page</span></label></div>
+  <div class="dash-main" data-localized>
+    <div class="dash-bar">
+      <div><h1 id="dashTitle">Live Dashboard</h1><div id="dashStatus" role="status"></div></div>
+      <div class="dash-actions"><button type="button" id="dashRefresh">↻</button><button type="button" id="dashEdit" aria-haspopup="dialog"></button></div>
+    </div>
+    <div id="dashResets"></div>
+    <div id="dashGrid"></div>
+    <footer id="dashCredit"><a href="https://warframestat.us/" target="_blank" rel="noopener noreferrer">WarframeStat.us · WFCD</a> · <a href="https://browse.wf/about" target="_blank" rel="noopener noreferrer">browse.wf · Oracle</a></footer>
+    <dialog id="dashDialog" aria-labelledby="dashDialogTitle">
+      <div class="dash-bar"><h2 id="dashDialogTitle"></h2><button type="button" id="dashDone"></button></div>
+      <p id="dashHint"></p><div id="dashOrder"></div><button type="button" id="dashReset"></button>
+    </dialog>
+  </div>
+</main>

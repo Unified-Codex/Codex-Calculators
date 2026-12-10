@@ -15,7 +15,7 @@ export async function installFeeds(ctx){
     if(++bountyRequests>4&&bountyRequests<=8)return route.abort();
     return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   };
-  await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,[
+  const syndicates=()=>[
     board('TauFornax'),
     board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
       {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]},
@@ -23,7 +23,27 @@ export async function installFeeds(ctx){
     board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
     board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
     ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
-  ]));
+  ];
+  await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,syndicates()));
+  await ctx.route('https://browse.wf/sp-incursions.txt',route=>route.fulfill({
+    body:Math.floor(Date.now()/86400000)*86400+';SolNode28,SolNode36,SolNode710,SolNode25,SolNode166,SolNode235',
+    headers:{'access-control-allow-origin':'*'}
+  }));
+  await ctx.route('https://api.warframestat.us/pc',route=>{
+    const date=offset=>new Date(Date.now()+offset).toISOString();
+    const active={activation:date(-60000),expiry:date(1800000)};
+    const cycle=state=>({...active,state});
+    const missions=[{node:'Test (Earth)',missionType:'Capture',type:'Capture'}];
+    const fissures=['Earth','Lua','Veil','Fornax'].map((name,i)=>({...active,id:'mission-'+i,
+      node:'Test ('+name+')',missionType:'Capture',tier:'Lith',isHard:i===1,isStorm:i===2,enemy:'Grineer'}));
+    const json={timestamp:date(0),fissures,syndicateMissions:syndicates(),
+      cetusCycle:{...cycle('night'),isDay:false,expiry:new Date(bountyExpiry).toISOString()},earthCycle:cycle('day'),
+      vallisCycle:cycle('cold'),cambionCycle:cycle('vome'),duviriCycle:cycle('joy'),zarimanCycle:cycle('corpus'),
+      sortie:{...active,variants:missions},archonHunt:{...active,missions},voidTrader:{...active,location:'Relay'},
+      alerts:[],events:[],dailyDeals:[],invasions:[],archimedeas:[],news:[{date:date(-1000),message:'Update',link:'javascript:alert(1)'}],
+      nightwave:{activeChallenges:[{...active,title:'Patrol'}]}};
+    return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
+  });
   await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:false,expiry:new Date(bountyExpiry).toISOString()}));
   await ctx.route('https://oracle.browse.wf/location-bounties',route=>bountyRoute(route,{expiry:bountyExpiry,CetusSyndicate:{
     TentA:['/ReclamationBountyCap'],TentB:['/ReclamationBountyCache'],TentC:['/ReclamationBountyCap']

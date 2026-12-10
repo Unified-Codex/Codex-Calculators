@@ -116,5 +116,54 @@
   function alertMatch(row,rule){
     return !!(rule.mission&&rule.tier&&(!row.taskKey||rule.task)&&match(row,rule));
   }
-  window.bountyBoards={world,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
+  const safeId=id=>typeof id==='string'&&!Object.hasOwn(Object.prototype,id);
+  function validRow(r){
+    if(!r||!order.includes(r.board)||!Number.isSafeInteger(r.end)||r.end>Date.now()+26*3600000)return false;
+    if(r.clock===true)return true;
+    if(![r.mission,r.tier,r.task].every(safeId)||!['base','steel','both'].includes(r.path))return false;
+    if(['title','levels','ally','rotation','site'].some(k=>r[k]!=null&&typeof r[k]!=='string'))return false;
+    if(['xp','stages'].some(k=>r[k]!=null&&!Number.isFinite(r[k])))return false;
+    if(r.tier==='field')return Array.isArray(r.sites)&&r.sites.length>0&&r.sites.every(s=>typeof s==='string'&&/^(Tent[ABC]|Chamber[ABC]|Bounty\w+)$/.test(s));
+    return !r.sites;
+  }
+  function preferences(stored){
+    const {nodes,missions,labels}=catalog;
+    const rules=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
+    &&[x.mission??'',x.task??'',x.tier??''].every(safeId)
+      &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
+    &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
+    // Older versions filed both planets' Narmer jobs under Cetus.
+    for(const f of rules)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
+    return rules;
+  }
+  function combine(parse,incoming,previous,now,damaged){
+    const expected=parse===oracle?['z','c','h']:parse===cetus?['e']:['e','v','d'];
+    const rows=incoming.slice();
+    let incomplete=damaged.size>0;
+    for(const board of expected){
+      const fresh=incoming.filter(r=>r.board===board);
+      if(!fresh.length)incomplete=true;
+      for(const old of previous){
+        if(old.board!==board||old.end<=now)continue;
+        if(fresh.length){
+          if(parse===cetus||!fresh.some(r=>r.end===old.end))continue;
+          if(parse===field){
+            // A partial site can confirm individual missions, but cannot cancel the rest.
+            const sites=old.sites.filter(site=>!fresh.some(r=>r.sites.includes(site)&&
+              (!damaged.has(board+'|'+site)||r.mission===old.mission)));
+            if(sites.length){rows.push({...old,sites,retained:true});incomplete=true}
+            continue;
+          }
+          if(fresh.some(r=>r.tier===old.tier))continue;
+        }
+        rows.push({...old,retained:true});incomplete=true;
+      }
+    }
+    if(parse===world&&!rows.some(r=>r.board==='t')){
+      const clock=previous.find(r=>r.board==='t'&&r.clock&&r.end>now);
+      if(clock){rows.push({...clock,retained:true});incomplete=true}
+    }
+    return {rows,incomplete};
+  }
+  window.bountyBoards={validRow,preferences,combine,world,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
 })();

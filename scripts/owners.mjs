@@ -3,7 +3,7 @@ export const styles={
   riven:'riven rivenControlStyles dialogs hub',weekly:'hub',duplicate:'hub dupeCritCompactStyles v6FixedToolLayouts',
   relic:'hub',circuit:'dialogs',coin:'coinTossStyle',gunco:'codexGuncoStyles',nightwave:'nightwaveStyles',
   loadout:'loadoutRandomizerStyle',teshin:'teshinToolStyles',drops:'loadoutRandomizerStyle hub',
-  fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
+  dashboard:'dashboard',fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
 };
 export const shared={
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css'],
@@ -21,6 +21,11 @@ export const additional={
 };
 // A text anchor resolves at runtime so edits cannot silently invalidate a stored line number.
 export const focus={
+  dashboard:{
+    feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','scripts/browser/feeds.mjs'],
+    layout:['tools/dashboard-layout.js','tools/dashboard.js','css/dashboard.css','scripts/browser/dashboard.mjs'],
+    cards:['tools/dashboard-panels.js','i18n/tools/dashboard.js','templates/dashboard.html']
+  },
   riven:{
     grades:['tools/riven/grades.js#function gradeBoundaries','tools/riven/render.js#gradeTable','scripts/check-riven.mjs#gradeBoundaries'],
     sharing:['tools/riven/saved.js#function setupSnapshot','tools/riven/codes.js#function encodeRivenCode','tools/riven/restore.js','scripts/check-riven.mjs#encodeRivenCode'],
@@ -28,7 +33,7 @@ export const focus={
     options:['tools/riven/options.js#function cb','tools/riven/render.js#role="combobox"']
   },
   bounties:{
-    rotation:['tools/bounty-boards.js#function oracle','tools/bounties.js#function combine','scripts/browser/feeds.mjs#const jobs=','scripts/browser/bounties.mjs#const world='],
+    rotation:['tools/bounty-boards.js#function oracle','tools/bounty-boards.js#function combine','scripts/browser/feeds.mjs#const jobs=','scripts/browser/bounties.mjs#const world='],
     tau:['data/fornax.js','tools/fornax.js','i18n/tools/fornax.js','tools/bounty-boards.js#TauFornaxSyndicate','scripts/browser/bounties.mjs#const tau='],
     rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards','scripts/browser/bounties.mjs#const rewards'],
     alerts:['tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle(','scripts/check.mjs#const tentA='],
@@ -47,7 +52,7 @@ export const focus={
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
   arbitrations:{schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
   fissures:{
-    tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissures.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
+    tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissure-model.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
     alerts:['tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},

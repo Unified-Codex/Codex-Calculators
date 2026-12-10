@@ -188,6 +188,20 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
   window.codexPreferences.watch(KEY,()=>{restore();inform('');render()});
   window.codexPreferences.watch(HIDDEN_KEY,()=>{restoreHidden();render()});
+  // The dashboard edits the same validated weekly state, including Friday resets.
+  window.codexWeeklies={
+    summary(){
+      validatePeriods();
+      return {pulses:pulses(),end:periodStart(Date.now(),'weekly')+7*86400000,
+        tasks:TASKS.filter(t=>!hidden.has(t.id)).map(t=>({
+          id:t.id,title:taskName51(t),count:value(t),max:allowance(t),done:complete(t),cost:t.cost||0
+        }))};
+    },
+    toggle(id){
+      if(!Object.hasOwn(valid,id))return;
+      inform('');update(id,'max');return message.textContent;
+    }
+  };
   // Accessible for non-production verification; no destructive public API.
   window.__weeklyTrackerTest={periodStart,tasks:TASKS.map(t=>({id:t.id,max:t.max||1,cost:t.cost||0,period:t.period||'weekly'})),hiddenIds:()=>[...hidden]};
 })();

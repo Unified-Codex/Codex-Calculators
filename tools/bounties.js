@@ -1,7 +1,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById('bt'+id);
-  const {order,world,oracle,match,alertMatch,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
+  const {validRow,preferences,combine,order,world,oracle,match,alertMatch,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
   const {nodes,tasks,missions,labels}=window.bountyCatalog;
   const fields=['Board','Tier','Mission','Task'];
   const sources=[
@@ -22,25 +22,6 @@
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const alerts=window.createBountyAlerts($,read,write,key,view);
   const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.some(f=>f.mission&&f.tier));
-  const safeId=id=>typeof id==='string'&&!Object.hasOwn(Object.prototype,id);
-  function validRow(r){
-    if(!r||!order.includes(r.board)||!Number.isSafeInteger(r.end)||r.end>Date.now()+26*3600000)return false;
-    if(r.clock===true)return true;
-    if(![r.mission,r.tier,r.task].every(safeId)||!['base','steel','both'].includes(r.path))return false;
-    if(['title','levels','ally','rotation','site'].some(k=>r[k]!=null&&typeof r[k]!=='string'))return false;
-    if(['xp','stages'].some(k=>r[k]!=null&&!Number.isFinite(r[k])))return false;
-    if(r.tier==='field')return Array.isArray(r.sites)&&r.sites.length>0&&r.sites.every(s=>typeof s==='string'&&/^(Tent[ABC]|Chamber[ABC]|Bounty\w+)$/.test(s));
-    return !r.sites;
-  }
-  function preferences(){
-  const stored=read('',[]),rules=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
-    &&[x.mission??'',x.task??'',x.tier??''].every(safeId)
-      &&(!x.board||order.includes(x.board))&&x.tier!=='daily'&&(!x.mission?.startsWith('@')||x.board)
-    &&(!x.mission?.startsWith('type:')||Object.values(nodes).some(n=>'type:'+labels.en[n[2]]===x.mission))):[];
-  // Older versions filed both planets' Narmer jobs under Cetus.
-  for(const f of rules)if(f.board&&f.mission?.startsWith('N:')&&missions[f.mission])f.board=missions[f.mission][0];
-  return rules;
-  }
   const expanded=new Set(),openRewards=new Map();
   let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
@@ -52,52 +33,7 @@
     return Array.isArray(a?.rows)?{stamp:a.stamp,rows:a.rows.filter(validRow)}:{rows:[],stamp:0};
   });
   const initialized=feeds.map(()=>false);
-  let tau;
-  const boardName=b=>b==='t'?'Tau · Fornax':b==='n'?d[11]:w[28+order.indexOf(b)];
-  const tierName=t=>({field:d[7],heist:d[9],hunt:d[10],N:'Narmer'})[t]||
-    (t.startsWith('V')?w[24]+' '+t.slice(1):t.startsWith('A')?'Arcana '+t.slice(1):w[5]+' '+t);
-  const pathName=p=>p==='both'?w[9]+' / '+w[10]:w[p==='steel'?10:9];
-  const title=(s,locale=lang)=>locale==='en'?s.toLowerCase().replace(/(^|[\s(:-])([a-z]+)/g,(_,a,b)=>a+(a===' '&&/^(and|the|of|for|to)$/.test(b)?b:b[0].toUpperCase()+b.slice(1))):
-    s.toUpperCase()===s?s.slice(0,1)+s.slice(1).toLowerCase():s;
-  function missionName(id,locale=lang){
-    if(id.startsWith('tau:'))return tau.mission(id);
-    const text=labels[locale],node=nodes[id],job=missions[id];
-    if(node){
-      const name=text[node[1]],kind=title(text[node[2]],locale);
-      return name===kind?name:name+' · '+kind;
-    }
-    if(job)return title(text[job[1]],locale);
-    if(extra[id])return extra[id][1];
-    if(id.startsWith('arcana'))return 'Arcana · '+d[23]+' '+id.slice(6);
-    if(id.startsWith('vault'))return w[24]+' '+id.slice(5);
-    if(id.startsWith('type:'))return title(text[labels.en.indexOf(id.slice(5))]||id.slice(5),locale);
-    return id.replace(/^@/,'');
-  }
-  function taskName(id,locale=lang){
-    const task=tasks[id];
-    return task?labels[locale][task[1]].replaceAll('#',String(task[2])):id.replace(/Challenge$/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
-  }
-  // Some challenge IDs share the same requirement, including the count.
-  const canonical=new Map();
-  const taskKey=id=>{
-    if(!tasks[id])return id;
-    const k=tasks[id][0]+':'+taskName(id,'en');
-    if(!canonical.has(k))canonical.set(k,id);
-    return canonical.get(k);
-  };
-  Object.keys(tasks).forEach(taskKey);
-  function decorate(r){
-    const kind=nodes[r.mission]?labels.en[nodes[r.mission][2]]:'';
-    const type=kind?'type:'+kind:'';
-    const name=missionName(r.mission);
-    const location=(r.site||'').replace(/^Tent/,d[8]+' ').replace(/^Chamber/,d[23]+' ')
-      .replace(/^Bounty/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
-    const objective=taskName(r.task);
-    const search=fold([boardName(r.board),window.bountyWords.en.split('|')[28+order.indexOf(r.board)],name,objective,
-      r.title,location,r.board==='d'?'Deimos Cambion Drift':'',r.board==='e'?'Plains of Eidolon':'',r.board==='v'?'Orb Vallis':'',
-      r.ally,missionName(r.mission,'en'),taskName(r.task,'en'),tierName(r.tier),pathName(r.path)].join(' '));
-    return {...r,kind:type,name,location,objective,search,taskKey:taskKey(r.task)};
-  }
+  let tau,boardName,tierName,pathName,title,missionName,taskName,taskKey,decorate;
   // Scope repeated mission types to their group while keeping stored mission IDs stable.
   function filters(){
     const [mission,scope]=$('Mission').value.split('|');
@@ -111,7 +47,7 @@
   const pins=new Set(),saved=[];
   function readFavorites(){
     pins.clear();saved.length=0;
-    for(const rule of preferences()){
+    for(const rule of preferences(read('',[]))){
       if(boardOnly(rule))pins.add(rule.board);else saved.push(rule);
     }
   }
@@ -404,35 +340,6 @@
   }
   // Check each provider independently. A field location or hunt cannot stand
   // in for the regular board. Keep unexpired slots from the same rotation.
-  function combine(parse,incoming,previous,now,damaged){
-    const expected=parse===oracle?['z','c','h']:parse===cetus?['e']:['e','v','d'];
-    const rows=incoming.slice();
-    let incomplete=damaged.size>0;
-    for(const board of expected){
-      const fresh=incoming.filter(r=>r.board===board);
-      if(!fresh.length)incomplete=true;
-      for(const old of previous){
-        if(old.board!==board||old.end<=now)continue;
-        if(fresh.length){
-          if(parse===cetus||!fresh.some(r=>r.end===old.end))continue;
-          if(parse===field){
-            // A partial site can confirm individual missions, but cannot cancel the rest.
-            const sites=old.sites.filter(site=>!fresh.some(r=>r.sites.includes(site)&&
-              (!damaged.has(board+'|'+site)||r.mission===old.mission)));
-            if(sites.length){rows.push({...old,sites,retained:true});incomplete=true}
-            continue;
-          }
-          if(fresh.some(r=>r.tier===old.tier))continue;
-        }
-        rows.push({...old,retained:true});incomplete=true;
-      }
-    }
-    if(parse===world&&!rows.some(r=>r.board==='t')){
-      const clock=previous.find(r=>r.board==='t'&&r.clock&&r.end>now);
-      if(clock){rows.push({...clock,retained:true});incomplete=true}
-    }
-    return {rows,incomplete};
-  }
   async function refresh(){
     if(busy||!active())return;
     busy=true;status();
@@ -468,15 +375,9 @@
   }
   function translate(){
     lang=window.codexResolvedLanguage?.()||'en';if(!labels[lang])lang='en';
-    tau=window.fornaxGuide.localize(lang);
-    w=window.bountyWords[lang].split('|');
+    ({tau,w,d,extra,boardName,tierName,pathName,title,missionName,taskName,taskKey,decorate}=window.codexBountyLabels(lang));
     alerts.translate(lang);
-    d=window.bountyDetails[lang].split('|');w[22]=d[20];
     payout=window.bountyPayouts.display(d,w,lang);
-    extra={Critter:['n',d[12],'1'],Corporate:['n',d[13],'2'],Garden:['n',d[14],'3'],
-      Teralyst:['e','Teralyst','hunt'],Tridolon:['e','Teralyst · Gantulyst · Hydrolyst','hunt'],
-      Exploiter:['v','Exploiter Orb','heist']};
-    for(let i=1;i<=4;i++)extra['Profit'+i]=['v','Profit-Taker · '+d[26]+' '+i,'heist'];
     for(const [id,i] of Object.entries({Title:0,Refresh:2,BoardLabel:3,TierLabel:5,MissionLabel:6,TaskLabel:7,Save:12,Reset:13,OnlyLabel:14,Hint:21,Info:22}))$(id).textContent=w[i];
     $('Search').placeholder=w[11];$('Search').setAttribute('aria-label',w[11]);rebuild();
   }
