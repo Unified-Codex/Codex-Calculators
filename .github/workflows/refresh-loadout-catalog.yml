@@ -2,7 +2,7 @@ name: Refresh Loadout Randomizer catalog
 
 on:
   schedule:
-    - cron: '17 7 * * *'
+    - cron: '17 */4 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,7 +17,7 @@ jobs:
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -25,9 +25,10 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
+      - name: Install HTML parser for catalog tests
+        run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
       - name: Download and validate Warframe equipment list
         run: python3 scripts/build_loadout_catalog.py
-      - run: npm run check
       - id: commit
         name: Commit only validated changes
         run: |
@@ -36,6 +37,7 @@ jobs:
             echo 'No changes in the upstream catalog.'
             exit 0
           fi
+          bash scripts/check-refresh.sh
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update Warframe loadout equipment catalog'
