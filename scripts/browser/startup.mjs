@@ -70,7 +70,10 @@ export default async function startup(browser,url,width){
     await $('#relicApp').waitFor();
     assert.equal(await tour.count(),0);
     await page.goto(url);await tour.waitFor();
-    assert(!await $('#dashDefault').isChecked());
+    assert(await $('#dashDefault').isChecked());
+    assert(await $('[data-default-tool=dashboard]').isChecked());
+    assert(!await $('[data-default-tool=weekly]').isChecked());
+    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tools-default-page-v1')),'dashboard');
     await page.keyboard.press('Escape');
     await ready();
     assert(await back.evaluate(b=>document.activeElement===b));
@@ -80,6 +83,11 @@ export default async function startup(browser,url,width){
     await $('[data-drag-tool=dashboard]').press('ArrowRight');
     const changed=await cards();
     assert.equal(changed[0],'riven');
+    await page.reload();await ready();
+    assert(await $('#dashDefault').isChecked());
+    await back.click();
+    await $('[data-default-tool=weekly]').check();
+    assert(!await $('#dashDefault').isChecked());
     await page.reload();await $('#weeklyApp').waitFor();
     await $('#weeklyApp [data-calc-back]').click();
     await $('#calculatorHome').waitFor();

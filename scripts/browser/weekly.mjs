@@ -1,13 +1,36 @@
 import assert from 'node:assert/strict';
 
 export default async function weekly({$,page,wait,welcome}){
-  for(const name of ['eta','eda','netracells'])await $('#weekly-check-'+name).evaluate(box=>box.click());
+  const add=$('[data-w-id=netracells][data-w-change="1"]');
+  const remove=$('[data-w-id=netracells][data-w-change="-1"]');
+  const counter=$('[data-weekly-id=netracells] .weekly-step-count');
+  assert(await remove.isDisabled());
+  assert.equal(await $('[data-weekly-id=netracells] [data-w-change=max],#weekly-check-netracells').count(),0);
+  for(let i=1;i<=3;i++){
+    await add.click();
+    assert.equal(await counter.innerText(),i+' / 5');
+    assert.equal(await $('#weeklyPulseCount').textContent(),i+' / 5');
+  }
+  await $('#weekly-check-eta').click();
+  assert.equal(await counter.innerText(),'3 / 3');
+  assert(await add.isDisabled());
+  await $('#weekly-check-eda').click();
+  assert(!await $('#weekly-check-eda').isChecked());
+  assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
+  await remove.click();
+  assert.equal(await counter.innerText(),'2 / 3');
+  await remove.click();await remove.click();
+  assert(await remove.isDisabled());
+  await $('#weekly-check-eda').click();
+  assert.equal(await counter.innerText(),'0 / 1');
+  await add.click();
   assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
   const counts=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts);
   assert.equal(counts.netracells,1);
   await page.reload();await welcome();
   await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
-  assert(await $('#weekly-check-netracells').isChecked());
+  assert.equal(await counter.innerText(),'1 / 1');
+  assert(await add.isDisabled());
   const calls=await page.evaluate(()=>{
     const format=window.codexTime.format;
     let n=0;

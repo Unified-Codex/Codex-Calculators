@@ -1,5 +1,18 @@
 window.dashboardWords=(()=>{
-  const keys=["introTitle","introMessage","gotIt","winter","spring","summer","autumn","todo","prize","override","birthday","choose","personal","deviation","risk","elite","crimson","amber","azure","anemic","title","about","cycles","fissures","arb","bounties","weekly","favorites","circuit","vendors","sortie","hunt","incursions","news","events","invasions","deep","temporal","nightwave","calendar","edit","done","hint","reset","up","down","more","less","daily","week","checking","updated","saved","partial","none","empty","start","end","refresh","pulses","purchased","day","night","warm","cold","anger","fear","joy","envy","sorrow","next","current","unavailable","open","offers"];
+  const keys=["introTitle","introMessage","gotIt","winter","spring","summer","autumn","todo","prize","override","birthday","choose","personal","deviation","risk","elite","crimson","amber","azure","anemic","title","about","cycles","fissures","arb","bounties","weekly","favorites","circuit","vendors","sortie","hunt","incursions","news","events","invasions","deep","temporal","nightwave","calendar","edit","done","hint","reset","up","down","more","less","daily","week","checking","updated","saved","partial","none","empty","start","end","refresh","pulses","purchased","day","night","warm","cold","anger","fear","joy","envy","sorrow","next","current","unavailable","open","offers","actDaily","actWeekly","actElite"];
+  const tiers={
+  "en": "Daily|Weekly|Elite Weekly",
+  "es": "Diario|Semanal|Semanal de élite",
+  "pt": "Diário|Semanal|Semanal de elite",
+  "fr": "Quotidien|Hebdomadaire|Hebdomadaire élite",
+  "ru": "Ежедневные|Еженедельные|Элитные еженедельные",
+  "de": "Täglich|Wöchentlich|Elite wöchentlich",
+  "it": "Giornaliero|Settimanale|Settimanale élite",
+  "pl": "Dzienne|Tygodniowe|Elitarne tygodniowe",
+  "zh": "每日|每周|每周精英",
+  "ja": "デイリー|ウィークリー|エリートウィークリー",
+  "ar": "يومية|أسبوعية|أسبوعية للنخبة"
+};
   const intro={
   "en": [
     "Welcome to Live Dashboard",
@@ -84,7 +97,7 @@ window.dashboardWords=(()=>{
   "ar": "لوحة المتابعة المباشرة|تابع المهام النشطة ودورات العالم والتناوبات المفضلة والتقدم الأسبوعي.|دورات العالم|شقوق الفويد|التحكيم|المكافآت|التقدم الأسبوعي|المفضلة|الدائرة|التجار|الطلعة|صيد الأركون|توغلات المسار الفولاذي|الأخبار|التنبيهات والفعاليات|الغزوات|أرخميديا العميقة|أرخميديا الزمنية|نايت ويف|تقويم 1999|تخصيص|تم|اسحب لإعادة الترتيب وأزل العلامة لإخفاء اللوحة.|إعادة ضبط الترتيب|تحريك لأعلى|تحريك لأسفل|عرض المزيد|عرض أقل|إعادة الضبط اليومية|إعادة الضبط الأسبوعية|جار التحديث…|آخر تحديث|آخر بيانات معروفة|بعض البيانات غير متاحة|لا يوجد نشاط|لا توجد مفضلات نشطة|البدء|النهاية|تحديث|نبضات البحث|تم الشراء|نهار|ليل|دافئ|بارد|غضب|خوف|فرح|حسد|حزن|التالي|الآن|غير متاح|فتح|العروض"
 };
   return Object.fromEntries(Object.entries(rows).map(([lang,row])=>{
-    const values=intro[lang].concat((details[lang]+'|'+row).split('|'));
+    const values=intro[lang].concat((details[lang]+'|'+row+'|'+tiers[lang]).split('|'));
     if(values.length!==keys.length)throw Error('Dashboard language '+lang);
     return [lang,Object.fromEntries(keys.map((key,i)=>[key,values[i]]))];
   }));

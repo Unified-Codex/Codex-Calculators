@@ -3,11 +3,12 @@
   'use strict';
   const KEY='codex-tools-default-page-v1';
   const supported=Object.keys(window.codexTools);
-  const defaults=[...document.querySelectorAll('[data-default-tool]')];
+  const defaults=[...document.querySelectorAll('[data-default-tool]')].map(input=>[input,input.dataset.defaultTool]);
+  defaults.push([document.getElementById('dashDefault'),'dashboard']);
   const rivenLang=document.getElementById('rivenLanguage');
   const saved=window.codexStart.preferred;
   function store(value){window.codexPreferences.write(KEY,value||'home')}
-  function syncDefault(){const current=saved();for(const input of defaults)input.checked=input.dataset.defaultTool===current;}
+  function syncDefault(){const current=saved();for(const [input,id] of defaults)input.checked=id===current;}
   function show(view,focus=true){
     if(view!=='home'&&!supported.includes(view))return;
     document.documentElement.setAttribute('data-calculator-view',view);
@@ -56,11 +57,12 @@
     syncDefault();
     show(view);
   });
-  defaults.forEach(input=>input.addEventListener('change',()=>{
+  defaults.forEach(([input,id])=>input.addEventListener('change',()=>{
     // A single optional default across all tools; unchecking restores the hub.
-    store(input.checked?input.dataset.defaultTool:null);
+    store(input.checked?id:null);
     syncDefault();
   }));
+  window.addEventListener('pageshow',syncDefault);
   window.codexPreferences.watch(KEY,syncDefault);
   document.addEventListener('codex-hidden-change',syncDefault);
   syncDefault();

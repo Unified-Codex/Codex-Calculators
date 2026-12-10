@@ -44,14 +44,20 @@ export async function installFeeds(ctx){
       {date:'1999-10-03T00:00:00Z',events:[{challenge:{title:'Check in',description:'Complete a task'}}]},
       {date:'1999-10-12T00:00:00Z',events:[{reward:'First prize'},{reward:'Second prize'}]},
       {date:'1999-11-02T00:00:00Z',events:[]},
-      {date:'1999-12-25T00:00:00Z',events:[{upgrade:{title:'Test buff',description:'Bonus effect'}}]}
+      {date:'1999-12-25T00:00:00Z',events:[{upgrade:{title:'Test buff',description:'Bonus effect'}},
+        {upgrade:{title:'[PH] Clone Companion',description:'[PH] Clone Companion Desc'}},
+        {upgrade:{title:'Energy Orbs',description:'[PH]'}}]}
     ]};
     const json={timestamp:date(0),fissures,syndicateMissions:syndicates(),
       cetusCycle:{...cycle('night'),isDay:false,expiry:new Date(bountyExpiry).toISOString()},earthCycle:cycle('day'),
       vallisCycle:cycle('cold'),cambionCycle:cycle('vome'),duviriCycle:cycle('joy'),zarimanCycle:cycle('corpus'),
       sortie:{...active,variants:missions},archonHunt:{...active,missions,boss:'Archon Nira'},voidTrader:{...active,location:'Relay'},
       alerts:[],events:[],dailyDeals:[],invasions:[],archimedeas,calendar,news:[{date:date(-1000),message:'Update',link:'javascript:alert(1)'}],
-      nightwave:{activeChallenges:[{...active,title:'Patrol'}]}};
+      nightwave:{activeChallenges:[
+        {...active,title:'Elite test',isElite:true,reputation:7000,desc:'[PH] Elite test Desc'},
+        {...active,title:'Patrol',isDaily:true,reputation:1000},
+        {...active,title:'Weekly test',isPermanent:true,reputation:4500}
+      ]}};
     return route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   });
   await ctx.route('https://api.warframestat.us/pc/cetusCycle',route=>bountyRoute(route,{isDay:false,expiry:new Date(bountyExpiry).toISOString()}));

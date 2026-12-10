@@ -37,11 +37,12 @@ window.createDashboardFeed=paint=>{
        stamp<state.time||!Array.isArray(data.fissures)&&!data.cetusCycle)throw Error('Invalid world state');
     let partial=false;
     const next={...state.world};
+    delete next.earthCycle; // Earth follows Cetus since Update 38.5.
     for(const name of ['alerts','events','invasions','news','dailyDeals','archimedeas']){
       if(Array.isArray(data[name]))next[name]=data[name].filter(x=>x&&typeof x==='object');
       else partial=true;
     }
-    for(const name of ['earthCycle','cetusCycle','cambionCycle','vallisCycle','zarimanCycle','duviriCycle',
+    for(const name of ['cetusCycle','cambionCycle','vallisCycle','zarimanCycle','duviriCycle',
       'sortie','archonHunt','voidTrader','nightwave','kinepage','calendar']){
       const value=data[name];
       if(value&&typeof value==='object'&&!Array.isArray(value))next[name]=value;

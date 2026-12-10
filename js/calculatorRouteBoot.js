@@ -2,14 +2,17 @@
 (()=>{
   const key='codex-tools-default-page-v1',tour='codex-dashboard-intro-v1';
   const known=id=>Object.hasOwn(window.codexTools,id);
-  function preferred(){
-    let saved,hidden;
+  function isHidden(id){
     try{
-      saved=localStorage.getItem(key);
-      hidden=JSON.parse(localStorage.getItem('codex-hidden-tools-v1')||'[]');
-    }catch{}
+      const hidden=JSON.parse(localStorage.getItem('codex-hidden-tools-v1')||'[]');
+      return Array.isArray(hidden)&&hidden.includes(id);
+    }catch{return false}
+  }
+  function preferred(){
+    let saved;
+    try{saved=localStorage.getItem(key)}catch{}
     const id=saved==='home'||known(saved)?saved:'dashboard';
-    return Array.isArray(hidden)&&hidden.includes(id)?'home':id;
+    return isHidden(id)?'home':id;
   }
   let pending=true;
   try{pending=localStorage.getItem(tour)!=='seen'}catch{
@@ -24,5 +27,10 @@
   const link=new URL(location.href).searchParams.get('tool');
   const view=known(link)?link:/(?:^|[#&])setup=/.test(location.hash)?'riven':
     link!==null?'home':pending?'dashboard':preferred();
+  // A forced first visit must agree with the default shown on both screens.
+  // Direct links and choices made after the walkthrough keep their own defaults.
+  if(link===null&&view==='dashboard'&&!isHidden('dashboard')){
+    try{if(localStorage.getItem(key)!=='dashboard')localStorage.setItem(key,'dashboard')}catch{}
+  }
   document.documentElement.dataset.calculatorView=view;
 })();

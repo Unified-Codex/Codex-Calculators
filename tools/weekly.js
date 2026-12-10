@@ -88,6 +88,8 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
   function update(id,action){
     const reset=validatePeriods();
     const task=valid[id];if(!task)return;
+    // Never interpret a Netracell action as "use all" or "clear all".
+    if(id==='netracells'&&![1,-1,'1','-1'].includes(action))return;
     const limit=allowance(task);
     // Resolve the action only after rolling over the old period.
     const amount=action==='max'?(complete(task)?0:limit):typeof action==='boolean'?(action?limit:0):value(task)+Number(action);
@@ -100,15 +102,26 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
   }
   function markup(task){
     const val=value(task),max=allowance(task),done=complete(task);
-    const stepper=(task.max||1)>1?`<div class="weekly-steps" role="group" aria-label="${escape(taskName51(task))}"><button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="-1" ${val===0?'disabled':''} aria-label="${escape(tr('Decrease'))} ${escape(taskName51(task))}">−</button><span class="weekly-step-count">${val} / ${max}</span><button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="1" ${val===max?'disabled':''} aria-label="${escape(tr('Increase'))} ${escape(taskName51(task))}">+</button><button class="weekly-done-btn" type="button" data-w-id="${task.id}" data-w-change="max">${escape(tr(done?'Undo':'Mark done'))}</button></div>`:'';
+    const singleRun=task.id==='netracells';
+    const name=escape(taskName51(task));
+    const check=singleRun
+      ? `<span class="weekly-runs-status" aria-hidden="true">${done?'✓':''}</span>`
+      : `<input type="checkbox" id="weekly-check-${task.id}" class="weekly-check" data-w-id="${task.id}" ${done?'checked':''} aria-label="${name}" />`;
+    const title=singleRun?`<span class="weekly-task-title">${name}</span>`
+      :`<label class="weekly-task-title" for="weekly-check-${task.id}">${name}</label>`;
+    const finish=(task.max||1)>1&&!singleRun?`<button class="weekly-done-btn" type="button" data-w-id="${task.id}" data-w-change="max">${escape(tr(done?'Undo':'Mark done'))}</button>`:'';
+    const stepper=(task.max||1)>1?`<div class="weekly-steps" role="group" aria-label="${name}">
+      <button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="-1" ${val===0?'disabled':''} aria-label="${escape(tr('Decrease'))} ${name}">−</button>
+      <output class="weekly-step-count">${val} / ${max}</output>
+      <button class="weekly-step" type="button" data-w-id="${task.id}" data-w-change="1" ${val>=max?'disabled':''} aria-label="${escape(tr('Increase'))} ${name}">+</button>${finish}</div>`:'';
     return `<div class="weekly-task" data-done="${done}" data-weekly-id="${task.id}">
-      <input type="checkbox" id="weekly-check-${task.id}" class="weekly-check" data-w-id="${task.id}" ${done?'checked':''} aria-label="${escape(taskName51(task))}" />
-      <div><label class="weekly-task-title" for="weekly-check-${task.id}">${escape(taskName51(task))}</label>${task.tag?`<span class="weekly-tag">${escape(tr(task.tag))}</span>`:''}<p class="weekly-task-why">${escape(benefit(task))}</p>${task.note?`<p class="weekly-task-note">${escape(taskNote(task))}</p>`:''}</div><div class="weekly-task-actions">${stepper}<button class="weekly-hide-btn" type="button" data-w-hide="${task.id}" aria-label="${escape(tr('Hide'))}: ${escape(taskName51(task))}">${escape(tr('Hide'))}</button></div>
+      ${check}
+      <div>${title}${task.tag?`<span class="weekly-tag">${escape(tr(task.tag))}</span>`:''}<p class="weekly-task-why">${escape(benefit(task))}</p>${task.note?`<p class="weekly-task-note">${escape(taskNote(task))}</p>`:''}</div><div class="weekly-task-actions">${stepper}<button class="weekly-hide-btn" type="button" data-w-hide="${task.id}" aria-label="${escape(tr('Hide'))}: ${escape(taskName51(task))}">${escape(tr('Hide'))}</button></div>
     </div>`;
   }
   function render(){
     const focus=document.activeElement,taskId=focus.dataset?.wId;
-    const prior=taskId?[...list.querySelectorAll('.weekly-check')].findIndex(box=>box.dataset.wId===taskId):-1;
+    const prior=taskId?[...list.querySelectorAll('.weekly-task')].findIndex(row=>row.dataset.weeklyId===taskId):-1;
     const active=TASKS.filter(task=>!hidden.has(task.id));
     const done=active.filter(complete).length;
     $('weeklyTotal').textContent=`${fmt(done)} / ${fmt(active.length)} ${tr('completed')}`;
@@ -135,10 +148,10 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     wrap.querySelectorAll('[data-weekly-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.weeklyFilter===filter)));
     tickClock();
     if(prior>=0){
-      const boxes=list.querySelectorAll('.weekly-check');
-      const box=$('weekly-check-'+taskId);
-      const step=focus.dataset.wChange&&box?.closest('.weekly-task')?.querySelector('[data-w-change="'+focus.dataset.wChange+'"]:enabled');
-      (step||box||boxes[Math.min(prior,boxes.length-1)]||wrap.querySelector('[data-weekly-filter][aria-pressed="true"]'))?.focus({preventScroll:true});
+      const rows=list.querySelectorAll('.weekly-task');
+      const row=[...rows].find(r=>r.dataset.weeklyId===taskId)||rows[Math.min(prior,rows.length-1)];
+      const step=focus.dataset.wChange&&row?.querySelector('[data-w-change="'+focus.dataset.wChange+'"]:enabled');
+      (step||row?.querySelector('.weekly-check,.weekly-step:enabled')||wrap.querySelector('[data-weekly-filter][aria-pressed="true"]'))?.focus({preventScroll:true});
     }
   }
 const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown above shows your selected timezone; no account connection is required.","es":"Warframe se reinicia los lunes a las 00:00 UTC. El contador muestra tu zona horaria seleccionada; no requiere conectar tu cuenta.","pt":"O reinício semanal de Warframe é na segunda às 00:00 UTC. A contagem acima usa o fuso horário selecionado; não exige conectar a conta.","fr":"La réinitialisation hebdomadaire de Warframe a lieu le lundi à 00 h UTC. Le compteur utilise votre fuseau choisi, sans connexion au compte.","de":"Warframe setzt montags um 00:00 UTC zurück. Der Countdown zeigt deine gewählte Zeitzone; keine Kontoverbindung nötig.","it":"Warframe si azzera il lunedì alle 00:00 UTC. Il conto alla rovescia mostra il fuso orario scelto; non serve collegare l’account.","ru":"Еженедельный сброс Warframe — в понедельник в 00:00 UTC. Таймер показывает выбранный часовой пояс; вход в аккаунт не требуется.","pl":"Reset tygodniowy Warframe odbywa się w poniedziałek o 00:00 UTC. Odliczanie używa wybranej strefy czasowej; konto nie jest wymagane.","zh":"Warframe 每周一 00:00 UTC 重置。上方倒计时按所选时区显示，无需连接游戏账号。","ja":"Warframeの週次リセットは月曜00:00 UTCです。上の表示は選択したタイムゾーンに対応し、アカウント連携は不要です。","ar":"تُعاد أنشطة Warframe أسبوعياً يوم الاثنين الساعة 00:00 بالتوقيت العالمي. يظهر العد التنازلي حسب المنطقة الزمنية المختارة دون ربط الحساب."};
@@ -192,10 +205,13 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   window.codexWeeklies={
     summary(){
       validatePeriods();
-      return {pulses:pulses(),end:periodStart(Date.now(),'weekly')+7*86400000,
+      return {pulses:pulses(),increase:tr('Increase'),decrease:tr('Decrease'),end:periodStart(Date.now(),'weekly')+7*86400000,
         tasks:TASKS.filter(t=>!hidden.has(t.id)).map(t=>({
           id:t.id,title:taskName51(t),count:value(t),max:allowance(t),done:complete(t),cost:t.cost||0
         }))};
+    },
+    adjustNetracells(delta){
+      inform('');update('netracells',delta);return message.textContent;
     },
     toggle(id){
       if(!Object.hasOwn(valid,id))return;

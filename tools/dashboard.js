@@ -1,5 +1,5 @@
 (()=>{
-  const root=$('dashboardApp'),grid=$('dashGrid'),defaults=document.querySelector('[data-default-tool="dashboard"]');
+  const root=$('dashboardApp'),grid=$('dashGrid');
   const visible=()=>!document.hidden&&document.documentElement.dataset.calculatorView==='dashboard';
   const expanded=new Set(),feed=window.createDashboardFeed(queue),layout=window.createDashboardLayout(queue);
   const {state}=layout,day=86400000;
@@ -40,7 +40,27 @@
     a.href='?tool='+tool;a.dataset.dashboardTool=tool;a.dataset.focus=key;
     return a;
   }
+  function netracellRow(row){
+    const box=el('div','row'),steps=el('div','steps');
+    const {count,max,increase,decrease}=row.runs;
+    box.classList.toggle('complete',row.done);
+    box.append(el('strong','name',row.title));
+    steps.setAttribute('role','group');steps.setAttribute('aria-label',row.title);
+    const change=(delta,label)=>{
+      const control=button('step',delta===1?'+':'−',()=>{
+        notice=window.codexWeeklies.adjustNetracells(delta)||'';
+        queue();
+      },'netracells-'+delta);
+      control.setAttribute('aria-label',label+' '+row.title);
+      control.disabled=delta===1?count>=max:count===0;
+      return control;
+    };
+    const total=el('output','runs',count+' / '+max);total.dir='ltr';
+    steps.append(change(-1,decrease),total,change(1,increase));
+    box.append(steps);return box;
+  }
   function line(row,id,i,now){
+    if(row.runs)return netracellRow(row);
     const key=id+'-'+i;
     const box=row.task?el('label','row'):row.tool?link(row.tool,'','row',key):el(row.href?'a':'div','row');
     if(row.href){box.href=row.href;box.rel='noopener noreferrer';box.target='_blank';box.dataset.focus=key}
@@ -119,7 +139,14 @@
       const missing=card.unknown??!feed.state.time;
       section.append(el('div','empty',missing?(feed.state.busy?w.checking:w.unavailable):card.empty||w.none));
     }
-    rows.slice(0,more?rows.length:limit).forEach((r,i)=>section.append(line(r,id,i,now)));
+    rows.slice(0,more?rows.length:limit).forEach((r,i)=>{
+      if(card.tiers&&rows[i-1]?.tier!==r.tier){
+        const heading=el('h3','tier',card.tiers[r.tier]);
+        heading.dataset.tier=r.tier;
+        section.append(heading);
+      }
+      section.append(line(r,id,i,now));
+    });
     if(rows.length>limit){
       section.append(button('more',more?w.less:w.more+' (+'+(rows.length-limit)+')',()=>{
         if(more)expanded.delete(id);else expanded.add(id);
@@ -170,7 +197,6 @@
     if(!relative.has(lang))relative.set(lang,new Intl.NumberFormat(lang,{style:'unit',unit:'day',unitDisplay:'narrow'}));
     const {cards,weekEnd}=window.dashboardPanels(feed.state,lang,state.selection,now);
     layout.update(cards,w);
-    $('dashDefault').checked=defaults.checked;
     $('dashTitle').textContent=w.title;
     $('dashRefresh').title=w.refresh;$('dashRefresh').setAttribute('aria-label',w.refresh);
     for(const [id,label] of Object.entries({Edit:w.edit,Done:w.done,Hint:w.hint,Reset:w.reset,DialogTitle:w.edit}))$('dash'+id).textContent=label;
@@ -188,7 +214,10 @@
     const effect=details.snapshot();
     grid.replaceChildren(...stacks);
     if(!order.length)grid.append(button('more',w.edit,()=>$('dashEdit').click(),'edit'));
-    if(focus)grid.querySelector('[data-focus="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
+    if(focus){
+      const target=grid.querySelector('[data-focus="'+CSS.escape(focus)+'"]');
+      (target?.disabled?target.closest('.dash-steps')?.querySelector('button:enabled'):target)?.focus({preventScroll:true});
+    }
     details.restore(effect);
     welcome();
     tick(now);
@@ -213,16 +242,13 @@
     },1000);
   }
   $('dashRefresh').onclick=()=>feed.refresh(true);
-  $('dashDefault').onchange=()=>{
-    if(defaults.checked!==$('dashDefault').checked)defaults.click();
-    $('dashDefault').checked=defaults.checked;
-  };
   new ResizeObserver(()=>{if(columns!==columnCount())queue()}).observe(grid);
   for(const event of ['visibilitychange','calculator-view-change'])document.addEventListener(event,watch);
   for(const event of ['codex-language-changed','codex-timezone-change'])document.addEventListener(event,queue);
   for(const event of ['online','offline','pageshow'])window.addEventListener(event,watch);
-  for(const name of ['tools-default-page','arbitrations','fissure-favorites','bounties','calcs-weekly-tracker',
+  for(const name of ['arbitrations','fissure-favorites','bounties','calcs-weekly-tracker',
     'calcs-weekly-hidden','circuit-wishlist','teshin-weekly-purchase'])window.codexPreferences.watch('codex-'+name+'-v1',queue);
+  window.codexPreferences.watch('codex-arbitrations-v1-configs',queue);
   window.codexPreferences.watch('codex-bounties-v1-hidden',queue);
   watch();
 })();

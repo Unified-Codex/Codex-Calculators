@@ -1,8 +1,8 @@
 (()=>{
 'use strict';
 const $=name=>document.getElementById('arb'+name);
-const {nodes,labels}=window.arbitrationData,engine=window.arbitrationSchedule;
-const grades=['S','A','B','C','D','F','?'],key='codex-arbitrations-v1';
+const {nodes}=window.arbitrationData,engine=window.arbitrationSchedule;
+const {grades}=engine,key='codex-arbitrations-v1';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[];
 const pairs=(a,valid)=>Array.isArray(a)?a.filter(v=>Array.isArray(v)&&v.length===2&&typeof v[0]==='string'&&valid(v[1])):[];
@@ -21,18 +21,15 @@ const tones=new Map(pairs(prefs.tones,isTone));
 const toneFor=id=>tones.get(id)??sound;
 const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
 const audio=window.createFissureAudio();
-let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt,minuteFmt;
-const recommended=new Set(),configKey=key+'-configs';
-for(const n of nodes){
-  const type=labels.en[n[3]];
-  const allowed=['Interception','Defense'].includes(type)?['S','A','B','C']:type==='Mirror Defense'?['S']:[];
-  for(const grade of allowed)recommended.add(n[3]+':'+grade);
-}
-const savedConfigs=read(configKey,{}),configs=new Map(pairs(savedConfigs.entries,a=>Array.isArray(a)&&a.every(v=>typeof v==='string')));
+let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
+const configKey=key+'-configs';
+const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);
 const selectedConfig=id=>id==='all'||configs.has(id)?id:'basic';
 let active=selectedConfig(savedConfigs.active),draft='',copying=false;
-const baseline=()=>active==='basic'?recommended:new Set(configs.get(active)||[]);
-let selected=new Set(baseline());
+const baseline=()=>engine.baseline(active,configs);
+let selected=baseline();
+// Unsaved checkbox edits and the active view apply until the tracker is reloaded.
+window.codexArbitrationView=()=>({selected,view:$('View').value});
 function heard(){try{const v=localStorage.getItem(key+'-heard')||'';return v.startsWith('"')?JSON.parse(v):v}catch{return ''}}
 let sound=isTone(prefs.sound)?prefs.sound:'',lastAlert=heard(),renderFeed;
 cache=engine.validate(cache);
@@ -44,29 +41,15 @@ const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='but
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}))}catch{window.codexPreferences.warn()}};
 const filters=()=>({hidden:[...hidden],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
-const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;
 const moment=t=>new Date(t*1000);
-const minutes=new Map();
 function formatters(){
-  minutes.clear();
   const zone=window.codexTime.zone(),clock={hour:'numeric',minute:'2-digit'},date={weekday:'short',month:'short',day:'numeric'};
   timeFmt=new Intl.DateTimeFormat(lang,{...clock,timeZone:zone});
   dateFmt=new Intl.DateTimeFormat(lang,{...date,timeZone:zone});
-  // Match the zero-padded HH:mm values returned by the time controls.
-  minuteFmt=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:zone,hourCycle:'h23'});
   compareFmt=$('Compare').value?new Intl.DateTimeFormat(lang,{...clock,weekday:'short',timeZone:$('Compare').value}):null;
   $('Zone').textContent=window.codexTime.city(zone)+(compareFmt?' / '+window.codexTime.city($('Compare').value):'');
-}
-function names(){
-  const text=labels[lang]||labels.en;
-  items=nodes.map(([id,a,b,c,d,grade,tile,family],i)=>{
-    const [node,planet,type]=[a,b,c].map(k=>text[k]);
-    // Public exports carry a single default faction for mixed and rotating missions.
-    const faction=id==='SolNode450'?'Grineer + Corpus':tile==='Zariman Ten Zero'?words[50]:text[d];
-    return {id,node,planet,type,faction,grade,tile,family,i,search:norm([id,node,planet,type,faction,tile,...[a,b,c,d].map(k=>labels.en[k])].join(' '))};
-  });
 }
 function editor(){
   const n=items[+$('Node').value];if(!n)return;
@@ -106,7 +89,7 @@ $('ColorForm').onsubmit=e=>{
 function configure(refresh=true){
   const c=filters(),compare=$('Compare').value;
   lang=window.codexResolvedLanguage?.()||'en';words=(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|');
-  names();
+  items=engine.names(lang);
   for(const [id,i] of Object.entries({Title:0,Refresh:5,Targets:8,FavoriteLabel:9,AudioLabel:10,Test:12,AlertNote:13,Schedule:14,FiltersLabel:19,ExcludeLabel:25,HiddenLabel:26,CompareLabel:27,Reset:28,PlanAll:29,Clear:31,More:33,Forecast:2,Rankings:37,Credit:38}))$(id).textContent=words[i];
   for(const [id,i] of Object.entries({Search:15,Favorite:9,Audio:10,Days:16,View:14,From:39,Until:40,Node:44,Grade:43,CompareSearch:27,CompareToggle:27,CompareResults:27}))$(id).setAttribute('aria-label',words[i]);
   $('Search').placeholder=words[15];
@@ -150,7 +133,7 @@ function askName(copy){
   $('ConfirmName').textContent=copy?words[23]:words[57];updateConfig();$('ConfigName').focus();
 }
 function loadConfig(id){
-  active=id;draft='';selected=new Set(baseline());closeName();
+  active=id;draft='';selected=baseline();closeName();
   persistConfigs(configs,id);configOptions();matrix();change();
 }
 function saveConfig(name){
@@ -221,19 +204,11 @@ function row(r){
   box.onchange=()=>{toggle(plan,r.key);save();render()};
   card.append(star(n),when,place,type,badge,box,missionCopy(r,n));return card;
 }
-function searchTest(value){
-  const query=norm(value).trim().replace(/\bdefence\b/g,'defense'),terms=query.split(/\s+/);
-  // A full mission name targets its type, including variants for base types.
-  const mission=items.find(n=>norm(n.type)===query||norm(labels.en[nodes[n.i][3]])===query);
-  const familySearch=mission&&['Defense','Survival'].includes(labels.en[nodes[mission.i][3]]);
-  if(mission)return familySearch?n=>n.family===mission.family:n=>nodes[n.i][3]===nodes[mission.i][3];
-  return n=>terms.every(q=>n.search.includes(q));
-}
 function searchFavorites(){
   const field=$('Favorite'),host=$('Matches');
   host.replaceChildren();host.hidden=!field.value.trim();
   if(host.hidden)return;
-  const matches=searchTest(field.value);
+  const matches=engine.searchTest(items,field.value);
   const results=items.filter(n=>!favorites.has(n.id)&&matches(n)).sort((a,b)=>a.node.localeCompare(b.node,lang));
   if(!results.length)host.append(el('small',words[34]));
   for(const n of results){
@@ -301,18 +276,8 @@ function planned(t){
   $('PlannedRows').replaceChildren(frame);
 }
 function schedule(t){
-  const host=$('Rows'),frame=document.createDocumentFragment(),matchesSearch=searchTest($('Search').value),view=$('View').value;
-  const end=t+Number($('Days').value)*86400;
-  const matches=all.filter(r=>{
-    const n=items[r.index];
-    if(view==='plan')return plan.has(r.key);
-    if(r.epoch>=end||hidden.has(n.id)||view==='fav'&&!favorites.has(n.id))return false;
-    if(selected.size&&!selected.has(nodes[n.i][3]+':'+rank(n)))return false;
-    if(!matchesSearch(n))return false;
-    if(!$('Exclude').checked)return true;
-    if(!minutes.has(r.epoch))minutes.set(r.epoch,minuteFmt.format(moment(r.epoch)));
-    return !engine.excluded(minutes.get(r.epoch),$('From').value,$('Until').value);
-  });
+  const host=$('Rows'),frame=document.createDocumentFragment();
+  const matches=all.filter(engine.match(t,items,{...filters(),view:$('View').value,hidden,selected,favorites,plan,rank}));
   visible=matches.slice(0,limit);
   let day='';
   for(const r of visible){
@@ -333,7 +298,6 @@ function render(){
   if(renderHour!==hour||renderFeed!==cache){
     renderHour=hour;renderFeed=cache;
     all=engine.rows(t,cache);
-    minutes.clear();
     // A fallback schedule cannot invalidate saved plans. Reconcile only
     // slots covered by the current feed, and always expire past hours.
     const fresh=cache?.checked>t-21600;
@@ -466,7 +430,7 @@ window.codexPreferences.watch(key,()=>{
 window.codexPreferences.watch(configKey,()=>{
   const next=read(configKey,{});
   configs.clear();
-  for(const [id,list] of pairs(next.entries,a=>Array.isArray(a)&&a.every(v=>typeof v==='string')))configs.set(id,list);
+  for(const [id,list] of engine.profiles(next.entries))configs.set(id,list);
   if(!draft&&$('NameForm').hidden){
     active=selectedConfig(next.active);
     selected=new Set(baseline());matrix();

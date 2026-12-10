@@ -101,6 +101,9 @@ html[lang="ar"] #calculatorHome .calc-choice{direction:rtl;text-align:right;alig
 #weeklyApp .weekly-check{appearance:none;-webkit-appearance:none;display:grid;place-content:center;margin:2px 0 0;width:23px;height:23px;border:2px solid var(--mute);background:var(--panel2);border-radius:7px;cursor:pointer}
 #weeklyApp .weekly-check:checked{background:var(--pos);border-color:var(--pos)}
 #weeklyApp .weekly-check:checked:before{content:'✓';font:700 16px system-ui;color:#062d23}
+#weeklyApp .weekly-runs-status{color:var(--pos);text-align:center;font-weight:700;font-size:1.15rem}
+#weeklyApp [data-weekly-id=netracells] .weekly-task-title{cursor:default}
+#weeklyApp [data-weekly-id=netracells] .weekly-step{width:38px;height:38px}
 #weeklyApp .weekly-task-title{display:inline-block;font-weight:700;font-size:.92rem;line-height:1.4;cursor:pointer}
 #weeklyApp .weekly-task[data-done="true"] .weekly-task-title{text-decoration:line-through;text-decoration-color:var(--mute);opacity:.65}
 #weeklyApp .weekly-task-why{margin:4px 0 0;font-size:.79rem;color:var(--mute);line-height:1.5;max-width:85ch}

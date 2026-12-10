@@ -20,13 +20,23 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   const until=x=>current(x)?time(x):undefined;
   const table=window.bountyBoards;
   const week=window.codexWeeklies.summary();
-  const cycles=[['cetus','Plains of Eidolon'],['vallis','Orb Vallis'],['cambion','Cambion Drift'],['duviri','Duviri'],['zariman','Zariman'],['earth','Earth']];
+  // WFCD VallisCycle uses a 400 s warm phase followed by 1200 s cold.
+  // Use the feed's transition as the anchor, even if its next update arrives late.
+  function vallis(c){
+    const expiry=time(c),warm=c?.state==='warm'||c?.isWarm===true;
+    const start=Number.isFinite(expiry)&&(warm||c.state==='cold'||c.isWarm===false)
+      ?expiry-(warm?400000:1600000):Date.parse('2026-02-04T19:46:48Z');
+    const cycle=start+Math.floor((now-start)/1600000)*1600000;
+    return now<cycle+400000?{state:'warm',end:cycle+400000}:{state:'cold',end:cycle+1600000};
+  }
+  const cycles=[['cetus',tr('Earth')+' / '+tr('Plains of Eidolon')],['vallis',tr('Orb Vallis')],
+    ['cambion',tr('Cambion Drift')],['duviri',tr('Duviri')],['zariman',tr('Zariman')]];
   make('cycles',cycles.map(([key,title])=>{
-    const c=ws[key+'Cycle'],state=text(c?.state).toLowerCase();
+    const c=ws[key+'Cycle'];
+    const {state,end}=key==='vallis'?vallis(c):{state:text(c?.state).toLowerCase(),end:until(c)};
     const tag=Object.hasOwn(w,state)?w[state]:tr(state.charAt(0).toUpperCase()+state.slice(1));
-    const end=until(c);
-    return {title:tr(title),tag:end?tag:'—',end,cycle:state};
-  }),{limit:6});
+    return {title,tag:end?tag:'—',end,cycle:state};
+  }));
   const savedFx=array(read('codex-fissure-favorites-v1').nodes).filter(r=>[0,1,2].includes(r.mode)&&typeof r.node==='string');
   const watches=new Set(savedFx.map(r=>fx.key(r.mode,window.codexTauFissures.get(r.node)?.[0]||r.node)));
   const groups=[[],[],[],[]];
@@ -42,19 +52,29 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   const pathId=Object.hasOwn(groups,selection.fissures)&&/^[0-3]$/.test(selection.fissures)?+selection.fissures:[0,1,3,2].find(i=>groups[i].length)||0;
   make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!feed.time});
 
-  const arb=read('codex-arbitrations-v1'),data=window.arbitrationData,words=data.labels[lang]||data.labels.en;
-  const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites));
+  const engine=window.arbitrationSchedule,arb=read('codex-arbitrations-v1'),config=read('codex-arbitrations-v1-configs');
+  const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites)),items=engine.names(lang);
   const hour=Math.floor(now/3600000)*3600;
-  const roster=window.arbitrationSchedule.rows(hour,feed.schedule);
+  const roster=engine.rows(hour,feed.schedule);
+  const rank=n=>engine.grades.includes(arb.grades?.[n.id])?arb.grades[n.id]:n.grade;
+  const active=window.codexArbitrationView?.()||{selected:engine.baseline(config.active,engine.profiles(config.entries))};
+  const matches=engine.match(Math.floor(now/1000),items,{...arb,...active,hidden:new Set(array(arb.hidden)),favorites:nodes,plan,rank});
   const arbRow=(r,label)=>{
-    const [,a,b,c,d,base]=data.nodes[r.index],grade=arb.grades?.[r.id];
-    return {title:join(words[c],words[a]),desc:join(label,words[b],words[d]),star:nodes.has(r.id)||plan.has(r.key),
-      tag:['S','A','B','C','D','F','?'].includes(grade)?grade:base};
+    const n=items[r.index];
+    return {title:join(n.type,n.node),desc:join(label,n.planet,n.faction),star:nodes.has(r.id)||plan.has(r.key),tag:rank(n)};
   };
-  const arbRows=roster.filter(r=>r.epoch>=hour&&r.epoch<hour+3*3600).map(r=>arbRow(r,r.epoch===hour?w.current:stamp(r.epoch*1000)));
+  const arbRows=[];
+  let first;
+  for(const r of roster){
+    if(!matches(r))continue;
+    first??=r;
+    arbRows.push(arbRow(r,r.epoch===hour?w.current:stamp(r.epoch*1000)));
+    if(arbRows.length===3)break;
+  }
   const favorite=roster.find(r=>nodes.has(r.id)||plan.has(r.key));
   if(favorite)starred.push({...arbRow(favorite,join(w.arb,favorite.epoch===hour?w.current:w.next)),end:(favorite.epoch===hour?hour+3600:favorite.epoch)*1000,tool:'arbitrations'});
-  make('arb',arbRows,{end:(hour+3600)*1000,tool:'arbitrations',unknown:!arbRows.length});
+  make('arb',arbRows,{end:first&&(first.epoch===hour?hour+3600:first.epoch)*1000,tool:'arbitrations',
+    unknown:!roster.length,empty:(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|')[34]});
 
   const rules=table.preferences(read('codex-bounties-v1'));
   const pins=new Set(rules.filter(f=>f.board&&!f.tier&&!f.path&&!f.mission&&!f.task&&!f.search).map(r=>r.board));
@@ -86,14 +106,17 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
     return {title:modes[i],desc:join(...drops)};
   });
   make('circuit',circuit,{tool:'circuit',end:week.end});
-  const tasks=week.tasks.map(t=>({title:t.title,task:t.id,done:t.done,tag:t.id==='netracells'||t.max>1?t.count+' / '+t.max:''}));
+  const tasks=week.tasks.map(t=>({
+    title:t.title,task:t.id,done:t.done,tag:t.max>1?t.count+' / '+t.max:'',
+    runs:t.id==='netracells'?{count:t.count,max:t.max,increase:week.increase,decrease:week.decrease}:null
+  }));
   make('weekly',tasks,{tool:'weekly',unknown:false,limit:6,summary:week.pulses+' / 5 '+w.pulses,tag:tasks.filter(t=>t.done).length+' / '+tasks.length});
   make('favorites',starred.sort((a,b)=>(a.end||Infinity)-(b.end||Infinity)),{limit:5,tag:String(starred.length),empty:w.empty,unknown:false});
 
   const honors=window.codexHonorsNow(),baro=ws.voidTrader;
-  const vendors=[{title:tr(honors.name),desc:join('Teshin',honors.price+' '+labels.d[4],honors.bought?'✓ '+w.purchased:''),tool:'teshin',end:honors.end}];
+  const vendors=[{title:'Teshin',desc:join(tr(honors.name),honors.price+' '+labels.d[4],honors.bought?'✓ '+w.purchased:''),tool:'teshin',end:honors.end}];
   for(const deal of rowsOf(ws.dailyDeals)){
-    vendors.push({title:join('Darvo',deal.item),desc:join(deal.salePrice+' Platinum','−'+deal.discount+'%',(deal.total-deal.sold)+' / '+deal.total),end:time(deal)});
+    vendors.push({title:'Darvo',desc:join(deal.item,deal.salePrice+' Platinum','−'+deal.discount+'%',(deal.total-deal.sold)+' / '+deal.total),end:time(deal)});
   }
   make('vendors',vendors);
   const arrives=Date.parse(baro?.activation),waiting=now<arrives;
@@ -148,8 +171,19 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
     const a=reward(x.attacker?.reward),d=reward(x.defender?.reward);
     return {title:join(x.node,x.desc),desc:a&&d&&a!==d?a+' / '+d:a||d,tag:Number.isFinite(x.completion)?Math.floor(x.completion)+'%':''};
   }));
-  const nw=rowsOf(ws.nightwave?.activeChallenges).sort((a,b)=>time(a)-time(b));
-  make('nightwave',nw.map(x=>({title:x.title,desc:x.desc,tag:x.reputation?.toLocaleString(lang),end:time(x)})),{tool:'nightwave',limit:4});
+  // Some world-state entries repeat the title as "[PH] <title> Desc".
+  const cleanText=value=>text(value).replace(/\[ph\]\s*/gi,'').trim();
+  function description(raw,title){
+    const desc=cleanText(raw);
+    const stub=/\[ph\]/i.test(text(raw))&&/\bdesc(?:ription)?[.!]?$/i.test(desc);
+    return stub||desc===title?'':desc;
+  }
+  const tiers=[w.actDaily,w.actWeekly,w.actElite];
+  const acts=rowsOf(ws.nightwave?.activeChallenges).map(x=>({
+    title:cleanText(x.title),desc:description(x.desc,cleanText(x.title)),tag:x.reputation?.toLocaleString(lang),end:time(x),
+    tier:x.isDaily?0:x.isElite?2:1
+  })).sort((a,b)=>a.tier-b.tier||a.end-b.end);
+  make('nightwave',acts,{tool:'nightwave',tiers,limit:acts.length});
   // Dates are fixed days in 1999. Only the season reset belongs to the player's timezone.
   const birthdays={'01-01':'Kaya','02-14':'Lettie','03-15':'Minerva','05-23':'Amir','06-15':'Flare',
     '07-10':'Aoi','11-02':'Eleanor','11-03':'Arthur','12-04':'Quincy','12-21':'Velimir'};
@@ -161,8 +195,8 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
     for(const e of array(day.events)){
       const kind=e.challenge?'todo':e.upgrade?'override':e.reward?'prize':e.dialogueName||e.type==='Birthday'?'birthday':'';
       const item=e.challenge||e.upgrade;
-      const title=text(item?.title)||text(item?.name)||text(e.reward)||text(e.dialogueName)||text(e.type);
-      if(title)entries.push({kind:kind||'todo',title,desc:text(item?.description)});
+      const title=cleanText(item?.title)||cleanText(item?.name)||cleanText(e.reward)||cleanText(e.dialogueName)||cleanText(e.type);
+      if(title)entries.push({kind:kind||'todo',title,desc:description(item?.description,title)});
     }
     if(birthday&&!entries.some(e=>e.kind==='birthday'))entries.push({kind:'birthday',title:birthday});
     if(entries.length)days.set(ms,entries);

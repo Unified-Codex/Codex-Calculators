@@ -5,10 +5,45 @@ export default async function({$,page,wait,overflow,width}){
   await card('fissures').locator('.dash-row').first().waitFor();
   await wait(()=>!document.getElementById('dashRefresh').disabled);
   assert.equal(await $('#dashGrid .dash-card').count(),20);
-  assert.equal(await card('cycles').locator('time').count(),6);
+  assert.equal(await card('cycles').locator('time').count(),5);
+  assert.match(await card('cycles').locator('.dash-row').first().innerText(),/Earth .*Plains of Eidolon\s+Night/);
+  const nw=card('nightwave');
+  assert.deepEqual(await nw.locator('.dash-tier').allTextContents(),['Daily','Weekly','Elite Weekly']);
+  assert.deepEqual(await nw.locator('.dash-name').allTextContents(),['Patrol','Weekly test','Elite test']);
+  assert.doesNotMatch(await nw.innerText(),/\[PH\]/);
+  await wait(()=>!!localStorage.getItem('codex-live-data-v1'));
+  const transitions=await page.evaluate(()=>{
+    const feed=JSON.parse(localStorage.getItem('codex-live-data-v1'));
+    const anchor=Date.parse('2026-12-10T10:00:08Z');
+    const sample=(delta,cycle)=>{
+      feed.world.vallisCycle=cycle;
+      const row=window.dashboardPanels(feed,'en',{},anchor+delta).cards.cycles.rows[1];
+      return [row.tag,row.end-anchor];
+    };
+    const cold={state:'cold',expiry:new Date(anchor).toISOString()};
+    const warm={state:'warm',expiry:new Date(anchor+400000).toISOString()};
+    return [sample(-1,cold),sample(0,cold),sample(399999,warm),sample(400000,warm),sample(1600000,cold),sample(0,null)];
+  });
+  assert.deepEqual(transitions,[['Cold',0],['Warm',400000],['Warm',400000],['Cold',1600000],['Warm',2000000],['Warm',400000]]);
   assert.equal(await card('incursions').locator('.dash-row').count(),6);
   assert.equal(await card('news').locator('a').count(),0);
   assert.equal(await card('arb').locator('.dash-row').count(),3);
+  // The fixture has a Tyana Pass every five hours. The card must look beyond three slots.
+  await card('arb').locator('.dash-open').click();
+  await $('#arbitrationsApp').waitFor({state:'visible'});
+  await $('#arbSearch').fill('Tyana Pass');
+  await page.goBack();
+  await card('arb').locator('.dash-name').filter({hasText:'Tyana Pass'}).nth(2).waitFor();
+  assert.equal(await card('arb').locator('.dash-row').count(),3);
+  assert.doesNotMatch(await card('arb').innerText(),/Now|Callisto/);
+  await card('arb').locator('.dash-open').click();
+  await $('#arbSearch').fill('no-such-node');
+  await page.goBack();
+  await card('arb').getByText('No matches').waitFor();
+  await card('arb').locator('.dash-open').click();
+  await $('#arbSearch').fill('');
+  await page.goBack();
+  await card('arb').locator('.dash-row').first().waitFor();
   assert.equal(await $('#dashResets time').count(),2);
   assert(await overflow()<=3,'Dashboard horizontal overflow '+width);
   // The grid uses 1999 dates even west of UTC. Each day owns all of its options.
@@ -26,6 +61,31 @@ export default async function({$,page,wait,overflow,width}){
   await cal.locator('.dash-month').nth(2).click();
   await date('12-25').waitFor();
   assert.match(await cal.innerText(),/Test buff\s+Bonus effect/);
+  assert.match(await cal.innerText(),/Clone Companion/);
+  assert.doesNotMatch(await cal.innerText(),/\[PH\]|Clone Companion Desc/i);
+  assert.equal(await cal.locator('.dash-option .dash-desc').count(),1);
+  const vendors=card('vendors');
+  const item=await page.evaluate(()=>window.codexHonorsNow());
+  assert.equal(await vendors.locator('.dash-name').first().innerText(),'Teshin');
+  const reward=await vendors.locator('.dash-desc').first().innerText();
+  assert(reward.includes(item.name)&&reward.includes(item.price+' Steel Essence'));
+  const count=card('weekly').locator('.dash-runs');
+  const plus=card('weekly').locator('.dash-step').last(),minus=card('weekly').locator('.dash-step').first();
+  await count.waitFor();
+  assert.equal(await count.innerText(),'0 / 5');
+  assert(await minus.isDisabled());
+  await plus.click();
+  await wait(()=>document.querySelector('.dash-runs')?.textContent==='1 / 5');
+  await card('weekly').locator('.dash-open').click();
+  await $('#weeklyApp [data-weekly-id=netracells] .weekly-step-count').waitFor();
+  assert.equal(await $('#weeklyPulseCount').innerText(),'1 / 5');
+  await $('[data-w-id=netracells][data-w-change="1"]').click();
+  await page.goBack();
+  await wait(()=>document.querySelector('.dash-runs')?.textContent==='2 / 5');
+  await minus.click();
+  await wait(()=>document.querySelector('.dash-runs')?.textContent==='1 / 5');
+  await minus.click();
+  await wait(()=>document.querySelector('.dash-runs')?.textContent==='0 / 5');
   assert.equal(await card('hunt').locator('.dash-shard').innerText(),'Amber Archon Shard');
   assert.deepEqual(await page.evaluate(()=>{
     const cached=JSON.parse(localStorage.getItem('codex-live-data-v1'));
@@ -94,5 +154,5 @@ export default async function({$,page,wait,overflow,width}){
   await weekly.click();
   await $('#dashEdit').click();await $('#dashReset').click();await $('#dashDone').click();
   await card('arb').waitFor();
-  assert.equal(await card('cycles').locator('time').count(),6);
+  assert.equal(await card('cycles').locator('time').count(),5);
 }

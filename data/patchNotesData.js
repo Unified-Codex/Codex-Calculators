@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "8.0.1",
+  "content": "Live Dashboard uses your Arbitration filters, separates Nightwave tiers, combines Earth and the Plains, and keeps Orb Vallis ticking between updates. Vendors appear above rewards. Fixed the default checkbox and removed placeholder descriptions. Track Netracells one run at a time on both screens.",
+  "translations": {
+    "es": "El panel usa tus filtros de Arbitrajes, separa los niveles de Onda Nocturna, unifica la Tierra y las Llanuras y mantiene activo el reloj de los Valles del Orbe. Los vendedores aparecen antes que las recompensas. Se corrigió la casilla de inicio y se ocultaron los textos provisionales. Registra cada Netracelda por separado en ambas vistas.",
+    "pt": "O painel usa seus filtros de Arbitragem, separa as categorias do Nightwave, une a Terra às Planícies e mantém o relógio do Vallis ativo entre atualizações. Os vendedores aparecem antes das recompensas. Corrigimos a opção de página inicial e removemos textos provisórios. Registre cada Netracélula nas duas telas.",
+    "fr": "Le tableau de bord reprend vos filtres d’Arbitrage, sépare les catégories des Ondes Nocturnes, regroupe la Terre et les Plaines et maintient le compte à rebours de la Vallée Orbis. Les marchands précèdent les récompenses. Case de page par défaut corrigée et textes provisoires masqués. Suivez chaque Cellule de Netra sur les deux écrans.",
+    "ru": "Сводка учитывает фильтры Арбитража, разделяет категории Ночной Волны, объединяет Землю и Равнины и поддерживает таймер Долины Сфер между обновлениями. Продавцы указаны перед наградами. Исправлена отметка стартовой страницы и убраны заглушки. Отмечайте каждую Ячейку Нетры отдельно на обоих экранах.",
+    "de": "Das Dashboard nutzt deine Schiedsgericht-Filter, trennt Nightwave-Stufen, fasst Erde und Ebenen zusammen und hält den Orb-Vallis-Timer zwischen Aktualisierungen am Laufen. Händler stehen über den Belohnungen. Startseiten-Häkchen korrigiert und Platzhalter entfernt. Netracells auf beiden Seiten einzeln zählen.",
+    "it": "Il pannello usa i tuoi filtri Arbitrato, separa i livelli Nightwave, unisce Terra e Piane e mantiene attivo il timer della Vallis tra gli aggiornamenti. I venditori appaiono sopra le ricompense. Corretta la casella della pagina iniziale e rimossi i testi provvisori. Registra ogni Netracella su entrambi gli schermi.",
+    "pl": "Panel stosuje filtry Arbitraży, rozdziela kategorie Gwiezdnego Szlaku, łączy Ziemię z Równinami i podtrzymuje licznik Orb Vallis między aktualizacjami. Sprzedawcy pojawiają się nad nagrodami. Poprawiono zaznaczenie strony domyślnej i ukryto teksty zastępcze. Zaznaczaj każdą Komórkę Netry osobno na obu ekranach.",
+    "zh": "实时面板现在使用你的仲裁筛选条件，分组显示午夜电波任务，合并地球与夜灵平野的昼夜计时，并让奥布山谷倒计时在更新间隔内持续运行。商人名称显示在奖励上方。修复了默认页勾选状态并移除了占位说明。两个页面均可逐次记录深层科研任务。",
+    "ja": "ライブダッシュボードで仲裁フィルターを反映し、Nightwaveを種類別に表示。地球とエイドロンの草原の時計を統合し、更新の合間もオーブ峡谷のタイマーが動くようになりました。商人名を報酬の上に表示し、初期ページのチェック状態を修正。仮の説明文を非表示にしました。両画面でネットセルを1回ずつ記録できます。",
+    "ar": "تستخدم لوحة المتابعة مرشحات التحكيم، وتفصل فئات نايت ويف، وتوحّد توقيت الأرض والسهول، وتُبقي مؤقت أورب فاليس فعالًا بين التحديثات. يظهر اسم التاجر فوق المكافأة. تم تصحيح علامة الصفحة الافتراضية وإخفاء الأوصاف المؤقتة. يمكنك تسجيل كل جولة من خلايا نترا على حدة في الشاشتين."
+  }
+},
+{
   "version": "8.0",
   "content": "Live Dashboard is now the start page. A one-time tour highlights Back to Tools. The 15 tools have a new order for everyone, with five per row on desktop. Drag cards to personalize the layout again. Archon Hunts now show the in-game shard icons. Tool icons fill more of each badge.",
   "translations": {
