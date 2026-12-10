@@ -49,6 +49,18 @@ class CatalogChecks(unittest.TestCase):
         allowed = equipment.clean(primaries, 'primary', datetime.date(2026,12,9))
         self.assertEqual([row['name'] for row in allowed], ['Vinquibus'])
 
+    def test_frame_export(self):
+        import lzma
+        index = lzma.compress(b'ExportWarframes_en.json!ab_+Cd-E\r\n', format=lzma.FORMAT_ALONE)
+        data = [{'name': f'Frame{i}', 'parentName': f'/Lotus/Powersuits/A/A{i}BaseSuit',
+                 'productCategory': 'Suits'} for i in range(67)]
+        data.append(dict(data[0], name='Frame0 Prime'))
+        with patch.object(equipment, 'download', side_effect=[index, json.dumps({'ExportWarframes': data})]):
+            self.assertEqual(len(equipment.download_frames()), 67)
+        with patch.object(equipment, 'download', side_effect=[index, json.dumps({'ExportWarframes': data[:20]})]):
+            with self.assertRaises(ValueError):
+                equipment.download_frames()
+
     def test_equipment_noop(self):
         fixture = json.loads(equipment.TARGET.read_bytes())
         fixture['updated_at'] = '2020-01-01T00:00:00Z'
@@ -56,7 +68,7 @@ class CatalogChecks(unittest.TestCase):
             path = Path(directory) / 'catalog.json'
             original = json.dumps(fixture).encode()
             path.write_bytes(original)
-            with patch.object(equipment, 'TARGET', path), patch.object(equipment, 'download_category', return_value=[]), patch.object(equipment, 'group_families', side_effect=lambda items, key: fixture['categories'][key]):
+            with patch.object(equipment, 'TARGET', path), patch.object(equipment, 'download_frames', return_value=fixture.get('invigorationFrames', {})), patch.object(equipment, 'download_category', return_value=[]), patch.object(equipment, 'group_families', side_effect=lambda items, key: fixture['categories'][key]):
                 equipment.main()
                 self.assertEqual(original, path.read_bytes())
                 fixture['categories']['primary'][0]['name'] += ' changed'

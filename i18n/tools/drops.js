@@ -12,3 +12,17 @@ window.codexDropLabels = {
  ja:'{total} 件中 {n} 件を表示|該当なし|読込中…|読み込めません。オンラインで再試行してください。|DE 公式ドロップ表|データ更新日|入手先|テーブル選択率|テーブル内の確率|敵ごとの総合確率|報酬ごと|総合確率不明|レア度|保存済みデータを使用',
  ar:'عرض {n} من {total} نتيجة|لا توجد نتائج|جارٍ تحميل البيانات…|تعذر التحميل. أعد المحاولة عبر الإنترنت.|كتالوج DE الرسمي|تحديث المصدر|المصدر|احتمال اختيار الجدول|ضمن الجدول|الإجمالي لكل عدو|لكل مكافأة|الاحتمال الإجمالي غير معروف|الندرة|استخدام البيانات المحفوظة'
 };
+
+window.codexDropHotfixLabels = {
+  "en": "DE’s drop tables predate Hotfix 45.0.2. Corrections applied. Unconfirmed rates are hidden.|Owned relics only|Rate pending",
+  "es": "Las tablas de DE son anteriores al parche 45.0.2. Se aplicaron las correcciones y se ocultaron las probabilidades sin confirmar.|Solo reliquias en posesión|Por confirmar",
+  "pt": "As tabelas da DE são anteriores à correção 45.0.2. Correções aplicadas. Chances não confirmadas estão ocultas.|Somente relíquias já obtidas|A confirmar",
+  "fr": "Les tables de DE sont antérieures au correctif 45.0.2. Corrections appliquées. Les taux non confirmés sont masqués.|Reliques déjà obtenues uniquement|Taux en attente",
+  "de": "Die Tabellen von DE sind älter als Hotfix 45.0.2. Korrekturen angewendet. Unbestätigte Chancen sind ausgeblendet.|Nur vorhandene Relikte|Chance unbestätigt",
+  "it": "Le tabelle di DE precedono la correzione 45.0.2. Correzioni applicate. Probabilità non confermate nascoste.|Solo reliquie già ottenute|Da confermare",
+  "pl": "Tabele DE pochodzą sprzed poprawki 45.0.2. Zastosowano poprawki i ukryto niepotwierdzone szanse.|Tylko posiadane relikty|Do potwierdzenia",
+  "ru": "Таблицы DE выпущены до исправления 45.0.2. Поправки внесены, неподтверждённые шансы скрыты.|Только имеющиеся реликвии|Шанс уточняется",
+  "ja": "DEのドロップ表はホットフィックス45.0.2以前のものです。修正を適用し、未確認の確率は非表示にしています。|所持済みのレリックのみ|確率未確認",
+  "zh": "DE 的掉落表早于热修 45.0.2。已应用修正，未确认的概率已隐藏。|仅限已拥有的遗物|概率待确认",
+  "ar": "جداول DE أقدم من الإصلاح 45.0.2. طُبّقت التصحيحات وأُخفيت النسب غير المؤكدة.|الآثار المملوكة فقط|النسبة قيد التأكيد"
+};

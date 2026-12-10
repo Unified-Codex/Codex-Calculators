@@ -54,6 +54,7 @@ function renderSplice(){
     const cw=[0,1,2,3,4].filter(w=>SR.some(r=>r[0]===n&&okw(r,w)));
     const cats=cw.length===5?rivenUi('All weapons'):cw.length===4&&!cw.includes(4)?rivenUi('Ranged weapons'):cw.length===1&&cw[0]===4?rivenLabel('Melee / Zaw')+' '+rivenUi('only'):cw.map(w=>rivenLabel(W[w])).join(', ');
     h+=`<div class="spc"><div class="top"><span class="name">${ic(n)}${rivenLabel(n)}</span><span class="meta">${cats}</span></div>`+
+      (n==='Ammo Efficiency'?'<div class="meta ammo-cap">'+rivenUi('Total Ammo Efficiency is capped at 75% across all sources.')+'</div>':'')+
       rs.map((r,j)=>{
         const a=idx(r[1]),b=idx(r[2]),rdy=have.has(a)&&have.has(b);
         return (j?`<div class="or">${rivenUi('or')}</div>`:'')+`<div class="rcp">${ic(r[1])}${rivenLabel(r[1])}<b>+</b>${ic(r[2])}${rivenLabel(r[2])}${rdy?`<span class="bowtag">${rivenUi('On your riven')}</span>`:''}</div>`;

@@ -14,7 +14,7 @@
     const label=el('label'),text=el('span'),select=el('select');
     select.id='invSlot'+i;
     select.add(new Option('—',''));
-    for(const frame of Object.keys(frames))select.add(new Option(frame,frame));
+    for(const frame of Object.keys(frames).sort())select.add(new Option(frame,frame));
     label.append(text,select);$('invSlots').append(label);
     return select;
   });
@@ -58,13 +58,13 @@
       if(offers){
         offers.forEach(([frame,a,b],index)=>{
           const card=el('article',null,'iv-offer'),heading=el('h4');
-          heading.append(el('span',index+1),frame);
+          heading.append(el('span',index+1),frame||w.unknown);
           card.append(heading);
           for(const key of [a,b]){
             const stat=el('div',null,'iv-stat'),num=el('b',values[key]);
             num.dir='ltr';
             if(values[key])stat.append(num);
-            stat.append(el('span',w[key]));
+            stat.append(el('span',w[key]||w.unknown));
             card.append(stat);
           }
           grid.append(card);

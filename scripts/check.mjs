@@ -1,3 +1,4 @@
+import '../js/drop-hotfix.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -244,6 +245,30 @@ validateLoadouts(JSON.parse(read('data/loadouts.json')));
 const data=JSON.parse(read('data/drops.json'));
 validateDrops(data);
 run('js/drop-codec.js');
+// Exercise the interim corrections even after DE publishes a newer catalog.
+const oldDrops={source_date:'09 December, 2026',coverage:{Relics:1,'Enemy Drops':1},rows:[
+  ['Bounties','Board','','Meso V20 Relic (Radiant)',10],
+  ['Relics','Meso V20 Relic (Intact)','','Vadarya Prime Blueprint',25.33],
+  ['Relics','Axi B13 Relic (Radiant)','','Carrier Prime',10],
+  ['Relics','Meso V19 Relic (Intact)','','Wyrm Prime',2],
+  ['Enemy Drops','Ancient Thumper','','Coleoptera Lashalus',29.96,'Uncommon',100,'Mod'],
+  ['Enemy Drops','Enemy','','Caustic Edge',10]
+]};
+const freshDrops=structuredClone(oldDrops);
+freshDrops.source_date='10 December, 2026';
+const correction=globalThis.codexDropHotfix;
+assert(!correction.apply(freshDrops));
+assert.equal(freshDrops.rows.length,6);
+assert(!freshDrops.rows[4].pending);
+assert(!correction.older('2026-12-11'));
+assert(correction.apply(oldDrops));
+assert.deepEqual(oldDrops.rows.slice(0,4).map(r=>r[3]),['Meso V21 Relic (Radiant)','Vadarya Prime Blueprint','Carrier Prime Blueprint','Wyrm Prime Blueprint']);
+assert(oldDrops.rows[1].retired&&oldDrops.rows[4].pending);
+assert.equal(oldDrops.rows[5][3],'Caustic Severity');
+assert.equal(oldDrops.rows.filter(r=>r[3]==='Lex Prime Blueprint').length,4);
+assert.equal(oldDrops.rows.filter(r=>r[3]==='Vespidae Lashalus'&&r[4]===100&&r[7]==='Steel Path').length,1);
+correction.apply(oldDrops);
+assert.equal(oldDrops.rows.length,31);
 const packed=packDrops(data);
 const decoded=context.window.decodeCodexDrops(packed);
 assert(JSON.stringify(decoded.rows)===JSON.stringify(data.rows),'Lossless catalog round trip');

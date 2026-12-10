@@ -4,6 +4,13 @@ export default async function drops({$,wait,dropRequests}){
   await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
   assert.equal(dropRequests(),1);
   assert((await $('#ddResults').innerText()).includes('Scyto Raknoid'));
+  if(await $('#ddHotfix').isVisible()){
+    for(const [query,result] of [['Meso V21 Relic (Intact)','Lex Prime Blueprint'],['Meso V20 Relic','Owned relics only'],['Ancient Thumper','Rate pending']]){
+      await $('#ddSearch').fill(query);
+      await $('#ddResults .dd-entry').filter({hasText:result}).first().waitFor();
+    }
+    assert.match(await $('#ddResults .dd-entry').filter({hasText:'Vespidae Lashalus'}).first().innerText(),/100\.00%/);
+  }
   await $('#ddSearch').fill('Brysko Systems');
   await wait(()=>document.querySelector('#ddResults').textContent.includes('Tau Fornax Docks'));
   assert.match(await $('#ddResults').innerText(),/13.89%/);

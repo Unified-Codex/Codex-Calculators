@@ -1,4 +1,16 @@
 {
+  "Total Ammo Efficiency is capped at 75% across all sources.": {
+    "es": "La eficiencia de munición total tiene un límite del 75% entre todas las fuentes.",
+    "pt": "A eficiência de munição total é limitada a 75% somando todas as fontes.",
+    "fr": "L’efficacité des munitions est plafonnée à 75 % toutes sources confondues.",
+    "ru": "Суммарная эффективность боеприпасов из всех источников ограничена 75%.",
+    "de": "Die Munitionseffizienz aus allen Quellen ist insgesamt auf 75 % begrenzt.",
+    "it": "L’efficienza munizioni totale da tutte le fonti è limitata al 75%.",
+    "pl": "Łączna wydajność amunicji ze wszystkich źródeł jest ograniczona do 75%.",
+    "zh": "所有来源的弹药效率总和上限为 75%。",
+    "ja": "すべての効果を合計した弾薬効率の上限は75%です。",
+    "ar": "الحد الأقصى لكفاءة الذخيرة من جميع المصادر مجتمعة هو 75٪."
+  },
   "Find Your Critical Chance": {
     "es": "Calcula tu probabilidad crítica",
     "pt": "Calcule sua chance crítica",

@@ -1,4 +1,5 @@
 // Run from any directory with Node 22+. No packages needed for GitHub Pages.
+import '../js/drop-hotfix.js';
 import {home,notes,icons} from './bundles.mjs';
 import {buildLocales,languages,localeFile} from './locales.mjs';
 import fs from 'node:fs';
@@ -17,8 +18,9 @@ const version = read('version.js').match(/CODEX_VERSION\s*=\s*"(\d+\.\d+(?:\.\d+
 assert(version,'Invalid release version');
 const tools = JSON.parse(read('tools.json')), ids = Object.keys(tools);
 // Derive the small bounty subset from the refreshed DE catalog at build time.
-const rewards={};
-for(const [kind,table,stage,item,chance] of JSON.parse(read('data/drops.json')).rows){
+const rewards={},drops=JSON.parse(read('data/drops.json'));
+globalThis.codexDropHotfix.apply(drops);
+for(const [kind,table,stage,item,chance] of drops.rows){
   if(kind!=='Bounties'&&!(kind==='Dynamic Rewards'&&table.startsWith('Nokko:')))continue;
   const group=(rewards[table]??={});
   (group[stage]??=[]).push([item,chance]);
@@ -42,6 +44,17 @@ const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTit
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
 bundle('home',home);
 bundle('notes',notes);
+// Ship the scheduled Public Export update with the tool, including for offline users.
+const frames=JSON.parse(read('data/loadouts.json')).invigorationFrames||{};
+for(const [name,id] of Object.entries(frames)){
+  assert(/^[A-Za-z0-9][A-Za-z0-9 &'-]{0,63}$/.test(name)&&typeof id==='string'&&
+    /^\/Lotus\/Powersuits\/\w+\/\w+BaseSuit$/.test(id),'Invalid Invigoration frame');
+}
+const ivScripts=registry.invigorations.scripts;
+const ivSource='data/invigorations.js';
+assert(ivScripts.includes(ivSource));
+output('js/generated-invigorations.js',read(ivSource)+'\nObject.assign(window.invigorationsData.frames,'+JSON.stringify(frames)+');\n');
+ivScripts[ivScripts.indexOf(ivSource)]='js/generated-invigorations.js';
 const riven=registry.riven.scripts.filter(p=>p.startsWith('tools/riven'));
 bundle('riven',riven);
 const firstRiven=registry.riven.scripts.indexOf(riven[0]);

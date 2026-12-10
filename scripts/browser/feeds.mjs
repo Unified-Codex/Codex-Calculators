@@ -26,7 +26,7 @@ export async function installFeeds(ctx){
   ];
   await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,syndicates()));
   await ctx.route('https://browse.wf/sp-incursions.txt',route=>route.fulfill({
-    body:Math.floor(Date.now()/86400000)*86400+';SolNode28,SolNode36,SolNode710,SolNode25,SolNode166,SolNode235',
+    body:Math.floor(Date.now()/86400000)*86400+';SettlementNode14,SolNode36,SolNode710,SolNode25,ClanNode14,TauNode155',
     headers:{'access-control-allow-origin':'*'}
   }));
   await ctx.route('https://api.warframestat.us/pc',route=>{

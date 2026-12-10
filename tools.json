@@ -136,6 +136,7 @@
       "i18n/tools/drops.js",
       "js/catalog-validation.js",
       "js/drop-codec.js",
+      "js/drop-hotfix.js",
       "tools/drops.js"
     ],
     "styles": [

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 export default async function({page,$,overflow}){
   const calls=[],frames=await page.evaluate(()=>window.invigorationsData.frames);
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
-  let broken=false;
+  let broken=false,unlisted=false;
+  const future='/Lotus/Powersuits/Future/FutureBaseSuit';
+  assert.equal(frames.Narin,'/Lotus/Powersuits/Duelist/DuelistBaseSuit');
+  assert.equal(frames.Brysko,'/Lotus/Powersuits/Brysko/BryskoBaseSuit');
   await page.route('https://oracle.browse.wf/invigorations?*',async route=>{
     const req=JSON.parse(decodeURIComponent(route.request().url().split('?')[1]));
     calls.push(req);
@@ -10,6 +13,7 @@ export default async function({page,$,overflow}){
     const suits=(req.p?['Valkyr','Revenant','Excalibur']:['Harrow','Garuda','Limbo']).map(f=>frames[f]);
     const json={suits,offensiveUpgrades:['PowerDuration','MeleeCritChance','MeleeDamage'].map(k=>upgrade('Offensive',k)),
       defensiveUpgrades:['Armor','PowerEfficiency','Energy'].map(k=>upgrade('Utility',k))};
+    if(unlisted&&!req.p){suits[1]=future;json.offensiveUpgrades[2]=upgrade('Offensive','FutureBoost')}
     await route.fulfill({json:broken?{suits:[]}:json,headers:{'access-control-allow-origin':'*'}});
   });
   const ready=()=>cards.nth(5).waitFor();
@@ -44,6 +48,12 @@ export default async function({page,$,overflow}){
   await predict.click();await ready();
   assert.deepEqual(calls.at(-2),{n:'Test_Tenno',s:[frames.Mag,frames.Frost,frames.Ash],p:false});
   assert.equal(calls.at(-1).s[2],frames.Limbo);
+  unlisted=true;await predict.click();await cards.nth(1).filter({hasText:'Unknown'}).waitFor();
+  assert.match(await cards.nth(0).innerText(),/Harrow/);
+  assert.match(await cards.nth(2).innerText(),/Limbo/);
+  assert.match(await cards.nth(2).innerText(),/Unknown/);
+  assert.equal(calls.at(-1).s[1],future);
+  unlisted=false;
   broken=true;await predict.click();
   await $('#invStatus').filter({hasText:'unavailable'}).waitFor();
   assert.equal(await $('#invResults').isVisible(),false);

@@ -7,11 +7,15 @@ window.createDashboardFeed=paint=>{
   const valid=saved.world&&typeof saved.world==='object'&&Number.isFinite(saved.time)&&saved.time<=now+minute&&now-saved.time<day;
   const cachedArb=prefs.readJSON(arbKey);
   const safeMission=m=>Number.isSafeInteger(m?.end)&&Number.isSafeInteger(m.start)&&typeof m.node==='string';
+  // Phobos uses SettlementNode. Keep the six Origin slots and allow extra Tau slots.
+  const validIncursions=nodes=>Array.isArray(nodes)&&nodes.length>=6&&
+    nodes.every(id=>typeof id==='string'&&/^(?:Sol|Clan|Settlement|Tau)Node\d+$/.test(id))&&
+    new Set(nodes).size===nodes.length;
   const state={
     world:valid&&saved.world||{}, time:valid?saved.time:0,
     missions:valid&&Array.isArray(saved.missions)?saved.missions.filter(safeMission):[],
     boards:[[],[],[],[]], schedule:window.arbitrationSchedule.validate(cachedArb),
-    incursions:saved.incursions?.end>now&&saved.incursions.end<=now+day&&Array.isArray(saved.incursions.nodes)&&saved.incursions.nodes.every(id=>typeof id==='string'&&/Node\d+$/.test(id))?saved.incursions:null,
+    incursions:saved.incursions?.end>now&&saved.incursions.end<=now+day&&validIncursions(saved.incursions.nodes)?saved.incursions:null,
     busy:false,failed:new Set(),checked:false
   };
   for(let i=0;i<4;i++){
@@ -66,7 +70,7 @@ window.createDashboardFeed=paint=>{
     const start=Math.floor(Date.now()/day)*day;
     const row=text.split('\n').find(line=>line.startsWith(start/1000+';'));
     const nodes=row?.trim().split(';')[1]?.split(',');
-    if(nodes?.length!==6||!nodes.every(id=>/^(?:Sol|Clan)Node\d+$/.test(id)))throw Error('No daily schedule');
+    if(!validIncursions(nodes))throw Error('No daily schedule');
     state.incursions={nodes,end:start+day};
   }
   function arbitration(text){

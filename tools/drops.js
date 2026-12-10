@@ -5,7 +5,8 @@ const $=id=>document.getElementById(id);
 const LOCAL='./data/drops.json';
 const language=()=>window.codexResolvedLanguage?.()||'en';
 const labels=()=> (window.codexDropLabels[language()]||window.codexDropLabels.en).split('|');
-let words=labels(),lastCheck=0,stale=false;
+const corrections=()=> (window.codexDropHotfixLabels[language()]||window.codexDropHotfixLabels.en).split('|');
+let fixes=corrections(),words=labels(),lastCheck=0,stale=false;
 const categories=['All','Missions','Relics','Bounties','Enemy Drops','Dynamic Rewards','Keys','Sorties'];
 let catalog=null,rows=[],matches=[],limit=50,selected='All',busy=false,searchTimer=0;
 const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
@@ -13,10 +14,13 @@ const el=(tag,klass,value)=>{const x=document.createElement(tag);if(klass)x.clas
 
 const fmt=n=>n.toLocaleString(language(),{maximumFractionDigits:2});
 function percent(value){if(value>0&&value<.005)return '<0.01%';if(value<100&&value>99.99)return '99.99%';return value.toFixed(2)+'%';}
-const chanceFor=row=>row[0]==='Enemy Drops'&&!Number.isFinite(row[6])?null:Number.isFinite(row[6])?row[4]*row[6]/100:row[4];
+const chanceFor=row=>row.pending?null:row[0]==='Enemy Drops'&&!Number.isFinite(row[6])?null:Number.isFinite(row[6])?row[4]*row[6]/100:row[4];
 function setStatus(msg){$('ddStatus').textContent=msg;}
 const overall=row=>row.odds;
 function summary(){
+ fixes=corrections();
+ $('ddHotfix').hidden=!catalog.hotfix;
+ $('ddHotfix').textContent=catalog.hotfix?fixes[0]:'';
  $('ddRows').textContent=fmt(catalog.rows.length);
  $('ddSources').textContent=fmt(catalog.sources);
  $('ddUpdated').textContent=catalog.source_date||'—';
@@ -25,6 +29,7 @@ function summary(){
 }
 function display(data){
  globalThis.codexCatalog.drops(data);
+ data.hotfix=globalThis.codexDropHotfix.apply(data);
  // Supplement older validated offline catalogs until the daily feed includes Tau.
  const tau=window.codexFornax;
  const aliases=new Map();
@@ -91,9 +96,13 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
   const [category,source,context,item,conditional,rarity,tableChance,kind]=row;
   const actual=overall(row),shown=actual??conditional,enemy=category==='Enemy Drops',combined=enemy&&Number.isFinite(tableChance);
   const card=el('article','dd-entry'),body=el('div','dd-entry-body'),top=el('div','dd-entry-tags'),meta=el('div','dd-meta'),right=el('div','dd-rate');
-  top.append(el('span','dd-group',category));if(kind)top.append(el('span','dd-kind',kind));
+  top.append(el('span','dd-group',category));if(row.retired)top.append(el('span','dd-kind',fixes[1]));if(kind)top.append(el('span','dd-kind',kind));
   body.append(top,el('h3','',item));
   const sourceLine=el('div','dd-entry-source');sourceLine.append(el('span','dd-source-prefix',words[6]+': '),el('strong','',source));body.append(sourceLine);
+  if(row.pending){
+   right.append(el('strong','','—'),el('span','',fixes[2]));
+   card.append(body,right);frag.append(card);continue;
+  }
   if(row.slots&&!row.section){
    meta.append(el('span','',words[6]+' ×'+fmt(row.slots.length)));
   }else if(row.slots){

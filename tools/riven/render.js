@@ -41,6 +41,12 @@ function render(){
     <div class="mid" dir="ltr"> ${rivenLabel("Center")} ${fmt(entry.e,entry.u)} \u00b7 ${+entry.base.toFixed(4)} \u00d7 ${entry.neg?cfg.m:cfg.b} \u00d7 (0.9 ${rivenLabel('to')} 1.1)</div>
     <button type="button" class="grade-toggle" data-grade-slot="${k}" aria-expanded="${gradeExpandedSlots.has(k)}" aria-controls="grade-panel-${k}">${rivenUi(gradeExpandedSlots.has(k)?'Hide Grade Ranges':'Show Grade Ranges')} <span class="grade-chevron" aria-hidden="true">\u25be</span></button>
     <div id="grade-panel-${k}" class="grade-panel" ${gradeExpandedSlots.has(k)?'':'hidden'}>${gradeExpandedSlots.has(k)?gradeTable(entry):''}</div>`;
+    if(entry.name==='Ammo Efficiency'){
+      const note=document.createElement('div');
+      note.className='meta ammo-cap';
+      note.textContent=rivenUi('Total Ammo Efficiency is capped at 75% across all sources.');
+      c.querySelector('.mid').after(note);
+    }
     res.appendChild(c);
   });
   if(!$('spp').hidden)renderSplice();

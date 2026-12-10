@@ -16,6 +16,11 @@ const counts=run(`(()=>{
     if(row[1]!== (pierce?215.9946:215.946)||row[4]!==162||row[5]!== (pierce?215.9946:215.46))throw Error(name);
   }
   if(STAT_INDEX.has('Tau Damage'))throw Error('Invalid Tau trait');
+  for(const [name,kind] of [['Rauta Prime',1],['Vitrica Prime',4]]){
+    const w=getMatchedWeapon(name);
+    if(w?.[1]!==kind||w[2]!==1.2)throw Error(name);
+  }
+  if(getMatchedWeapon('Stena-Zix'))throw Error('Invalid companion Riven');
   let entries=0,codes=0;
   for(const w of W.keys())for(const c of C.keys())for(const rank of [0,8]){
     Object.assign(st,{w,c,rank,sel:[],bow:false});fix();

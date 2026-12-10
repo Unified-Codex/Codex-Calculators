@@ -6,6 +6,7 @@ This script runs in GitHub Actions. No account credentials or visitor data are u
 from __future__ import annotations
 import datetime as dt
 import json
+import lzma
 import pathlib
 import re
 import urllib.request
@@ -130,6 +131,31 @@ def clean(items: list, key: str, now: dt.date) -> list:
     return sorted(output.values(), key=lambda x: (x['name'].casefold(), x['id']))
 
 
+def download_frames():
+    """The Oracle needs base suit IDs, which cannot be inferred from frame names."""
+    raw = download('https://origin.warframe.com/PublicExport/index_en.txt.lzma', 30, 1_000_000)
+    index = lzma.LZMADecompressor(memlimit=64_000_000).decompress(raw, max_length=2_000_000)
+    manifest = next((s for s in index.decode().splitlines()
+                     if re.fullmatch(r'ExportWarframes_en\.json![\w+-]+', s)), None)
+    if not manifest:
+        raise ValueError('Missing Warframe manifest')
+    payload = download('https://content.warframe.com/PublicExport/Manifest/' + manifest, 45)
+    frames = {}
+    for row in json.loads(payload, strict=False)['ExportWarframes']:
+        name = row['name']
+        if row.get('productCategory') != 'Suits' or name.endswith((' Prime', ' Umbra')):
+            continue
+        parent = row.get('parentName', '')
+        if not re.fullmatch(r'/Lotus/Powersuits/[\w]+/[\w]+BaseSuit', parent, re.ASCII):
+            raise ValueError('Unexpected base suit ID')
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &'-]{0,63}", name):
+            raise ValueError('Unexpected frame name')
+        frames[name] = parent
+    if len(frames) < 67 or len(set(frames.values())) != len(frames):
+        raise ValueError('Incomplete base suit list')
+    return dict(sorted(frames.items()))
+
+
 def main():
     now = dt.datetime.now(dt.timezone.utc)
     all_categories = {}
@@ -152,7 +178,17 @@ def main():
     old = json.loads(TARGET.read_text(encoding='utf-8')) if TARGET.exists() else {}
     check_counts({k: len(v) for k, v in old.get('categories', {}).items()},
                  {k: len(v) for k, v in all_categories.items()})
-    if all(old.get(k) == result[k] for k in ('categories', 'schema', 'source')):
+    frames = old.get('invigorationFrames', {})
+    try:
+        fresh = download_frames()
+        if not frames.keys() <= fresh.keys():
+            raise ValueError('Known frames missing from export')
+        frames = fresh
+    except (OSError, ValueError, lzma.LZMAError, KeyError, TypeError, AttributeError) as error:
+        print(f'Keeping previous Invigoration frames ({error})')
+    if frames:
+        result['invigorationFrames'] = frames
+    if all(old.get(k) == result.get(k) for k in ('categories', 'schema', 'source', 'invigorationFrames')):
         print('Equipment unchanged.')
         return
     TARGET.parent.mkdir(parents=True, exist_ok=True)

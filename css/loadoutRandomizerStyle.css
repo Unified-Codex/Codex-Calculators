@@ -127,3 +127,5 @@
 #dropsApp .dd-tip{line-height:1.6}
 #dropsApp .dd-status{font-size:.76rem}
 @media(max-width:600px){#dropsApp .dd-entry{grid-template-columns:minmax(0,1fr) auto;padding:13px 11px;gap:8px}#dropsApp .dd-rate{min-width:75px;padding-top:9px}#dropsApp .dd-rate strong{font-size:1.13rem}#dropsApp .dd-rate>span{font-size:.65rem}#dropsApp .dd-breakdown{gap:4px;font-size:.7rem}}
+
+#ddHotfix{margin:0 0 14px;padding:10px 14px;border-inline-start:3px solid var(--acc,currentColor);background:var(--panel);line-height:1.5}

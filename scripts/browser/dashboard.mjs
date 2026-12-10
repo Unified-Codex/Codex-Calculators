@@ -26,6 +26,8 @@ export default async function({$,page,wait,overflow,width}){
   });
   assert.deepEqual(transitions,[['Cold',0],['Warm',400000],['Warm',400000],['Cold',1600000],['Warm',2000000],['Warm',400000]]);
   assert.equal(await card('incursions').locator('.dash-row').count(),6);
+  assert.match(await card('incursions').innerText(),/Shklovsky \(Phobos\)/);
+  assert.match(await card('incursions').innerText(),/Coral \(Perita\)/);
   assert.equal(await card('news').locator('a').count(),0);
   const arb=card('arb'),fav=arb.getByRole('button',{name:'Favorites Only',exact:true});
   const all=arb.getByRole('button',{name:'All',exact:true});

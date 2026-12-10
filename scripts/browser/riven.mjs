@@ -30,6 +30,15 @@ export default async function riven({$,page,wait}){
     getComputedStyle(document.querySelector('#s1')).color,
   ]);
   assert.deepEqual(spliceColors.slice(0,2),[spliceColors[2],spliceColors[2]]);
+  await $('#spb').click();
+  assert.match(await $('#spg .ammo-cap').innerText(),/75%/);
+  await $('#spb').click();
+  await $('#s1').fill('Ammo Efficiency');
+  await $('#s1 + ul li').getByText('Ammo Efficiency',{exact:true}).click();
+  assert.match(await $('#res .ammo-cap').innerText(),/75%/);
+  await $('#s1').fill('Radiation Damage');
+  await $('#s1 + ul li').getByText('Radiation Damage',{exact:true}).click();
+  assert.equal(await $('#res .ammo-cap').count(),0);
   await $('#rollCostOpen').click();
   await $('#rollClear').click();
   await $('#rollLayout').selectOption('3/1');

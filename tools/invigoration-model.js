@@ -12,19 +12,21 @@ window.invigorationsModel=(()=>{
     const upgrade=(path,type)=>{
       const prefix='/Lotus/Upgrades/Invigorations/'+type+'/'+type+'Invigoration';
       const id=typeof path==='string'&&path.startsWith(prefix)&&path.slice(prefix.length);
-      if(!id||!Object.hasOwn(values,id))throw Error('Unknown upgrade');
-      return id;
+      if(!id||!/^\w+$/.test(id))throw Error('Invalid upgrade');
+      return Object.hasOwn(values,id)?id:null;
     };
     const {suits,offensiveUpgrades:off,defensiveUpgrades:utility}=data;
-    if(![suits,off,utility].every(list=>Array.isArray(list)&&list.length===3)||!valid(suits.map(id=>names.get(id))))throw Error('Invalid offers');
-    return suits.map((id,i)=>[names.get(id),upgrade(off[i],'Offensive'),upgrade(utility[i],'Utility')]);
+    if(![suits,off,utility].every(list=>Array.isArray(list)&&list.length===3)||
+       new Set(suits).size!==3||!suits.every(id=>typeof id==='string'&&/^\/Lotus\/Powersuits\/\w+\/\w+$/.test(id)))throw Error('Invalid offers');
+    return suits.map((id,i)=>[names.get(id)??null,upgrade(off[i],'Offensive'),upgrade(utility[i],'Utility')]);
   }
   async function lookup(name,slots,next,signal){
-    const query=encodeURIComponent(JSON.stringify({n:name,s:slots.map(x=>frames[x]),p:next}));
+    const query=encodeURIComponent(JSON.stringify({n:name,s:slots,p:next}));
     const response=await fetch('https://oracle.browse.wf/invigorations?'+query,
       {credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});
     if(!response.ok)throw Error('Oracle unavailable');
-    return parse(await response.json());
+    const data=await response.json();
+    return {offers:parse(data),ids:data.suits};
   }
   // Carry history forward only one reset. An older forecast is never a confirmed visit.
   function history(saved,now){
@@ -38,9 +40,10 @@ window.invigorationsModel=(()=>{
     const verified=useCodex&&now===anchor;
     const previous=mode==='previous'?slots:useCodex&&now===anchor+week?suitNames(codex.confirmed):
       useCodex&&now===anchor+2*week?suitNames(codex.forecast):[];
-    let current;
+    let current,ids;
     try{
-      current=verified?codex.confirmed:await lookup(name,previous,false,signal);
+      if(verified)current=codex.confirmed;
+      else ({offers:current,ids}=await lookup(name,previous.map(n=>frames[n]),false,signal));
     }catch(error){
       if(!useCodex||now!==anchor+week||signal?.aborted)throw error;
       current=codex.forecast;
@@ -49,7 +52,9 @@ window.invigorationsModel=(()=>{
     const offers=mode==='current'?current.map(([,a,b],i)=>[slots[i],a,b]):current;
     let next=null;
     try{
-      next=await lookup(name,suitNames(offers),true,signal);
+      // Preserve new suit IDs in the forecast even before the name catalog catches up.
+      const historyIds=mode==='current'||!ids?suitNames(offers).map(n=>frames[n]):ids;
+      next=(await lookup(name,historyIds,true,signal)).offers;
     }catch{
       if(verified)next=codex.forecast;
     }

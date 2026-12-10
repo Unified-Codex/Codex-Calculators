@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "8.1.1",
+  "content": "Fixed missing Steel Path Incursions, Rauta Prime and Vitrica Prime Riven entries, and incomplete Invigoration results. Clarified the 75% Ammo Efficiency cap. Corrected Hotfix 45.0.2 drops and flagged outdated DE tables.",
+  "translations": {
+    "es": "Corregidas las Incursiones de la Ruta de Acero ausentes, las entradas Riven de Rauta Prime y Vitrica Prime y las vigorizaciones incompletas. Aclarado el límite de eficiencia de munición del 75 %. Se corrigieron las recompensas del parche 45.0.2 y se señalaron las tablas de DE desactualizadas.",
+    "pt": "Corrigimos as Incursões do Caminho de Aço ausentes, os Rivens da Rauta Prime e da Vitrica Prime e as Revigorações incompletas. Esclarecemos o limite de 75% de eficiência de munição. Ajustamos as recompensas da correção 45.0.2 e sinalizamos as tabelas desatualizadas da DE.",
+    "fr": "Correction des Incursions de la Route de l’Acier manquantes, des Rivens de Rauta Prime et Vitrica Prime et des Revigorations incomplètes. Précision du plafond d’efficacité des munitions de 75 %. Butin du correctif 45.0.2 rectifié et tables obsolètes de DE signalées.",
+    "ru": "Исправлены пропавшие вторжения Стального Пути, записи Разлома для Раута Прайм и Витрика Прайм и неполные результаты усилений. Уточнён предел эффективности боеприпасов в 75%. Исправлены награды по версии 45.0.2 и отмечены устаревшие таблицы DE.",
+    "de": "Fehlende Stählerne-Pfad-Überfälle, Riven-Einträge für Rauta Prime und Vitrica Prime und unvollständige Stärkungen korrigiert. Die Grenze von 75 % Munitionseffizienz ist jetzt angegeben. Beute für Hotfix 45.0.2 korrigiert und veraltete DE-Tabellen gekennzeichnet.",
+    "it": "Corrette le incursioni mancanti del Cammino d’Acciaio, le voci Riven di Rauta Prime e Vitrica Prime e i risultati incompleti delle rinvigorazioni. Chiarito il limite del 75% di efficienza munizioni. Corretto il bottino per la patch 45.0.2 e segnalate le tabelle DE obsolete.",
+    "pl": "Poprawiono brakujące najazdy Stalowej Ścieżki, wpisy Riven dla Rauta Prime i Vitrica Prime oraz niepełne wyniki wzmocnień. Wyjaśniono limit wydajności amunicji wynoszący 75%. Poprawiono łupy z aktualizacji 45.0.2 i oznaczono nieaktualne tabele DE.",
+    "zh": "修复了钢铁之路突击任务缺失、Rauta Prime 和 Vitrica Prime 裂罅条目缺失及活化结果不完整的问题。注明弹药效率上限为 75%。根据热修 45.0.2 修正掉落并标记过时的 DE 掉落表。",
+    "ja": "鋼の道のりの侵略ミッション、Rauta Prime と Vitrica Prime の Riven 項目、活性化結果の表示漏れを修正。弾薬効率の上限が75%であることを明記。ホットフィックス45.0.2に合わせてドロップを修正し、DEの表が古い場合に明示。",
+    "ar": "أُصلحت مهام الطريق الفولاذي المفقودة وإدخالات ريفن لسلاحي Rauta Prime وVitrica Prime ونتائج التنشيط الناقصة. وُضّح سقف كفاءة الذخيرة البالغ 75٪ وصُحّحت الغنائم وفق الإصلاح 45.0.2 مع تمييز جداول DE القديمة."
+  }
+},
+{
   "version": "8.1",
   "content": "New Helminth Invigorations tool. Predict this week and next, correct your three frames in order, or see Codex’s offers. Confirmed offers and predictions are labeled separately.",
   "translations": {

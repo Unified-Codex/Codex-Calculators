@@ -16,6 +16,7 @@ window.invigorationsWords=(()=>{
   return Object.fromEntries(Object.entries(rows).map(([lang,row])=>{
     const values=row.split('|');
     if(values.length!==keys.length)throw Error('Invigorations language '+lang);
-    return [lang,Object.fromEntries(keys.map((key,i)=>[key,values[i]]))];
+    const unknown={"en":"Unknown","es":"Desconocido","pt":"Desconhecido","fr":"Inconnu","de":"Unbekannt","it":"Sconosciuto","pl":"Nieznane","ru":"Неизвестно","ja":"不明","zh":"未知","ar":"غير معروف"};
+    return [lang,{...Object.fromEntries(keys.map((key,i)=>[key,values[i]])),unknown:unknown[lang]}];
   }));
 })();
