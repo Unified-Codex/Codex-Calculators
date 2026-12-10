@@ -4,8 +4,6 @@
 #rivenApp .codex-layout-panel{display:contents!important}
 .codex-dragbar,.codex-layout-reset,.codex-layout-actions{display:none!important}
 #rivenApp,#weeklyApp{max-width:var(--site-tool-original-max, 1200px)}
-@media(min-width:1100px){#calculatorHome{width:min(calc(100% - 36px),1600px)!important;max-width:1600px!important}#calculatorHome .calc-choice-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
-@media(min-width:1750px){#calculatorHome .calc-choice-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}
 #duplicateApp .dupe-build{margin-top:22px;padding:20px;border:1px solid var(--line);border-radius:15px;background:var(--panel,rgba(255,255,255,.04))}
 #duplicateApp .dupe-build h2{margin:0 0 15px;font-size:1.2rem}
 #duplicateApp .dupe-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}

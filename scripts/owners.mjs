@@ -23,7 +23,7 @@ export const additional={
 export const focus={
   dashboard:{
     feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','scripts/browser/feeds.mjs'],
-    layout:['tools/dashboard-layout.js','tools/dashboard.js','css/dashboard.css','scripts/browser/dashboard.mjs'],
+    layout:['tools/dashboard-layout.js','tools/dashboard.js','css/dashboard.css','scripts/browser/dashboard.mjs','scripts/browser/startup.mjs'],
     cards:['tools/dashboard-panels.js','tools/dashboard-details.js','data/archimedea-effects.js','i18n/tools/dashboard.js','templates/dashboard.html']
   },
   riven:{

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 export default async function({$,page,wait,overflow,width}){
   const card=id=>$('#dashGrid [data-panel="'+id+'"]');
+  await $('#dashGotIt').click();
   await card('fissures').locator('.dash-row').first().waitFor();
   await wait(()=>!document.getElementById('dashRefresh').disabled);
   assert.equal(await $('#dashGrid .dash-card').count(),20);
@@ -75,6 +76,9 @@ export default async function({$,page,wait,overflow,width}){
     return [cards.fissures.rows.length,cards.sortie.rows.length,cards.nightwave.rows.length];
   });
   assert.deepEqual(expired,[0,0,0]);
+  assert(await $('#dashDefault').isChecked());
+  await $('#dashDefault').uncheck();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tools-default-page-v1')),'home');
   await $('#dashDefault').check();
   assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tools-default-page-v1')),'dashboard');
   await $('#dashDefault').uncheck();

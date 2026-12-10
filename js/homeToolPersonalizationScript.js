@@ -1,6 +1,7 @@
 
 (()=>{'use strict';
-const KEYS={hidden:'codex-hidden-tools-v1',order:'codex-tool-order-v1',default:'codex-tools-default-page-v1'};
+// v8 resets the old grid for everyone once. Only subsequent drags write this new order key.
+const KEYS={hidden:'codex-hidden-tools-v1',order:'codex-tool-order-v2',default:'codex-tools-default-page-v1'};
 const grid=document.querySelector('#calculatorHome .calc-choice-grid');
 const section=document.getElementById('hiddenToolsSection');
 if(!grid||!section)return;
@@ -22,7 +23,12 @@ for(const [key,restore] of [[KEYS.hidden,restoreHidden],[KEYS.order,restoreOrder
  watch(key,()=>{if(drag)endDrag(true);restore();render()});
 }
 function name(id){return cards.get(id)?.querySelector('.choice-title')?.textContent?.trim()||id;}
-function resetDefaultIfHidden(){try{const selected=localStorage.getItem(KEYS.default);if(hidden.includes(selected)){localStorage.removeItem(KEYS.default);document.querySelectorAll('[data-default-tool]').forEach(el=>el.checked=false);}}catch{}}
+function resetDefaultIfHidden(){
+ try{
+  if(hidden.includes(localStorage.getItem(KEYS.default)))localStorage.setItem(KEYS.default,'home');
+ }catch{}
+ document.dispatchEvent(new Event('codex-hidden-change'));
+}
 function render(){
  resetDefaultIfHidden();
  order.forEach(id=>{const card=cards.get(id);if(!card)return;card.hidden=hidden.includes(id);grid.appendChild(card);});

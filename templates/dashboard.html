@@ -1,5 +1,12 @@
 <main id="dashboardApp" aria-labelledby="dashTitle">
   <div class="dash-top">{{shortBack}}<label><input id="dashDefault" type="checkbox"><span>Set as default page</span></label></div>
+  <dialog id="dashIntro" aria-labelledby="dashIntroTitle" aria-describedby="dashIntroMessage">
+    <div class="dash-welcome" data-localized>
+      <h2 id="dashIntroTitle"></h2>
+      <p id="dashIntroMessage"></p>
+      <button type="button" id="dashGotIt" autofocus></button>
+    </div>
+  </dialog>
   <div class="dash-main" data-localized>
     <div class="dash-bar">
       <div><h1 id="dashTitle">Live Dashboard</h1><div id="dashStatus" role="status"></div></div>

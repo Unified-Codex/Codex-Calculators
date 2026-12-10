@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import {installFeeds} from './feeds.mjs';
+
+export default async function startup(browser,url,width){
+  const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce',locale:'en-US'});
+  const order=['dashboard','riven','weekly','fissures','arbitrations','bounties','drops','teshin','circuit','gunco','nightwave','loadout','relic','coin','duplicate'];
+  try{
+    await ctx.route('https://**',r=>r.abort());
+    await installFeeds(ctx);
+    const page=await ctx.newPage(),errors=[];
+    page.setDefaultTimeout(10000);
+    page.on('pageerror',e=>errors.push(e.message));
+    const $=s=>page.locator(s);
+    const tour=$('#dashIntro[open]'),back=$('#dashboardApp [data-calc-back]');
+    const cards=()=>$('.calc-choice-item [data-open-calculator]').evaluateAll(nodes=>nodes.map(n=>n.dataset.openCalculator));
+    const ready=async()=>{
+      await $('#dashboardApp:not([aria-busy]) #dashGrid .dash-card').first().waitFor();
+      assert.equal(await tour.count(),0);
+    };
+    await page.goto(url);
+    await tour.waitFor();
+    assert(await $('#dashDefault').isChecked());
+    assert(await $('#dashIntro [data-calc-back]').isVisible());
+    assert((await $('#dashIntroMessage').innerText()).includes('Back to Tools'));
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+    await back.click();
+    await $('#calculatorHome').waitFor();
+    assert(!await $('#shareWelcomeOverlay').isVisible());
+    assert.deepEqual(await cards(),order);
+    const sizes=width===1440?[1100,1280,1440,1920]:[360,393];
+    for(const w of sizes){
+      await page.setViewportSize({width:w,height:850});
+      const rows=await $('.calc-choice-item').evaluateAll(nodes=>{
+        const counts=new Map();
+        for(const node of nodes){
+          if(node.scrollWidth>node.clientWidth+2)throw Error('Card clipped '+node.innerText);
+          counts.set(node.offsetTop,(counts.get(node.offsetTop)||0)+1);
+        }
+        return [...counts.values()];
+      });
+      assert.deepEqual(rows,w>=1100?[5,5,5]:Array(15).fill(1));
+    }
+    await page.setViewportSize({width,height:850});
+    await page.reload();await ready();
+    await $('.dash-shard-art').waitFor();
+    await page.waitForFunction(()=>!document.getElementById('dashRefresh').disabled);
+    await page.evaluate(async()=>{
+      for(const color of ['azure','amber','crimson']){
+        const badge=document.querySelector('.dash-shard'),art=badge.querySelector('.dash-shard-art');
+        badge.dataset.shard=color;
+        const url=getComputedStyle(art).backgroundImage;
+        if(!url.includes('archon-'+color+'.png'))throw Error('Wrong shard '+color);
+        const img=new Image();img.src=url.slice(5,-2);await img.decode();
+        if(!img.naturalWidth||!document.querySelector('.dash-shard-art').offsetWidth)throw Error('Blank shard '+color);
+      }
+    });
+    await $('#dashDefault').uncheck();
+    await page.reload();await $('#calculatorHome').waitFor();
+    if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click();
+
+    // Simulate a v7 player with a custom default, hidden card and reversed order.
+    await page.evaluate(ids=>{
+      localStorage.removeItem('codex-dashboard-intro-v1');
+      localStorage.setItem('codex-tools-default-page-v1','weekly');
+      localStorage.setItem('codex-tool-order-v1',JSON.stringify(ids.reverse()));
+      localStorage.setItem('codex-hidden-tools-v1','["coin"]');
+      localStorage.setItem('riven-calculator-share-prompt-seen-v1','seen');
+    },order);
+    await page.goto(url+'?tool=relic');
+    await $('#relicApp').waitFor();
+    assert.equal(await tour.count(),0);
+    await page.goto(url);await tour.waitFor();
+    assert(!await $('#dashDefault').isChecked());
+    await page.keyboard.press('Escape');
+    await ready();
+    assert(await back.evaluate(b=>document.activeElement===b));
+    await back.click();await $('#calculatorHome').waitFor();
+    assert.deepEqual(await cards(),order);
+    assert(await $('[data-open-calculator=coin]').isHidden());
+    await $('[data-drag-tool=dashboard]').press('ArrowRight');
+    const changed=await cards();
+    assert.equal(changed[0],'riven');
+    await page.reload();await $('#weeklyApp').waitFor();
+    await $('#weeklyApp [data-calc-back]').click();
+    await $('#calculatorHome').waitFor();
+    assert.deepEqual(await cards(),changed);
+    assert.deepEqual(errors,[]);
+  }finally{await ctx.close()}
+}

@@ -37,7 +37,7 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 
 - Edit the AI Disclaimer only when the site owner explicitly requests a disclaimer change. Limit edits to the requested wording and its translations.
 
-- Keep the hub first unless the visitor chose a default or opened a supported route. Preserve existing storage keys, saved builds, shared URLs and the frozen RV1 code dictionary.
+- Start on Live Dashboard and show its introduction once, including for returning players. Respect direct routes, shared Rivens and subsequent default choices. The v8 hub order uses codex-tool-order-v2. Preserve existing storage keys, saved builds, shared URLs and the frozen RV1 code dictionary.
 - Follow the existing clean theme, minimal labels and hollow icons. Avoid extra headings, redundant copy and per-tool selectors. Check desktop and narrow iPhone layouts, dropdowns and back navigation.
 - Preserve the single language and timezone selectors, browser Auto detection and RTL behavior. Use codexResolvedLanguage and existing timezone helpers. Cover en, es, pt, fr, ru, de, it, pl, zh, ja and ar. Prefer official game terms. Check dynamic text, tips, errors and patch text as well as labels.
 - Keep non-guaranteed probabilities below 100%. Preserve Riven category restrictions, mutually exclusive stats and rank scaling. Test any changed formula with known values.

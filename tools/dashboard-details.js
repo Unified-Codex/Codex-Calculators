@@ -4,8 +4,7 @@ window.createDashboardDetails=({root,el,button,queue})=>{
     todo:'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 14l3 3 5-6',
     prize:'M3 9h18v4H3z M5 13v8h14v-8 M12 9v12 M12 9C1 9 6-3 12 9C18-3 23 9 12 9Z',
     override:'M14 2 5 14h6l-1 8 9-13h-6z',
-    birthday:'M4 21v-9h16v9z M4 16q2 3 4 0t4 0 4 0 4 0 M8 12V8m4 4V8m4 4V8 M8 5V4m4 1V3m4 2V4',
-    shard:'M13 1 20 8 15 19 9 23 4 10z M13 1 10 11 9 23 M4 10l6 1 10-3'
+    birthday:'M4 21v-9h16v9z M4 16q2 3 4 0t4 0 4 0 4 0 M8 12V8m4 4V8m4 4V8 M8 5V4m4 1V3m4 2V4'
   };
   function icon(key){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -16,7 +15,8 @@ window.createDashboardDetails=({root,el,button,queue})=>{
   }
   function shard(color,w){
     const label=el('span','shard');
-    label.dataset.shard=color;label.append(icon('shard'),w[color]);return label;
+    const art=el('span','shard-art');art.setAttribute('aria-hidden','true');
+    label.dataset.shard=color;label.append(art,w[color]);return label;
   }
 
   // Keep one tooltip outside the cards so long effects can cross a panel edge.

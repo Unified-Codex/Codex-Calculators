@@ -1,4 +1,5 @@
 import recovery from './browser/recovery.mjs';
+import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
 import {installFeeds} from './browser/feeds.mjs';
 // Run against a disposable HTTP origin with the same subpath as GitHub Pages.
@@ -58,11 +59,16 @@ try {
     await ctx.route('https://**',route=>route.abort());
     const feeds=await installFeeds(ctx);
     stage = 'homepage';
-    await page.goto(url);
+    // Start directly on the tool grid to keep feed request counts isolated.
+    await page.goto(url+'?tool=home');
     const $=s=>page.locator(s);
     const wait=fn=>page.waitForFunction(fn);
     async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
     await welcome();
+    if(targets.includes('dashboard')){
+      stage='v8 first run and order migration';
+      await startup(browser,url,width);
+    }
     if(targets.includes('teshin')){
       stage='Steel Essence on first hub visit';
       await $('[data-open-calculator="teshin"] .steel-essence-art').evaluate(async icon=>{

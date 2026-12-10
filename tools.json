@@ -63,17 +63,6 @@
       "css/generated-riven.css"
     ]
   },
-  "duplicate": {
-    "title": "Melee Duplicate",
-    "description": "Find the crit chance that maximizes average damage with Melee Duplicate.",
-    "pageTitle": "Melee Duplicate Calculator",
-    "scripts": [
-      "js/calculator-math.js",
-      "i18n/tools/duplicate.js",
-      "tools/duplicate.js",
-      "tools/duplicate-crit.js"
-    ]
-  },
   "weekly": {
     "title": "Weekly Tracker",
     "description": "Check off Warframe weeklies, track shared Search Pulses, and automatically start fresh after each weekly reset.",
@@ -82,98 +71,6 @@
       "data/weekly.js",
       "i18n/tools/weekly.js",
       "tools/weekly.js"
-    ]
-  },
-  "relic": {
-    "title": "Relic Probability",
-    "description": "Calculate rare drop odds and compare Radshares with relic staggering.",
-    "pageTitle": "Relic Probability | Codex Calcs",
-    "scripts": [
-      "i18n/tools/relic.js",
-      "js/calculator-math.js",
-      "tools/relic.js"
-    ]
-  },
-  "circuit": {
-    "title": "Circuit Calendar",
-    "description": "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.",
-    "pageTitle": "Circuit Rotation Calendar | Codex Calcs",
-    "scripts": [
-      "data/incarnon.js",
-      "i18n/tools/circuit.js",
-      "tools/circuit.js"
-    ]
-  },
-  "coin": {
-    "title": "Coin Toss",
-    "description": "Lotus or Natah. Flip once or ten times.",
-    "pageTitle": "Coin Toss | Codex Calcs",
-    "scripts": [
-      "i18n/tools/coin.js",
-      "tools/coin.js"
-    ]
-  },
-  "nightwave": {
-    "title": "Nightwave Rank ETA",
-    "description": "Estimate when you'll reach your target Nightwave rank.",
-    "pageTitle": "Nightwave Rank ETA | Codex Calcs",
-    "scripts": []
-  },
-  "gunco": {
-    "title": "Galvanized Gunco Chart",
-    "description": "Search weapon GunCO effects, damage interactions, and melee stance values.",
-    "pageTitle": "Galvanized Gunco Chart | Codex Calcs",
-    "scripts": [
-      "data/riven-stats-and-weapons.js",
-      "data/guncoData.js",
-      "i18n/tools/gunco.js",
-      "tools/gunco.js"
-    ],
-    "styles": [
-      "css/codexGuncoStyles.css"
-    ]
-  },
-  "loadout": {
-    "title": "Loadout Randomizer",
-    "description": "Roll random Warframes, weapons, companions and Archguns with equipment exclusions and optional challenges.",
-    "pageTitle": "Loadout Randomizer | Codex Calcs",
-    "scripts": [
-      "data/incarnon.js",
-      "js/catalog-validation.js",
-      "data/lrStarterCatalog.js",
-      "i18n/tools/loadout.js",
-      "tools/loadout-families.js",
-      "tools/loadout.js"
-    ],
-    "styles": [
-      "css/loadoutRandomizerStyle.css"
-    ]
-  },
-  "teshin": {
-    "title": "Steel Path Honors",
-    "description": "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.",
-    "pageTitle": "Steel Path Honors | Codex Calcs",
-    "scripts": [
-      "i18n/tools/teshin.js",
-      "tools/teshin.js"
-    ],
-    "styles": [
-      "css/teshinToolStyles.css"
-    ]
-  },
-  "drops": {
-    "title": "Drop Database",
-    "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
-    "pageTitle": "Drop Database | Codex Calcs",
-    "scripts": [
-      "data/fornax.js",
-      "i18n/tools/drops.js",
-      "js/catalog-validation.js",
-      "js/drop-codec.js",
-      "tools/drops.js"
-    ],
-    "styles": [
-      "css/loadoutRandomizerStyle.css"
     ]
   },
   "fissures": {
@@ -189,6 +86,20 @@
       "tools/fissure-favorites.js",
       "tools/fissure-model.js",
       "tools/fissures.js"
+    ]
+  },
+  "arbitrations": {
+    "title": "Arbitration Tracker",
+    "description": "Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
+    "pageTitle": "Arbitration Tracker | Codex Calcs",
+    "scripts": [
+      "data/arbitrations.js",
+      "tools/arbitration-schedule.js",
+      "tools/fissure-audio.js",
+      "tools/arbitrations.js"
+    ],
+    "styles": [
+      "css/arbitrations.css"
     ]
   },
   "bounties": {
@@ -216,18 +127,107 @@
       "css/bounties.css"
     ]
   },
-  "arbitrations": {
-    "title": "Arbitration Tracker",
-    "description": "Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
-    "pageTitle": "Arbitration Tracker | Codex Calcs",
+  "drops": {
+    "title": "Drop Database",
+    "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
+    "pageTitle": "Drop Database | Codex Calcs",
     "scripts": [
-      "data/arbitrations.js",
-      "tools/arbitration-schedule.js",
-      "tools/fissure-audio.js",
-      "tools/arbitrations.js"
+      "data/fornax.js",
+      "i18n/tools/drops.js",
+      "js/catalog-validation.js",
+      "js/drop-codec.js",
+      "tools/drops.js"
     ],
     "styles": [
-      "css/arbitrations.css"
+      "css/loadoutRandomizerStyle.css"
+    ]
+  },
+  "teshin": {
+    "title": "Steel Path Honors",
+    "description": "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.",
+    "pageTitle": "Steel Path Honors | Codex Calcs",
+    "scripts": [
+      "i18n/tools/teshin.js",
+      "tools/teshin.js"
+    ],
+    "styles": [
+      "css/teshinToolStyles.css"
+    ]
+  },
+  "circuit": {
+    "title": "Circuit Calendar",
+    "description": "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.",
+    "pageTitle": "Circuit Rotation Calendar | Codex Calcs",
+    "scripts": [
+      "data/incarnon.js",
+      "i18n/tools/circuit.js",
+      "tools/circuit.js"
+    ]
+  },
+  "gunco": {
+    "title": "Galvanized Gunco Chart",
+    "description": "Search weapon GunCO effects, damage interactions, and melee stance values.",
+    "pageTitle": "Galvanized Gunco Chart | Codex Calcs",
+    "scripts": [
+      "data/riven-stats-and-weapons.js",
+      "data/guncoData.js",
+      "i18n/tools/gunco.js",
+      "tools/gunco.js"
+    ],
+    "styles": [
+      "css/codexGuncoStyles.css"
+    ]
+  },
+  "nightwave": {
+    "title": "Nightwave Rank ETA",
+    "description": "Estimate when you'll reach your target Nightwave rank.",
+    "pageTitle": "Nightwave Rank ETA | Codex Calcs",
+    "scripts": []
+  },
+  "loadout": {
+    "title": "Loadout Randomizer",
+    "description": "Roll random Warframes, weapons, companions and Archguns with equipment exclusions and optional challenges.",
+    "pageTitle": "Loadout Randomizer | Codex Calcs",
+    "scripts": [
+      "data/incarnon.js",
+      "js/catalog-validation.js",
+      "data/lrStarterCatalog.js",
+      "i18n/tools/loadout.js",
+      "tools/loadout-families.js",
+      "tools/loadout.js"
+    ],
+    "styles": [
+      "css/loadoutRandomizerStyle.css"
+    ]
+  },
+  "relic": {
+    "title": "Relic Probability",
+    "description": "Calculate rare drop odds and compare Radshares with relic staggering.",
+    "pageTitle": "Relic Probability | Codex Calcs",
+    "scripts": [
+      "i18n/tools/relic.js",
+      "js/calculator-math.js",
+      "tools/relic.js"
+    ]
+  },
+  "coin": {
+    "title": "Coin Toss",
+    "description": "Lotus or Natah. Flip once or ten times.",
+    "pageTitle": "Coin Toss | Codex Calcs",
+    "scripts": [
+      "i18n/tools/coin.js",
+      "tools/coin.js"
+    ]
+  },
+  "duplicate": {
+    "title": "Melee Duplicate",
+    "description": "Find the crit chance that maximizes average damage with Melee Duplicate.",
+    "pageTitle": "Melee Duplicate Calculator",
+    "scripts": [
+      "js/calculator-math.js",
+      "i18n/tools/duplicate.js",
+      "tools/duplicate.js",
+      "tools/duplicate-crit.js"
     ]
   }
 }

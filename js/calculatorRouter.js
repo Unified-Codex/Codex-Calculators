@@ -5,8 +5,8 @@
   const supported=Object.keys(window.codexTools);
   const defaults=[...document.querySelectorAll('[data-default-tool]')];
   const rivenLang=document.getElementById('rivenLanguage');
-  function saved(){try{const value=localStorage.getItem(KEY);return supported.includes(value)?value:null;}catch(e){return null;}}
-  function store(value){window.codexPreferences.write(KEY,value||null);}
+  const saved=window.codexStart.preferred;
+  function store(value){window.codexPreferences.write(KEY,value||'home')}
   function syncDefault(){const current=saved();for(const input of defaults)input.checked=input.dataset.defaultTool===current;}
   function show(view,focus=true){
     if(view!=='home'&&!supported.includes(view))return;
@@ -62,6 +62,7 @@
     syncDefault();
   }));
   window.codexPreferences.watch(KEY,syncDefault);
+  document.addEventListener('codex-hidden-change',syncDefault);
   syncDefault();
   // A routed URL takes precedence over the saved homepage/default preference.
   // replaceState ensures Back from the first tool visit returns to this entry.
@@ -73,6 +74,6 @@
   });
   const initialRoute=new URL(window.location.href).searchParams.get('tool');
   const initialView=supported.includes(initialRoute)?initialRoute:hasSetup()?'riven':(document.documentElement.getAttribute('data-calculator-view')||'home');
-  history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&!supported.includes(initialRoute)?routeURL(initialView):location.href);
+  history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&initialRoute!=='home'&&!supported.includes(initialRoute)?routeURL(initialView):location.href);
   show(initialView,false);
 })();
