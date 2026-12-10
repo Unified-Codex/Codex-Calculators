@@ -17,5 +17,14 @@ export default async function weekly({$,page,wait,welcome}){
       return n;
     }finally{window.codexTime.format=format}
   });
+  await page.selectOption('#rivenLanguage','ja',{force:true});
+  await wait(()=>document.documentElement.lang==='ja');
+  const note=await $('.weekly-note').textContent();
+  assert(note.includes('週'));
+  await $('#weekly-check-catulast').evaluate(el=>el.click());
+  assert.equal(await $('.weekly-note').textContent(),note);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast),3);
+  await page.selectOption('#rivenLanguage','auto',{force:true});
+  await wait(()=>document.documentElement.lang==='en');
   assert.equal(calls,0,'Repeated countdown updates reused the reset label');
 }

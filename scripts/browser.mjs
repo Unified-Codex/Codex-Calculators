@@ -166,10 +166,13 @@ try {
     await $('[data-open-calculator="loadout"]').click();
     // Reload may request a stale-while-offline response. Check the actual usable catalog.
     const gear=JSON.parse(fs.readFileSync(path.join(dir,'data/loadouts.json'),'utf8'));
+    const additions={warframe:['Brysko'],primary:['Vondar'],melee:['Rain & Shine','Dabormu']};
+    const sizes=Object.entries(gear.categories).map(([k,list])=>
+      [k,new Set([...list.map(i=>i.name),...(additions[k]||[])]).size]);
     await page.waitForFunction(categories=>Object.entries(categories).every(([id,size])=>{
       const count=document.querySelector('[data-lr-slot="'+id+'"] [data-lr-count]');
       return count?.textContent.endsWith('· '+size)&&!document.querySelector('#lrRefresh').disabled;
-    }),Object.fromEntries(Object.entries(gear.categories).map(([k,list])=>[k,list.length])));
+    }),Object.fromEntries(sizes));
     await $('#lrRollAll').click();
     await $('#loadoutApp [data-calc-back]').click();
     await $('#calculatorHome').waitFor({state:'visible'});

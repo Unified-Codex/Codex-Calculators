@@ -28,6 +28,7 @@ export const focus={
     options:['tools/riven/options.js#function cb','tools/riven/render.js#role="combobox"']
   },
   bounties:{
+    rotation:['tools/bounty-boards.js#function oracle','tools/bounties.js#function combine','scripts/browser/feeds.mjs#const jobs=','scripts/browser/bounties.mjs#const world='],
     tau:['data/fornax.js','tools/fornax.js','i18n/tools/fornax.js','tools/bounty-boards.js#TauFornaxSyndicate','scripts/browser/bounties.mjs#const tau='],
     rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards','scripts/browser/bounties.mjs#const rewards'],
     alerts:['tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle(','scripts/check.mjs#const tentA='],
@@ -45,7 +46,9 @@ export const focus={
   circuit:{wishlist:['tools/circuit.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
   arbitrations:{schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
-  fissures:{alerts:['tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
+  fissures:{
+    tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissures.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
+    alerts:['tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
   relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},

@@ -20,7 +20,7 @@
   const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
-  const alerts=window.createBountyAlerts($,read,write);
+  const alerts=window.createBountyAlerts($,read,write,key,view);
   const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.some(f=>f.mission&&f.tier));
   function preferences(){
   const stored=read('',[]),rules=Array.isArray(stored)?stored.filter(x=>x&&typeof x==='object'&&Object.values(x).every(v=>typeof v==='string')
@@ -227,11 +227,19 @@
     });
     host.classList.add('bt-stacked');
   });
-  function render(){
+  function render(changed){
+    const partial=changed instanceof Set;
     const filter=filters(),only=$('Only').checked,host=$('Boards'),fav=$('Saved');
     if(stacks)stacks.disconnect();
     host.classList.remove('bt-stacked');
-    host.replaceChildren();fav.replaceChildren();
+    const keep=new Map();
+    if(partial){
+      for(const el of [...host.children]){
+        if(!el.dataset.board||changed.has(el.dataset.board))el.remove();
+        else keep.set(el.dataset.board,el);
+      }
+    }else host.replaceChildren();
+    fav.replaceChildren();
     const [pin,unpin,hide,hiddenTitle,show]=window.bountyGroupLabels[lang];
     const visible=rows.filter(r=>!hidden.has(r.board));
     $('Hidden').hidden=!hidden.size;
@@ -258,8 +266,15 @@
       ['field',d[7]],['hunt',d[10]],['heist',d[9]],['V',w[24]],['A','Arcana'],['N','Narmer']
     ]);
     let count=0;
-    for(const board of visibleBoards().sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)))){
+    const sequence=visibleBoards().sort((a,b)=>Number(pins.has(b))-Number(pins.has(a)));
+    let position=0;
+    for(const board of sequence){
       const group=visible.filter(r=>r.board===board&&match(r,filter));
+      const prior=keep.get(board);
+      if(prior){
+        position++;count+=prior.querySelectorAll('article').length;
+        continue;
+      }
       const section=create('section'),head=create('div'),time=create('time');
       const isPinned=pins.has(board),actions=create('div'),name=boardName(board);
       const star=click(isPinned?'★':'☆',(isPinned?unpin:pin)+' · '+name,()=>togglePin(board));
@@ -281,10 +296,11 @@
           el.open?expanded.add(key):expanded.delete(key);
           if(board==='e'&&id==='field'){
             // Expand Cetus on a real parent toggle, preserving manual folds on redraw.
-            for(const [site,tent] of sites){
+            for(const site of ['TentA','TentB','TentC']){
               const child=board+'-field-'+site;
               el.open?expanded.add(child):expanded.delete(child);
-              tent.open=el.open;
+              const tent=sites.get(site);
+              if(tent)tent.open=el.open;
             }
           }
         };
@@ -345,11 +361,14 @@
       }
       if(end!==Infinity)time.dataset.end=end;
       else if(board!=='t'&&(board==='n'||group.every(r=>r.fixed)))time.textContent=d[18];
-      if(section.childElementCount>1)host.append(section);
+      if(section.childElementCount>1)host.insertBefore(section,host.children[position++]||null);
     }
     $('Count').textContent=count+' / '+visible.length;
     if(!host.children.length)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
     if(stacks&&host.children.length>1)for(const section of host.children)stacks.observe(section,{box:'border-box'});
+    status();
+  }
+  function status(){
     const stamp=Math.max(...feeds.map(x=>x.stamp));
     const status=busy?w[16]:[failed?w[18]:'',cached&&rows.length?w[19]:'',stamp&&rows.length?w[25]+' '+window.codexTime.format(stamp,{hour:'numeric',minute:'2-digit'},lang):''].filter(Boolean).join(' · ');
     $('Status').textContent=status;$('Refresh').disabled=busy;clocks();
@@ -360,7 +379,8 @@
       el.textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':');
     }
   }
-  function rebuild(){
+  function rebuild(changed){
+    const before=signature(filters());
     for(const [key,end] of openRewards){
       if(end&&end<=Date.now())openRewards.delete(key);
     }
@@ -370,7 +390,7 @@
     rows=[...current,...arcana,...permanent].sort((a,b)=>priority(a)-priority(b))
       .flatMap(r=>r.tier==='field'&&r.sites?.length
         ?[...new Set(r.sites)].map(site=>({...r,site})):[r]).map(decorate);
-    configure();render();
+    configure();render(before===signature(filters())?changed:null);
   }
   // Check each provider independently. A field location or hunt cannot stand
   // in for the regular board. Keep unexpired slots from the same rotation.
@@ -398,7 +418,8 @@
   }
   async function refresh(){
     if(busy||!active())return;
-    busy=true;render();
+    busy=true;status();
+    const changed=new Set();
     const results=await Promise.allSettled(sources.map(async([url,parse],i)=>{
       const controller=new AbortController(),stop=setTimeout(()=>controller.abort(),12000);
       try{
@@ -408,6 +429,10 @@
         const incoming=parse(json,now);
         if(!incoming.length)throw Error();
         const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now);
+        for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
+          const content=list=>JSON.stringify(list.filter(r=>r.board===board));
+          if(content(rows)!==content(feeds[i].rows))changed.add(board);
+        }
         feeds[i]={stamp:now,rows};write('-boards-'+i,feeds[i]);
         return incomplete;
       }finally{clearTimeout(stop)}
@@ -416,7 +441,8 @@
     failed=results.some(x=>x.status==='rejected'||x.value);
     cached=feeds.some((f,i)=>f.rows.some(r=>r.end>Date.now()&&
       (results[i].status==='rejected'||r.retained)));
-    next=Date.now()+(failed?60000:300000);rebuild();
+    next=Date.now()+(failed?60000:300000);
+    if(changed.size)rebuild(changed);else status();
     alerts.observe(rows,r=>!r.retained&&initialized[r.source]&&results[r.source].status==='fulfilled'&&
       !hidden.has(r.board)&&saved.some(f=>alertMatch(r,f)),active(),
       r=>saved.some(f=>!f.search&&alertMatch(r,f)));
@@ -464,5 +490,13 @@
   document.addEventListener('codex-language-changed',translate);
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',refresh);
+  // An already open tracker may outlive a same-version catalog deployment.
+  navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+    const script=document.createElement('script');
+    script.src='./data/bounty-rewards.js?v='+window.CODEX_VERSION;
+    script.onload=()=>{script.remove();rebuild()};
+    script.onerror=()=>script.remove();
+    document.head.append(script);
+  });
   translate();
 })();

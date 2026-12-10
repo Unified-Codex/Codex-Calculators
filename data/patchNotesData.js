@@ -1,5 +1,21 @@
 document.getElementById('patchNotesData').textContent = JSON.stringify([
 {
+  "version": "7.1.4",
+  "content": "Added Tau gear and Catulast’s weekly Aya. Fixed bounty tiers, alerts, drop searches, loadout locks and daily reward updates.",
+  "translations": {
+    "es": "Se añadieron el equipo de Tau y el Aya semanal de Catulast. Se corrigieron los niveles de los contratos, las alertas, las búsquedas y los bloqueos de equipamiento.",
+    "pt": "Adicionamos os equipamentos de Tau e a Aya semanal de Catulast. Corrigimos os níveis dos contratos, os alertas, as buscas e os bloqueios de equipamento.",
+    "fr": "Ajout de l’équipement de Tau et de l’Aya hebdomadaire de Catulast. Correction des paliers de mises à prix, des alertes, des recherches et du verrouillage de l’équipement.",
+    "de": "Tau-Ausrüstung und wöchentliche Aya von Catulast hinzugefügt. Auftragsstufen, Benachrichtigungen, Suche und Ausrüstungssperren korrigiert.",
+    "it": "Aggiunti gli equipaggiamenti di Tau e l’Aya settimanale di Catulast. Corretti i livelli degli incarichi, gli avvisi, le ricerche e i blocchi dell’equipaggiamento.",
+    "pl": "Dodano wyposażenie z Tau i cotygodniową Ayę od Catulast. Poprawiono poziomy zleceń, powiadomienia, wyszukiwanie i blokady wyposażenia.",
+    "ru": "Добавлены снаряжение Тау и еженедельные наборы Ая у Catulast. Исправлены уровни заказов, оповещения, поиск и блокировки снаряжения.",
+    "zh": "新增 Tau 装备及 Catulast 每周阿耶精华。修复赏金等级、提醒、搜索及配装锁定问题。",
+    "ja": "Tauの装備とCatulastの週間アヤを追加。依頼のティア、通知、検索、装備のロックを修正しました。",
+    "ar": "أضفنا معدات تاو وآيا الأسبوعية من Catulast وأصلحنا مستويات المكافآت والتنبيهات والبحث وأقفال المعدات."
+  }
+},
+{
   "version": "7.1.3",
   "content": "Tau fissures now have their own tab with separate Base Path and Steel Path lists. Existing favorites and alerts stay on their original path.",
   "translations": {

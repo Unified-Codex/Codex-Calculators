@@ -27,9 +27,11 @@ function display(data){
  globalThis.codexCatalog.drops(data);
  // Supplement older validated offline catalogs until the daily feed includes Tau.
  const tau=window.codexFornax;
+ const aliases=new Map();
  const known=new Set(data.rows.filter(row=>row[0]==='Bounties').map(row=>row[1]));
  for(const hub of tau.hubs)for(const i of tau.levels.keys()){
    const source=tau.source(hub,i);
+   aliases.set(source,hub.name);
    if(known.has(source))continue;
    data.tauFallback=true;
    data.sections?.push([data.rows.length,source]);
@@ -40,6 +42,12 @@ function display(data){
  }
  // Keep every source slot and its original probability. Group only within one table.
  const distinct=[],groups=new Map(),sections=data.sections||[];
+ const lowercase=new Map();
+ function lower(s){
+   if(!s)return '';
+   if(!lowercase.has(s))lowercase.set(s,s.toLowerCase());
+   return lowercase.get(s);
+ }
  let section=-1,previousSource;
  for(const [i,row] of data.rows.entries()){
   if(sections[section+1]?.[0]===i){section++;groups.clear()}
@@ -54,7 +62,7 @@ function display(data){
   if(first){(first.slots??=[first.slot]).push(slot);continue}
   groups.set(key,row);distinct.push(row);row.section=sections[section]?.[1];row.slot=slot;
   row.odds=chanceFor(row);
-  row.lookup=[row[3],row[1],row[2],row[7]].map(s=>(s||'').toLowerCase());
+  row.lookup=[row[3],row[1],row[2],row[7]||aliases.get(row[1])].map(lower);
  }
  data.sources=new Set(data.rows.map(r=>r[1])).size;
  catalog=data;rows=distinct;summary();search();

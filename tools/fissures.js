@@ -39,10 +39,11 @@
     if(data.length&&!byId.size)throw Error('Invalid missions');
     // A valid complete feed remains authoritative, even when it is empty.
     // A damaged response can add missions but cannot silently cancel live ones.
+    const fresh=new Set(byId.keys());
     if(partial)for(const m of missions){
       if(m.end>Date.now()&&!byId.has(m.id))byId.set(m.id,m);
     }
-    return {rows:[...byId.values()],partial};
+    return {rows:[...byId.values()],partial,fresh};
   }
   function status(){
     get('Status').textContent=pending?words[11]:updated?(failed?words[13]:words[12])+' · '+clock(updated):words[14];
@@ -56,11 +57,16 @@
     }
   }
   const favorites=window.createFissureFavorites({get,group,isTau,TAU,names,render,visibility});
-  let boundary=Infinity;
+  let boundary=Infinity,received=new Set();
+  function checkAlerts(current){
+    if(!pending&&Date.now()<nextCheck&&active()&&favorites.armed()&&received.size){
+      favorites.check(current.filter(m=>received.has(m.id)));
+    }
+  }
   function render(){
     const now=Date.now(),current=missions.filter(m=>live(m,now));
     favorites.draw(current,mode,words);
-    if(!failed&&!pending&&active())favorites.check(current);
+    checkAlerts(current);
     boundary=Infinity;
     for(const m of missions)for(const t of [m.start,m.end])if(t>now)boundary=Math.min(boundary,t);
     const tabs=[[],[],[],[]];
@@ -122,9 +128,9 @@
       if(!response.ok)throw Error('Feed unavailable');
       const data=normalize(await response.json());
       if(controller!==pending)return;
-      missions=data.rows;failed=data.partial;
+      missions=data.rows;received=data.fresh;failed=data.partial;
       if(!failed||!updated)updated=Date.now();
-    }catch{if(controller===pending)failed=true}
+    }catch{if(controller===pending){received.clear();failed=true}}
     finally{
       clearTimeout(timeout);
       if(controller===pending){pending=null;nextCheck=Date.now()+60000;render()}
@@ -134,7 +140,7 @@
     const now=Date.now();
     if(now>=boundary)render();else counts(now);
     if(now>=nextCheck)void update();
-    else if(!pending&&!failed&&favorites.armed())favorites.check(missions.filter(m=>live(m,now)));
+    else if(favorites.awaitingAudio())checkAlerts(missions.filter(m=>live(m,now)));
   }
   function visibility(){
     if(!active()){
@@ -155,6 +161,6 @@
   document.addEventListener('codex-language-changed',translate);
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',update);
-  window.addEventListener('offline',()=>{failed=true;status()});
+  window.addEventListener('offline',()=>{received.clear();failed=true;status()});
   translate();void favorites.restore();
 })();

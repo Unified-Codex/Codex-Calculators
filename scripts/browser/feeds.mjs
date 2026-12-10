@@ -35,10 +35,11 @@ export async function installFeeds(ctx){
     ChamberA:['/DeimosAreaDefenseBounty','/DeimosAssassinateBounty'],ChamberB:['/DeimosAreaDefenseBounty'],
     ChamberC:['/DeimosExcavateBounty'],TentA:['/DeimosPurifyBounty'],TentB:['/DeimosKeyPiecesBounty']
   }}));
+  const jobs=(...numbers)=>numbers.map(n=>({node:'SolNode'+n}));
   await ctx.route('https://oracle.browse.wf/bounty-cycle',route=>bountyRoute(route,{expiry:bountyExpiry,bounties:{
-    ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}],
-    EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'}],
-    HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'}]
+    ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'},...jobs(230,232,233,235)],
+    EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'},...jobs(715,717,718,719)],
+    HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'},...jobs(850,851,852,856,858,850)]
   }}));
   let fissureRequests=0;
   await ctx.route('https://api.warframestat.us/pc/fissures',route=>{

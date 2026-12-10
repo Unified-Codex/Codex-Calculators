@@ -128,9 +128,19 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await $('#arbFiltersLabel').click();
   await config.selectOption('all');
   await $('#arbFiltersLabel').click();
+  await $('#arbMore').click();
+  const expandedRows=await $('#arbRows article').count();
+  assert(expandedRows>48);
+  await $('#arbRows .ar-star').last().click();
+  assert.equal(await $('#arbRows article').count(),expandedRows);
+  await $('#arbRows .ar-star').last().click();
   await $('#arbPlanAll').click();
   const plannedCount=await $('#arbPlannedRows article').count();
   assert(plannedCount>10);
+  const planned=await $('#arbPlannedRows article').first().elementHandle();
+  await $('#arbSearch').fill('Terrorem');
+  assert(await planned.evaluate(el=>el.isConnected));
+  await $('#arbSearch').fill('');
   for(const host of ['#arbNow','#arbRows','#arbPlannedRows']){
     const first=$(host+' article').first();
     await first.locator('.ar-copy').click();

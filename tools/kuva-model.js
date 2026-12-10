@@ -60,7 +60,13 @@
     if(negative)for(const id of neg)actions.push({id,negative:true});
     const n=actions.length,rolls=[];
     const win=(plus,minus)=>matches(plus,slots)&&(!negative||!negative.size||negative.has(minus));
-    const options=(plus,minus)=>[...plus.map(id=>1+pos.indexOf(id)),...(minus<0?[]:[1+pos.length+neg.indexOf(minus)])];
+    const positive=new Map(pos.map((id,i)=>[id,i+1]));
+    const negativesById=new Map(neg.map((id,i)=>[id,1+pos.length+i]));
+    const options=(plus,minus)=>{
+      const ids=plus.map(id=>positive.get(id));
+      if(minus>=0)ids.push(negativesById.get(minus));
+      return ids;
+    };
     let sets=0;
     combinations(pos,p,plus=>{
       sets++;

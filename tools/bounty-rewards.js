@@ -1,15 +1,24 @@
 (()=>{
-  const tables=window.bountyRewards,keys=Object.keys(tables);
+  const keys=Object.keys(window.bountyRewards);
   const place={z:'Zariman',c:'Entrati Lab',h:'WF1999',v:'Orb Vallis',e:'Cetus',d:'Cambion Drift'};
+  // Use the published level bands so a missing table cannot shift later rewards.
+  const bands={z:[50,60,70,90,110],c:[55,65,75,95,115],h:[55,65,75,85,95,105,115]};
+  const nokko=[false,true].map(sp=>['Critter Liberation','Corporate Restructuring','Weed The Gardens']
+    .map(name=>keys.find(k=>k.startsWith('Nokko: '+name)&&k.includes('Steel Path')===sp)));
+  const heists=new Map(keys.filter(k=>k.includes('PROFIT-TAKER - PHASE ')).map(k=>[k.slice(-1),k]));
   const node=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el};
   function source(r,steel=false){
     const b=r.origin||r.board;
-    if(r.board==='n')return keys.filter(k=>k.startsWith('Nokko:')&&k.includes('Steel Path')===steel)[+r.tier-1];
+    if(r.board==='n')return nokko[Number(steel)][+r.tier-1];
     if(r.tier==='heist'){
       if(r.mission==='Profit3')return 'Subsequent Completions';
-      return keys.find(k=>k.endsWith('PROFIT-TAKER - PHASE '+r.mission.slice(-1)));
+      return heists.get(r.mission.slice(-1));
     }
-    if(r.path==='both')return keys.filter(k=>k.endsWith(' '+place[b]+' Bounty'))[+r.tier-1];
+    if(r.path==='both'){
+      const n=bands[b]?.[+r.tier-1];
+      if(n)return 'Level '+n+' - '+(n+5)+' '+place[b]+' Bounty';
+      return;
+    }
     if(!r.levels)return;
     return 'Level '+r.levels.replace('–',' - ')+' '+((r.arcana||r.tier.startsWith('V'))?(r.arcana?'Arcana ':'')+'Isolation Vault':place[b]+' Bounty');
   }
@@ -31,7 +40,7 @@
       return r.xp?value(r.xp,r.board):'';
     }
     function fill(parent,r,steel){
-      const data=tables[source(r,steel)];
+      const data=window.bountyRewards[source(r,steel)];
       if(!data){parent.append(node('small',d[22]));return}
       if(r.mission==='Profit3')parent.append(node('b',d[24]+' · Gravimag'),node('b',d[25]));
       let displayed=false;

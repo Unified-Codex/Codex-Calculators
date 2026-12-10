@@ -29,6 +29,12 @@ export default async function preferences(browser,url){
       for(const tab of tabs)await tab.locator(selector).first().waitFor({state:'attached'});
       await a.locator(selector).first().evaluate(el=>el.click());
       await b.waitForFunction(selector=>document.querySelector(selector+'[aria-pressed="true"]'),selector);
+      if(id==='bounties'){
+        await a.selectOption('#btSound','orokin',{force:true});
+        await b.waitForFunction(()=>document.querySelector('#btSound').value==='orokin');
+        await b.selectOption('#btSound','',{force:true});
+        await a.waitForFunction(()=>document.querySelector('#btSound').value==='');
+      }
       if(id==='fissures')await b.locator('#fxModes [data-mode="1"]').evaluate(el=>el.click());
       await b.locator(selector+'[aria-pressed="false"]').first().evaluate(el=>el.click());
       const stored=await a.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
@@ -70,6 +76,19 @@ export default async function preferences(browser,url){
     const restored=await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),settings);
     assert.equal(restored.rolls.warframe.name,name);
     assert.deepEqual(restored.locks,['warframe']);
+    // A valid refresh missing one family must preserve its roll and lock.
+    const reduced=await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),catalog);
+    for(const [category,label] of [['warframe','Brysko'],['primary','Vondar'],['melee','Dabormu'],['melee','Rain & Shine']]){
+      assert.equal(reduced.categories[category].filter(i=>i.name===label).length,1);
+    }
+    reduced.categories.warframe=reduced.categories.warframe.filter(i=>i.name!==name);
+    await a.route('**/data/loadouts.json',r=>r.fulfill({json:reduced}),{times:1});
+    await a.locator('#lrRefresh').click();
+    await a.waitForFunction(([k,n])=>!document.querySelector('#lrRefresh').disabled&&
+      !JSON.parse(localStorage.getItem(k)).categories.warframe.some(i=>i.name===n),[catalog,name]);
+    const preserved=await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),settings);
+    assert.equal(preserved.rolls.warframe.name,name);
+    assert.deepEqual(preserved.locks,['warframe']);
     const share=Buffer.from(JSON.stringify({rank:0,w:0,c:3,sel:[11,8,10,30]})).toString('base64url');
     await a.goto(url+'#setup='+share);
     await a.waitForFunction(()=>document.documentElement.dataset.calculatorView==='riven'&&document.querySelector('#toolStatus').textContent.includes('loaded'));

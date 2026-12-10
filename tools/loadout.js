@@ -57,16 +57,25 @@ function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s|
  for(const p of ['companion','archgun'])settings[p]=s[p]!==false;
 }
 function save(){window.codexPreferences.write(KEY,JSON.stringify(settings));}
+// Apply launch additions to starter, offline and daily catalogs. Prefer provider entries.
+const launchFamilies={warframe:['Brysko'],primary:['Vondar'],melee:['Dabormu','Rain & Shine']};
 function validate(data,strict=true){if(!data||typeof data!=='object'||!data.categories||typeof data.categories!=='object')return null;
  const result={schema:2,source:data.source||'WFCD/warframe-items',updated_at:String(data.updated_at||''),categories:{}};
  for(const cat of CAT){const arr=data.categories[cat];if(!Array.isArray(arr))return null;
- const families=makeFamilies(arr,cat);if(!families.length||strict&&families.length<MIN[cat])return null;
+ const families=makeFamilies(arr,cat);
+ if(!families.length||strict&&families.length<MIN[cat])return null;
+ const originalSize=families.length;
+ for(const name of launchFamilies[cat]||[]){
+   if(families.some(i=>familyKey(cat,i.name)===familyKey(cat,name)))continue;
+   families.push({id:'family:'+cat+':'+name.toLowerCase(),name,aliases:[]});
+ }
+ if(families.length!==originalSize)families.sort((a,b)=>a.name.localeCompare(b.name));
  result.categories[cat]=families;
  }return result;
 }
 function displayCatalog(data,origin){catalog=data;
- // Convert saved variant rolls to the corresponding family, including after a daily refresh.
- for(const cat of CAT){const previous=settings.rolls[cat];if(!previous)continue;const item=data.categories[cat].find(i=>familyKey(cat,i.name)===familyKey(cat,previous.name));if(item||origin==='daily')settings.rolls[cat]=item?{name:item.name,id:item.id}:null;}
+ // Reconcile known variants only. A temporary feed omission must not erase a selection or lock.
+ for(const cat of CAT){const previous=settings.rolls[cat];if(!previous)continue;const item=data.categories[cat].find(i=>familyKey(cat,i.name)===familyKey(cat,previous.name));if(item)settings.rolls[cat]={name:item.name,id:item.id};}
  reconcileIncarnonModifier();
  if(origin==='daily')save();
  const counts=CAT.map(c=>data.categories[c].length).reduce((a,b)=>a+b,0);

@@ -327,6 +327,7 @@ window.codex_weekly_strings = (() => {
   };
   const DESCRIPTIONS = {
     "es": {
+    "catulast": "Canjea Lashali destilado por paquetes de 5, 10 y 15 Aya (30 en total).",
       "eta": "Fragmentos Arconte Tauforjados, Arcanos y mejoras raras. Cuesta 2 pulsos compartidos.",
       "eda": "Fragmentos Arconte, Arcanos cuerpo a cuerpo y premios raros. Cuesta 2 pulsos.",
       "netracells": "Hasta 5 partidas: 1 pulso compartido cada una. Fragmentos, Arcanos y Adaptadores.",
@@ -363,6 +364,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Los desafíos de Cónclave se reinician el viernes a las 00:00 UTC."
     },
     "pt": {
+    "catulast": "Troque Lashali Destilado por pacotes de 5, 10 e 15 Aya (30 no total).",
       "eta": "Fragmentos de Arconte Tauforjados, Arcanos e melhorias raras. Desbloquear custa 2 Pulsos de Busca compartilhados.",
       "eda": "Fragmentos de Arconte, Arcanos corpo a corpo e recompensas raras. Desbloquear custa 2 Pulsos de Busca compartilhados.",
       "netracells": "Até 5 missões. Cada uma consome 1 Pulso de Busca compartilhado e pode render Fragmentos de Arconte, Arcanos ou Adaptadores.",
@@ -399,6 +401,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Desafios do Conclave reiniciam sexta-feira às 00:00 UTC."
     },
     "fr": {
+    "catulast": "Échangez du Lashali distillé contre des lots de 5, 10 et 15 Aya (30 au total).",
       "eta": "Éclats d’Archonte Tauforgés, Arcanes et améliorations rares. Coûte 2 impulsions partagées.",
       "eda": "Éclats d’Archonte, Arcanes de mêlée et butins rares. Coûte 2 impulsions.",
       "netracells": "Jusqu’à 5 missions : 1 impulsion partagée chacune. Éclats, Arcanes et Adaptateurs.",
@@ -435,6 +438,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Les défis du Conclave se réinitialisent vendredi à 00 h UTC."
     },
     "de": {
+    "catulast": "Tausche destilliertes Lashali gegen Pakete mit 5, 10 und 15 Aya (insgesamt 30).",
       "eta": "Taugeschmiedete Archon-Scherben, Arkanas und seltene Upgrades. Kostet 2 gemeinsame Impulse.",
       "eda": "Archon-Scherben, Nahkampf-Arkanas und seltene Beute. Kostet 2 Impulse.",
       "netracells": "Bis zu 5 Läufe: je 1 gemeinsamer Impuls. Scherben, Arkanas und Adapter.",
@@ -471,6 +475,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Conclave-Wochenaufgaben resetten Freitag 00:00 UTC."
     },
     "it": {
+    "catulast": "Scambia Lashali distillato per pacchetti da 5, 10 e 15 Aya (30 in totale).",
       "eta": "Schegge Arconte Tauforgiate, Arcani e potenziamenti rari. Costa 2 impulsi condivisi.",
       "eda": "Schegge Arconte, Arcani da mischia e premi rari. Costa 2 impulsi.",
       "netracells": "Fino a 5 missioni: 1 impulso condiviso ciascuna. Schegge, Arcani e Adattatori.",
@@ -507,6 +512,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Le sfide Conclave si azzerano venerdì alle 00:00 UTC."
     },
     "pl": {
+    "catulast": "Wymień destylowane Lashali na pakiety po 5, 10 i 15 Aya (łącznie 30).",
       "eta": "Odłamki Archonta Tauforged, Arkana i rzadkie nagrody. Koszt: 2 wspólne impulsy.",
       "eda": "Odłamki Archonta, Arkana walki wręcz i rzadkie łupy. Koszt: 2 impulsy.",
       "netracells": "Do 5 prób: każda zużywa 1 wspólny impuls. Odłamki, Arkana i Adaptery.",
@@ -543,6 +549,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Wyzwania Conclave resetują się w piątek o 00:00 UTC."
     },
     "ru": {
+    "catulast": "Обменяйте дистиллированный Лашали на наборы по 5, 10 и 15 Ая (всего 30).",
       "eta": "Тау-кованые осколки архонта, мистификаторы и редкие награды. Разблокировка стоит 2 общих поисковых импульса.",
       "eda": "Осколки архонта, мистификаторы ближнего боя и редкие награды. Разблокировка стоит 2 общих поисковых импульса.",
       "netracells": "До 5 прохождений. Каждое тратит 1 общий поисковый импульс и может принести осколки архонта, мистификаторы или адаптеры.",
@@ -579,6 +586,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Испытания Конклава обновляются в пятницу в 00:00 UTC."
     },
     "zh": {
+    "catulast": "用蒸馏 Lashali 兑换 5、10 和 15 个阿耶精华礼包（共 30 个）。",
       "eta": "Tau锻造执刑官源力石、赋能及稀有奖励，消耗2次共享脉冲。",
       "eda": "执刑官源力石、近战赋能及稀有奖励，消耗2次脉冲。",
       "netracells": "最多5次，每次消耗1次共享脉冲；奖励有源力石、赋能和适配器。",
@@ -615,6 +623,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Conclave周挑战在周五00:00 UTC独立重置。"
     },
     "ja": {
+    "catulast": "精製 Lashali をアヤ 5、10、15 個の各パックと交換（合計 30 個）。",
       "eta": "Tau鍛造アルコンの欠片、アルケイン、希少報酬。共有パルスを2消費。",
       "eda": "アルコンの欠片、近接アルケイン、希少報酬。パルスを2消費。",
       "netracells": "最大5回、1回につき共有パルスを1消費。欠片、アルケイン、アダプター。",
@@ -651,6 +660,7 @@ window.codex_weekly_strings = (() => {
       "conclave": "Conclaveの週間課題は金曜日00:00 UTCにリセット。"
     },
     "ar": {
+    "catulast": "استبدل لاشالي المقطّر بحزم من 5 و10 و15 آيا (المجموع 30).",
       "eta": "شظايا أركون Tauforged وأركينات ومكافآت نادرة. التكلفة نبضتان مشتركتان.",
       "eda": "شظايا أركون وأركينات قتال قريب ومكافآت نادرة. التكلفة نبضتان.",
       "netracells": "حتى 5 مهمات، نبضة مشتركة لكل واحدة. شظايا وأركينات ومحوّلات.",
@@ -821,6 +831,7 @@ window.codex_weekly_strings = (() => {
   };
 const WEEKLY_TITLE_TRANSLATIONS_521={
   "pt": {
+    "catulast": "Catulast — Aya semanal",
     "eta": "Arquimídia Temporal de Elite",
     "eda": "Arquimídia Profunda de Elite",
     "netracells": "Células Netra",
@@ -859,6 +870,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Desafios Semanais do Conclave"
   },
   "es": {
+    "catulast": "Catulast — Aya semanal",
     "eta": "Arquímedea Temporal de Élite",
     "eda": "Arquímedea Profunda de Élite",
     "netracells": "Netracells",
@@ -897,6 +909,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Desafíos semanales del Cónclave"
   },
   "fr": {
+    "catulast": "Catulast — Aya hebdomadaire",
     "eta": "Archimédée temporelle d’élite",
     "eda": "Archimédée profonde d’élite",
     "netracells": "Netracells",
@@ -935,6 +948,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Défis hebdomadaires du Conclave"
   },
   "de": {
+    "catulast": "Catulast — Wöchentliche Aya",
     "eta": "Elite-Temporale Archimedea",
     "eda": "Elite-Tiefenarchimedea",
     "netracells": "Netracells",
@@ -973,6 +987,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Wöchentliche Konklave-Herausforderungen"
   },
   "it": {
+    "catulast": "Catulast — Aya settimanale",
     "eta": "Archimedea Temporale d’Élite",
     "eda": "Archimedea Profonda d’Élite",
     "netracells": "Netracells",
@@ -1011,6 +1026,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Sfide settimanali Conclave"
   },
   "pl": {
+    "catulast": "Catulast — Cotygodniowa Aya",
     "eta": "Elitarna Archimedea Temporalna",
     "eda": "Elitarna Głęboka Archimedea",
     "netracells": "Netracells",
@@ -1049,6 +1065,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Cotygodniowe wyzwania Konklawe"
   },
   "ru": {
+    "catulast": "Catulast — Ая на неделю",
     "eta": "Элитная Временная Архимедия",
     "eda": "Элитная Глубинная Архимедия",
     "netracells": "Ячейки Нетры",
@@ -1087,6 +1104,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "Еженедельные испытания Конклава"
   },
   "zh": {
+    "catulast": "Catulast — 每周阿耶精华",
     "eta": "精英时光深研",
     "eda": "精英深层科研",
     "netracells": "Netracells",
@@ -1125,6 +1143,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "武形秘仪每周挑战"
   },
   "ja": {
+    "catulast": "Catulast — 週間アヤ",
     "eta": "エリート・テンポラル・アルキメデア",
     "eda": "エリート深淵アルキメデア",
     "netracells": "Netracells",
@@ -1163,6 +1182,7 @@ const WEEKLY_TITLE_TRANSLATIONS_521={
     "conclave": "コンクレーブ週間チャレンジ"
   },
   "ar": {
+    "catulast": "Catulast — آيا الأسبوعية",
     "eta": "الأرخميديا الزمنية النخبوية",
     "eda": "الأرخميديا العميقة النخبوية",
     "netracells": "Netracells",

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export default async function bounties({$,page,wait,overflow,width,advanceExpiry}){
   await wait(()=>document.querySelectorAll('#btBoards section').length===8&&!document.querySelector('#btRefresh').disabled);
   const cards=$('#btBoards article');
-  const total=17+2+3+8+6; // Main, special and Narmer jobs, night hunts, then field offers by board.
+  const total=31+2+3+8+6; // Main, special and Narmer jobs, night hunts, then field offers by board.
   assert.equal(await cards.count(),total);
   // Each board follows its own column, including after lazy reward tables change height.
   const boardRects=()=>$('#btBoards section').evaluateAll(async list=>{
@@ -88,6 +88,13 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   const locations=b=>boardPanel(b).locator('.bt-location');
   const toggleGroup=el=>el.locator(':scope > summary').click();
   assert.equal(await $('#btBoards details[open]').count(),0);
+  await $('#btSearch').fill('Tent C');
+  await toggleGroup(subgroup('e','field'));
+  await locations('e').first().locator('article').first().waitFor({state:'visible'});
+  await $('#btSearch').fill('');
+  assert.equal(await boardPanel('e').locator('.bt-location[open]').count(),3);
+  await toggleGroup(subgroup('e','field'));
+  await wait(()=>!document.querySelector('#btBoards [data-board="e"] .bt-location[open]'));
   for(const [b,tiers,sites] of [
     ['e',['field','hunt','N'],['TentA','TentB','TentC']],
     ['v',['field','heist','N'],['BountyCoolantCoil','BountyDigSite','BountyNefsHead','BountyPufferFarm','BountyRepairBay','BountySunDial','BountyWarehouse']],
@@ -223,6 +230,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   };
   advanceExpiry();
   await refreshBoard();
+  await page.waitForFunction(before=>window.bountyNotes===before+8,initialNotes);
   assert.equal(await tones(),initialNotes+8,'One Orokin alert for both favorites');
   await refreshBoard();
   assert.equal(await tones(),initialNotes+8,'Duplicate alert on unchanged feed');
@@ -242,6 +250,17 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
       for(const attr of ['placeholder','aria-label'])assert.equal(await $('#btSearch').getAttribute(attr),expected);
     }
   }
+  // An unchanged feed keeps the actual card and the keyboard user's place.
+  const focused=await $('#btBoards article button').first().elementHandle();
+  await focused.evaluate(el=>{el.focus();document.querySelector('#btRefresh').click()});
+  await wait(()=>!document.querySelector('#btRefresh').disabled);
+  assert(await focused.evaluate(el=>el===document.activeElement));
+  const original=await $('#btBoards [data-board=z] article strong').allTextContents();
+  await page.route('https://oracle.browse.wf/bounty-cycle',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},
+    json:{expiry:Date.now()+3600000,bounties:{ZarimanSyndicate:[230,232,233,235].map(n=>({node:'SolNode'+n}))}}}),{times:1});
+  await refreshBoard();
+  assert.equal(original.length,5);
+  assert.deepEqual(await $('#btBoards [data-board=z] article strong').allTextContents(),original);
   // Other providers still list Entrati field jobs during a partial world feed.
   const world='https://api.warframestat.us/pc/syndicateMissions';
   await page.route(world,r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:[

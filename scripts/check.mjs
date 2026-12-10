@@ -105,7 +105,7 @@ const tauSample=[{id:expiry+'TauFornaxSyndicate',expiry:new Date(expiry).toISOSt
 const [tauClock]=bt.world(tauSample,expiry-1);
 assert(tauClock?.clock&&tauClock.board==='t'&&tauClock.end===expiry);
 assert.equal(bt.world(tauSample,expiry).length,0);
-const bountySample={expiry,bounties:{ZarimanSyndicate:[{node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'}]}};
+const bountySample={expiry,bounties:{ZarimanSyndicate:[231,232,233,235,230].map(id=>({node:'SolNode'+id,challenge:'/ZarimanExterminateFastCompleteChallenge'}))}};
 const [shared]=bt.oracle(bountySample,expiry-1);
 assert(bt.match(shared,{path:'steel',tier:'1'})&&bt.match(shared,{path:'base'}));
 assert(!bt.match(shared,{tier:'2'}));
@@ -116,6 +116,11 @@ assert(!bt.alertMatch(live,{board:'z'}));
 for(const missing of ['mission','tier','task'])assert(!bt.alertMatch(live,{...target,[missing]:''}));
 assert(bt.alertMatch({...live,taskKey:''},{...target,task:''}));
 assert.equal(bt.oracle(bountySample,expiry).length,0);
+const shortened=structuredClone(bountySample);
+shortened.bounties.ZarimanSyndicate.splice(1,1);
+assert.equal(bt.oracle(shortened,expiry-1).length,0);
+const missingTier=[{id:'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{type:'Third',enemyLevels:[20,40]}]}];
+assert.equal(bt.world(missingTier,expiry-1)[0].tier,'3');
 const dailySample=[{id:'123RedVeilSyndicate',expiry:new Date(expiry).toISOString(),nodes:['Everest (Earth)']}];
 assert.equal(bt.world(dailySample,expiry-1).length,0);
 assert(!bt.eligible('SolNode231','').some(x=>x.includes('Flood')));
@@ -148,6 +153,8 @@ for(const [i,name] of arcana.entries()){
 // Matching Tent C must alert once even when the identical Tent A row arrived first.
 let sounds=0;
 context.setTimeout=()=>0;
+context.window.codexPreferences={watch(){}};
+context.navigator={};
 context.window.createFissureAudio=()=>({ready:()=>true,play:()=>sounds++,stop(){}});
 run('tools/bounty-alerts.js');
 const tentA={board:'e',tier:'field',mission:'same',taskKey:'',end:Date.now()+600000,search:'tent a',location:'Tent A',site:'TentA'};
@@ -166,6 +173,14 @@ sounds=0;
  const match=row=>bt.alertMatch(row,{board:'e',tier:'field',mission:'same',search:'Tent C'});
  for(const batch of [[tentA],[tentA,tentC],[tentC]])alerts.observe(batch,match,true);
  assert.equal(sounds,1);
+}
+// Two tabs use one persisted occurrence key even without Web Locks.
+{
+  sounds=0;
+  const store=new Map([['-audio',{sound:'void'}]]);
+  const tab=()=>context.window.createBountyAlerts(()=>({}),key=>store.get(key),(key,v)=>store.set(key,v),'test',()=>{});
+  for(const player of [tab(),tab()])player.observe([tentA,tentC],()=>true,true,()=>true);
+  assert.equal(sounds,1);
 }
 run('data/arbitrations.js');run('tools/arbitration-schedule.js');
 const arb=context.window.arbitrationData,arbMath=context.window.arbitrationSchedule;

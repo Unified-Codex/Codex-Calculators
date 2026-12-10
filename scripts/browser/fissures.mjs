@@ -57,9 +57,12 @@ export default async function fissures({$,page,wait,overflow}){
   await $('#fxRefresh').click();
   await wait(()=>document.querySelector('#fxStatus').textContent.includes('Last known'));
   assert.equal(await $('#fxRows article').count(),1);
+  await $('#fxSummary').click();
+  await $('#fxSound').selectOption('void');
+  const beforePartial=await page.evaluate(()=>window.cueCount);
   await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
     headers:{'access-control-allow-origin':'*'},json:[{id:'broken'},{
-      id:'partial',node:'Other (Earth)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
+      id:'partial',node:'Hepit (Void)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
       activation:new Date(Date.now()-1000).toISOString(),expiry:new Date(Date.now()+60000).toISOString()
     }]
   }),{times:1});
@@ -67,6 +70,12 @@ export default async function fissures({$,page,wait,overflow}){
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
   assert.match(await $('#fxStatus').textContent(),/Last known/);
   assert.match(await $('#fxRows').innerText(),/Test 2/);
+  assert(await page.evaluate(()=>window.cueCount)>beforePartial);
+  const heard=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-fissure-heard-v1')));
+  assert(heard.partial);
+  assert(!Object.keys(heard).some(id=>id.includes('storm')),'Retained Railjack rows are silent');
+  await $('#fxSound').selectOption('');
+  await $('#fxSummary').click();
   await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
     headers:{'access-control-allow-origin':'*'},json:[104,124,155,156,155,0].map((id,i)=>({
       id:'fissure'+i,node:id?'TauNode'+id:'Circulus (Lua)',enemy:id?'TauNode'+id:'Grineer',tier:'Omnia',

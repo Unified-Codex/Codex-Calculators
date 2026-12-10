@@ -18,6 +18,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   readNodes(prefs);
   const watched=m=>favorites.has(key(group(m),m.node));
   const ids=['','void','sonar','orokin','surge','custom'];
+  let pathLabels=[];
   let cue=ids.includes(prefs.sound)?prefs.sound:'void',only=false,labels,mode=0,custom=null,clipLoading=false;
   volume.value=Number(prefs.volume)||55;
   const feedback=i=>get('AudioStatus').textContent=labels[i]||'';
@@ -42,8 +43,10 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     if(!player.play(cue,Number(volume.value))){feedback(17);return}
     setTimeout(()=>{if(!player.ready())feedback(17);summary()},250);
   }
+  let pendingAudio=false;
   function check(current){
-    if(!armed()||!player.ready()||clipLoading)return;
+    pendingAudio=armed()&&(!player.ready()||clipLoading);
+    if(!armed()||pendingAudio)return;
     const now=Date.now();
     if(!current.some(m=>watched(m)&&!(history[m.id]>now)))return;
     const heard=read(historyKey,{});
@@ -61,7 +64,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   function star(item){
     const id=key(item.mode,item.node),on=favorites.has(id),b=document.createElement('button');
     b.type='button';b.className='fx-star';b.textContent=on?'★':'☆';
-    b.setAttribute('aria-pressed',String(on));b.title=(on?labels[15]:labels[14])+' · '+item.node;
+    b.setAttribute('aria-pressed',String(on));b.title=(on?labels[15]:labels[14])+' · '+(isTau(item)?pathLabels[item.mode+2]+' · ':'')+item.node;
     b.setAttribute('aria-label',b.title);b.dataset.favorite=id;
     b.addEventListener('click',()=>{
       if(on)favorites.delete(id);else{favorites.set(id,item);unlock()}
@@ -75,7 +78,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     return normalize(search.value).split(/\s+/).every(part=>text.includes(part));
   };
   function draw(current,selected,words){
-    mode=selected;summary();
+    mode=selected;pathLabels=words;summary();
     const liveKeys=new Set(current.map(m=>key(group(m),m.node)));
     const results=new Map();
     if(only)for(const [id,item] of favorites){
@@ -158,6 +161,6 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   document.addEventListener('click',()=>{
     if(armed()&&!player.ready()&&document.documentElement.dataset.calculatorView==='fissures')unlock();
   },true);
-  return {translate,restore,armed,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
+  return {translate,restore,armed,awaitingAudio:()=>pendingAudio&&armed()&&player.ready()&&!clipLoading,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
     star:m=>star({mode:group(m),node:m.node,missionType:m.missionType,nodeKey:isTau(m)?m.nodeKey:undefined})};
 };

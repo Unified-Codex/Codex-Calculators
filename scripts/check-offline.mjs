@@ -53,19 +53,20 @@ const storage={
     };
   }
 };
+let activations=0;
 async function install(build,fail=false){
-  const calls=[],handlers={},revisions={'shared.js':'stable','rewards.js':build};
+  const calls=[],handlers={},revisions={'shared.js':'stable','data/bounty-rewards.js':build};
   const source=read('templates/sw.js')
     .replace("/*BUILD*/'dev'",JSON.stringify(build))
     .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
-    .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./rewards.js']));
+    .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./data/bounty-rewards.js']));
   const worker=vm.createContext({
-    self:{registration:{scope},CODEX_VERSION:'7.1',addEventListener:(k,fn)=>handlers[k]=fn},
+    self:{registration:{scope},CODEX_VERSION:'7.1',skipWaiting:()=>activations++,addEventListener:(k,fn)=>handlers[k]=fn},
     caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
       const path=new URL(request.url||request).pathname.split('/').pop();
       calls.push(path);
-      if(path==='index.html')return new Response('<meta name="riven-version" content="7.1">'+build,{headers:{'Content-Type':'text/html'}});
-      return new Response(build,{status:fail&&path==='rewards.js'?503:200});
+      if(path==='index.html')return new Response('<meta name="riven-version" content="7.1">'+(build==='next'?'initial':build),{headers:{'Content-Type':'text/html'}});
+      return new Response(build,{status:fail&&path==='bounty-rewards.js'?503:200});
     }
   });
   vm.runInContext(source,worker);
@@ -75,11 +76,15 @@ async function install(build,fail=false){
   else await job;
   return calls.sort();
 }
-assert.deepEqual(await install('initial'),['index.html','rewards.js','shared.js']);
+assert.deepEqual(await install('initial'),['bounty-rewards.js','index.html','shared.js']);
 const [active]=stores.keys();
-assert.deepEqual(await install('broken',true),['index.html','rewards.js']);
+assert.deepEqual(await install('broken',true),['bounty-rewards.js','index.html']);
 assert.deepEqual([...stores.keys()],[active]);
-assert.equal(await stores.get(active).get(scope+'rewards.js').clone().text(),'initial');
+assert.equal(await stores.get(active).get(scope+'data/bounty-rewards.js').clone().text(),'initial');
 assert.match(await stores.get(active).get(home).clone().text(),/initial$/);
-assert.deepEqual(await install('next'),['index.html','rewards.js']);
+assert.deepEqual(await install('next'),['bounty-rewards.js','index.html']);
 assert.equal(stores.size,2);
+assert.equal(activations,1,'Only a complete rewards-only update can activate automatically');
+stores.delete(active);
+await install('changed-shell');
+assert.equal(activations,1,'Changed HTML still requires an update');

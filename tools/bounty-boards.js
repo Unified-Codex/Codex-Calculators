@@ -5,6 +5,10 @@
   const clean=s=>typeof s==='string'?s.trim().slice(0,140):'';
   const tag=s=>boards[clean(s).replace(/^\d+/,'').replace(/Syndicate$/,'')];
   const valid=(t,now)=>Number.isFinite(t)&&t>now&&t<=now+26*3600000;
+  // Ordinary open-world tiers have stable level ranges even if a job disappears.
+  const plains=['5–15','10–30','20–40','30–50','40–60'];
+  const ranges={e:plains,v:plains,d:['5–15','15–25','25–30','30–40','40–60']};
+  const sizes={z:5,c:5,h:7};
   function world(list,now){
     const rows=[];
     if(!Array.isArray(list))return rows;
@@ -16,13 +20,14 @@
       }
       if(!order.includes(board)||!valid(end,now)||Date.parse(item.activation)>now)continue;
       if(['e','v','d'].includes(board)&&Array.isArray(item.jobs)){
-        for(const [i,job] of item.jobs.entries()){
+        for(const job of item.jobs){
           const title=clean(job?.type),levels=job?.enemyLevels;
           if(!title||!Array.isArray(levels)||levels.length!==2||!levels.every(Number.isFinite))continue;
           const table=clean(job.uniqueName),vault=table.match(/VaultBountyTier([ABC])/);
           const narmer=/Narmer/i.test(table+' '+title),steel=levels[0]===100;
           const id=(narmer?'N:':'')+clean(job.id).replace(/\d{11,}$/,'');
-          const tier=vault?'V'+(vault[1].charCodeAt(0)-64):narmer?'N':steel?'6':String(i+1);
+          const tier=vault?'V'+(vault[1].charCodeAt(0)-64):narmer?'N':steel?'6':String(ranges[board].indexOf(levels.join('–'))+1);
+          if(tier==='0')continue;
           const mission=vault?'vault'+(title.match(/Chamber ([ABC])/i)?.[1]||tier):
             catalog.missions[id]?.[0]===board?id:'@'+title;
           const stages=Array.isArray(job.standingStages)?job.standingStages:[];
@@ -40,10 +45,12 @@
     if(!valid(end,now)||!data.bounties)return rows;
     for(const [name,jobs] of Object.entries(data.bounties)){
       const board=tag(name);
-      if(!['z','c','h'].includes(board)||!Array.isArray(jobs))continue;
+      // Oracle has no explicit tier. Reject the entire ambiguous board.
+      if(!Array.isArray(jobs)||jobs.length!==sizes[board]||
+        !jobs.every(job=>/^SolNode\d+$/.test(clean(job?.node))&&
+          (!catalog.nodes[job.node]||catalog.nodes[job.node][0]===board)))continue;
       for(const [i,job] of jobs.entries()){
         const mission=clean(job?.node),task=clean(job?.challenge?.split?.('/').pop());
-        if(!/^SolNode\d+$/.test(mission))continue;
         const ally=clean(job.ally).split('/').pop().replace(/AllyAgent$/,'');
         rows.push({board,end,mission,task,ally,tier:String(i+1),path:'both'});
       }

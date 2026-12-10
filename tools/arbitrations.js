@@ -197,7 +197,7 @@ function resetFilters(){
 function change(){limit=48;save();render()}
 function toggle(set,id){if(set.has(id))set.delete(id);else set.add(id)}
 function star(n){
-  const yes=favorites.has(n.id),b=button(yes?'★':'☆',words[yes?49:9]+' · '+n.node,()=>{toggle(favorites,n.id);if(!favorites.has(n.id))tones.delete(n.id);else if(toneFor(n.id))audio.unlock();change()},'ar-star');
+  const yes=favorites.has(n.id),b=button(yes?'★':'☆',words[yes?49:9]+' · '+n.node,()=>{toggle(favorites,n.id);if(!favorites.has(n.id))tones.delete(n.id);else if(toneFor(n.id))audio.unlock();save();render()},'ar-star');
   b.setAttribute('aria-pressed',String(yes));return b;
 }
 function row(r){
@@ -413,7 +413,11 @@ $('Matches').onkeydown=e=>{
 on('Audio',()=>{sound=$('Audio').value;$('Test').disabled=!sound;audio.stop();if(sound)audio.play(sound,55);save();upcoming(now());countdown()});
 $('Test').onclick=()=>{if(sound)audio.play(sound,55)};
 for(const field of ['Days','View','Exclude','From','Until'])on(field,change);
-$('Search').oninput=change;
+$('Search').oninput=()=>{
+    limit=48;save();
+    const t=now();
+    if(renderHour!==Math.floor(t/3600))render();else schedule(t);
+  };
 $('Search').value=prefs.q||'';$('From').value=prefs.from||'22:00';$('Until').value=prefs.until||'06:00';$('Exclude').checked=!!prefs.quiet;
 document.addEventListener('calculator-view-change',visibility);
 document.addEventListener('visibilitychange',visibility);

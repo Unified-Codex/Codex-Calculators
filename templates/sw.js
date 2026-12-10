@@ -27,11 +27,11 @@ async function precacheCore(){
   if(!await isShell(response))throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
   await cache.put(APP_INDEX,response);
   const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE).reverse();
-  let prior,revisions={};
+  let prior,priorName,revisions={};
   for(const name of older){
     const candidate=await caches.open(name),marker=await candidate.match(MARKER);
     if(!marker)continue;
-    revisions=await marker.json();prior=candidate;break;
+    revisions=await marker.json();prior=candidate;priorName=name;break;
   }
   await Promise.all(CORE.map(async path=>{
     const key=path.split('?')[0].slice(2),url=new URL(path,self.registration.scope).href;
@@ -41,6 +41,15 @@ async function precacheCore(){
     await cache.put(url,asset);
   }));
   await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
+  // Only an isolated reward refresh may take over without a release prompt.
+  const reward='data/bounty-rewards.js';
+  if(older.length===1&&priorName?.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&
+    REVISIONS[reward]&&revisions[reward]&&REVISIONS[reward]!==revisions[reward]&&
+    Object.keys(REVISIONS).length===Object.keys(revisions).length&&
+    Object.keys(REVISIONS).every(k=>k===reward||REVISIONS[k]===revisions[k])){
+    const before=await prior.match(APP_INDEX),after=await cache.match(APP_INDEX);
+    if(before&&after&&await before.text()===await after.text())await self.skipWaiting();
+  }
 }
 
 self.addEventListener('install',event=>{

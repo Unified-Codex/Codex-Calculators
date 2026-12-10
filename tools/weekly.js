@@ -118,7 +118,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
       const status=complete(task)?tr('Completed'):(val>0?`${fmt(val)} / ${fmt(max)}`:'');
       return `<div class="weekly-hidden-row" data-hidden-id="${task.id}"><div class="weekly-hidden-row-name">${escape(taskName51(task))}${status?`<span class="weekly-hidden-row-status">${escape(status)}</span>`:''}</div><button class="weekly-unhide-btn" type="button" data-w-show="${task.id}" aria-label="${escape(tr('Unhide'))}: ${escape(taskName51(task))}">${escape(tr('Unhide'))}</button></div>`;
     }).join('')||`<div class="weekly-hidden-empty">${escape(tr('No hidden weeklies.'))}</div>`;
-    wrap.querySelectorAll('[data-wt]').forEach(el=>{el.textContent=el.classList.contains('weekly-footer')?(FOOTER_TRANSLATIONS[locale()]||el.dataset.wt):tr(el.dataset.wt)});
+    wrap.querySelectorAll('[data-wt]:not(.weekly-note)').forEach(el=>{el.textContent=el.classList.contains('weekly-footer')?(FOOTER_TRANSLATIONS[locale()]||el.dataset.wt):tr(el.dataset.wt)});
     wrap.querySelectorAll('[data-weekly-filter]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.weeklyFilter===filter)));
     tickClock();
   }
