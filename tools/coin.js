@@ -3,7 +3,14 @@
 const disc=document.getElementById('coinDisc'), outcome=document.getElementById('coinOutcome'),flip=document.getElementById('coinFlipOnce'),ten=document.getElementById('coinFlipTen'),touch=document.getElementById('coinFlipTouch'),quick=document.getElementById('coinQuickMode'),summary=document.getElementById('coinSummary');
 if(!disc)return;
 const { labels } = window.codex_coin_strings;
-let lang='en', angle=0,busy=false,shown=null,results=null;
+let lang='en',facing=0,busy=false,shown=null,results=null;
+const faces=[disc.querySelector('.coin-front'),disc.querySelector('.coin-back')];
+// Start loading both portraits when the tool opens, including the hidden one.
+const artworkReady=Promise.all(faces.map(face=>{
+  const image=face.querySelector('img');
+  image.loading='eager';
+  return image.decode().catch(()=>{});
+}));
 const voidFace=document.getElementById('coinVoidFace');
 const L=(i)=>(labels[lang]||labels.en)[i];
 function getLang(){const selected=document.getElementById('rivenLanguage')?.value||'auto';const code=(window.codexResolvedLanguage?.()||document.documentElement.lang||'en').toLowerCase().split('-')[0];return labels[code]?code:'en';}
@@ -12,29 +19,39 @@ function randomUnit(){const bytes=new Uint32Array(1);if(globalThis.crypto?.getRa
 function sample(){return randomUnit()<.5?0:1;}
 function setBusy(v){busy=v;flip.disabled=v;ten.disabled=v;touch.disabled=v;}
 function resetVoid(){voidFace.hidden=true;voidFace.classList.remove('coin-glitch');}
-function animateSide(side,duration){
-  // Each 180° is a genuine face change. Finish on exactly the requested face,
-  // using an even count of extra half-turns, with no final image swap.
-  const current=angle;
-  const normalized=((current%360)+360)%360;
-  const currentSide=Math.round(normalized/180)%2;
-  const additionalHalfTurns=12+(currentSide===side?0:1);
-  const target=current+additionalHalfTurns*180;
-  const keyframes=[];
-  for(let i=0;i<=additionalHalfTurns;i++){
-    const progress=i/additionalHalfTurns;
-    keyframes.push({offset:progress,transform:`rotateY(${current+i*180}deg) rotateZ(${Math.sin(progress*Math.PI)*3}deg)`});
-  }
-  const animation=disc.animate(keyframes,{duration,easing:'cubic-bezier(.20,.48,.25,1)',fill:'forwards'});
-  disc.classList.add('coin-spinning');
-  return animation.finished.catch(()=>{}).then(()=>{
-    angle=target;
-    disc.style.transform=`rotateY(${angle}deg)`;
-    animation.cancel();
-    disc.classList.remove('coin-spinning');
+function showFace(side){
+  if(side===facing)return;
+  faces[facing].hidden=true;
+  faces[side].hidden=false;
+  facing=side;
+}
+async function animateSide(side,batch){
+  await artworkReady;
+  const start=facing*Math.PI;
+  const halfTurns=(batch?2:6)+(facing===side?0:1);
+  const duration=batch?440:3000;
+  // The sign selects the portrait. Its magnitude projects the disc's width.
+  // Both come from one angle, so faces always meet at the thin edge.
+  return new Promise(resolve=>{
+    let started;
+    function frame(now){
+      started??=now;
+      const progress=Math.min((now-started)/duration,1);
+      const rotation=1-(1-progress)**1.6;
+      const width=Math.cos(start+halfTurns*Math.PI*rotation);
+      showFace(width<0?1:0);
+      if(progress===1){
+        disc.style.removeProperty('transform');
+        resolve();
+        return;
+      }
+      const lift=-10*Math.sin(Math.PI*progress);
+      disc.style.transform=`translateY(${lift}%) scaleX(${Math.abs(width)})`;
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   });
 }
-function instantSide(side){resetVoid();angle=(Math.floor(angle/360)+2)*360+(side?180:0);disc.style.transform=`rotateY(${angle}deg)`;}
 function displayResults(arr){const lotus=arr.filter(x=>x===0).length,natah=arr.length-lotus;summary.hidden=false;summary.innerHTML=`<strong>${L(9)}</strong><div class="coin-bars"><span class="coin-lotus-bar" style="width:${lotus*10}%"></span><span class="coin-natah-bar" style="width:${natah*10}%"></span></div><div class="coin-stats"><span>${L(7)}: ${lotus}</span><span>${L(8)}: ${natah}</span></div><div class="coin-sequence">${arr.map(x=>x===0?L(7):L(8)).join(' · ')}</div>`;}
 async function voidInterruption(fast){
   // Show the exact asset used by the Wally's Domain theme, on the coin itself.
@@ -51,8 +68,8 @@ async function toss(n){
   const voidRoll=n===1&&randomUnit()<0.01;
   outcome.textContent='…';
   for(let i=0;i<n;i++){
-    if(fast)instantSide(arr[i]);
-    else await animateSide(arr[i],n===1?3000:440);
+    if(fast)showFace(arr[i]);
+    else await animateSide(arr[i],n>1);
     shown=arr[i];
     outcome.textContent=shown===0?L(5):L(6);
   }

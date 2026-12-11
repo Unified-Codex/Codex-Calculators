@@ -1,0 +1,34 @@
+name: Coin animation browser checks
+on:
+  push:
+    branches: [main, 'codex/**', 'release/**']
+    paths:
+      - 'tools/coin.js'
+      - 'css/coinTossStyle.css'
+      - 'templates/coin.html'
+      - 'assets/lotus.webp'
+      - 'assets/natah.webp'
+      - 'scripts/browser/coin.mjs'
+      - '.github/workflows/coin-browsers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node scripts/build.mjs && node scripts/production.mjs
+      - run: node scripts/browser.mjs --dist --tool coin --engine ${{ matrix.engine }}

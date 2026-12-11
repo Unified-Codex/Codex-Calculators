@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const {values} = parseArgs({options: {wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, metrics: {type: 'boolean'}}});
+const {values} = parseArgs({options: {engine: {type: 'string', default: 'chromium'}, wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, metrics: {type: 'boolean'}}});
 const dir = values.dist ? path.join(root, 'dist') : root;
 const registry=JSON.parse(fs.readFileSync(path.join(root,'tools.json'),'utf8'));
 const toolIds = Object.keys(registry);
@@ -19,7 +19,8 @@ if (values.tool && !Object.hasOwn(registry, values.tool)) {
   console.error('Unknown tool: ' + values.tool + '. Choose ' + toolIds.join(', '));
   process.exit(1);
 }
-const {chromium} = await import('playwright');
+if(!['chromium','firefox','webkit'].includes(values.engine))throw Error('Unknown browser: '+values.engine);
+const browserType=(await import('playwright'))[values.engine];
 const started = performance.now();
 // Exercise independent trackers before the dashboard shares their cached results.
 const targets = values.tool ? [values.tool] : [...toolIds.filter(id=>id!=='dashboard'),'dashboard'];
@@ -44,7 +45,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url='http://127.0.0.1:'+server.address().port+prefix;
 let browser;
 try {
-  browser = await chromium.launch();
+  browser = await browserType.launch();
   for(const width of values.wide?[]:[1440,393]){
     let stage = 'setup';
     const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===1440?'dark':'light',locale:'en-US',reducedMotion:'reduce'});

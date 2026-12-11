@@ -5,13 +5,11 @@
 #coinApp h1{font-size:clamp(1.6rem,4vw,2.15rem);margin:25px 0 4px;letter-spacing:-.025em}
 .coin-stage{display:flex;flex-direction:column;align-items:center;gap:20px;padding:28px 12px 20px}
 .coin-press{display:grid;place-items:center;border:0;padding:0;background:none;cursor:pointer;width:min(66vw,390px);height:min(66vw,390px);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
-.coin-perspective{width:100%;height:100%;display:block;position:relative;perspective:1100px;filter:drop-shadow(0 20px 25px rgba(0,0,0,.36))}
-.coin-disc{width:100%;height:100%;position:relative;display:block;transform-style:preserve-3d;transform:rotateY(0deg);border-radius:50%;will-change:transform}
-.coin-face{position:absolute;inset:0;border-radius:50%;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:radial-gradient(circle at 30% 25%,#fff7d2,#989a90 66%,#333f43);border:2px solid #acaba0;box-shadow:inset 0 0 10px #fff9,inset 0 0 2px #000c}
-.coin-back{transform:rotateY(180deg)}
+.coin-perspective{width:100%;height:100%;display:block;position:relative;filter:drop-shadow(0 20px 25px rgba(0,0,0,.36))}
+.coin-disc{width:100%;height:100%;position:relative;display:block;border-radius:50%;will-change:transform}
+.coin-face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 30% 25%,#fff7d2,#989a90 66%,#333f43);border:2px solid #acaba0;box-shadow:inset 0 0 10px #fff9,inset 0 0 2px #000c}
+.coin-face[hidden]{display:none}
 .coin-face img{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
-.coin-disc.coin-spinning{animation:coin-rise 2.7s cubic-bezier(.28,.6,.32,1) both}
-@keyframes coin-rise{0%{filter:brightness(1);translate:0 0}27%{filter:brightness(1.22);translate:0 -50px}66%{filter:brightness(.93);translate:0 -18px}86%{translate:0 5px}100%{filter:brightness(1);translate:0 0}}
 .coin-outcome{font-size:clamp(1.2rem,3vw,1.65rem);font-weight:750;min-height:36px;text-align:center}
 .coin-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .coin-action{border:1px solid var(--acc);background:var(--acc);color:var(--bg,#171520);font:inherit;font-weight:800;border-radius:12px;padding:13px 25px;cursor:pointer;min-width:130px}
@@ -20,11 +18,10 @@
 .coin-summary{margin-top:3px;max-width:460px;width:100%;padding:16px;border:1px solid var(--line);background:var(--panel);border-radius:14px;text-align:center}
 .coin-bars{display:flex;gap:6px;margin:12px 0;height:11px;border-radius:10px;overflow:hidden}.coin-lotus-bar{background:#75bdca}.coin-natah-bar{background:#9f86d2}
 .coin-stats{display:flex;justify-content:space-between;gap:12px;font-weight:700}.coin-sequence{font-size:.82rem;color:var(--mute);margin-top:10px;overflow-wrap:anywhere}
-@media(max-width:600px){#coinApp{padding:12px 14px 32px}#coinApp h1{margin:16px 0 0} .coin-stage{padding:12px 0 0;gap:15px}.coin-press{width:min(88vw,440px);height:min(88vw,440px)}.coin-controls{width:100%}.coin-action{flex:1;padding:14px 10px}.coin-disc.coin-spinning{animation-name:coin-rise-mobile}@keyframes coin-rise-mobile{0%{translate:0 0}30%{translate:0 -28px}75%{translate:0 -10px}100%{translate:0 0}}}
-@media(prefers-reduced-motion:reduce){.coin-disc.coin-spinning{animation:none}}
+@media(max-width:600px){#coinApp{padding:12px 14px 32px}#coinApp h1{margin:16px 0 0} .coin-stage{padding:12px 0 0;gap:15px}.coin-press{width:min(88vw,440px);height:min(88vw,440px)}.coin-controls{width:100%}.coin-action{flex:1;padding:14px 10px}}
 
 /* Wally interruption: rendered on the coin only; independent from the theme effect. */
-.coin-perspective > .coin-void-face{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;border:3px solid #b6b1a7;border-radius:50%;background:#0d0710;box-shadow:inset 0 0 28px #d7194a99,0 0 26px #ed1a4c88;transform:translateZ(3px);backface-visibility:visible;-webkit-backface-visibility:visible;z-index:5}
+.coin-perspective > .coin-void-face{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;border:3px solid #b6b1a7;border-radius:50%;background:#0d0710;box-shadow:inset 0 0 28px #d7194a99,0 0 26px #ed1a4c88;z-index:5}
 .coin-perspective > .coin-void-face[hidden]{display:none!important}
 .coin-void-face img{display:block;width:100%;height:100%;object-fit:cover;filter:contrast(1.25) saturate(.8) brightness(.83)}
 .coin-void-face.coin-glitch{animation:coin-void-glitch 130ms steps(2,end) 6}
