@@ -15,12 +15,18 @@ permissions:
   contents: read
 jobs:
   coin:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        engine: [firefox, webkit]
+        include:
+          - engine: firefox
+            os: ubuntu-24.04
+          - engine: webkit
+            os: macos-15
+          - engine: msedge
+            os: windows-2025
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -29,6 +35,10 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - if: runner.os == 'macOS'
+        run: npx playwright install ${{ matrix.engine }}
+      # The Windows runner ships with the stable Microsoft Edge channel.
       - run: node scripts/build.mjs && node scripts/production.mjs
       - run: node scripts/browser.mjs --dist --tool coin --engine ${{ matrix.engine }}
