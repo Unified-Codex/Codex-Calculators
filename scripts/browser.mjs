@@ -1,3 +1,4 @@
+import widescreen,{wideWidths} from './browser/widescreen.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const {values} = parseArgs({options: {dist: {type: 'boolean'}, tool: {type: 'string'}, metrics: {type: 'boolean'}}});
+const {values} = parseArgs({options: {wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, metrics: {type: 'boolean'}}});
 const dir = values.dist ? path.join(root, 'dist') : root;
 const registry=JSON.parse(fs.readFileSync(path.join(root,'tools.json'),'utf8'));
 const toolIds = Object.keys(registry);
@@ -44,7 +45,7 @@ const url='http://127.0.0.1:'+server.address().port+prefix;
 let browser;
 try {
   browser = await chromium.launch();
-  for(const width of [1440,393]){
+  for(const width of values.wide?[]:[1440,393]){
     let stage = 'setup';
     const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===1440?'dark':'light',locale:'en-US',reducedMotion:'reduce'});
     await ctx.tracing.start({screenshots:true,snapshots:true});
@@ -366,11 +367,12 @@ try {
     }finally{await ctx.close()}
 
   }
+  if(values.wide||!values.tool)await widescreen(browser,url,values.tool?[values.tool]:['home',...toolIds]);
  } finally {
   await browser?.close();
   server.close();
 }
 if (values.metrics) {
   console.log(JSON.stringify({mode, target: values.tool || 'all', toolCount: targets.length,
-    viewports: [1440, 393], elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
+    viewports: [...(values.wide?[]:[1440,393]),...(values.wide||!values.tool?wideWidths:[])], elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
 }

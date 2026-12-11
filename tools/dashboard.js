@@ -222,7 +222,12 @@
     welcome();
     tick(now);
   }
-  function columnCount(){return grid.clientWidth>=1080?3:grid.clientWidth>=704?2:1}
+  function columnCount(){
+    const width=grid.clientWidth/parseFloat(getComputedStyle(document.documentElement).fontSize);
+    if(width>=135)return 5;
+    if(width>=100)return 4;
+    return width>=67.5?3:width>=44?2:1;
+  }
   function queue(){
     if(visible()&&!frame)frame=requestAnimationFrame(render);
   }

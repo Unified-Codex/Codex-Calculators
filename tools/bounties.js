@@ -165,13 +165,20 @@
   }
   // Keep board order stable while each column grows independently as rewards open.
   const stacks=typeof ResizeObserver==='function'&&new ResizeObserver(()=>{
-    const host=$('Boards'),tops=[0,0],gap=parseFloat(getComputedStyle(host).rowGap);
-    const heights=Array.from(host.children,el=>el.getBoundingClientRect().height);
-    heights.forEach((height,i)=>{
-      host.children[i].style.setProperty('--bt-offset',tops[i%2]+'px');
-      tops[i%2]+=height+gap;
+    const host=$('Boards'),sections=Array.from(host.children),style=getComputedStyle(host);
+    const count=Math.min(sections.length,Number(style.getPropertyValue('--bt-capacity'))||1);
+    host.classList.toggle('bt-stacked',count>1);
+    if(count<=1)return;
+    const tops=Array(count).fill(0),gap=parseFloat(style.rowGap);
+    host.style.setProperty('--bt-columns',count);
+    sections.forEach((section,i)=>section.style.setProperty('--bt-column',1+i%count));
+    // Place all columns before measuring. Text wraps differently after a resize.
+    const heights=sections.map(section=>section.getBoundingClientRect().height);
+    sections.forEach((section,i)=>{
+      const column=i%count;
+      section.style.setProperty('--bt-offset',tops[column]+'px');
+      tops[column]+=heights[i]+gap;
     });
-    host.classList.add('bt-stacked');
   });
   function render(changed){
     const partial=changed instanceof Set;
@@ -311,7 +318,10 @@
     }
     $('Count').textContent=count+' / '+visible.length;
     if(!host.children.length)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
-    if(stacks&&host.children.length>1)for(const section of host.children)stacks.observe(section,{box:'border-box'});
+    if(stacks&&host.children.length>1){
+      stacks.observe(host);
+      for(const section of host.children)stacks.observe(section,{box:'border-box'});
+    }
     status();
   }
   function status(){

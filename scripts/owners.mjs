@@ -6,6 +6,7 @@ export const styles={
   invigorations:'invigorations',dashboard:'dashboard',fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
 };
 export const shared={
+  widescreen:['css/wide-layout.css','tools/dashboard.js#function columnCount','tools/bounties.js#const stacks','scripts/browser/widescreen.mjs'],
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css'],
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],

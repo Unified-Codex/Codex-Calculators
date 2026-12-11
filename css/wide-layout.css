@@ -1,0 +1,81 @@
+/* Use the available CSS viewport. Browser zoom and display scaling already reduce it. */
+@media (min-width: 100em) {
+  :root {
+    /* A shorter ultrawide display needs more columns before it needs larger type. */
+    font-size: clamp(100%, min(calc(100% + (100vw - 1600px) / 200),
+                               calc(100% + (100vh - 800px) / 96)), 150%);
+    --wide-gutters: clamp(2rem, 5vw, 8rem);
+  }
+
+  main#calculatorHome,
+  main#dashboardApp,
+  #dashboardApp #dashIntro {
+    width: calc(100% - var(--wide-gutters));
+    margin-inline: auto;
+  }
+  main#calculatorHome { max-width: 128rem; }
+  #calculatorHome .calc-choice-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  main#dashboardApp, #dashboardApp #dashIntro { max-width: 148rem; }
+  #dashboardApp #dashIntro .dash-welcome { width: min(100%, 27rem); }
+  #dashGrid, #dashboardApp .dash-stack { gap: 1rem; }
+  #dashboardApp .dash-side[data-cycle] { grid-template-columns: 1fr 4.75rem; }
+
+  /* Multi-column data views have wider limits than short forms and prose. */
+  main#arbitrationsApp, main#bountiesApp, main#dropsApp { max-width: min(94%, 118rem); }
+  main#guncoApp, main#weeklyApp { max-width: min(94%, 106rem); }
+  main#fissuresApp, main#loadoutApp, main#circuitApp { max-width: min(94%, 100rem); }
+  main#circuitApp { width: 100%; }
+  main#rivenApp, main#invigorationsApp { max-width: min(94%, 83rem); }
+  main#dashboardApp, main#guncoApp, #dashboardApp #dashIntro { padding-inline: 1.25rem; }
+
+  main#teshinApp .teshin-shell { max-width: 86rem; }
+  main#guncoApp .gunco-shell, main#dropsApp .dd-shell { max-width: none; }
+
+  @container bounty-page (min-width: 87rem) {
+    #bountiesApp #btBoards { --bt-capacity: 3; }
+  }
+  @container bounty-page (min-width: 116rem) {
+    #bountiesApp #btBoards { --bt-capacity: 4; }
+  }
+  main#dropsApp .dd-results {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
+    gap: .75rem;
+  }
+  #fxRows {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 40rem), 1fr));
+    gap: .65rem;
+  }
+  #fxRows > :is(h2, p), #dropsApp .dd-empty { grid-column: 1 / -1; }
+  #circuitApp .circuit-rotation-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  }
+  #weeklyApp .weekly-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr));
+  }
+  #weeklyApp .weekly-group > :not(.weekly-task) { grid-column: 1 / -1; }
+  #weeklyApp .weekly-task { border-block-start: 1px solid var(--line); }
+
+  #rivenApp #slots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+  #rivenApp #res {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+    align-items: start;
+  }
+  main#loadoutApp .lr-slot-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+
+  main#relicApp { max-width: 62rem; }
+  main#nightwaveApp { max-width: 50rem; }
+  main#duplicateApp { max-width: 44rem; }
+  main#coinApp { max-width: 56rem; }
+  #coinApp .coin-press { width: min(28rem, 42vh); height: min(28rem, 42vh); }
+}
+
+@media (min-width: 136em) {
+  #calculatorHome .calc-choice-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
