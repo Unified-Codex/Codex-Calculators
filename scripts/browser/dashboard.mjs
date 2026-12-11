@@ -164,8 +164,11 @@ export default async function({$,page,wait,overflow,width}){
     await tip.waitFor({state:'hidden'});
     await mod('risk').focus();
     await page.keyboard.press('Tab');
-    await tip.waitFor({state:'visible'});
-    assert.match(await tip.innerText(),/Elite effect/);
+    await wait(()=>document.activeElement?.dataset.kind==='elite');
+    // A stationary pointer can re-enter Risk when scrolling or replacing dashboard cards.
+    await mod('risk').dispatchEvent('pointerenter',{pointerType:'mouse'});
+    await tip.filter({hasText:'Elite effect'}).waitFor();
+    assert.equal(await mod('elite').getAttribute('aria-describedby'),'dashEffect');
     await page.keyboard.press('Escape');
   }
   assert(await overflow()<=3,'Calendar or effect overflow '+width);

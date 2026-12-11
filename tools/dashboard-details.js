@@ -22,7 +22,15 @@ window.createDashboardDetails=({root,el,button,queue})=>{
   // Keep one tooltip outside the cards so long effects can cross a panel edge.
   const tip=el('div','effect');
   tip.id='dashEffect';tip.hidden=true;tip.setAttribute('role','tooltip');root.append(tip);
-  let active,pinned=false;
+  let active,pinned=false,keyboard=false;
+  document.addEventListener('keydown',event=>{if(event.key==='Tab')keyboard=true},true);
+  document.addEventListener('pointerdown',()=>{keyboard=false},true);
+  document.addEventListener('pointermove',event=>{
+    if(!keyboard||(!event.movementX&&!event.movementY))return;
+    keyboard=false;
+    const hovered=event.target.closest?.('button[data-effect]');
+    if(hovered&&root.contains(hovered)&&!pinned&&event.pointerType!=='touch')show(hovered);
+  },true);
   function hide(){
     active?.removeAttribute('aria-describedby');
     tip.hidden=true;active=null;pinned=false;
@@ -44,6 +52,12 @@ window.createDashboardDetails=({root,el,button,queue})=>{
   // Replacing the grid blurs the old button. Preserve a tapped effect across a feed refresh.
   function snapshot(){return active&&{key:active.dataset.focus,name:active.textContent,pinned}}
   function restore(previous){
+    if(keyboard&&!previous?.pinned){
+      const focused=document.activeElement;
+      if(root.contains(focused)&&focused.matches('button[data-effect]:focus-visible')){
+        show(focused);return;
+      }
+    }
     if(!previous)return;
     const b=root.querySelector('[data-focus="'+CSS.escape(previous.key)+'"]');
     if(b&&b.textContent===previous.name&&(previous.pinned||b.matches(':focus-visible,:hover')))show(b,previous.pinned);
@@ -59,8 +73,8 @@ window.createDashboardDetails=({root,el,button,queue})=>{
       const b=button('mod',name,()=>active===b&&pinned?hide():show(b,true),prefix+'-mod-'+i);
       b.dataset.effect=desc;b.dataset.kindLabel=w[kind];b.dataset.kind=kind;
       b.setAttribute('aria-label',w[kind]+' · '+name);
-      b.onpointerenter=e=>{if(e.pointerType!=='touch'&&!pinned)show(b)};
-      b.onpointerleave=()=>{if(active===b&&!pinned&&!b.matches(':focus-visible'))hide()};
+      b.onpointerenter=e=>{if(e.pointerType!=='touch'&&!pinned&&!keyboard)show(b)};
+      b.onpointerleave=()=>{if(active===b&&!pinned&&!keyboard&&!b.matches(':focus-visible'))hide()};
       b.onfocus=()=>{if(b.matches(':focus-visible'))show(b)};
       b.onblur=()=>{if(active===b)hide()};
       group.append(b);
