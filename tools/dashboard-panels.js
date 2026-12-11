@@ -31,11 +31,31 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   }
   const cycles=[['cetus',tr('Earth')+' / '+tr('Plains of Eidolon')],['vallis',tr('Orb Vallis')],
     ['cambion',tr('Cambion Drift')],['duviri',tr('Duviri')],['zariman',tr('Zariman')]];
+  const phases={
+    cetus:[['day',100],['night',50]],
+    cambion:[['fass',100],['vome',50]],
+    duviri:[['joy',120],['anger',120],['envy',120],['sorrow',120],['fear',120]],
+    zariman:[['grineer',150],['corpus',150]]
+  };
+  function cycleFromFeed(key,c){
+    const state=text(c?.state).toLowerCase();
+    const expiry=time(c), schedule=phases[key];
+    let index=schedule.findIndex(([name])=>name===state);
+    if(index<0||!Number.isFinite(expiry)||Date.parse(c.activation)>now)return {state:''};
+    if(expiry>now)return {state,end:expiry};
+    const period=schedule.reduce((sum,[,minutes])=>sum+minutes*60000,0);
+    let end=expiry+Math.floor((now-expiry)/period)*period;
+    while(end<=now){
+      index=(index+1)%schedule.length;
+      end+=schedule[index][1]*60000;
+    }
+    return {state:schedule[index][0],end,estimated:true};
+  }
   make('cycles',cycles.map(([key,title])=>{
     const c=ws[key+'Cycle'];
-    const {state,end}=key==='vallis'?vallis(c):{state:text(c?.state).toLowerCase(),end:until(c)};
+    const {state,end,estimated}=key==='vallis'?vallis(c):cycleFromFeed(key,c);
     const tag=Object.hasOwn(w,state)?w[state]:tr(state.charAt(0).toUpperCase()+state.slice(1));
-    return {title,tag:end?tag:'—',end,cycle:state};
+    return {title,tag:end?tag:w.cycleWaiting,end,cycle:state,desc:estimated?w.cycleEstimate:undefined};
   }));
   const savedFx=array(read('codex-fissure-favorites-v1').nodes).filter(r=>[0,1,2].includes(r.mode)&&typeof r.node==='string');
   const watches=new Set(savedFx.map(r=>fx.key(r.mode,window.codexTauFissures.get(r.node)?.[0]||r.node)));

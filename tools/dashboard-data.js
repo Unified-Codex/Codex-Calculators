@@ -49,6 +49,12 @@ window.createDashboardFeed=paint=>{
     for(const name of ['cetusCycle','cambionCycle','vallisCycle','zarimanCycle','duviriCycle',
       'sortie','archonHunt','voidTrader','nightwave','kinepage','calendar']){
       const value=data[name];
+      if(name.endsWith('Cycle')&&(!Number.isFinite(Date.parse(value?.expiry))||
+         (name!=='vallisCycle'&&!(typeof value.state==='string'&&value.state.trim()))||
+         Date.parse(value.expiry)<Date.parse(next[name]?.expiry))){
+        partial=true;
+        continue;
+      }
       if(value&&typeof value==='object'&&!Array.isArray(value))next[name]=value;
       else if(name!=='kinepage'&&name!=='calendar')partial=true;
     }

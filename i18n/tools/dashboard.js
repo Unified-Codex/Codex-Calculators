@@ -109,9 +109,11 @@ window.dashboardWords=(()=>{
   "ja": "ライブダッシュボード|開催中のミッション、世界の周期、お気に入りのローテーション、週間の進捗をまとめて確認。|世界の周期|Void亀裂|仲裁|依頼|週間進捗|お気に入り|サーキット|商人|ソーティー|アルコン討伐戦|鋼の道のり侵略|ニュース|アラートとイベント|侵略|深淵アルキメデア|次元アルキメデア|Nightwave|1999 カレンダー|カスタマイズ|完了|ドラッグで並べ替え、チェックを外して非表示にします。|配置をリセット|上へ|下へ|もっと見る|閉じる|デイリーリセット|週間リセット|更新中…|更新済み|前回のデータ|一部のデータを取得できません|開催なし|有効なお気に入りなし|開始|終了|更新|捜索パルス|購入済み|昼|夜|温暖|寒冷|激怒|恐怖|喜び|嫉妬|悲しみ|次|現在|データなし|開く|商品",
   "ar": "لوحة المتابعة المباشرة|تابع المهام النشطة ودورات العالم والتناوبات المفضلة والتقدم الأسبوعي.|دورات العالم|شقوق الفويد|التحكيم|المكافآت|التقدم الأسبوعي|المفضلة|الدائرة|التجار|الطلعة|صيد الأركون|توغلات المسار الفولاذي|الأخبار|التنبيهات والفعاليات|الغزوات|أرخميديا العميقة|أرخميديا الزمنية|نايت ويف|تقويم 1999|تخصيص|تم|اسحب لإعادة الترتيب وأزل العلامة لإخفاء اللوحة.|إعادة ضبط الترتيب|تحريك لأعلى|تحريك لأسفل|عرض المزيد|عرض أقل|إعادة الضبط اليومية|إعادة الضبط الأسبوعية|جار التحديث…|آخر تحديث|آخر بيانات معروفة|بعض البيانات غير متاحة|لا يوجد نشاط|لا توجد مفضلات نشطة|البدء|النهاية|تحديث|نبضات البحث|تم الشراء|نهار|ليل|دافئ|بارد|غضب|خوف|فرح|حسد|حزن|التالي|الآن|غير متاح|فتح|العروض"
 };
+  const cycleStatus={"en":["Waiting for cycle data","Estimated from last known cycle"],"es":["Esperando datos del ciclo","Estimación del último ciclo conocido"],"pt":["Aguardando dados do ciclo","Estimativa pelo último ciclo conhecido"],"fr":["En attente du cycle","Estimation du dernier cycle connu"],"de":["Warte auf Zyklusdaten","Schätzung anhand des letzten bekannten Zyklus"],"it":["In attesa del ciclo","Stima dall’ultimo ciclo noto"],"pl":["Oczekiwanie na dane cyklu","Szacunek z ostatniego znanego cyklu"],"ru":["Ожидание данных цикла","Расчёт по последнему известному циклу"],"zh":["等待周期数据","根据上次已知周期估算"],"ja":["周期データ待ち","前回の周期から推定"],"ar":["بانتظار بيانات الدورة","تقدير من آخر دورة معروفة"]};
   return Object.fromEntries(Object.entries(rows).map(([lang,row])=>{
     const values=intro[lang].concat((details[lang]+'|'+row+'|'+tiers[lang]+'|'+arbitration[lang]).split('|'));
     if(values.length!==keys.length)throw Error('Dashboard language '+lang);
-    return [lang,Object.fromEntries(keys.map((key,i)=>[key,values[i]]))];
+    const [cycleWaiting,cycleEstimate]=cycleStatus[lang];
+    return [lang,{...Object.fromEntries(keys.map((key,i)=>[key,values[i]])),cycleWaiting,cycleEstimate}];
   }));
 })();

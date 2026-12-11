@@ -25,6 +25,17 @@ export default async function({$,page,wait,overflow,width}){
     return [sample(-1,cold),sample(0,cold),sample(399999,warm),sample(400000,warm),sample(1600000,cold),sample(0,null)];
   });
   assert.deepEqual(transitions,[['Cold',0],['Warm',400000],['Warm',400000],['Cold',1600000],['Warm',2000000],['Warm',400000]]);
+  const staleCycles=await page.evaluate(()=>{
+    const feed=JSON.parse(localStorage.getItem('codex-live-data-v1'));
+    const expiry='2026-12-10T10:00:00Z', now=Date.parse(expiry);
+    feed.world.cetusCycle={state:'day',expiry};
+    feed.world.cambionCycle={state:'fass',expiry};
+    feed.world.duviriCycle={state:'anger',expiry};
+    feed.world.zarimanCycle={state:'corpus',expiry:'invalid'};
+    return window.dashboardPanels(feed,'en',{},now).cards.cycles.rows
+      .filter((_,i)=>i!==1).map(row=>[row.tag,row.end?(row.end-now)/60000:null,Boolean(row.desc)]);
+  });
+  assert.deepEqual(staleCycles,[['Night',50,true],['Vome',50,true],['Envy',120,true],['Waiting for cycle data',null,false]]);
   assert.equal(await card('incursions').locator('.dash-row').count(),6);
   assert.match(await card('incursions').innerText(),/Shklovsky \(Phobos\)/);
   assert.match(await card('incursions').innerText(),/Coral \(Perita\)/);
