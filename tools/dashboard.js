@@ -47,8 +47,8 @@
     box.append(el('strong','name',row.title));
     steps.setAttribute('role','group');steps.setAttribute('aria-label',row.title);
     const change=(delta,label)=>{
-      const control=button('step',delta===1?'+':'−',()=>{
-        notice=window.codexWeeklies.adjustNetracells(delta)||'';
+      const control=button('step',delta===1?'+':'−',async()=>{
+        notice=await window.codexWeeklies.adjustNetracells(delta)||'';
         queue();
       },'netracells-'+delta);
       control.setAttribute('aria-label',label+' '+row.title);
@@ -68,7 +68,7 @@
     if(row.task){
       const input=el('input');
       input.type='checkbox';input.checked=row.done;input.dataset.focus='task-'+row.task;
-      input.onchange=()=>{notice=window.codexWeeklies.toggle(row.task)||'';queue()};
+      input.onchange=async()=>{notice=await window.codexWeeklies.toggle(row.task)||'';queue()};
       box.classList.toggle('complete',row.done);
       box.append(input);
     }
@@ -195,7 +195,7 @@
     boundary=now-now%60000+60000;
     lang=window.codexResolvedLanguage();w=window.dashboardWords[lang];
     if(!relative.has(lang))relative.set(lang,new Intl.NumberFormat(lang,{style:'unit',unit:'day',unitDisplay:'narrow'}));
-    const {cards,weekEnd}=window.dashboardPanels(feed.state,lang,state.selection,now);
+    const {cards,weekEnd}=window.dashboardPanels(feed.state,lang,state.selection,now,state.hidden);
     layout.update(cards,w);
     $('dashTitle').textContent=w.title;
     $('dashRefresh').title=w.refresh;$('dashRefresh').setAttribute('aria-label',w.refresh);
@@ -234,7 +234,7 @@
       if($('dashDialog').open)$('dashDialog').close();
       return;
     }
-    queue();feed.refresh();
+    feed.restoreMissions();queue();feed.refresh();
     timer=setInterval(()=>{
       const now=Date.now();
       if(now>=boundary)queue();else tick(now);

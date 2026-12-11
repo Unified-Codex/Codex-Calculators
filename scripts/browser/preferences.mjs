@@ -87,7 +87,16 @@ export default async function preferences(browser,url){
     await a.evaluate(k=>localStorage.removeItem(k),weekly);
     await b.waitForFunction(()=>!document.querySelector('#weekly-check-eta').checked);
     await b.locator('#weekly-check-eda').evaluate(el=>el.click());
-    assert.deepEqual(await b.evaluate(k=>JSON.parse(localStorage.getItem(k)).counts,weekly),{eda:1});
+    await b.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.counts.eda===1,weekly);
+    await a.evaluate(k=>localStorage.removeItem(k),weekly);
+    await Promise.all([a.evaluate(()=>codexWeeklies.toggle('eta')),b.evaluate(()=>codexWeeklies.toggle('eda'))]);
+    const counts=()=>a.evaluate(k=>JSON.parse(localStorage.getItem(k)).counts,weekly);
+    assert.deepEqual(await counts(),{eta:1,eda:1});
+    await Promise.all(tabs.map(tab=>tab.evaluate(()=>codexWeeklies.adjustNetracells(1))));
+    assert.equal((await counts()).netracells,1,'Only one tab can claim the fifth pulse');
+    await a.evaluate(k=>localStorage.removeItem(k),weekly);
+    await Promise.all(tabs.map(tab=>tab.evaluate(()=>codexWeeklies.adjustNetracells(1))));
+    assert.equal((await counts()).netracells,2);
     await open(a,'relic');await open(b,'relic');
     await a.fill('#relicRuns','17');
     await b.waitForFunction(()=>document.querySelector('#relicRuns').value==='17');
@@ -152,6 +161,35 @@ export default async function preferences(browser,url){
       }finally{Storage.prototype.setItem=original}
     });
     assert(await a.locator('#storageWarning').isVisible());
+    // Both directions must retain the latest active mission if the second feed fails.
+    const world='https://api.warframestat.us/pc',fissures=world+'/fissures';
+    const mission=node=>({id:node,node,tier:'Lith',missionType:'Capture',isHard:false,isStorm:false,
+      activation:new Date(Date.now()-60000).toISOString(),expiry:new Date(Date.now()+3600000).toISOString()});
+    let phase='joy',faction='corpus',worldAvailable=true,standalone;
+    await a.route(world,r=>worldAvailable?r.fulfill({json:{timestamp:new Date().toISOString(),fissures:[mission('Dashboard node')],
+      duviriCycle:{state:phase,expiry:mission('').expiry},zarimanCycle:{state:faction,expiry:mission('').expiry}}}):r.abort());
+    await a.route(fissures,r=>standalone?r.fulfill({json:standalone}):r.abort());
+    await open(a,'dashboard');
+    if(await a.locator('#dashGotIt').isVisible())await a.locator('#dashGotIt').click();
+    const cycle=a.locator('[data-panel=cycles]'),dash=a.locator('[data-panel=fissures]');
+    await dash.filter({hasText:'Dashboard node'}).waitFor();
+    phase='unrecognized';faction='grineer';
+    await a.locator('#dashRefresh').click();
+    await cycle.filter({hasText:'Grineer'}).waitFor();
+    assert.match(await cycle.innerText(),/Joy/);
+    await open(a,'fissures');
+    const fxRows=a.locator('#fxRows');
+    await fxRows.filter({hasText:'Dashboard node'}).waitFor();
+    standalone=[mission('Standalone node')];
+    await a.locator('#fxRefresh').click();
+    await fxRows.filter({hasText:'Standalone node'}).waitFor();
+    worldAvailable=false;
+    await open(a,'dashboard');
+    await dash.filter({hasText:'Standalone node'}).waitFor();
+    standalone=[];await open(a,'fissures');
+    await a.waitForFunction(()=>document.querySelector('#fxRows p')&&!document.querySelector('#fxRefresh').disabled);
+    await open(a,'dashboard');
+    await a.waitForFunction(()=>!document.querySelector('[data-panel=fissures] .dash-row')&&!document.querySelector('#dashRefresh').disabled);
     assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 }

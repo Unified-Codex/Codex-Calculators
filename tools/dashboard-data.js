@@ -1,19 +1,26 @@
 // The dashboard uses one world-state request and independent rotation feeds.
 // An unavailable source must not erase another board's still-active rotation.
+window.dashboardCyclePhases={
+    cetus:[['day',100],['night',50]],
+    cambion:[['fass',100],['vome',50]],
+    duviri:[['joy',120],['anger',120],['envy',120],['sorrow',120],['fear',120]],
+    zariman:[['grineer',150],['corpus',150]]
+  };
 window.createDashboardFeed=paint=>{
   const prefs=window.codexPreferences,boards=window.bountyBoards;
   const minute=60000,day=86400000,key='codex-live-data-v1',arbKey='codex-arbitrations-v1-schedule';
   const saved=prefs.readJSON(key,{}),now=Date.now();
   const valid=saved.world&&typeof saved.world==='object'&&Number.isFinite(saved.time)&&saved.time<=now+minute&&now-saved.time<day;
   const cachedArb=prefs.readJSON(arbKey);
-  const safeMission=m=>Number.isSafeInteger(m?.end)&&Number.isSafeInteger(m.start)&&typeof m.node==='string';
+  const fx=window.codexFissureModel;
+  const initial=fx.snapshot();
   // Phobos uses SettlementNode. Keep the six Origin slots and allow extra Tau slots.
   const validIncursions=nodes=>Array.isArray(nodes)&&nodes.length>=6&&
     nodes.every(id=>typeof id==='string'&&/^(?:Sol|Clan|Settlement|Tau)Node\d+$/.test(id))&&
     new Set(nodes).size===nodes.length;
   const state={
     world:valid&&saved.world||{}, time:valid?saved.time:0,
-    missions:valid&&Array.isArray(saved.missions)?saved.missions.filter(safeMission):[],
+    missions:initial?.rows||[],missionTime:initial?.time||0,
     boards:[[],[],[],[]], schedule:window.arbitrationSchedule.validate(cachedArb),
     incursions:saved.incursions?.end>now&&saved.incursions.end<=now+day&&validIncursions(saved.incursions.nodes)?saved.incursions:null,
     busy:false,failed:new Set(),checked:false
@@ -50,12 +57,14 @@ window.createDashboardFeed=paint=>{
       'sortie','archonHunt','voidTrader','nightwave','kinepage','calendar']){
       const value=data[name];
       if(name.endsWith('Cycle')&&(!Number.isFinite(Date.parse(value?.expiry))||
-         (name!=='vallisCycle'&&!(typeof value.state==='string'&&value.state.trim()))||
+         (name==='vallisCycle'?(!['warm','cold'].includes(value?.state)&&typeof value?.isWarm!=='boolean'):
+          !window.dashboardCyclePhases[name.slice(0,-5)]?.some(([phase])=>phase===String(value?.state||'').trim().toLowerCase()))||
+         Date.parse(value.activation)>Date.now()||
          Date.parse(value.expiry)<Date.parse(next[name]?.expiry))){
         partial=true;
         continue;
       }
-      if(value&&typeof value==='object'&&!Array.isArray(value))next[name]=value;
+      if(value&&typeof value==='object'&&!Array.isArray(value))next[name]=name.endsWith('Cycle')?{...value,observed:stamp}:value;
       else if(name!=='kinepage'&&name!=='calendar')partial=true;
     }
     // These catalogs can be very large. Keep just the active challenges and vendor offers.
@@ -63,8 +72,8 @@ window.createDashboardFeed=paint=>{
     if(next.voidTrader)delete next.voidTrader.schedule;
     if(next.duviriCycle)delete next.duviriCycle.choices;
     try{
-      const fx=window.codexFissureModel.normalize(data.fissures,state.missions);
-      state.missions=fx.rows;partial||=fx.partial;
+      const observed=fx.observe(data.fissures,stamp);
+      state.missions=observed.rows;state.missionTime=observed.time;partial||=observed.partial;
     }catch{partial=true}
     for(const [i,parser,part] of [[0,boards.world,data.syndicateMissions],[3,boards.cetus,data.cetusCycle]]){
       try{if(merge(i,parser,part))partial=true}catch{partial=true}
@@ -92,7 +101,7 @@ window.createDashboardFeed=paint=>{
     incursions:['https://browse.wf/sp-incursions.txt',incursions,true]
   };
   const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};
-  let current;
+  let current,lastExpired;
   async function refresh(force=false){
     if(current||!navigator.onLine)return;
     const names=Object.keys(urls).filter(k=>force||Date.now()>=due[k]);
@@ -116,7 +125,10 @@ window.createDashboardFeed=paint=>{
         else if(name==='arbitration')due[name]=now+360*minute;
         else if(name==='world'){
           const ends=Object.entries(state.world).filter(([k])=>k.endsWith('Cycle')).map(([,v])=>Date.parse(v.expiry));
-          const soon=Math.min(now+2*minute,...ends.filter(Number.isFinite).map(t=>t+1000));
+          const expired=Math.max(...ends.filter(t=>t<=now));
+          const retry=Number.isFinite(expired)&&expired!==lastExpired;
+          lastExpired=expired;
+          const soon=Math.min(now+(retry?15000:2*minute),...ends.filter(t=>t>now).map(t=>t+1000));
           due[name]=Math.max(now+15000,soon);
         }
         else due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
@@ -132,8 +144,14 @@ window.createDashboardFeed=paint=>{
     if(current!==job)return;
     current=null;state.busy=false;store();paint();
   }
+  function restoreMissions(){
+    const observed=fx.snapshot();
+    if(observed&&observed.time>state.missionTime){state.missions=observed.rows;state.missionTime=observed.time;paint()}
+  }
+  window.addEventListener(fx.snapshotKey,restoreMissions);
+  window.codexPreferences.watch(fx.snapshotKey,restoreMissions);
   function pause(){
     const job=current;current=null;job?.abort();state.busy=false;
   }
-  return {state,refresh,pause};
+  return {state,refresh,pause,restoreMissions};
 };

@@ -9,7 +9,13 @@ export default async function riven({$,page,wait}){
   await $('#s0').fill('Gas Damage');
   await $('#s0').press('ArrowDown');
   assert(await $('#s0').evaluate(input=>document.getElementById(input.getAttribute('aria-activedescendant'))?.getAttribute('role')==='option'));
-  await $('#s0 + ul li').getByText('Gas Damage',{exact:true}).click();
+  await $('#s0').press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'s0');
+  assert.equal(await $('#s0').getAttribute('aria-expanded'),'false');
+  await $('#loadSetupBtn').click();
+  await wait(()=>document.querySelector('#setupOverlay').contains(document.activeElement));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'loadSetupBtn');
   assert.equal(await $('#s0').inputValue(),'Gas Damage');
   await $('#s1').click();
   const replacementsAtBottom=await $('#s1 + ul li').evaluateAll(items=>{

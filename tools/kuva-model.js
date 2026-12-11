@@ -5,9 +5,19 @@
   const prices=[900,1000,1200,1400,1700,2000,2350,2750,3150];
   const price=cycle=>prices[cycle]??3500;
   const vector=n=>new Float64Array(n);
-  function matches(values,slots){
-    // The UI assigns each stat to at most one restricted slot.
-    return slots.every(slot=>!slot.size||values.some(v=>slot.has(v)));
+  function makeMatcher(slots){
+    const restricted=slots.filter(slot=>slot.size).sort((a,b)=>a.size-b.size);
+    return values=>{
+      function assign(index,used){
+        if(index===restricted.length)return true;
+        for(let i=0;i<values.length;i++){
+          const bit=1<<i;
+          if(!(used&bit)&&restricted[index].has(values[i])&&assign(index+1,used|bit))return true;
+        }
+        return false;
+      }
+      return assign(0,0);
+    };
   }
   function combinations(pool,count,visit,chosen=[],start=0){
     if(!count){visit(chosen);return}
@@ -55,11 +65,11 @@
     return next;
   }
   function phase(pos,neg,slots,negative,splices){
-    const p=slots.length;
+    const p=slots.length, matches=makeMatcher(slots);
     const actions=[null,...pos.map(id=>({id,negative:false}))];
     if(negative)for(const id of neg)actions.push({id,negative:true});
     const n=actions.length,rolls=[];
-    const win=(plus,minus)=>matches(plus,slots)&&(!negative||!negative.size||negative.has(minus));
+    const win=(plus,minus)=>matches(plus)&&(!negative||!negative.size||negative.has(minus));
     const positive=new Map(pos.map((id,i)=>[id,i+1]));
     const negativesById=new Map(neg.map((id,i)=>[id,1+pos.length+i]));
     const options=(plus,minus)=>{

@@ -111,7 +111,7 @@
       slots[selected.findIndex((s,i)=>!s||selected.indexOf(s)!==i)]?.focus();
       return;
     }
-    const job=running=new AbortController(),timeout=setTimeout(()=>job.abort(),12000);
+    const job=running=new AbortController();
     status('loading');
     try{
       const res=await model.predict({name:username,mode:source,slots:selected,now:rotation,signal:job.signal});
@@ -122,7 +122,6 @@
       notice='';
     }catch{if(job===running)notice='error'}
     finally{
-      clearTimeout(timeout);
       if(job===running){running=null;status(notice);render()}
     }
   }

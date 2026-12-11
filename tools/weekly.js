@@ -72,7 +72,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     }
     validatePeriods();
     // No unchecked assumption: clean corrupted counts that exceed the shared five.
-    if(pulses()>5){delete state.counts.netracells;save()}
+    if(pulses()>5)delete state.counts.netracells;
   }
   function validatePeriods(){
     const now=Date.now();
@@ -81,12 +81,45 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     let changed=false;
     if(state.week!==week){for(const t of TASKS)if(t.period!=='friday')delete state.counts[t.id];state.week=week;changed=true}
     if(state.friday!==friday){for(const t of TASKS)if(t.period==='friday')delete state.counts[t.id];state.friday=friday;changed=true}
-    if(changed||dirty)save();
     return changed;
   }
   function inform(text){message.textContent=tr(text)}
-  function update(id,action){
-    const reset=validatePeriods();
+  // Older browsers can serialize the same read/modify/write with an IndexedDB writer.
+  let lockDatabase;
+  function withDatabaseLock(run){
+    if(!window.indexedDB)return Promise.resolve(run());
+    lockDatabase??=new Promise((resolve,reject)=>{
+      const request=indexedDB.open('codex-weekly-lock',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('writes');
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+    return lockDatabase.then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction('writes','readwrite');
+      let result;
+      tx.objectStore('writes').get(KEY).onsuccess=()=>{result=run()};
+      tx.oncomplete=()=>resolve(result);
+      tx.onabort=()=>reject(tx.error);
+    }),()=>run());
+  }
+  function transact(action){
+    const run=()=>{
+      if(!dirty)restore();
+      validatePeriods();
+      inform('');
+      action();
+      save();
+      render();
+      return message.textContent;
+    };
+    if(!navigator.locks)return withDatabaseLock(run);
+    return navigator.locks.request(KEY,run).catch(error=>{
+      if(error.name==='SecurityError')return withDatabaseLock(run);
+      throw error;
+    });
+  }
+  function update(id,action){return transact(()=>apply(id,action))}
+  function apply(id,action){
     const task=valid[id];if(!task)return;
     // Never interpret a Netracell action as "use all" or "clear all".
     if(id==='netracells'&&![1,-1,'1','-1'].includes(action))return;
@@ -94,11 +127,10 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     // Resolve the action only after rolling over the old period.
     const amount=action==='max'?(complete(task)?0:limit):typeof action==='boolean'?(action?limit:0):value(task)+Number(action);
     const next=Math.max(0,Math.min(limit,amount));
-    if(next===value(task)){if(reset)render();return}
+    if(next===value(task))return;
     const nextPulse=pulses()+(next-value(task))*(task.cost||0);
-    if(nextPulse>5){if(reset)render();inform('Search Pulse limit reached. Undo another activity to free pulses.');return}
+    if(nextPulse>5){inform('Search Pulse limit reached. Undo another activity to free pulses.');return}
     state.counts[id]=next;
-    inform('');save();render();
   }
   function markup(task){
     const val=value(task),max=allowance(task),done=complete(task);
@@ -120,6 +152,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     </div>`;
   }
   function render(){
+    if(document.documentElement.dataset.calculatorView!=='weekly')return;
     const focus=document.activeElement,taskId=focus.dataset?.wId;
     const prior=taskId?[...list.querySelectorAll('.weekly-task')].findIndex(row=>row.dataset.weeklyId===taskId):-1;
     const active=TASKS.filter(task=>!hidden.has(task.id));
@@ -185,8 +218,7 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   wrap.querySelectorAll('[data-weekly-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.weeklyFilter;render()}));
   $('weeklyClear').addEventListener('click',()=>{
     if(!confirm(tr('Clear all checks for the current week?')))return;
-    for(const t of TASKS)if(t.period!=='friday')delete state.counts[t.id];
-    inform('');save();render();
+    void transact(()=>{for(const t of TASKS)if(t.period!=='friday')delete state.counts[t.id]});
   });
   function tick(){const reset=validatePeriods();if(reset){inform('');render()}else tickClock()}
   restore();restoreHidden();
@@ -199,7 +231,7 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   document.addEventListener('visibilitychange',watchWeek);
   document.addEventListener('calculator-view-change',watchWeek);
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
-  window.codexPreferences.watch(KEY,()=>{restore();inform('');render()});
+  window.codexPreferences.watch(KEY,()=>{if(!dirty)restore();inform('');render()});
   window.codexPreferences.watch(HIDDEN_KEY,()=>{restoreHidden();render()});
   // The dashboard edits the same validated weekly state, including Friday resets.
   window.codexWeeklies={
@@ -211,11 +243,11 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
         }))};
     },
     adjustNetracells(delta){
-      inform('');update('netracells',delta);return message.textContent;
+      return update('netracells',delta);
     },
     toggle(id){
       if(!Object.hasOwn(valid,id))return;
-      inform('');update(id,'max');return message.textContent;
+      return update(id,'max');
     }
   };
   // Accessible for non-production verification; no destructive public API.

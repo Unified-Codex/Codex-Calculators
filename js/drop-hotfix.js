@@ -21,7 +21,26 @@ globalThis.codexDropHotfix=(()=>{
   const rewards=['Vitrica Prime Handle','Kompressa Prime Receiver','2X Forma Blueprint',
     'Kestrel Prime Blade','Paris Prime Upper Limb','Lex Prime Blueprint'];
   const rates={Intact:[2,11,25.33],Exceptional:[4,13,23.33],Flawless:[6,17,20],Radiant:[10,20,16.67]};
+  // Restore the source identity known to be missing from older raw and packed catalogs.
+  function restoreTables(data){
+    if(data.source_tables)return;
+    const sections=[],starts=new Set((data.sections||[]).map(([offset])=>offset));
+    let previous;
+    for(const [i,row] of data.rows.entries()){
+      const condition=row[1];
+      if(row[0]==='Bounties'&&['First Completion','Subsequent Completions'].includes(condition)){
+        row[1]='PROFIT-TAKER - PHASE 3';
+        row[2]=condition+' · '+row[2];
+      }
+      const key=JSON.stringify([row[0],row[1],row[7],condition]);
+      const chips=row[0]==='Bounties'&&row[1].includes('Tau Fornax')&&/X Chips$/i.test(row[3])&&row[4]===100;
+      if(key!==previous||starts.has(i)||chips)sections.push([i,row[1]]);
+      previous=key;
+    }
+    data.sections=sections;data.source_tables=true;
+  }
   function apply(data){
+    restoreTables(data);
     const stale=older(data.source_date),found=new Set();
     let hasSteel=false;
     for(const row of data.rows){

@@ -12,7 +12,7 @@
   const terms=window.codexMissionTerms,en=terms.en.split('|');
   let vocabulary=new Map();
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
-  const {group,isTau,TAU,live,normalize}=window.codexFissureModel;
+  const {group,isTau,TAU,live,observe,snapshot,snapshotKey}=window.codexFissureModel;
   function status(){
     get('Status').textContent=pending?words[11]:updated?(failed?words[13]:words[12])+' · '+clock(updated):words[14];
     refresh.disabled=!!pending;
@@ -88,17 +88,18 @@
   }
   async function update(){
     if(pending||!active())return;
-    const controller=new AbortController();
+    const controller=new AbortController(),started=Date.now();
     pending=controller;status();
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
       const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
       if(!response.ok)throw Error('Feed unavailable');
-      const data=normalize(await response.json(),missions);
+      const raw=await response.json();
       if(controller!==pending)return;
+      const data=observe(raw,started);
       missions=data.rows;received=data.fresh;failed=data.partial;
-      if(!failed||!updated)updated=Date.now();
-    }catch{if(controller===pending){received.clear();failed=true}}
+      updated=data.time;
+    }catch{if(controller===pending){restoreSnapshot();received.clear();failed=true}}
     finally{
       clearTimeout(timeout);
       if(controller===pending){pending=null;nextCheck=Date.now()+60000;render()}
@@ -110,11 +111,19 @@
     if(now>=nextCheck)void update();
     else if(favorites.awaitingAudio())checkAlerts(missions.filter(m=>live(m,now)));
   }
+  function restoreSnapshot(){
+    const saved=snapshot();
+    if(!saved||saved.time<=updated)return;
+    missions=saved.rows;updated=saved.time;failed=saved.partial;received.clear();
+  }
+  function sharedChange(){if(!pending){restoreSnapshot();if(active())render()}}
+  window.addEventListener(snapshotKey,sharedChange);
+  window.codexPreferences.watch(snapshotKey,sharedChange);
   function visibility(){
     if(!active()){
       clearInterval(timer);timer=0;
       if(pending){pending.abort();pending=null;nextCheck=0}
-    }else if(!timer){render();tick();timer=setInterval(tick,1000)}
+    }else if(!timer){restoreSnapshot();render();tick();timer=setInterval(tick,1000)}
   }
   for(let i=0;i<=TAU;i++){
     const b=element('button');b.type='button';b.dataset.mode=i;

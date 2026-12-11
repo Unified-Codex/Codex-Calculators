@@ -34,5 +34,34 @@ window.codexFissureModel=(()=>{
     }
     return {rows:[...byId.values()],partial,fresh};
   }
-  return {fold,key,group,isTau,TAU,live,normalize};
+  const snapshotKey='codex-fissures-snapshot-v1';
+  let memory;
+  function usable(s){
+    const now=Date.now();
+    return s&&Number.isFinite(s.time)&&s.time<=now+300000&&s.time>now-86400000&&Array.isArray(s.rows);
+  }
+  function snapshot(){
+    const prefs=window.codexPreferences;
+    let disk=prefs.readJSON(snapshotKey,null);
+    if(!usable(disk)){
+      const legacy=prefs.readJSON('codex-live-data-v1',{});
+      disk={time:legacy.time,rows:legacy.missions};
+    }
+    if(usable(disk)&&(!usable(memory)||disk.time>memory.time)){
+      memory={time:disk.time,partial:!!disk.partial,rows:disk.rows.filter(m=>
+        typeof m?.id==='string'&&typeof m.node==='string'&&typeof m.tier==='string'&&
+        typeof m.missionType==='string'&&Number.isSafeInteger(m.start)&&Number.isSafeInteger(m.end))};
+    }
+    return usable(memory)?memory:null;
+  }
+  function observe(raw,time){
+    const previous=snapshot();
+    if(previous&&time<previous.time)return {...previous,fresh:new Set()};
+    const data=normalize(raw,previous?.rows);
+    memory={rows:data.rows,time,partial:data.partial};
+    try{localStorage.setItem(snapshotKey,JSON.stringify(memory))}catch{}
+    window.dispatchEvent(new Event(snapshotKey));
+    return {...memory,fresh:data.fresh};
+  }
+  return {fold,key,group,isTau,TAU,live,normalize,snapshot,observe,snapshotKey};
 })();

@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Called only after a scheduled catalog build produced a real change.
+# Assert the catalog parent and tracked paths before promoting the verified commit.
 set -euo pipefail
-python3 scripts/test_catalogs.py
-npm run check
-npm ci --no-audit --no-fund --ignore-scripts
-npx playwright install --with-deps chromium
-node scripts/browser.mjs
-node scripts/production.mjs
-node scripts/browser.mjs --dist
-# The tests must exercise the exact tracked files about to be committed.
-git diff --exit-code --quiet
+test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+test "$(git rev-parse HEAD^)" = "$GITHUB_SHA"
+git diff --exit-code HEAD^ HEAD -- . ':!data/drops.json' ':!data/loadouts.json' ':!data/riven-stats-and-weapons.js'
+git push origin HEAD:refs/heads/main

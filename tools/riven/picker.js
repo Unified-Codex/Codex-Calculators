@@ -1,5 +1,6 @@
 function updateWeapon(){
   const found=getMatchedWeapon($('wn').value);
+  if(renderedWeapon===found&&(!found||st.w===found[1]&&st.bow===!!found[3]))return;
   if(found)st.w=found[1];
   st.bow=!!found?.[3];
   render();
@@ -7,7 +8,8 @@ function updateWeapon(){
 function initWeaponPicker(){
   const input=$('wn'),picker=$('rivenWeaponPicker'),toggle=$('rivenWeaponToggle'),list=$('rivenWeaponOptions');
   const weapons=[...WP].sort((a,b)=>a[0].localeCompare(b[0],'en'));
-  let matches=[],active=-1;
+  let matches=[],active=-1,indexLang,searchIndex,selected;
+  const batch=48;
   function sizeMenu(){
     if(list.hidden)return;
     const viewport=window.visualViewport;
@@ -26,6 +28,7 @@ function initWeaponPicker(){
     if(!matches.length)return;
     if(active>=0)list.children[active].classList.remove('act');
     active=(index+matches.length)%matches.length;
+    appendThrough(active);
     const item=list.children[active];
     item.classList.add('act');
     input.setAttribute('aria-activedescendant',item.id);
@@ -35,26 +38,14 @@ function initWeaponPicker(){
   }
   function show(query=''){
     const terms=weaponSearchKey(query).split(/\s+/).filter(Boolean);
-    const selected=getMatchedWeapon(input.value);
-    matches=weapons.filter(([name])=>{
-      const text=weaponSearchKey(name+' '+weaponDisplayName(name));
-      return terms.every(term=>text.includes(term));
-    });
-    list.replaceChildren();
-    for(const [index,weapon] of matches.entries()){
-      const option=document.createElement('li');
-      option.id='rivenWeaponOption'+index;
-      option.dataset.index=index;
-      option.setAttribute('role','option');
-      option.setAttribute('aria-selected',String(weapon===selected));
-      if(weapon===selected)option.classList.add('cur');
-      const name=document.createElement('span'),category=document.createElement('span');
-      name.textContent=weaponDisplayName(weapon[0]);
-      category.className='weapon-category';
-      category.textContent=rivenLabel(W[weapon[1]]);
-      option.append(name,category);
-      list.append(option);
+    selected=getMatchedWeapon(input.value);
+    if(indexLang!==rivenLang()||!searchIndex){
+      indexLang=rivenLang();
+      searchIndex=weapons.map(weapon=>({weapon,key:weaponSearchKey(weapon[0]+' '+weaponDisplayName(weapon[0]))}));
     }
+    matches=searchIndex.filter(entry=>terms.every(term=>entry.key.includes(term))).map(entry=>entry.weapon);
+    list.replaceChildren();
+    appendThrough(batch-1);
     if(!matches.length){
       const empty=document.createElement('li');
       empty.className='weapon-empty';
@@ -70,6 +61,30 @@ function initWeaponPicker(){
     sizeMenu();
     if(selected&&matches.includes(selected))mark(matches.indexOf(selected));
   }
+  function appendThrough(last){
+    const fragment=document.createDocumentFragment();
+    for(let index=list.children.length;index<=last&&index<matches.length;index++){
+      const weapon=matches[index];
+      const option=document.createElement('li');
+      option.id='rivenWeaponOption'+index;
+      option.dataset.index=index;
+      option.setAttribute('role','option');
+      option.setAttribute('aria-posinset',String(index+1));
+      option.setAttribute('aria-setsize',String(matches.length));
+      option.setAttribute('aria-selected',String(weapon===selected));
+      if(weapon===selected)option.classList.add('cur');
+      const name=document.createElement('span'),category=document.createElement('span');
+      name.textContent=weaponDisplayName(weapon[0]);
+      category.className='weapon-category';
+      category.textContent=rivenLabel(W[weapon[1]]);
+      option.append(name,category);
+      fragment.append(option);
+    }
+    list.append(fragment);
+  }
+  list.addEventListener('scroll',()=>{
+    if(list.scrollTop+list.clientHeight>=list.scrollHeight-24)appendThrough(list.children.length+batch-1);
+  });
   function pick(index){
     if(!matches[index])return;
     input.value=weaponInputName(matches[index][0]);

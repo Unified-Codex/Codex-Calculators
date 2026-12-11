@@ -11,29 +11,30 @@ const REWARD_FILE='data/bounty-rewards.js';
 const rewardURL=new URL('./'+REWARD_FILE+'?v='+self.CODEX_VERSION,self.registration.scope).href;
 const MARKER=new URL('./__revisions__',self.registration.scope).href;
 
+const INDEX_HASH=/*INDEX_HASH*/'dev';
 const CORE=/*ASSETS*/[];
 function isApp(url){
   return url.origin===APP_ORIGIN&&[self.registration.scope,APP_INDEX].includes(url.origin+url.pathname);
 }
-async function isShell(response,exact=true){
+async function shellVersion(response){
   if(!response.ok||!/^text\/html\b/i.test(response.headers.get('content-type')||''))return false;
   if(response.url&&!isApp(new URL(response.url)))return false;
   const html=await response.clone().text();
   const version=html.match(/<meta\s+name=["']riven-version["']\s+content=["'](\d+(?:\.\d+)+)["']/i)?.[1];
-  return !!version&&(!exact||version===self.CODEX_VERSION)&&html.includes('id="calculatorHome"')&&
-    html.includes('src="./js/generated-home.js?v='+version+'"')&&/<\/html>\s*$/i.test(html);
+  return version&&html.includes('id="calculatorHome"')&&
+    html.includes('src="./js/generated-home.js?v='+version+'"')&&/<\/html>\s*$/i.test(html)?version:null;
 }
-async function matchesRevision(response,key){
+async function matchesRevision(response,key,expected=REVISIONS[key]){
   if(!response?.ok)return false;
   const digest=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
-  return Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('')===REVISIONS[key];
+  return Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('')===expected;
 }
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
   // A complete build is immutable. Never write into an active shell during install.
   if(await cache.match(MARKER)&&await cache.match(APP_INDEX))return;
   const response=await fetch(new Request(APP_INDEX,{cache:'reload'}));
-  if(!await isShell(response))throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
+  if(await shellVersion(response)!==self.CODEX_VERSION||!await matchesRevision(response,null,INDEX_HASH))throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
   await cache.put(APP_INDEX,response);
   const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE).reverse();
   let prior,priorName,revisions={};
@@ -153,7 +154,13 @@ async function servePage(request){
   try{
     const result=await fetch(request,{cache:'no-store',signal:controller.signal});
     // A valid newer page can load while its worker waits for activation.
-    if(!await isShell(result,false))throw new Error('Navigation unavailable');
+    const version=await shellVersion(result);
+    if(!version)throw new Error('Navigation unavailable');
+    if(version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})<=0){
+      // Unversioned catalog refreshes can republish HTML under the same URL.
+      const active=await (await caches.open(SHELL_CACHE)).match(APP_INDEX);
+      if(active)return active;
+    }
     return result;
   }catch(error){
     return (await (await caches.open(SHELL_CACHE)).match(APP_INDEX))||new Response('Offline copy not ready. Reconnect and open the calculator once.',{

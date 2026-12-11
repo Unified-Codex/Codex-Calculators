@@ -23,7 +23,14 @@ function cb(d,k,v){
     st.sel[k]=i;
     tipEl.hidden=true;
     tipEl._p=false;
+    const restoreFocus=document.activeElement===inp;
     render();
+    if(restoreFocus){
+      const field=$('s'+k);
+      field.dataset.restoreFocus='';
+      field.focus({preventScroll:true});
+      delete field.dataset.restoreFocus;
+    }
   };
   const mark=n=>{const a=en();a.forEach(x=>x.classList.remove('act'));if(a.length){act=(n+a.length)%a.length;a[act].classList.add('act');inp.setAttribute('aria-activedescendant',a[act].id);a[act].scrollIntoView({block:'nearest'})}};
   const show=q=>{
@@ -52,13 +59,14 @@ function cb(d,k,v){
   ul.onmouseleave=()=>{if(!tipEl._p)tipEl.hidden=true};
   ul.onmousedown=e=>e.preventDefault();
   ul.onclick=e=>{tipEl.hidden=true;tipEl._p=false;const li=e.target.closest('li');if(!li)return;if(li.classList.contains('dis')){if(li.dataset.tip){const r=li.getBoundingClientRect();tipEl.textContent=li.dataset.tip;tipEl.hidden=false;tipEl.style.left=Math.max(8,Math.min(r.left,innerWidth-tipEl.offsetWidth-8))+'px';tipEl.style.top=(r.bottom+6)+'px';tipEl._p=true;clearTimeout(tipEl._t);tipEl._t=setTimeout(()=>{tipEl._p=false;tipEl.hidden=true},2400)}return}pick(+li.dataset.i)};
-  inp.onfocus=()=>{inp.select();show('');if(matchMedia('(max-width:620px)').matches)setTimeout(()=>inp.scrollIntoView({block:'start',behavior:'smooth'}),200)};
+  inp.onfocus=()=>{if('restoreFocus' in inp.dataset)return;inp.select();show('');if(matchMedia('(max-width:620px)').matches)setTimeout(()=>inp.scrollIntoView({block:'start',behavior:'smooth'}),200)};
+  inp.onclick=()=>{if(ul.hidden)show('')};
   inp.oninput=()=>show(inp.value);
   inp.onblur=()=>{close();inp.value=v<0?'':rivenLabel(S[v][0])};
   inp.onkeydown=e=>{
     if(e.key==='ArrowDown'){e.preventDefault();if(ul.hidden)show(inp.value);mark(act+1)}
     else if(e.key==='ArrowUp'){e.preventDefault();if(ul.hidden)show('');mark(act<0?-1:act-1)}
-    else if(e.key==='Enter'){e.preventDefault();const a=en();const t=a[act>=0?act:0];if(t)pick(+t.dataset.i)}
+    else if(e.key==='Enter'){e.preventDefault();const a=en();const t=a[act>=0?act:0];if(!ul.hidden&&t)pick(+t.dataset.i)}
     else if(e.key==='Escape'){inp.blur()}
   };
 }

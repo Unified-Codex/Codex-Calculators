@@ -15,14 +15,17 @@ window.arbitrationSchedule=(()=>{
     if(slots.size!==count)throw Error('Incomplete schedule');
     return {start:first,rotation:Array.from({length:count},(_,i)=>String.fromCharCode(35+slots.get(first+i*hour))).join(''),checked:now};
   }
+  let prior;
   function rows(now,cache){
     const first=Math.floor(now/hour)*hour,out=[];
+    if(prior?.first===first&&prior.start===cache?.start&&prior.rotation===cache?.rotation)return prior.rows;
     for(let i=0;i<=90*24;i++){
       const epoch=first+i*hour;
       const code=cache?.rotation?.charCodeAt((epoch-cache.start)/hour);
       const index=Number.isInteger(code)&&nodes[code-35]?code-35:rotation.charCodeAt((epoch-start)/hour)-35;
       if(nodes[index])out.push({epoch,index,id:nodes[index][0],key:epoch+'-'+nodes[index][0]});
     }
+    prior={first,start:cache?.start,rotation:cache?.rotation,rows:out};
     return out;
   }
   function excluded(time,from,to){

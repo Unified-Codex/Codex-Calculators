@@ -17,6 +17,14 @@ await import('../tools/kuva-model.js');
 const {solve}=window.kuvaModel;
 const any=new Set(),only=id=>new Set([id]);
 const near=(actual,expected,tolerance=1e-7)=>assert(Math.abs(actual-expected)<tolerance,actual+' vs '+expected);
+// Exactly three of the six unordered pairs in a four-stat pool meet this goal.
+const anyTwo=new Set([1,2,3]);
+const pairs=(slots,pos=[1,2,3,4])=>solve({pos,neg:[],slots,negative:null})?.direct;
+near(pairs([anyTwo,anyTwo]),.25*3/6);
+assert.equal(pairs([only(1),only(1)]),undefined);
+assert.equal(pairs([anyTwo,anyTwo],[1,4]),undefined);
+for(const pair of [[1,2],[2,3],[1,3]])near(pairs([anyTwo,anyTwo],pair),.25);
+near(pairs([only(1),anyTwo]),pairs([anyTwo,only(1)]));
 for(const {pos,neg} of run(`W.map((_,w)=>{
   const pos=S.map((_,i)=>i).filter(i=>avail(i,w)&&!SPLD.has(S[i][0]));
   return {pos,neg:pos.filter(i=>!NONEG.has(S[i][0]))};

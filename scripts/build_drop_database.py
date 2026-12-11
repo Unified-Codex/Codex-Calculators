@@ -74,7 +74,7 @@ def item_kind(title):
     return 'Item'
 
 
-def parse_table(group, title, table, subheading=''):
+def parse_table(group, title, table, subheading='', boundaries=None):
     """Parse source-first, rotation, and nested stage tables.
 
     Row schema:
@@ -83,6 +83,8 @@ def parse_table(group, title, table, subheading=''):
     """
     rows = []
     source = ''
+    condition = ''
+    new_table = True
     rotation = ''
     stage = ''
     table_roll = None
@@ -123,7 +125,10 @@ def parse_table(group, title, table, subheading=''):
                 continue
             if group == 'Enemy Drops' and node.lower().startswith(('mod drops', 'resource drops', 'blueprint/part drops')):
                 continue
-            context = ' · '.join(x for x in (rotation, stage) if x)
+            if new_table and boundaries is not None:
+                boundaries.append([len(rows), node])
+            new_table = False
+            context = ' · '.join(x for x in (condition, rotation, stage) if x)
             rows.append([group, node, context, item, chance, rarity_match.group(1).title(), roll, kind])
             continue
 
@@ -132,6 +137,7 @@ def parse_table(group, title, table, subheading=''):
         # Scyto Raknoid | Resource Drop Chance: 20.00%
         drop_match = TABLE.search(joined)
         if group == 'Enemy Drops' and drop_match and first and first.lower() not in SKIP_SOURCE:
+            new_table = True
             source = first
             table_roll = as_chance(drop_match.group(2))
             kind = drop_match.group(1).title()
@@ -153,7 +159,12 @@ def parse_table(group, title, table, subheading=''):
         if first.startswith('---'):
             continue
         if first and (cells[0].name == 'th' or len(vals) == 1 or all(not v for v in vals[1:])):
-            source = first
+            new_table = True
+            if group == 'Bounties' and first.lower() in ('first completion', 'subsequent completions'):
+                condition = first
+            else:
+                source = first
+                condition = ''
             rotation = stage = ''
             table_roll = None
 
@@ -189,10 +200,12 @@ def convert(html):
             # The inverted tables duplicate the same enemy/item combinations.
             continue
         kind_title = section_title if active == 'Enemy Drops' else title
-        section_records = parse_table(active, kind_title, following, title if active == 'Dynamic Rewards' else '')
+        boundaries = []
+        section_records = parse_table(active, kind_title, following,
+                                      title if active == 'Dynamic Rewards' else '', boundaries)
         if section_records:
             groups.add(active)
-            sections.append([len(records), kind_title])
+            sections.extend([len(records) + offset, label] for offset, label in boundaries)
             records.extend(section_records)
 
     # No generically named enemy may be introduced by the parser. Duplicate
@@ -211,6 +224,7 @@ def convert(html):
         'source_hash': hashlib.sha256(json.dumps(records, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest(),
         'coverage': counts,
         'sections': sections,
+        'source_tables': True,
         'rows': records,
     }
 
@@ -229,10 +243,15 @@ def main():
     current = convert(html)
     old = json.loads(OUTPUT.read_text(encoding='utf-8')) if OUTPUT.exists() else {}
     stamp = publication_date(current['source_date'])
-    if old.get('source_date') and stamp < publication_date(old['source_date']):
+    # Allow one calendar day for differences in the publisher's timezone.
+    latest = dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=1)
+    if stamp > latest:
+        raise ValueError('Drop publication date is in the future')
+    previous = publication_date(old['source_date']) if old.get('source_date') else None
+    if previous and previous <= latest and stamp < previous:
         raise ValueError('Refusing to roll the official drop table back')
     check_counts(old.get('coverage', {}), current['coverage'])
-    if all(old.get(k) == current.get(k) for k in ('schema', 'source_date', 'sections', 'rows')):
+    if all(old.get(k) == current.get(k) for k in ('schema', 'source_date', 'sections', 'rows', 'source_tables')):
         print(f'Official tables unchanged ({len(current["rows"])} entries).')
         return
     current['updated_at'] = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')

@@ -53,6 +53,12 @@ function display(data){
    if(!lowercase.has(s))lowercase.set(s,s.toLowerCase());
    return lowercase.get(s);
  }
+ const tableCounts=new Map(),tableNumbers=new Map();
+ for(const [start] of sections){
+   const r=data.rows[start],key=JSON.stringify([r[0],r[1]]);
+   const n=(tableCounts.get(key)||0)+1;
+   tableNumbers.set(start,[key,n]);tableCounts.set(key,n);
+ }
  let section=-1,previousSource;
  for(const [i,row] of data.rows.entries()){
   if(sections[section+1]?.[0]===i){section++;groups.clear()}
@@ -66,6 +72,8 @@ function display(data){
   const slot=i-(sections[section]?.[0]||0)+1;
   if(first){(first.slots??=[first.slot]).push(slot);continue}
   groups.set(key,row);distinct.push(row);row.section=sections[section]?.[1];row.slot=slot;
+  const table=tableNumbers.get(sections[section]?.[0]);
+  if(table&&tableCounts.get(table[0])>1)row.tableNumber=table[1];
   row.odds=chanceFor(row);
   row.lookup=[row[3],row[1],row[2],row[7]||aliases.get(row[1])].map(lower);
  }
@@ -103,6 +111,7 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
    right.append(el('strong','','—'),el('span','',fixes[2]));
    card.append(body,right);frag.append(card);continue;
   }
+  if(row.tableNumber)meta.append(el('span','dd-context','#'+fmt(row.tableNumber)));
   if(row.slots&&!row.section){
    meta.append(el('span','',words[6]+' ×'+fmt(row.slots.length)));
   }else if(row.slots){

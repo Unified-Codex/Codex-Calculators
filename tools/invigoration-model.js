@@ -22,11 +22,17 @@ window.invigorationsModel=(()=>{
   }
   async function lookup(name,slots,next,signal){
     const query=encodeURIComponent(JSON.stringify({n:name,s:slots,p:next}));
+    const task=new AbortController(),stop=()=>task.abort();
+    if(signal?.aborted)stop();
+    signal?.addEventListener('abort',stop,{once:true});
+    const timer=setTimeout(stop,12000);
+    try{
     const response=await fetch('https://oracle.browse.wf/invigorations?'+query,
-      {credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});
+      {credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:task.signal});
     if(!response.ok)throw Error('Oracle unavailable');
     const data=await response.json();
     return {offers:parse(data),ids:data.suits};
+    }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop)}
   }
   // Carry history forward only one reset. An older forecast is never a confirmed visit.
   function history(saved,now){
@@ -40,6 +46,15 @@ window.invigorationsModel=(()=>{
     const verified=useCodex&&now===anchor;
     const previous=mode==='previous'?slots:useCodex&&now===anchor+week?suitNames(codex.confirmed):
       useCodex&&now===anchor+2*week?suitNames(codex.forecast):[];
+    if(mode==='current'){
+      const [current,next]=await Promise.allSettled([
+        lookup(name,[],false,signal),lookup(name,slots.map(n=>frames[n]),true,signal)
+      ]);
+      if(signal?.aborted||current.status==='rejected'&&next.status==='rejected')throw Error('Oracle unavailable');
+      const buffs=current.value?.offers;
+      return {name,now,offers:slots.map((frame,i)=>[frame,buffs?.[i][1]??null,buffs?.[i][2]??null]),
+        next:next.value?.offers??null,source:'entered'};
+    }
     let current,ids;
     try{
       if(verified)current=codex.confirmed;
@@ -49,16 +64,16 @@ window.invigorationsModel=(()=>{
       current=codex.forecast;
     }
     // The three buff pairs belong to slots. A frame correction replaces only the names.
-    const offers=mode==='current'?current.map(([,a,b],i)=>[slots[i],a,b]):current;
+    const offers=current;
     let next=null;
     try{
       // Preserve new suit IDs in the forecast even before the name catalog catches up.
-      const historyIds=mode==='current'||!ids?suitNames(offers).map(n=>frames[n]):ids;
+      const historyIds=!ids?suitNames(offers).map(n=>frames[n]):ids;
       next=(await lookup(name,historyIds,true,signal)).offers;
     }catch{
       if(verified)next=codex.forecast;
     }
-    return {name,now,offers,next,source:verified?'verified':mode==='current'?'entered':previous.length?'forecast':'estimate'};
+    return {name,now,offers,next,source:verified?'verified':previous.length?'forecast':'estimate'};
   }
   return {start,week,anchor,clean,valid,history,parse,predict,suitNames};
 })();

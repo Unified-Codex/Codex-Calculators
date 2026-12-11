@@ -53,10 +53,8 @@ function labels(){
 function layout(){return layouts.find(x=>x.id===$('rollLayout').value)||layouts[3]}
 function updateSlotExclusivity(){
  // Alternatives for a spliced result must all belong to ONE positive slot.
- // Ordinary stats can similarly be selected in only one slot.
- const owners=new Map();let spliceOwner=-1;
+ let spliceOwner=-1;
  chosen.forEach((set,k)=>set.forEach(i=>{
-  owners.set(i,k);
   if(spliced.has(S[i][0])&&spliceOwner<0)spliceOwner=k;
  }));
  $('rollSlots').querySelectorAll('.roll-slot').forEach((card,k)=>{
@@ -66,10 +64,9 @@ function updateSlotExclusivity(){
   const rows=[...scroller.querySelectorAll('label')];
   for(const row of rows){
    const cb=row.querySelector('input[type="checkbox"]'),i=Number(cb.value);
-   const selectedElsewhere=owners.has(i)&&owners.get(i)!==k;
    const otherSplice=spliced.has(S[i][0])&&spliceOwner>=0&&spliceOwner!==k;
-   cb.disabled=selectedElsewhere||otherSplice;
-   cb.title=otherSplice?rivenUi('Only one Spliced stat allowed per riven'):selectedElsewhere?rivenUi('Stat already selected elsewhere'):'';
+   cb.disabled=otherSplice;
+   cb.title=otherSplice?rivenUi('Only one Spliced stat allowed per riven'):'';
    row.title=cb.title;
    row.style.opacity=cb.disabled?'0.48':'';
    row.style.cursor=cb.disabled?'not-allowed':'';
@@ -89,15 +86,13 @@ function buildSlots(){
  if(cfg.n)chosen.push(prior.n&&old[prior.p]?old[prior.p]:new Set());
  previousLayout=cfg;
  const ex=exclusions();
- // Normalize persisted selections: a stat may occupy only one box, and
- // every spliced-stat alternative must share the same positive box.
- const used=new Set();let spliceOwner=-1;
+ let spliceOwner=-1;
  chosen.forEach((set,k)=>{for(const i of [...set]){
   const isSplice=spliced.has(S[i][0]);
-  if(!avail(i,st.w)||ex.has(S[i][0])||(k>=cfg.p&&NONEG.has(S[i][0]))||used.has(i)||(isSplice&&(k>=cfg.p||(spliceOwner>=0&&spliceOwner!==k)))){
+  if(!avail(i,st.w)||ex.has(S[i][0])||(k>=cfg.p&&NONEG.has(S[i][0]))||(isSplice&&(k>=cfg.p||(spliceOwner>=0&&spliceOwner!==k)))){
    set.delete(i);continue;
   }
-  used.add(i);if(isSplice)spliceOwner=k;
+  if(isSplice)spliceOwner=k;
  }});
  const root=$('rollSlots');root.replaceChildren();
  for(let k=0;k<chosen.length;k++){

@@ -1,6 +1,6 @@
 // Turn the shared tracker models and public feeds into plain text rows.
 // Dynamic text is inserted with textContent. Only approved news URLs may navigate.
-window.dashboardPanels=(feed,lang,selection,now)=>{
+window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   const w=window.dashboardWords[lang],ws=feed.world,fx=window.codexFissureModel;
   const read=key=>window.codexPreferences.readJSON(key,{});
   const array=x=>Array.isArray(x)?x.filter(Boolean):[];
@@ -31,12 +31,7 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   }
   const cycles=[['cetus',tr('Earth')+' / '+tr('Plains of Eidolon')],['vallis',tr('Orb Vallis')],
     ['cambion',tr('Cambion Drift')],['duviri',tr('Duviri')],['zariman',tr('Zariman')]];
-  const phases={
-    cetus:[['day',100],['night',50]],
-    cambion:[['fass',100],['vome',50]],
-    duviri:[['joy',120],['anger',120],['envy',120],['sorrow',120],['fear',120]],
-    zariman:[['grineer',150],['corpus',150]]
-  };
+  const phases=window.dashboardCyclePhases;
   function cycleFromFeed(key,c){
     const state=text(c?.state).toLowerCase();
     const expiry=time(c), schedule=phases[key];
@@ -70,12 +65,13 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   const byEnd=(a,b)=>Number(!!b.star)-Number(!!a.star)||a.end-b.end;
   const tabs=[0,1,3,2].map(i=>[String(i),modes[i]+' ('+groups[i].length+')']);
   const pathId=Object.hasOwn(groups,selection.fissures)&&/^[0-3]$/.test(selection.fissures)?+selection.fissures:[0,1,3,2].find(i=>groups[i].length)||0;
-  make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!feed.time});
+  make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!(feed.missionTime??feed.time)});
 
   const engine=window.arbitrationSchedule,arb=read('codex-arbitrations-v1');
   const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites)),items=engine.names(lang);
   const hour=Math.floor(now/3600000)*3600;
-  const roster=engine.rows(hour,feed.schedule);
+  const needArb=!hiddenPanels.includes('arb'),needFavorite=!hiddenPanels.includes('favorites')&&(nodes.size||plan.size);
+  const roster=needArb||needFavorite?engine.rows(hour,feed.schedule):[];
   const rank=n=>engine.grades.includes(arb.grades?.[n.id])?arb.grades[n.id]:n.grade;
   const view=selection.arb==='all'?'all':'fav';
   // All is a three-hour snapshot. Only Favorites searches ahead with tracker filters.
@@ -91,13 +87,13 @@ window.dashboardPanels=(feed,lang,selection,now)=>{
   };
   const arbRows=[];
   let first;
-  for(const r of roster){
+  for(const r of needArb?roster:[]){
     if(!matches(r))continue;
     first??=r;
     arbRows.push(arbRow(r,r.epoch===hour?w.current:stamp(r.epoch*1000)));
     if(arbRows.length===3)break;
   }
-  const favorite=roster.find(r=>nodes.has(r.id)||plan.has(r.key));
+  const favorite=needFavorite&&roster.find(r=>nodes.has(r.id)||plan.has(r.key));
   if(favorite)starred.push({...arbRow(favorite,join(w.arb,favorite.epoch===hour?w.current:w.next)),end:(favorite.epoch===hour?hour+3600:favorite.epoch)*1000,tool:'arbitrations'});
   make('arb',arbRows,{end:first&&(first.epoch===hour?hour+3600:first.epoch)*1000,tool:'arbitrations',
     tabs:[['fav',w.arbFav],['all',w.arbAll]],selected:view,unknown:!roster.length,

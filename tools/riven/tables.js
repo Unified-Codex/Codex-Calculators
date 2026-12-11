@@ -56,7 +56,7 @@ function renderSplice(){
     h+=`<div class="spc"><div class="top"><span class="name">${ic(n)}${rivenLabel(n)}</span><span class="meta">${cats}</span></div>`+
       (n==='Ammo Efficiency'?'<div class="meta ammo-cap">'+rivenUi('Total Ammo Efficiency is capped at 75% across all sources.')+'</div>':'')+
       rs.map((r,j)=>{
-        const a=idx(r[1]),b=idx(r[2]),rdy=have.has(a)&&have.has(b);
+        const a=idx(r[1]),b=idx(r[2]),rdy=okw(r,st.w)&&have.has(a)&&have.has(b);
         return (j?`<div class="or">${rivenUi('or')}</div>`:'')+`<div class="rcp">${ic(r[1])}${rivenLabel(r[1])}<b>+</b>${ic(r[2])}${rivenLabel(r[2])}${rdy?`<span class="bowtag">${rivenUi('On your riven')}</span>`:''}</div>`;
       }).join('')+'</div>';
   });

@@ -35,6 +35,21 @@ class CatalogChecks(unittest.TestCase):
             <tr><td>Reward</td><td>Common (30%)</td></tr>""")
         self.assertEqual([row[2] for row in rows], ['Rotation B · Final Stage', 'Stage 1'])
 
+    def test_completion_tables(self):
+        html = """<tr><th>Profit-Taker - Phase 3</th></tr><tr><th>First Completion</th></tr>
+          <tr><th>Final Stage</th></tr><tr><td>Gravimag</td><td>Common (100%)</td></tr>
+          <tr><th>Subsequent Completions</th></tr><tr><td>Systems</td><td>Common (25%)</td></tr>
+          <tr><th>Docks</th></tr><tr><td>Chips</td><td>Common (100%)</td></tr>
+          <tr><th>Docks</th></tr><tr><td>Chips</td><td>Common (100%)</td></tr>"""
+        table = drops.BeautifulSoup('<table>'+html+'</table>', 'html.parser').table
+        boundaries = []
+        rows = drops.parse_table('Bounties', 'Bounty Rewards', table, boundaries=boundaries)
+        self.assertEqual([row[1] for row in rows[:2]], ['Profit-Taker - Phase 3'] * 2)
+        self.assertIn('First Completion', rows[0][2])
+        self.assertIn('Subsequent Completions', rows[1][2])
+        self.assertEqual(boundaries[-2:], [[2, 'Docks'], [3, 'Docks']])
+        self.assertEqual([row[4] for row in rows], [100, 25, 100, 100])
+
     def test_equipment_parser(self):
         import datetime
         names = ['Pangolin Sword','Pangolin Prime','Pangolin Blueprint','Later']
@@ -92,6 +107,10 @@ class CatalogChecks(unittest.TestCase):
                     equipment.append_rivens([item], [item], today)
                 self.assertEqual(path.read_text().count('["Fixture Prime",1,1.2]'), 1)
                 self.assertIn('["Fixture",1,1.2]', path.read_text())
+                for kind, expected in [('Bow', '0,1.2,1'), ('Rifle', '0,1.2')]:
+                    weapon = dict(item, name='New '+kind, type=kind)
+                    equipment.append_rivens([weapon], [weapon], today)
+                    self.assertIn('["New '+kind+'",'+expected+']', path.read_text())
 
     def test_equipment_lag(self):
         frames = {'Brysko': 'id', 'Unconfirmed': 'other'}
@@ -142,6 +161,11 @@ class CatalogChecks(unittest.TestCase):
                     drops.main()
                 self.assertEqual(original, path.read_bytes())
                 data['source_date'] = '2099-01-01'
+                with self.assertRaises(ValueError):
+                    drops.main()
+                self.assertEqual(original, path.read_bytes())
+                path.write_text(json.dumps(data))
+                data['source_date'] = drops.dt.datetime.now(drops.dt.timezone.utc).date().isoformat()
                 drops.main()
                 self.assertEqual(json.loads(path.read_bytes())['source_date'], data['source_date'])
 

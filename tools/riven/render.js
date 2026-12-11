@@ -1,3 +1,4 @@
+let renderedWeapon;
 function btns(el,items,cur,fn){
   el.innerHTML='';
   items.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',i===cur);b.onclick=()=>fn(i);el.appendChild(b)});
@@ -7,7 +8,7 @@ function render(){
   for(const choice of $('rivenRankButtons').children){
     choice.setAttribute('aria-pressed',String(Number(choice.dataset.rivenRank)===st.rank));
   }
-  setWeaponLookupSummary($('wn').value);
+  renderedWeapon=setWeaponLookupSummary($('wn').value);
   updateIPSNotice();
   const cfg=C[st.c];
   btns($('wt'),W.map(rivenLabel),st.w,i=>{st.w=i;st.bow=false;$('wn').value='';$('wc').textContent='';render()});

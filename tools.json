@@ -22,10 +22,7 @@
       "i18n/tools/weekly.js",
       "tools/weekly.js",
       "data/incarnon.js",
-      "i18n/tools/circuit.js",
-      "tools/circuit.js",
-      "i18n/tools/teshin.js",
-      "tools/teshin.js",
+      "tools/weekly-rotations.js",
       "tools/dashboard-data.js",
       "data/archimedea-effects.js",
       "tools/dashboard-panels.js",
@@ -148,7 +145,9 @@
     "description": "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.",
     "pageTitle": "Steel Path Honors | Codex Calcs",
     "scripts": [
+      "data/incarnon.js",
       "i18n/tools/teshin.js",
+      "tools/weekly-rotations.js",
       "tools/teshin.js"
     ],
     "styles": [
@@ -162,6 +161,7 @@
     "scripts": [
       "data/incarnon.js",
       "i18n/tools/circuit.js",
+      "tools/weekly-rotations.js",
       "tools/circuit.js"
     ]
   },

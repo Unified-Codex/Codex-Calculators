@@ -12,7 +12,7 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     outputs:
-      changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -34,20 +34,30 @@ jobs:
             echo 'Official drop data unchanged.'
             exit 0
           fi
-          bash scripts/check-refresh.sh
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update official Warframe drop data'
-          git push origin HEAD:main
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          sha=$(git rev-parse HEAD)
+          git push origin "HEAD:refs/heads/catalog-check/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
   publish:
     needs: refresh
-    if: needs.refresh.outputs.changed == 'true'
+    if: needs.refresh.outputs.sha != ''
     permissions:
-      actions: write
+      contents: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/verify-translations.yml
+    with:
+      catalog_sha: ${{ needs.refresh.outputs.sha }}
+  cleanup:
+    if: always() && needs.refresh.outputs.sha != ''
+    needs: [refresh, publish]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - name: Test and publish the updated catalog
+      - name: Remove this run's temporary verification ref
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run verify-translations.yml --repo "$GITHUB_REPOSITORY" --ref main
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/catalog-check/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

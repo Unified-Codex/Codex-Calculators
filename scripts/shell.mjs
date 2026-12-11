@@ -7,6 +7,7 @@ export function shell(template,files,read){
   const revisions=Object.fromEntries(paths.map(path=>[path,digest(read(path))]));
   const buildId=createHash('sha256').update(read('index.html')).update(JSON.stringify(revisions)).digest('hex').slice(0,24);
   return template.replace("/*BUILD*/'dev'",JSON.stringify(buildId))
+    .replace("/*INDEX_HASH*/'dev'",JSON.stringify(digest(read('index.html'))))
     .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
     .replace('/*ASSETS*/[]',JSON.stringify(files,null,2));
 }

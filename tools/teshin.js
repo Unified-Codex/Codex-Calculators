@@ -2,20 +2,7 @@
 (()=>{'use strict';
 const app=document.getElementById('teshinApp');if(!app)return;
 const $=id=>document.getElementById(id);
-const WEEK=7*24*60*60*1000;
-// Verified against Warframe's weekly World State on Nov 2, 2026 (Shotgun Riven Mod).
-// Monday at 00:00 UTC is the authoritative rotation boundary; never use local Mondays.
-const REFERENCE=Date.UTC(2026,10,2,0,0,0);
-const REWARDS=[
- {name:'Umbra Forma Blueprint',price:150},
- {name:'50,000 Kuva',price:55},
- {name:'Kitgun Riven Mod',price:75},
- {name:'3× Forma',price:75},
- {name:'Zaw Riven Mod',price:75},
- {name:'30,000 Endo',price:150},
- {name:'Rifle Riven Mod',price:75},
- {name:'Shotgun Riven Mod',price:75}
-];
+const {WEEK,REWARDS,stateAt,PURCHASE_KEY,purchased}=window.codexHonorsRotation;
 const { TEXT } = window.codex_teshin_strings;
 
 function lang(){return TEXT[document.documentElement.lang]||TEXT.en}
@@ -27,17 +14,7 @@ function date(ts,opts){
 }
 const dateOpts={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'};
 const shortOpts={month:'short',day:'numeric'};
-const stateAt=now=>{
- const delta=Math.floor((now-REFERENCE)/WEEK);
- return {number:((7+delta)%8+8)%8,start:REFERENCE+delta*WEEK, end:REFERENCE+(delta+1)*WEEK};
-};
 let currentWeek=Number.NaN;
-const PURCHASE_KEY='codex-teshin-weekly-purchase-v1';
-function purchased(week){try{const data=JSON.parse(localStorage.getItem(PURCHASE_KEY)||'{}');return data.start===week&&data.bought===true;}catch{return false}}
-window.codexHonorsNow=()=>{
-  const week=stateAt(Date.now());
-  return {...REWARDS[week.number],end:week.end,bought:purchased(week.start)};
-};
 function savePurchase(start,bought){window.codexPreferences.write(PURCHASE_KEY,JSON.stringify({start,bought}))}
 function el(tag,cls,txt){const node=document.createElement(tag);if(cls)node.className=cls;if(txt!==undefined)node.textContent=txt;return node}
 function formatDuration(ms){let left=Math.max(0,Math.ceil(ms/1000));const days=Math.floor(left/86400);left%=86400;const hours=Math.floor(left/3600);left%=3600;const minutes=Math.floor(left/60),secs=left%60;

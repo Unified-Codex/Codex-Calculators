@@ -3,6 +3,8 @@ export default async function gunco({$,wait,page}){
   const rows=$('#guncoResultsBody tbody tr');
   await wait(()=>document.querySelector('#guncoResultsBody tbody tr'));
   const before=await rows.count();
+  await $('#guncoSearch').fill("Butcher's Revelry");
+  assert.equal(await $('#guncoResultsBody .gunco-stances tbody tr').count(),1);
   await $('#guncoSearch').fill('zzzzzz-no-weapon');
   assert(await $('#guncoEmpty').isVisible());
   assert.equal(await rows.count(),0);

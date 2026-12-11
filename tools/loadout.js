@@ -159,18 +159,29 @@ function renderMods(){dom.mods.replaceChildren();for(const [id,label] of MODS){c
  dom.active.replaceChildren();const selected=[...settings.modifiers.map(x=>MODS.find(m=>m[0]===x)?.[1]).filter(Boolean)];if(settings.only!=='none')selected.unshift(settings.only.charAt(0).toUpperCase()+settings.only.slice(1)+' only');
  if(!selected.length)dom.active.textContent='None';else for(const s of selected){const chip=document.createElement('span');chip.className='lr-chip';chip.textContent=s;dom.active.append(chip);}
 }
+let exclusionLanguage,exclusionIndex=new WeakMap();
+function displayEquipment(name){return window.codexEquipmentName?.(name,window.codexResolvedLanguage?.())||name}
+function searchable(item){
+ const lang=window.codexResolvedLanguage?.();
+ if(lang!==exclusionLanguage){exclusionLanguage=lang;exclusionIndex=new WeakMap()}
+ if(!exclusionIndex.has(item)){
+  const terms=[item.name,...(item.aliases||[])];
+  exclusionIndex.set(item,[...terms,...terms.map(displayEquipment)].join('\n').toLowerCase());
+ }
+ return exclusionIndex.get(item);
+}
 function renderExcluded(){if(!catalog){dom.excludeList.textContent=tr('loading');return;}
- const cat=dom.category.value,query=dom.search.value.trim().toLocaleLowerCase('en-US');const items=catalog.categories[cat]||[];const filtered=items.filter(x=>x.name.toLocaleLowerCase('en-US').includes(query)||x.aliases?.some(a=>a.toLocaleLowerCase('en-US').includes(query)));
+ const cat=dom.category.value,query=dom.search.value.trim().toLocaleLowerCase('en-US');const items=catalog.categories[cat]||[];const filtered=items.filter(x=>searchable(x).includes(query));
  dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;dom.excludeList.replaceChildren();
  if(!filtered.length)dom.excludeList.textContent=tr('noMatch');
  for(const item of filtered.slice(0,shown)){
-  const label=document.createElement('label');label.className='lr-exclude-row';const input=document.createElement('input');input.type='checkbox';input.checked=settings.excluded.includes(keyOf(cat,item));input.setAttribute('aria-label',tr('exclude')+' · '+item.name);
+  const label=document.createElement('label');label.className='lr-exclude-row';const input=document.createElement('input');input.type='checkbox';input.checked=settings.excluded.includes(keyOf(cat,item));input.setAttribute('aria-label',tr('exclude')+' · '+displayEquipment(item.name));
   input.addEventListener('change',()=>{const key=keyOf(cat,item);
    const locked=input.checked&&settings.locks.includes(cat)&&settings.rolls[cat]&&keyOf(cat,settings.rolls[cat])===key;
    settings.excluded=input.checked?[...new Set([...settings.excluded,key])]:settings.excluded.filter(x=>x!==key);reconcileIncarnonModifier();save();
    if(locked)setStatus(()=>tr('cleared')+' · '+item.name);
    dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;renderSlots();renderMods();});
-  label.append(input,document.createTextNode(item.name));dom.excludeList.append(label);
+  label.append(input,document.createTextNode(displayEquipment(item.name)));dom.excludeList.append(label);
  }
  dom.more.hidden=filtered.length<=shown;dom.more.textContent=tr('remaining')+' · '+Math.max(0,filtered.length-shown);
 }

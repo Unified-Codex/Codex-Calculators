@@ -1,21 +1,11 @@
 
 (function(){
 'use strict';
-// Source-checked October 2026 rotation; local date arithmetic avoids relying on a third-party API.
-// Reference week: Monday 2026-10-26T00:00:00Z = Steel Path I, Normal 7.
-const ANCHOR=Date.UTC(2026,9,26), WEEK=7*86400000;
-const NORMAL=[
- ['Excalibur','Trinity','Ember'],['Loki','Mag','Rhino'],['Ash','Frost','Nyx'],
- ['Saryn','Vauban','Nova'],['Nekros','Valkyr','Oberon'],['Hydroid','Mirage','Limbo'],
- ['Mesa','Chroma','Atlas'],['Ivara','Inaros','Titania'],['Nidus','Octavia','Harrow'],
- ['Gara','Khora','Revenant'],['Garuda','Baruuk','Hildryn']
-];
-const STEEL=window.codexGenesisWeeks;
+const {ANCHOR,WEEK,CYCLE,weekIndex,rot,getGroups,STORE}=window.codexCircuitRotation;
 const { STRINGS } = window.codex_circuit_strings;
 const $=id=>document.getElementById(id), page=$('circuitApp');
 if(!page)return;
-const STORE='codex-circuit-wishlist-v1', PREF='codex-circuit-mode-v1';
-const CYCLE={normal:NORMAL.length,steel:STEEL.length}, BASE={normal:6,steel:8};
+const PREF='codex-circuit-mode-v1';
 let mode='steel', pageOffset=0, selected='';
 let wanted={normal:[],steel:[]};
 function restoreWanted(raw){
@@ -30,9 +20,6 @@ try{
   if(['normal','steel'].includes(localStorage.getItem(PREF)))mode=localStorage.getItem(PREF);
 }catch(e){}
 const pad=n=>String(n).padStart(2,'0');
-const weekIndex=(date=Date.now())=>Math.floor((date-ANCHOR)/WEEK);
-const rot=(type,rel)=>((BASE[type]+rel)%CYCLE[type]+CYCLE[type])%CYCLE[type];
-function getGroups(type){return type==='normal'?NORMAL:STEEL}
 function locale(){const l=document.documentElement.lang||'en';return STRINGS[l]?l:'en';}
 function t(key){return (STRINGS[locale()]||STRINGS.en)[key]||STRINGS.en[key]||key;}
 function fmt(ms,opts){const lang=locale()==='zh'?'zh-CN':locale()==='pt'?'pt-BR':locale();try{return window.codexTime.format(ms,opts,lang);}catch(e){return new Date(ms).toISOString().slice(0,10);}}
@@ -48,7 +35,6 @@ function tag(name){const node=document.createElement('span');node.className='cir
   button.setAttribute('aria-label',codexEquipmentName(name)+' — '+(isWanted(name)?t('wanted'):t('notWanted')));
   button.title=isWanted(name)?t('wanted'):t('notWanted');button.addEventListener('click',()=>toggleWanted(name));
   const label=document.createElement('span');label.textContent=codexEquipmentName(name);node.append(button,label);return node;}
-window.codexCircuitNow=type=>getGroups(type)[rot(type,weekIndex())].map(name=>({name,wanted:wanted[type].includes(name)}));
 function weekData(offset){const idx=weekIndex()+offset;const date=ANCHOR+idx*WEEK;return {date,rotation:rot(mode,idx),names:getGroups(mode)[rot(mode,idx)]};}
 function setText(key,id){const n=$(id);if(n)n.textContent=t(key);}
 function renderLabels(){page.querySelectorAll('[data-circuit-t]').forEach(el=>el.textContent=t(el.dataset.circuitT));

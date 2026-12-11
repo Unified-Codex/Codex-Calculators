@@ -11,7 +11,6 @@
     const b=r.origin||r.board;
     if(r.board==='n')return nokko[Number(steel)][+r.tier-1];
     if(r.tier==='heist'){
-      if(r.mission==='Profit3')return 'Subsequent Completions';
       return heists.get(r.mission.slice(-1));
     }
     if(r.path==='both'){
@@ -42,9 +41,14 @@
     function fill(parent,r,steel){
       const data=window.bountyRewards[source(r,steel)];
       if(!data){parent.append(node('small',d[22]));return}
-      if(r.mission==='Profit3')parent.append(node('b',d[24]+' · Gravimag'),node('b',d[25]));
+
       let displayed=false;
       for(const [stage,items] of Object.entries(data)){
+        if(r.mission==='Profit3'&&stage.startsWith('First Completion')){
+          for(const [item] of items)parent.append(node('b',d[24]+' · '+item));
+          continue;
+        }
+        if(r.mission==='Profit3'&&stage.startsWith('Subsequent Completions'))parent.append(node('b',d[25]));
         const rotation=stage.match(/^Rotation ([ABC])/i)?.[1];
         if(rotation&&r.rotation&&rotation!==r.rotation)continue;
         if(stage.includes('Stage 4 of 5')&&r.stages&&r.stages<5)continue;

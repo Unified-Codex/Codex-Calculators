@@ -189,6 +189,8 @@ def append_rivens(items, official, today):
         if base in known and known[base] != kind:
             raise ValueError('Conflicting Riven family classification for ' + name)
         row = [name, kind, 1.2]
+        if item.get('type') == 'Bow':
+            row.append(1)
         if additions.setdefault(key, row) != row:
             raise ValueError('Ambiguous Riven entry for ' + name)
     if not additions:

@@ -52,4 +52,17 @@ export default async function loadout({$,page,wait}){
   await $('#lrRollAll').click();
   assert.equal(await primary.textContent(),'Braton');
   await only([]);
+  await $('#rivenLanguage').selectOption('ru',{force:true});
+  await wait(()=>document.documentElement.lang==='ru');
+  await $('#lrExcludeCategory').selectOption('primary');
+  const search=$('#lrExcludeSearch'),choice=$('#lrExcludeList input');
+  for(const term of ['Acceltra','Акцельтра']){
+    await search.fill(term);
+    assert.equal(await choice.count(),1);
+    assert.match(await choice.getAttribute('aria-label'),/Акцельтра/);
+  }
+  const was=await choice.isChecked();
+  await choice.click();await search.fill('Acceltra');
+  assert.equal(await choice.isChecked(),!was);
+  await choice.click();await $('#rivenLanguage').selectOption('auto',{force:true});
 }

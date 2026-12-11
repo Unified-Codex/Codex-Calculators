@@ -1,29 +1,30 @@
 import assert from 'node:assert/strict';
 
 export default async function weekly({$,page,wait,welcome}){
+  const settle=()=>page.evaluate(()=>navigator.locks.request('codex-calcs-weekly-tracker-v1',()=>{}));
   const add=$('[data-w-id=netracells][data-w-change="1"]');
   const remove=$('[data-w-id=netracells][data-w-change="-1"]');
   const counter=$('[data-weekly-id=netracells] .weekly-step-count');
   assert(await remove.isDisabled());
   assert.equal(await $('[data-weekly-id=netracells] [data-w-change=max],#weekly-check-netracells').count(),0);
   for(let i=1;i<=3;i++){
-    await add.click();
+    await add.click();await settle();
     assert.equal(await counter.innerText(),i+' / 5');
     assert.equal(await $('#weeklyPulseCount').textContent(),i+' / 5');
   }
-  await $('#weekly-check-eta').click();
+  await $('#weekly-check-eta').click();await settle();
   assert.equal(await counter.innerText(),'3 / 3');
   assert(await add.isDisabled());
-  await $('#weekly-check-eda').click();
+  await $('#weekly-check-eda').click();await settle();
   assert(!await $('#weekly-check-eda').isChecked());
   assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
-  await remove.click();
+  await remove.click();await settle();
   assert.equal(await counter.innerText(),'2 / 3');
-  await remove.click();await remove.click();
+  await remove.click();await settle();await remove.click();await settle();
   assert(await remove.isDisabled());
-  await $('#weekly-check-eda').click();
+  await $('#weekly-check-eda').click();await settle();
   assert.equal(await counter.innerText(),'0 / 1');
-  await add.click();
+  await add.click();await settle();
   assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
   const counts=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts);
   assert.equal(counts.netracells,1);
@@ -44,23 +45,24 @@ export default async function weekly({$,page,wait,welcome}){
   await wait(()=>document.documentElement.lang==='ja');
   const note=await $('.weekly-note').textContent();
   assert(note.includes('週'));
-  await $('#weekly-check-catulast').evaluate(el=>el.click());
+  await $('#weekly-check-catulast').evaluate(el=>el.click());await settle();
   assert.equal(await $('.weekly-note').textContent(),note);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast),3);
   await page.selectOption('#rivenLanguage','auto',{force:true});
   await wait(()=>document.documentElement.lang==='en');
-  const countsAtReset=await page.evaluate(()=>{
+  const countsAtReset=await page.evaluate(async()=>{
+    const settle=()=>navigator.locks.request('codex-calcs-weekly-tracker-v1',()=>{});
     const original=Date.now;
     try{
       const next=Date.UTC(2030,0,7);
       Date.now=()=>next-10;
       document.dispatchEvent(new Event('visibilitychange'));
       const add=()=>document.querySelector('[data-w-id="catulast"][data-w-change="1"]');
-      add().focus();add().click();add().click();
+      add().focus();add().click();add().click();await settle();
       const count=()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast;
       const previous=count();
       Date.now=()=>next+10;
-      add().click();
+      add().click();await settle();
       return [previous,count(),document.activeElement===add()];
     }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
   });

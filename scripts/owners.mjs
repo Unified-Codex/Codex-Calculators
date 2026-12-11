@@ -22,6 +22,7 @@ export const additional={
 // A text anchor resolves at runtime so edits cannot silently invalidate a stored line number.
 export const focus={
   dashboard:{
+    freshness:['tools/dashboard-data.js#function restoreMissions','tools/fissure-model.js#function observe','tools/fissures.js#function restoreSnapshot','scripts/browser/fissures.mjs'],
     feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','scripts/browser/feeds.mjs'],
     layout:['tools/dashboard-layout.js','tools/dashboard.js','css/dashboard.css','scripts/browser/dashboard.mjs','scripts/browser/startup.mjs'],
     cards:['tools/dashboard-panels.js','tools/dashboard-details.js','data/archimedea-effects.js','i18n/tools/dashboard.js','templates/dashboard.html']
@@ -45,10 +46,11 @@ export const focus={
     locks:['tools/loadout.js#function reconcileIncarnonModifier','tools/loadout.js#function roll(','tools/loadout.js#function renderSlots']
   },
   weekly:{
+    writes:['tools/weekly.js#function transact','tools/dashboard.js#function netracellRow','scripts/browser/preferences.mjs','scripts/browser/weekly.mjs'],
     pulses:['tools/weekly.js#const pulses','tools/weekly.js#function update(','data/weekly.js#netracells','scripts/browser/weekly.mjs#counts.netracells'],
     reset:['tools/weekly.js#function validatePeriods','tools/weekly.js#function tick(','tools/weekly.js#function watchWeek']
   },
-  circuit:{wishlist:['tools/circuit.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
+  circuit:{wishlist:['tools/weekly-rotations.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
   arbitrations:{schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
   fissures:{
@@ -58,7 +60,7 @@ export const focus={
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
   relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},
   gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
-  teshin:{rotation:['tools/teshin.js#const stateAt','scripts/browser/teshin.mjs']},
+  teshin:{rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
   nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
   offline:{catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs']}
 };

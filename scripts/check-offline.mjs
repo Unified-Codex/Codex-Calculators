@@ -36,6 +36,8 @@ for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
   network=()=>html(body);
   assert.equal(await (await navigate(scope+'?tool=weekly')).text(),'known good');
 }
+network=()=>html(markup('7.0','same-version replacement'));
+for(let tab=0;tab<2;tab++)assert.equal(await (await navigate(home)).text(),'known good');
 network=()=>html(markup('9.0'));
 assert.equal(await (await navigate(scope+'?tool=weekly')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
@@ -75,11 +77,12 @@ async function install(build,fail=false){
   const calls=[],handlers={},revisions={'shared.js':hash('stable'),'data/bounty-rewards.js':hash(build)};
   const source=read('templates/sw.js')
     .replace("/*BUILD*/'dev'",JSON.stringify(build))
+    .replace("/*INDEX_HASH*/'dev'",JSON.stringify(hash(markup('7.1',build==='next'?'initial':build))))
     .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
     .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./data/bounty-rewards.js?v=7.1']));
   const worker=vm.createContext({
     self:{registration:{scope},CODEX_VERSION:'7.1',clients:{matchAll:async()=>[{postMessage:data=>notice=data}]},skipWaiting:()=>activations++,addEventListener:(k,fn)=>handlers[k]=fn},
-    crypto:webcrypto,caches:storage,importScripts(){},URL,Request,Response,fetch:async request=>{
+    crypto:webcrypto,caches:storage,importScripts(){},URL,Request,Response,AbortController,setTimeout,clearTimeout,fetch:async request=>{
       const path=new URL(request.url||request).pathname.split('/').pop();
       calls.push(path);
       if(path==='index.html')return html(markup('7.1',build==='next'?'initial':build));
@@ -99,6 +102,14 @@ async function install(build,fail=false){
 }
 assert.deepEqual(await install('initial'),['bounty-rewards.js','index.html','shared.js']);
 const [active]=stores.keys();
+const priorFetch=activeWorker.fetch;
+activeWorker.fetch=async()=>html(markup('7.1','different-script-contract'));
+for(const tab of ['first','second']){
+  const page=await vm.runInContext("servePage(new Request(APP_INDEX)).then(r=>r.text())",activeWorker);
+  assert.equal(page,markup('7.1','initial'));
+  assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js','"+tab+"').then(r=>r.text())",activeWorker),'stable');
+}
+activeWorker.fetch=priorFetch;
 assert.deepEqual(await install('broken',true),['bounty-rewards.js','index.html']);
 await install('bad-page','html');
 await install('stale-response','stale');
@@ -131,3 +142,28 @@ activeWorker.self.clients.matchAll=async()=>[{id:'new',url:scope}];
 await vm.runInContext('cleanShells()',activeWorker);
 assert(!stores.has(legacyName));
 assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWorker),'next');
+
+// A provider that repeatedly publishes one expired cycle must back off.
+{
+  const start=Date.UTC(2026,11,11),hits=[];
+  let now=start;
+  const time=delta=>new Date(start+delta).toISOString();
+  const cycles={cetus:'day',cambion:'fass',duviri:'joy',zariman:'corpus',vallis:'cold'};
+  const browser={codexPreferences:{readJSON:(key,fallback)=>fallback,watch(){}},addEventListener(){},
+    arbitrationSchedule:{validate:()=>null},codexFissureModel:{snapshot:()=>null,observe:()=>({rows:[],time:now})},
+    bountyBoards:{world:()=>[],cetus:()=>[],validRow:()=>true}};
+  const world={...Object.fromEntries(Object.entries(cycles).map(([key,state])=>[key+'Cycle',
+    {state,expiry:time(key==='duviri'?-1000:600000)}])),fissures:[]};
+  vm.runInNewContext(read('tools/dashboard-data.js'),{
+    window:browser,Date:class extends Date{static now(){return now}},
+    AbortController,setTimeout,clearTimeout,navigator:{onLine:true},localStorage:{setItem(){}},
+    fetch:async url=>{
+      if(!url.endsWith('/pc'))return new Response(null,{status:503});
+      hits.push((now-start)/1000);
+      return Response.json({...world,timestamp:new Date(now).toISOString()});
+    }
+  });
+  const feed=browser.createDashboardFeed(()=>{});
+  for(let seconds=0;seconds<120;seconds++){now=start+seconds*1000;await feed.refresh()}
+  assert.deepEqual(hits,[0,15,75]);
+}

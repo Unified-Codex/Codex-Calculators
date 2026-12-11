@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 export default async function({page,$,overflow}){
   const calls=[],frames=await page.evaluate(()=>window.invigorationsData.frames);
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
-  let broken=false,unlisted=false;
+  let broken=false,unlisted=false,missingCurrent=false;
   const future='/Lotus/Powersuits/Future/FutureBaseSuit';
   assert.equal(frames.Narin,'/Lotus/Powersuits/Duelist/DuelistBaseSuit');
   assert.equal(frames.Brysko,'/Lotus/Powersuits/Brysko/BryskoBaseSuit');
@@ -14,7 +14,7 @@ export default async function({page,$,overflow}){
     const json={suits,offensiveUpgrades:['PowerDuration','MeleeCritChance','MeleeDamage'].map(k=>upgrade('Offensive',k)),
       defensiveUpgrades:['Armor','PowerEfficiency','Energy'].map(k=>upgrade('Utility',k))};
     if(unlisted&&!req.p){suits[1]=future;json.offensiveUpgrades[2]=upgrade('Offensive','FutureBoost')}
-    await route.fulfill({json:broken?{suits:[]}:json,headers:{'access-control-allow-origin':'*'}});
+    await route.fulfill({json:broken||missingCurrent&&!req.p?{suits:[]}:json,headers:{'access-control-allow-origin':'*'}});
   });
   const ready=()=>cards.nth(5).waitFor();
   assert.equal(await cards.count(),0);
@@ -35,6 +35,12 @@ export default async function({page,$,overflow}){
   assert.deepEqual(calls.at(-1).s,confirmed);
   assert.match(await cards.nth(2).innerText(),/Wukong/);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-invigorations-v1')).slots[2]),'Wukong');
+  missingCurrent=true;
+  await predict.click();
+  await cards.first().filter({hasText:'Unknown'}).waitFor();
+  assert.match(await cards.first().innerText(),/Harrow/);
+  assert.match(await cards.nth(3).innerText(),/Valkyr/);
+  missingCurrent=false;
   await $('#invCodex').click();await ready();
   assert.equal(await $('#invUser').innerText(),'Unified_Codex');
   assert.equal(calls.at(-1).n,'Unified_Codex');
