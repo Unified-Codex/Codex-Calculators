@@ -24,7 +24,7 @@ jobs:
           - engine: firefox
             os: ubuntu-24.04
           - engine: webkit
-            os: macos-15
+            os: macos-15-intel
           - engine: msedge
             os: windows-2025
     steps:
