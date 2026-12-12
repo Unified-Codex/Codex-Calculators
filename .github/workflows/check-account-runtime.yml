@@ -44,7 +44,7 @@ jobs:
           const project='https://'+key().slice(0,20)+'.supabase.co';
           const user={id:crypto.randomUUID(),is_anonymous:false,email_confirmed_at:new Date().toISOString(),identities:[]};
           let calls=0;
-          const mf=new Miniflare({compatibilityDate:cfg.compatibility_date,modules:true,modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
+          const mf=new Miniflare({workers:[{name:'accounts',compatibilityDate:cfg.compatibility_date,modules:true,modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
             scriptPath:'accounts/local-test.mjs',durableObjects:{VAULT:{className:'AccountVault',useSQLite:true}},
             bindings:{ORIGIN:host,PROVIDERS:cfg.vars.PROVIDERS,ENABLED:'yes',SUPABASE_URL:project,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+key()},
             outboundService:async r=>{
@@ -57,7 +57,7 @@ jobs:
               if(u.pathname==='/rest/v1/calculator_settings')return Response.json([]);
               return new Response(null,{status:404});
             }
-          });
+          }]});
           try{
             console.log('Request modes',await (await mf.dispatchFetch(host+'/compare')).json());
             const api=(op,data,cookie='')=>mf.dispatchFetch(host+'/api/'+op,{method:'POST',headers:{Origin:host,'Content-Type':'application/json','X-Codex':'1',Cookie:cookie},body:JSON.stringify(data)});
