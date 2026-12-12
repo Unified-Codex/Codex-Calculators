@@ -21,25 +21,44 @@ window.createDashboardFeed=paint=>{
   const state={
     world:valid&&saved.world||{}, time:valid?saved.time:0,
     missions:initial?.rows||[],missionTime:initial?.time||0,
-    boards:[[],[],[],[]], schedule:window.arbitrationSchedule.validate(cachedArb),
+    boards:[[],[],[],[]],boardTimes:[0,0,0,0],schedule:window.arbitrationSchedule.validate(cachedArb),
     incursions:saved.incursions?.end>now&&saved.incursions.end<=now+day&&validIncursions(saved.incursions.nodes)?saved.incursions:null,
-    busy:false,failed:new Set(),checked:false
+    busy:false,failed:new Set(),updated:{}
   };
-  for(let i=0;i<4;i++){
+  function restoreBoard(i,rows,stamp){
+    const now=Date.now();
+    if(!Array.isArray(rows)||!Number.isFinite(stamp)||stamp<0||stamp>now+minute||
+       stamp<state.boardTimes[i]||(stamp===state.boardTimes[i]&&state.boards[i].length))return false;
+    const active=rows.filter(r=>boards.validRow(r)&&r.end>now);
+    if(!active.length)return false;
+    state.boards[i]=active;state.boardTimes[i]=stamp;
+    return true;
+  }
+  function restoreTrackerBoard(i){
     const other=prefs.readJSON('codex-bounties-v1-boards-'+i,{});
-    const cached=valid&&saved.boards?.[i];
-    const rows=Array.isArray(cached)&&cached.some(r=>r?.end>now)?cached:other.rows;
-    if(Array.isArray(rows))state.boards[i]=rows.filter(r=>boards.validRow(r)&&r.end>now);
+    return restoreBoard(i,other.rows,other.stamp);
   }
+  function restoreBoards(){
+    for(let i=0;i<4;i++)restoreTrackerBoard(i);
+  }
+  for(let i=0;i<4;i++){
+    // Older dashboard saves have only the world stamp, which does not date the Oracle feeds.
+    const legacy=(i===0||i===3)&&valid?saved.time:0;
+    restoreBoard(i,saved.boards?.[i],saved.boardTimes?.[i]??legacy);
+    prefs.watch('codex-bounties-v1-boards-'+i,()=>{if(restoreTrackerBoard(i))paint()});
+  }
+  restoreBoards();
   function store(){
-    const {world,time,missions,boards,incursions}=state;
-    try{localStorage.setItem(key,JSON.stringify({world,time,missions,boards,incursions}))}catch{}
+    const {world,time,missions,boards,boardTimes,incursions}=state;
+    try{localStorage.setItem(key,JSON.stringify({world,time,missions,boards,boardTimes,incursions}))}catch{}
   }
-  function merge(i,parse,data){
+  function merge(i,parse,data,stamp=Date.now()){
     const now=Date.now(),damaged=new Set(),fresh=parse(data,now,damaged);
-    if(!fresh.length)throw Error('No current rotation');
+    if(!fresh.length||!fresh.every(boards.validRow))throw Error('No current rotation');
+    restoreTrackerBoard(i);
+    if(stamp<state.boardTimes[i])return false;
     const result=boards.combine(parse,fresh,state.boards[i],now,damaged);
-    state.boards[i]=result.rows;
+    state.boards[i]=result.rows;state.boardTimes[i]=stamp;
     return result.incomplete;
   }
   function world(data){
@@ -76,9 +95,9 @@ window.createDashboardFeed=paint=>{
       state.missions=observed.rows;state.missionTime=observed.time;partial||=observed.partial;
     }catch{partial=true}
     for(const [i,parser,part] of [[0,boards.world,data.syndicateMissions],[3,boards.cetus,data.cetusCycle]]){
-      try{if(merge(i,parser,part))partial=true}catch{partial=true}
+      try{if(merge(i,parser,part,stamp))partial=true}catch{partial=true}
     }
-    state.time=stamp;state.world=next;state.checked=true;
+    state.time=stamp;state.world=next;
     return partial;
   }
   function incursions(text){
@@ -101,26 +120,66 @@ window.createDashboardFeed=paint=>{
     incursions:['https://browse.wf/sp-incursions.txt',incursions,true]
   };
   const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};
-  let current,lastExpired;
+  const pending=new Map();
+  let wanted=new Set(),lastExpired,dirty=false;
+  function flush(){
+    state.busy=!!pending.size;
+    if(!state.busy&&dirty){store();dirty=false}
+  }
+  function selectFeeds(layout){
+    const shown=new Set(layout.order.filter(id=>!layout.hidden.includes(id)));
+    const next=new Set();
+    const remoteWorld=['cycles','fissures','vendors','sortie','baro','hunt','events','invasions','deep','news','nightwave','temporal','kine','calendar'];
+    if(remoteWorld.some(id=>shown.has(id)))next.add('world');
+    if(shown.has('arb'))next.add('arbitration');
+    if(shown.has('incursions'))next.add('incursions');
+    const hidden=prefs.readJSON('codex-bounties-v1-hidden',[]);
+    const available=boards.order.filter(b=>!Array.isArray(hidden)||!hidden.includes(b));
+    let bountyBoards=shown.has('bounties')?available:[];
+    if(shown.has('favorites')){
+      const arb=prefs.readJSON('codex-arbitrations-v1',{});
+      if(arb.favorites?.length||arb.plan?.length)next.add('arbitration');
+      if(prefs.readJSON('codex-fissure-favorites-v1',{}).nodes?.length)next.add('world');
+      if(!shown.has('bounties')){
+        const rules=boards.preferences(prefs.readJSON('codex-bounties-v1',[]))
+          .filter(f=>f.mission||f.tier||f.path||f.task||f.search);
+        bountyBoards=available.filter(b=>rules.some(f=>!f.board||f.board===b));
+      }
+    }
+    if(bountyBoards.some(b=>['e','v','d','t'].includes(b)))next.add('world');
+    if(bountyBoards.some(b=>['e','v','d'].includes(b)))next.add('field');
+    if(bountyBoards.some(b=>['z','c','h'].includes(b)))next.add('oracle');
+    wanted=next;
+    for(const name of pending.keys())if(!wanted.has(name))cancel(name);
+    flush();
+  }
+  function status(){
+    const stamps={world:state.time,oracle:state.boardTimes[1],field:state.boardTimes[2],
+      arbitration:(state.schedule?.checked||0)*1000,incursions:state.incursions?state.incursions.end-day:0};
+    const names=[...wanted];
+    return {active:!!names.length,time:Math.max(0,...names.map(k=>state.updated[k]||stamps[k])),
+      cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-state.time>5*minute,
+      failed:names.some(k=>state.failed.has(k))};
+  }
   async function refresh(force=false){
-    if(current||!navigator.onLine)return;
-    const names=Object.keys(urls).filter(k=>force||Date.now()>=due[k]);
+    if(!navigator.onLine)return;
+    const names=[...wanted].filter(k=>!pending.has(k)&&(force||Date.now()>=due[k]));
     if(!names.length)return;
-    const job=current=new AbortController();
     state.busy=true;paint();
     await Promise.allSettled(names.map(async name=>{
       const [url,parse,text]=urls[name],task=new AbortController();
-      const stop=()=>task.abort();
-      job.signal.addEventListener('abort',stop);
-      const timeout=setTimeout(stop,12000);
+      pending.set(name,task);
+      const timeout=setTimeout(()=>task.abort(),12000);
       try{
         const response=await fetch(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:task.signal});
         if(!response.ok)throw Error();
         const payload=await (text?response.text():response.json());
-        if(job!==current)return;
+        if(pending.get(name)!==task)return;
         const incomplete=parse(payload);
+        dirty=true;
         if(incomplete)state.failed.add(name);else state.failed.delete(name);
         const now=Date.now();
+        state.updated[name]=name==='world'?state.time:now;
         if(name==='incursions')due[name]=state.incursions.end;
         else if(name==='arbitration')due[name]=now+360*minute;
         else if(name==='world'){
@@ -134,15 +193,16 @@ window.createDashboardFeed=paint=>{
         else due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
         if(incomplete)due[name]=Math.min(due[name],now+minute);
       }catch{
-        if(current!==job)return;
+        if(pending.get(name)!==task)return;
         state.failed.add(name);due[name]=Date.now()+minute;
       }finally{
         clearTimeout(timeout);
-        if(current===job)paint();
+        if(pending.get(name)===task){
+          pending.delete(name);flush();
+          paint();
+        }
       }
     }));
-    if(current!==job)return;
-    current=null;state.busy=false;store();paint();
   }
   function restoreMissions(){
     const observed=fx.snapshot();
@@ -150,8 +210,9 @@ window.createDashboardFeed=paint=>{
   }
   window.addEventListener(fx.snapshotKey,restoreMissions);
   window.codexPreferences.watch(fx.snapshotKey,restoreMissions);
-  function pause(){
-    const job=current;current=null;job?.abort();state.busy=false;
+  function cancel(name){
+    pending.get(name).abort();pending.delete(name);
   }
-  return {state,refresh,pause,restoreMissions};
+  function pause(){for(const name of pending.keys())cancel(name);flush()}
+  return {state,selectFeeds,status,refresh,pause,restoreBoards,restoreMissions};
 };

@@ -85,7 +85,15 @@ export default async function riven({$,page,wait}){
   assert.equal(await slots.nth(0).locator('input:checked').count(),0);
   await $('#rollClear').click();
   await $('#rollLayout').selectOption('2/0');
+  for(const slot of [0,1]){
+    for(const name of ['Critical Chance','Critical Damage','Multishot'])await selectStat(slot,name);
+    assert.equal(await slots.nth(slot).locator('input:checked').count(),3);
+  }
+  await $('#rollCompute').click();
+  await $('#rollOutput tr').first().waitFor({state:'attached'});
+  await $('#rollClear').click();
   await slots.first().getByText(/^Gas Damage/).click();
+  assert(await slots.nth(1).locator('label').filter({hasText:'Gas Damage'}).locator('input').isDisabled());
   await $('#rollCompute').click();
   await $('#rollOutput tr').first().waitFor({state:'attached'});
   assert((await $('#rollOutput').innerText()).includes('Heat Damage'));

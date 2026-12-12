@@ -6,6 +6,15 @@ export default async function({$,page,wait,overflow,width}){
   await wait(()=>!document.getElementById('dashRefresh').disabled);
   assert.equal(await $('#dashGrid .dash-card').count(),20);
   assert.equal(await card('cycles').locator('time').count(),5);
+  await $('#dashEdit').click();
+  await page.evaluate(()=>{
+    for(const box of document.querySelectorAll('#dashOrder [data-panel]:not([data-panel=weekly]) input:checked'))box.click();
+  });
+  await $('#dashDone').click();
+  await $('#dashRefresh').waitFor({state:'hidden'});
+  assert.equal(await $('#dashGrid .dash-card').count(),1);
+  await $('#dashEdit').click();await $('#dashReset').click();await $('#dashDone').click();
+  await $('#dashRefresh').waitFor({state:'visible'});
   assert.match(await card('cycles').locator('.dash-row').first().innerText(),/Earth .*Plains of Eidolon\s+Night/);
   const nw=card('nightwave');
   assert.deepEqual(await nw.locator('.dash-tier').allTextContents(),['Daily','Weekly','Elite Weekly']);

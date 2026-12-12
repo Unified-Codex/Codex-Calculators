@@ -1,6 +1,6 @@
 
 (()=>{'use strict';
-const fields={title:'nightwaveTitle',sub:'nwSubtitle',progressTitle:'nwProgressTitle',rank:'nwCurrentRankLabel',rankHint:'nwCurrentRankHint',progress:'nwProgressLabel',progressHint:'nwProgressHint',target:'nwTargetRankLabel',weekTitle:'nwWeekTitle',weekly:'nwWeekliesLabel',weeklyHint:'nwWeekliesHint',elite:'nwElitesLabel',calculate:'nwCalculate',card:'nightwaveCardDescription'};
+const fields={title:'nightwaveTitle',sub:'nwSubtitle',progressTitle:'nwProgressTitle',rank:'nwCurrentRankLabel',rankHint:'nwCurrentRankHint',progress:'nwProgressLabel',progressHint:'nwProgressHint',target:'nwTargetRankLabel',weekTitle:'nwWeekTitle',daily:'nwDailiesLabel',weekly:'nwWeekliesLabel',weeklyHint:'nwWeekliesHint',elite:'nwElitesLabel',calculate:'nwCalculate',card:'nightwaveCardDescription'};
 const { EN, changes, reset:resetNotice } = window.codex_nightwave_strings;
 
 const locales={en:EN};for(const [key,val] of Object.entries(changes))locales[key]={...EN,...val};
@@ -36,10 +36,10 @@ function refreshResult(){
 function calculate(){
  lastCalculated=true;
  clearTimeout(resetTimer);resetAt=0;
- let rank,progress,target,weekly,elite;try{rank=num('nwCurrentRank',0,30);progress=num('nwProgress',0,9999);target=num('nwTargetRank',0,30);weekly=num('nwWeeklies',0,10);elite=num('nwElites',0,5);}catch{output(l('invalid'),'','');return;}
+let rank,progress,target,daily,weekly,elite;try{rank=num('nwCurrentRank',0,30);progress=num('nwProgress',0,9999);target=num('nwTargetRank',0,30);daily=num('nwDailies',0,3);weekly=num('nwWeeklies',0,10);elite=num('nwElites',0,5);}catch{output(l('invalid'),'','');return;}
 const initial=rank*standing.rank+progress,needed=target*standing.rank;let rep=initial;if(rep>=needed){output(l('already'),' ',l('alreadyDesc'),[[l('start'),fmt(initial)],[l('needed'),fmt(needed)]]);return;}
 resetAt=nextDaily().getTime();checkReset();
-rep+=weekly*standing.weekly+elite*standing.elite;if(rep>=needed){output(l('today'),window.codexTime.format(Date.now(),{year:'numeric',month:'long',day:'numeric'},lang()),l('todayDesc'),[[l('after'),fmt(rep)],[l('needed'),fmt(needed)]]);return;}
+rep+=daily*standing.daily+weekly*standing.weekly+elite*standing.elite;if(rep>=needed){output(l('today'),window.codexTime.format(Date.now(),{year:'numeric',month:'long',day:'numeric'},lang()),l('todayDesc'),[[l('after'),fmt(rep)],[l('needed'),fmt(needed)]]);return;}
 let reset=new Date(resetAt),days=0,weeks=0;for(let i=0;i<3650;i++){days++;rep+=standing.daily;if(isWeeklyResetUTC(reset)){rep+=standing.weeklies*standing.weekly+standing.elites*standing.elite;weeks++;}if(rep>=needed)break;reset=nextUtcDay(reset);}
 if(rep<needed){output(l('out'),' ',l('outDesc'));return;}const date=window.codexTime.format(reset,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'},lang());output(l('estimated'),date,`${l('days')}: ${days} · ${l('weeks')}: ${weeks}`,[[l('start'),fmt(initial)],[l('finish'),fmt(rep)],[l('needed'),fmt(needed)]]);
 }

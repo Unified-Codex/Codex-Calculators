@@ -1,7 +1,7 @@
 (()=>{
   const root=$('dashboardApp'),grid=$('dashGrid');
   const visible=()=>!document.hidden&&document.documentElement.dataset.calculatorView==='dashboard';
-  const expanded=new Set(),feed=window.createDashboardFeed(queue),layout=window.createDashboardLayout(queue);
+  const expanded=new Set(),feed=window.createDashboardFeed(queue),layout=window.createDashboardLayout(settingsChanged);
   const {state}=layout,day=86400000;
   let w,lang,timer,frame,boundary=0,notice='',columns=0;
   const relative=new Map();
@@ -182,11 +182,11 @@
     if(value==='seen')window.codexStart.seen();
   });
   function status(){
-    const info=$('dashStatus'),{time,busy,checked,failed}=feed.state;
-    const cached=!navigator.onLine||!checked||Date.now()-time>5*60000;
+    const info=$('dashStatus'),{busy}=feed.state,{time,cached,failed,active}=feed.status();
+    info.hidden=!active;$('dashRefresh').hidden=!active;
     const value=busy?w.checking:time?(cached?w.saved:w.updated)+' · '+date(time):w.unavailable;
-    info.textContent=value+(!busy&&failed.size?' · '+w.partial:'');
-    info.classList.toggle('stale',!busy&&(cached||!!failed.size));
+    info.textContent=value+(!busy&&failed?' · '+w.partial:'');
+    info.classList.toggle('stale',!busy&&(cached||failed));
     $('dashRefresh').disabled=busy||!navigator.onLine;
   }
   function render(){
@@ -231,6 +231,10 @@
   function queue(){
     if(visible()&&!frame)frame=requestAnimationFrame(render);
   }
+  function settingsChanged(){
+    if(!visible())return;
+    feed.selectFeeds(state);feed.refresh();queue();
+  }
   function watch(){
     clearInterval(timer);timer=null;
     if(!visible()){
@@ -239,7 +243,7 @@
       if($('dashDialog').open)$('dashDialog').close();
       return;
     }
-    feed.restoreMissions();queue();feed.refresh();
+    feed.restoreMissions();feed.restoreBoards();settingsChanged();
     timer=setInterval(()=>{
       const now=Date.now();
       if(now>=boundary)queue();else tick(now);
@@ -251,9 +255,9 @@
   for(const event of ['visibilitychange','calculator-view-change'])document.addEventListener(event,watch);
   for(const event of ['codex-language-changed','codex-timezone-change'])document.addEventListener(event,queue);
   for(const event of ['online','offline','pageshow'])window.addEventListener(event,watch);
-  for(const name of ['arbitrations','fissure-favorites','bounties','calcs-weekly-tracker',
-    'calcs-weekly-hidden','circuit-wishlist','teshin-weekly-purchase'])window.codexPreferences.watch('codex-'+name+'-v1',queue);
+  for(const name of ['arbitrations','fissure-favorites','bounties'])window.codexPreferences.watch('codex-'+name+'-v1',settingsChanged);
+  for(const name of ['calcs-weekly-tracker','calcs-weekly-hidden','circuit-wishlist','teshin-weekly-purchase'])window.codexPreferences.watch('codex-'+name+'-v1',queue);
   window.codexPreferences.watch('codex-arbitrations-v1-configs',queue);
-  window.codexPreferences.watch('codex-bounties-v1-hidden',queue);
+  window.codexPreferences.watch('codex-bounties-v1-hidden',settingsChanged);
   watch();
 })();

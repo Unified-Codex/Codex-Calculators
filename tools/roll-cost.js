@@ -104,7 +104,10 @@ function buildSlots(){
   const allowed=(neg?ORDN:ORD).filter(i=>isStatEligible(i,neg,ex)||(spliced.has(S[i][0])&&avail(i,st.w)&&!neg));
   for(const i of allowed){
    const line=document.createElement('label'),cb=document.createElement('input');line.dataset.priority=String(allowed.indexOf(i));cb.type='checkbox';cb.value=i;cb.checked=chosen[k].has(i);
-   cb.addEventListener('change',()=>{if(cb.checked){const otherSplice=spliced.has(S[i][0])&&chosen.some((set,j)=>j!==k&&[...set].some(v=>spliced.has(S[v][0])));const alreadyElsewhere=chosen.some((set,j)=>j!==k&&set.has(i));if(otherSplice||alreadyElsewhere){cb.checked=false;return}chosen[k].add(i)}else{chosen[k].delete(i)}invalidate();updateSlotExclusivity()});
+   cb.addEventListener('change',()=>{
+    if(cb.checked)chosen[k].add(i);else chosen[k].delete(i);
+    invalidate();updateSlotExclusivity();
+   });
    const name=document.createElement('span');name.textContent=rivenLabel(S[i][0])+(spliced.has(S[i][0])?' ✧':'');line.append(cb,name);scroller.append(line);
   }
   card.append(scroller);root.append(card);

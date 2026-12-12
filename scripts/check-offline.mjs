@@ -151,7 +151,7 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
   const cycles={cetus:'day',cambion:'fass',duviri:'joy',zariman:'corpus',vallis:'cold'};
   const browser={codexPreferences:{readJSON:(key,fallback)=>fallback,watch(){}},addEventListener(){},
     arbitrationSchedule:{validate:()=>null},codexFissureModel:{snapshot:()=>null,observe:()=>({rows:[],time:now})},
-    bountyBoards:{world:()=>[],cetus:()=>[],validRow:()=>true}};
+    bountyBoards:{order:[],world:()=>[],cetus:()=>[],validRow:()=>true}};
   const world={...Object.fromEntries(Object.entries(cycles).map(([key,state])=>[key+'Cycle',
     {state,expiry:time(key==='duviri'?-1000:600000)}])),fissures:[]};
   vm.runInNewContext(read('tools/dashboard-data.js'),{
@@ -164,6 +164,7 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
     }
   });
   const feed=browser.createDashboardFeed(()=>{});
+  feed.selectFeeds({order:['cycles'],hidden:[]});
   for(let seconds=0;seconds<120;seconds++){now=start+seconds*1000;await feed.refresh()}
   assert.deepEqual(hits,[0,15,75]);
 }

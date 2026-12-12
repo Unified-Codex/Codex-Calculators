@@ -5,6 +5,7 @@ This script runs in GitHub Actions. No account credentials or visitor data are u
 """
 from __future__ import annotations
 import datetime as dt
+from http.client import IncompleteRead
 import json
 import lzma
 import pathlib
@@ -15,6 +16,7 @@ from catalog_io import download, check_counts
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TARGET = ROOT / 'data' / 'loadouts.json'
 BASE = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/'
+EXPORT_MIRROR = 'https://raw.githubusercontent.com/calamity-inc/warframe-public-export/senpai/'
 SOURCE_FILES = {
     'warframe': ('Warframes.json',),
     'primary': ('Primary.json',),
@@ -131,15 +133,32 @@ def clean(items: list, key: str, now: dt.date) -> list:
     return sorted(output.values(), key=lambda x: (x['name'].casefold(), x['id']))
 
 
-def public_export(kind):
-    raw = download('https://origin.warframe.com/PublicExport/index_en.txt.lzma', 30, 1_000_000)
+def export_index():
+    try:
+        raw = download('https://origin.warframe.com/PublicExport/index_en.txt.lzma', 30, 1_000_000)
+    except (OSError, IncompleteRead) as error:
+        print(f'DE export index unavailable ({error}). Using the Public Export mirror.')
+        return None
     index = lzma.LZMADecompressor(memlimit=64_000_000).decompress(raw, max_length=2_000_000)
-    manifest = next((s for s in index.decode().splitlines()
-                     if re.fullmatch(kind + r'_en\.json![\w+-]+', s)), None)
-    if not manifest:
-        raise ValueError('Missing ' + kind + ' manifest')
-    payload = download('https://content.warframe.com/PublicExport/Manifest/' + manifest, 45)
-    return json.loads(payload, strict=False)[kind]
+    return index.decode().splitlines()
+
+
+def public_export(kind, index):
+    payload = None
+    if index is not None:
+        manifest = next((s for s in index if re.fullmatch(kind + r'_en\.json![\w+-]+', s)), None)
+        if not manifest:
+            raise ValueError('Missing ' + kind + ' manifest')
+        try:
+            payload = download('https://content.warframe.com/PublicExport/Manifest/' + manifest, 45)
+        except (OSError, IncompleteRead) as error:
+            print(f'DE {kind} unavailable ({error}). Trying the Public Export mirror.')
+    if payload is None:
+        payload = download(EXPORT_MIRROR + kind + '_en.json', 45)
+    rows = json.loads(payload, strict=False)[kind]
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError('Invalid ' + kind + ' manifest')
+    return rows
 
 
 RIVEN_FILE = ROOT / 'data' / 'riven-stats-and-weapons.js'
@@ -206,10 +225,10 @@ def append_rivens(items, official, today):
     print('Added verified Riven entries:', ', '.join(rows))
 
 
-def download_frames():
+def download_frames(index):
     """The Oracle needs base suit IDs, which cannot be inferred from frame names."""
     frames = {}
-    for row in public_export('ExportWarframes'):
+    for row in public_export('ExportWarframes', index):
         name = row['name']
         if row.get('productCategory') != 'Suits' or row.get('codexSecret') is not False or name.endswith((' Prime', ' Umbra')):
             continue
@@ -258,19 +277,26 @@ def main():
     old = json.loads(TARGET.read_text(encoding='utf-8')) if TARGET.exists() else {}
     check_counts({k: len(v) for k, v in old.get('categories', {}).items()},
                  {k: len(v) for k, v in all_categories.items()})
+    index = export_index()
     if candidates:
-        weapons = public_export('ExportWeapons')
-        if len(weapons) < 700:
-            raise ValueError('Incomplete official equipment manifest')
-        append_rivens(candidates, weapons, now.date())
+        try:
+            weapons = public_export('ExportWeapons', index)
+        except (OSError, IncompleteRead) as error:
+            print(f'::warning::Weapon export unavailable. Retaining existing Rivens. {error}')
+        else:
+            if len(weapons) < 700:
+                raise ValueError('Incomplete official equipment manifest')
+            append_rivens(candidates, weapons, now.date())
     frames = old.get('invigorationFrames', {})
     try:
-        fresh = download_frames()
+        fresh = download_frames(index)
         if any(fresh.get(name) != path for name, path in frames.items()):
             raise ValueError('Known frame missing or changed in export')
         frames = fresh
-    except (OSError, ValueError, lzma.LZMAError, KeyError, TypeError, AttributeError) as error:
-        raise RuntimeError('Frame export failed validation. Keeping previous catalogs.') from error
+    except (OSError, IncompleteRead) as error:
+        if not frames:
+            raise RuntimeError('Frame export unavailable and no previous frames to retain.') from error
+        print(f'::warning::Frame export unavailable. Retaining existing Invigoration frames. {error}')
     if frames:
         result['invigorationFrames'] = frames
         rewards = json.loads((ROOT / 'data/drops.json').read_bytes())['rows']

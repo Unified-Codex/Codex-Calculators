@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 
 export default async function nightwave({$,page,wait}){
   assert.equal(await $('#nwTargetRank').inputValue(),'30');
+  for(const [id,value] of Object.entries({nwCurrentRank:29,nwProgress:9000,nwWeeklies:0,nwElites:0,nwDailies:1})){
+    await $('#'+id).fill(String(value));
+  }
+  await $('#nwCalculate').click();
+  assert.match(await $('#nwResult').innerText(),/Target reachable today/);
+  await $('#nwDailies').fill('0');
+  await $('#nwCalculate').click();
+  assert.match(await $('#nwResult').innerText(),/Daily resets: 1/);
+  await $('#nwDailies').fill('4');
+  await $('#nwCalculate').click();
+  assert.match(await $('#nwResult').innerText(),/Check your inputs/);
+  await $('#nwDailies').fill('0');
   await $('#nwCalculate').click();await wait(()=>document.querySelector('#nwResult').textContent.trim().length>0);
   const forecast=await page.evaluate(()=>{
     const now=Date.now,fmt=window.codexTime.format;
