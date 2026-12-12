@@ -180,9 +180,10 @@ try {
   assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
   console.log('Confirmed removal of the disposable profile left the other user intact.');
   const syncTabs=await setup({width:1440,height:900});
-  syncTabs.on('requestfailed',r=>{if(r.isNavigationRequest())console.log('Failed navigation',new URL(r.url()).pathname,r.failure()?.errorText)});
   const seeded=await open(syncTabs,random());
   await seeded.page.close();
+  syncTabs.on('page',p=>p.on('framenavigated',f=>console.log('Tab navigation',f.url().split('#')[0])));
+  syncTabs.on('requestfailed',r=>{if(r.isNavigationRequest())console.log('Failed navigation',new URL(r.url()).pathname,r.failure()?.errorText)});
   await sitewide(syncTabs,origin+'/',true);
   await syncTabs.close();
   assert.deepEqual(issues,[]);

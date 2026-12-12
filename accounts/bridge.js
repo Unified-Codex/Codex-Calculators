@@ -54,6 +54,17 @@
       }
       for(const update of updates)window.dispatchEvent(Object.assign(new Event('storage'),update));
     };
+    // Open outside the sandbox without an opener or an inherited frame URL.
+    function openTool(event){
+      if(event.button!==1&&!(event.button===0&&(event.ctrlKey||event.metaKey||event.shiftKey)))return;
+      const link=event.target.closest('[data-open-calculator],[data-dashboard-tool]');
+      const id=link?.dataset.openCalculator||link?.dataset.dashboardTool;
+      if(!id||!Object.hasOwn(window.codexTools||{},id))return;
+      event.preventDefault();event.stopImmediatePropagation();
+      window.open((id==='portau'?guest:'/')+'?tool='+encodeURIComponent(id),'_blank','noopener,noreferrer');
+    }
+    document.addEventListener('click',openTool,true);
+    document.addEventListener('auxclick',openTool,true);
     document.addEventListener('click',e=>{
       const btn=e.target.closest('[data-open-calculator="portau"],[data-dashboard-tool="portau"],#feedbackOpen');
       if(!btn||(btn.id!=='feedbackOpen'&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)))return;

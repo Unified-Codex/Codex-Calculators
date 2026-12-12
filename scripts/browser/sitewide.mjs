@@ -30,6 +30,7 @@ export default async function sitewide(ctx,url,account=false){
     id:expiry+'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{
       id:'CaptureBountyCapTwo'+expiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500]}]
   }]));
+  ctx.on('response',r=>{if(r.request().isNavigationRequest())console.log('Document',r.status(),r.url().split('#')[0])});
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
   if(account)await home.locator('iframe:not([aria-busy])').waitFor();
@@ -37,12 +38,12 @@ export default async function sitewide(ctx,url,account=false){
   await closeIntro(home);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
-    await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
     try{
+      await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
       if(account)await p.locator('iframe:not([aria-busy])').waitFor();
       await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
     }catch(error){
-      console.log('Tool navigation',label,tool,p.frames().map(f=>new URL(f.url()).pathname));
+      console.log('Tool navigation',label,tool,p.url().split('#')[0],p.frames().map(f=>f.url().split('#')[0]));
       console.log('Outer status',await p.locator('body').evaluate(b=>[b.querySelector('h1')?.innerText,b.querySelector('#status')?.innerText,!!b.querySelector('iframe')]));
       if(p.frames().length>1)console.log('Frame view',await p.frames()[1].evaluate(()=>[location.search,document.documentElement.dataset.calculatorView]));
       throw error;
