@@ -4,8 +4,9 @@
     <header class="pt-heading"><h1 id="ptTitle">Portau</h1><a id="ptRules" data-pt="rules" href="https://www.warframe.com/en/portau-rules" target="_blank" rel="noopener"></a></header>
     <section id="ptMenu" class="pt-panel">
       <button type="button" id="ptSolo" data-pt="solo"></button>
-      <button type="button" id="ptCreate" data-pt="create"></button>
-      <form id="ptJoin"><label for="ptCode" data-pt="code"></label><div class="pt-row"><input id="ptCode" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit" data-pt="join"></button></div></form>
+      <button type="button" id="ptCreate" data-pt="create" hidden></button>
+      <form id="ptJoin" hidden><label for="ptCode" data-pt="code"></label><div class="pt-row"><input id="ptCode" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit" data-pt="join"></button></div></form>
+      <button type="button" id="ptRetry" data-pt="retry" hidden></button>
     </section>
     <div id="ptRoom" hidden>
       <div class="pt-heading"><span id="ptRoomName"></span><div class="pt-row"><button type="button" id="ptCopy" data-pt="copy"></button><button type="button" id="ptLeave" data-pt="leave"></button></div></div>

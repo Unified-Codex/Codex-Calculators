@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 export default async function portau({page,ctx,$}){
-  await $('#ptJoin button').click();
-  assert.match(await $('#ptStatus').innerText(),/eight/);
+  if(process.env.PORTAU_TEST_ORIGIN){
+    await $('#ptJoin button').click();
+    assert.match(await $('#ptStatus').innerText(),/eight/);
+  }else{
+    await $('#ptRetry').waitFor();
+    assert(await $('#ptCreate').isHidden());
+    assert.match(await $('#ptStatus').innerText(),/unavailable/i);
+  }
   await $('#ptSolo').click();
   await $('#ptTable').waitFor();
   assert.equal(await $('#ptOtherHand .pt-face').count(),4);

@@ -11,7 +11,7 @@ const localhost = host => ['localhost','127.0.0.1','[::1]'].includes(host);
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get('Origin');
-    if(url.pathname==='/health' && request.method==='GET')return json({service:'portau'});
+    if(url.pathname==='/health' && request.method==='GET')return json({service:'portau'},200,{'Access-Control-Allow-Origin':'*'});
     let local = false;
     if(localhost(url.hostname)){
       try{local = !origin || localhost(new URL(origin).hostname)}catch{}

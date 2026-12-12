@@ -5,8 +5,15 @@
   const suits=['♠','♥','♦','♣'];
   let words,solo=null,state=null,online=false,pending=false,leaving=false,notice='',roomCode='',chosen=null,clockOffset=0,botTimer;
   const visible=()=>document.documentElement.dataset.calculatorView==='portau';
+  let availability='checking',probe=null;
+  async function checkLobbies(){
+    if(!visible()||state||conn.saved||probe)return;
+    availability='checking';notice='';render();
+    probe=conn.available();
+    availability=await probe?'ready':'unavailable';probe=null;render();
+  }
   const conn=window.portauConnection(change=>{
-    if(change.reset){reset();notice=change.status;render();return}
+    if(change.reset){reset();if(change.status==='failed')availability='unavailable';notice=change.status;render();return}
     if(change.state){
       if(change.state.revision!==state?.revision)chosen=null;
       state=change.state;pending=false;
@@ -20,6 +27,7 @@
   function reset(){
     clearTimeout(botTimer);conn.clear();solo=null;state=null;online=false;
     pending=false;leaving=false;roomCode='';chosen=null;notice='';
+    if(availability==='checking'&&!probe)queueMicrotask(checkLobbies);
   }
   function cardText(card){return card>=52?words.joker:names[card%13]+' '+suits[Math.floor(card/13)]}
   function allowed(card,slot,board){
@@ -60,12 +68,14 @@
     document.querySelectorAll('#portauApp [data-pt]').forEach(el=>el.textContent=words[el.dataset.pt]);
     const inRoom=!!(state||conn.saved),g=state?.game,seat=state?.seat??0;
     $('Menu').hidden=inRoom;$('Room').hidden=!inRoom;$('Table').hidden=!g;
+    $('Create').hidden=$('Join').hidden=availability!=='ready';
+    $('Retry').hidden=availability!=='unavailable';
     $('RoomName').textContent=solo?words.single:roomCode?words.code+' · '+roomCode:'';
     if(g)$('RoomName').textContent+=' · '+words.round+' '+state.round;
     $('Copy').hidden=!roomCode||!!solo;
     $('Leave').disabled=pending&&online;
     $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
-    $('Status').textContent=words[notice]||(!g&&state?words[state.closed?'closed':'waiting']:'');
+    $('Status').textContent=words[notice]||(!inRoom?words[availability]||'':!g&&state?words[state.closed?'closed':'waiting']:'');
     if(!g)return;
     const myTurn=(!!solo||online)&&!pending&&!g.reason&&g.turn===seat;
     $('Opponent').textContent=words[solo?'cpu':'opponent'];
@@ -110,6 +120,7 @@
     reset();solo=model.lobby('human',0);solo.tokens[1]='computer';model.start(solo,0);soloState();
   };
   $('Create').onclick=()=>conn.connect('create');
+  $('Retry').onclick=checkLobbies;
   $('Join').onsubmit=e=>{
     e.preventDefault();const code=$('Code').value.trim().toUpperCase();
     if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice='badCode';render();$('Code').focus();return}
@@ -130,7 +141,7 @@
   let clockTimer;
   function watch(){
     clearInterval(clockTimer);
-    if(visible()){if(!solo)conn.resume();scheduleBot();clockTimer=setInterval(clock,500)}
+    if(visible()){if(!solo)conn.resume();checkLobbies();scheduleBot();clockTimer=setInterval(clock,500)}
     else{conn.pause();clearTimeout(botTimer);online=false}
     render();
   }
@@ -138,5 +149,6 @@
   document.addEventListener('calculator-view-change',watch);
   window.addEventListener('pagehide',()=>{conn.pause();clearTimeout(botTimer);clearInterval(clockTimer)});
   window.addEventListener('pageshow',watch);
+  window.addEventListener('online',checkLobbies);
   watch();
 })();

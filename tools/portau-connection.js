@@ -59,6 +59,12 @@
     }
     return {
       get saved(){return !!seat},
+      async available(){
+        try{
+          const response=await fetch(base+'/health',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4500)});
+          return response.ok && (await response.json()).service==='portau';
+        }catch{return false}
+      },
       connect(op,input){clear();seat={code:op==='create'?code():input,token:token(),op};store(seat);open(op)},
       resume(){if(seat&&!active)open(seat.op||'resume')},
       pause(){active=false;stop()},
