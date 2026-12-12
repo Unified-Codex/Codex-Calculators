@@ -76,7 +76,11 @@ try {
   await home(a.frame);
   await a.frame.locator('#tb').click();
   await a.frame.locator('#tl [data-k="gold"]').click();
-  await a.frame.locator('[data-default-tool="weekly"]').check();
+  await Promise.all([
+    a.page.waitForResponse(r=>r.url()===origin+'/api/save' && r.ok() &&
+      r.request().postDataJSON().prefs['codex-tools-default-page-v1']==='weekly'),
+    a.frame.locator('[data-default-tool="weekly"]').check()
+  ]);
   await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
   assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
   const b=await open(mobile,email);
@@ -85,18 +89,22 @@ try {
   console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
   await b.frame.locator('#weeklyApp [data-calc-back]').click();
   await b.frame.locator('#tb').click();
-  await b.frame.locator('#tl [data-k="lotus"]').click();
+  await Promise.all([
+    b.page.waitForResponse(r=>r.url()===origin+'/api/save' && r.ok() &&
+      r.request().postDataJSON().prefs['rc-pal']==='red'),
+    b.frame.locator('#tl [data-k="red"]').click()
+  ]);
   await b.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
-  assert.equal([...rows.values()][0].preferences['rc-pal'],'lotus');
+  assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
   await a.frame.locator('#tb').click();
   await a.frame.locator('#tl [data-k="corpus"]').click();
   await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Conflicting changes');
-  assert.equal([...rows.values()][0].preferences['rc-pal'],'lotus');
+  assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
   console.log('Conflicting edits left the newer remote setting intact.');
   a.page.once('dialog',dialog=>dialog.accept());
   await a.page.locator('#latest').click();
   await a.frame.locator('#weeklyApp').waitFor({state:'visible'});
-  assert.equal(await a.frame.locator('html').getAttribute('data-pal'),'lotus');
+  assert.equal(await a.frame.locator('html').getAttribute('data-pal'),'red');
   const other=await open(desktop);
   await a.page.click('#logout');
   await a.page.waitForSelector('#loginId');
@@ -104,7 +112,7 @@ try {
   assert.equal(await a.page.locator('iframe').count(),0);
   assert.equal((await desktop.cookies()).length,0);
   const fresh=await open(desktop,random()+'@example.invalid');
-  assert.notEqual(await fresh.frame.locator('html').getAttribute('data-pal'),'lotus');
+  assert.notEqual(await fresh.frame.locator('html').getAttribute('data-pal'),'red');
   await fresh.frame.locator('#dashGotIt').waitFor({state:'visible'});
   console.log('Sign-out cleared both tabs. Second user received a fresh dashboard.');
   assert.deepEqual(issues,[]);
