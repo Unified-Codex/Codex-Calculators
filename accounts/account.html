@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Codex Calcs</title>
 <link rel="icon" href="/favicon-32.png">
+<link rel="manifest" href="/account-manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#10151c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/account.css">
 <script type="module" src="/account.mjs"></script>
 </head>
@@ -20,6 +25,7 @@
     </div>
     <p id="notice" role="status"></p>
     <a href="https://unified-codex.github.io/Codex-Calculators/" data-t="2"></a>
+    <nav class="legal"><a href="/privacy.html" data-t="20">Privacy Policy</a><a href="/terms.html" data-t="21">Terms of Service</a></nav>
   </section>
 </main>
 <section id="desk" hidden>
@@ -29,9 +35,23 @@
     <span id="status" role="status"></span>
     <button id="retry" data-t="7" hidden></button>
     <button id="latest" data-t="8" hidden></button>
+    <button id="manage" data-t="19" aria-haspopup="dialog"></button>
     <button id="logout" data-t="4"></button>
   </div>
   <div id="surface"></div>
 </section>
+<dialog id="accountDialog" class="panel" aria-labelledby="accountTitle" aria-describedby="deleteDescription">
+  <h1 id="accountTitle" data-t="19"></h1>
+  <nav class="legal"><a href="/privacy.html" target="_blank" rel="noopener" data-t="20"></a><a href="/terms.html" target="_blank" rel="noopener" data-t="21"></a></nav>
+  <h2 data-t="22"></h2>
+  <p id="deleteDescription" data-t="23"></p>
+  <label for="confirmDelete" data-t="24"></label>
+  <input id="confirmDelete" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6">
+  <p id="deleteError" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="cancelDelete" data-t="25" autofocus></button>
+    <button type="button" id="remove" data-t="22" disabled></button>
+  </div>
+</dialog>
 </body>
 </html>

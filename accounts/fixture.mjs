@@ -10,6 +10,7 @@ function memory(){
 }
 export function fake(){
   const origin='https://accounts.invalid';
+  let registrations=0;
   const stores=new Map(),users=new Map(),rows=new Map(),issued=new Map();
   const key=random(),codes=new Map(),refresh=new Map();
   const env={
@@ -39,6 +40,7 @@ export function fake(){
     assert.equal(p.get('code_challenge_method'),'s256');
     assert.ok(!p.has('code_verifier'));
     const provider=identity||p.get('provider');
+    if(!users.has(id))registrations++;
     if(!users.has(id))users.set(id,{id:crypto.randomUUID(),email_confirmed_at:confirmed?new Date().toISOString():null,
       email:random()+'@example.invalid',identities:[{provider}]});
     const code=random();
@@ -72,7 +74,17 @@ export function fake(){
       issued.set(access_token,u);refresh.set(refresh_token,u);
       return Response.json({user:u,access_token,refresh_token,expires_in:3600});
     }
+    if(path==='/rest/v1/rpc/total_accounts_created'){
+      assert.equal(token,undefined);
+      return Response.json(registrations);
+    }
     if(!user)return fail();
+    if(path==='/rest/v1/rpc/delete_my_calculator_account'){
+      assert.deepEqual(body,{confirmation:'DELETE'});
+      for(const map of [issued,refresh,users])for(const [k,v] of map)if(v===user)map.delete(k);
+      rows.delete(user.id);
+      return Response.json(true);
+    }
     if(path==='/auth/v1/user')return Response.json(user);
     if(path==='/auth/v1/logout'){issued.delete(token);return new Response(null,{status:204})}
     if(path==='/rest/v1/calculator_settings'){

@@ -72,13 +72,15 @@ try {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
     await ctx.route('https://**',route=>route.abort());
+    await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/total-accounts',route=>
+      route.fulfill({json:{count:42},headers:{'Access-Control-Allow-Origin':'*'}}));
     const feeds=await installFeeds(ctx);
     stage = 'homepage';
     // Start directly on the tool grid to keep feed request counts isolated.
     await page.goto(url+'?tool=home');
     const $=s=>page.locator(s);
     const wait=fn=>page.waitForFunction(fn);
-    async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click()}
+    async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click();if(await $('#accountTipClose').isVisible())await $('#accountTipClose').click()}
     await welcome();
     if(targets.includes('dashboard')){
       stage='v8 first run and order migration';
@@ -227,20 +229,21 @@ try {
     assert(await overflow()<=2,'Homepage overflow at '+width);
     if (!values.tool) {
     stage = 'hub icons and languages';
-    const account=$('#versionPopup .patch-header-actions #vc + a.codex-sign-in');
-    assert.equal(await $('a[href^="https://codex-accounts.unified-codex.workers.dev/"]').count(),1);
-    assert(await account.isHidden());
-    await $('#versionBtn').click();await $('#versionPopup').waitFor({state:'visible'});
+    const account=$('#calculatorHome .tm + #accountLink');
     assert(await account.isVisible());
-    assert.equal(await account.getAttribute('aria-label'),'Sign in to sync');
+    assert.equal(await account.innerText(),'Account');
     assert.equal(await account.getAttribute('href'),'https://codex-accounts.unified-codex.workers.dev/');
     assert(await account.evaluate(a=>{
-      const r=a.getBoundingClientRect(), icon=a.querySelector('svg').getBoundingClientRect();
-      return r.width>=34 && r.height>=34 && icon.width>=16 && r.right<=innerWidth &&
-        r.left>=a.previousElementSibling.getBoundingClientRect().right &&
-        r.right<=document.querySelector('#versionClose').getBoundingClientRect().left;
-    }),'Account icon fits between visits and close at '+width);
-    assert.equal(accountRequests,0,'No account requests on the guest site');
+      const r=a.getBoundingClientRect(),icon=a.querySelector('svg').getBoundingClientRect();
+      return r.width>=44 && r.height>=44 && icon.width>=16 && r.right<=innerWidth &&
+        r.left>=a.previousElementSibling.getBoundingClientRect().right;
+    }),'Account fits beside Themes at '+width);
+    assert.equal(accountRequests,0,'Guest browsing sends no account requests');
+    await $('#versionBtn').click();await $('#versionPopup').waitFor({state:'visible'});
+    await $('#vc + #ac').waitFor({state:'visible'});
+    assert.equal(await $('#ac').getAttribute('title'),'Total Accounts Created');
+    assert.equal(await $('#ac b').innerText(),'42');
+    assert.equal(accountRequests,1);
     const publicVersion=await page.evaluate(()=>self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION);
     assert.equal(await $('#patchCurrentVersion').innerText(),'v'+publicVersion);
     const newestNote=await page.evaluate(()=>JSON.parse(document.querySelector('#patchNotesData').textContent)[0].version);
@@ -254,7 +257,7 @@ try {
     assert(position('6.6')>=0&&position('6.6')<position('6.23.2'),'Search must respect releaseOrder');
     await $('#patchSearch').fill('');
     await $('#versionClose').click();
-    assert(await account.isHidden());
+    assert(await account.isVisible());
     await page.evaluate(async()=>{
       for(const card of document.querySelectorAll('[data-open-calculator]')){
         const badge=card.querySelector('.choice-icon'),art=badge.firstElementChild;

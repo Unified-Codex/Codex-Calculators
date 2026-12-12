@@ -1,4 +1,4 @@
-import {random,digest,lifetime,exchange} from './identity.mjs';
+import {random,digest,lifetime,exchange,totalAccounts} from './identity.mjs';
 import {valid} from './preferences.mjs';
 import {languages} from './words.mjs';
 const sessionCookie='__Host-codex',flowCookie='__Host-pkce';
@@ -20,8 +20,8 @@ function headers(mode='auth') {
     'Cross-Origin-Opener-Policy':'same-origin',
     'Content-Security-Policy':"default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; "+
       (frame?
-        "frame-ancestors 'self'; sandbox allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://browse.wf https://oracle.browse.wf https://api.warframestat.us":
-        "frame-ancestors 'none'; frame-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'")
+        "frame-ancestors 'self'; sandbox allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://unified-codex.github.io/Codex-Calculators/data/visits.json https://browse.wf https://oracle.browse.wf https://api.warframestat.us":
+        "frame-ancestors 'none'; frame-src 'self'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'")
   };
 }
 const json=(status,data={})=>Response.json(data,{status,headers:headers()});
@@ -97,15 +97,26 @@ async function route(req,env) {
   const url=new URL(req.url),path=url.pathname;
   // Fail closed, including all preview hosts. Never allow an admin key as the API key.
   if(url.protocol!=='https:' || env.ORIGIN!==url.origin) return json(503);
+  const legal=['/privacy.html','/terms.html'].includes(path);
   if(env.ENABLED!=='yes' ||
      !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(env.SUPABASE_URL) ||
      !/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(env.SUPABASE_PUBLISHABLE_KEY) ||
      !env.LOGIN || !env.TRAFFIC ||
      !env.VAULT || !config(env).length) {
     if(req.method==='GET' && path==='/') return closed(req);
-    if(req.method!=='GET' || path!=='/account.css') return json(503);
+    if(req.method!=='GET' || (!legal && path!=='/account.css')) return json(503);
   }
   const ip=req.headers.get('CF-Connecting-IP')||'local';
+  if(path==='/api/total-accounts' && req.method==='GET' && !url.search) {
+    if(!(await env.TRAFFIC.limit({key:ip})).success)return json(429);
+    const count=await totalAccounts(env);
+    if(count===null)return json(503);
+    // The only public API. Never forward cookies or session data.
+    const response=json(200,{count});
+    response.headers.set('Access-Control-Allow-Origin','*');
+    response.headers.set('Cache-Control','public, max-age=300');
+    return response;
+  }
   if(path==='/callback' && req.method==='GET') {
     if(!(await env.LOGIN.limit({key:ip})).success) return json(429);
     // Always leave the one-time code URL, including on upstream timeouts.
@@ -114,7 +125,7 @@ async function route(req,env) {
   if(!path.startsWith('/api/')) {
     if(req.method!=='GET' || (path!=='/' && !/^\/[\w./-]+\.(?:js|mjs|json|css|png|svg|woff2|webp|jpg|ico|html)$/.test(path))) return json(404);
     if(path==='/tools.html' && req.headers.get('Sec-Fetch-Dest')!=='iframe') return bad();
-    if(path.endsWith('.html') && path!=='/tools.html') return json(404);
+    if(path.endsWith('.html') && !legal && path!=='/tools.html') return json(404);
     const target=path==='/'?'/account.html':path;
     const res=await env.ASSETS.fetch(new Request(url.origin+target));
     if(res.status!==200) return json(404);
@@ -132,19 +143,20 @@ async function route(req,env) {
      req.headers.get('X-Codex')!=='1' || req.headers.get('Content-Type')!=='application/json' || url.search) return bad();
   const op=path.slice(5);
   if(!(await env.TRAFFIC.limit({key:ip})).success) return json(429);
-  if(!['options','oauth','load','save','logout'].includes(op)) return json(404);
+  if(!['options','oauth','load','save','logout','delete'].includes(op)) return json(404);
   const body=await parse(req,op==='save'?210000:2048);
   if(!body) return json(400);
   const providers=config(env);
   if(op==='options') return json(200,{providers});
-  if(['load','save','logout'].includes(op)) {
+  if(['load','save','logout','delete'].includes(op)) {
     const id=read(req,sessionCookie);
     if(!id) return json(401);
+    if(op==='delete' && (body.confirmation!=='DELETE'||typeof body.binding!=='string'||Object.keys(body).length!==2)) return json(400);
     if(op==='save' && !valid(body.prefs)) return json(400);
     const target=await object(env,'session',id);
     const result=await target.run(op,body);
     if(result.status!==200) return json(result.status);
-    if(op==='logout') {
+    if(op==='logout'||op==='delete') {
       const flow=read(req,flowCookie);
       if(flow)await (await object(env,'flow',flow)).consume();
       const out=json(200);

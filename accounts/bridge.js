@@ -28,7 +28,6 @@
       e.stopImmediatePropagation();e.preventDefault();
       window.open(guest+'?tool='+(btn.id==='feedbackOpen'?'home':'portau'),'_blank','noopener,noreferrer');
     },true);
-    document.getElementById('vc')?.remove();
     for(const url of scripts.split(',')) {
       const ok=await new Promise(resolve=>{
         const script=document.createElement('script');

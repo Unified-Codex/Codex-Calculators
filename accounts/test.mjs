@@ -53,7 +53,7 @@ test('only Google and Discord can start a sign-in and old routes are absent',asy
   env.PROVIDERS='google';
   assert.equal((await api('oauth',{provider:'discord'})).status,403);
   for(const path of ['account.mjs','account.html','words.mjs','identity.mjs','routes.mjs','worker.mjs']){
-    assert.doesNotMatch(fs.readFileSync(new URL('./'+path,import.meta.url),'utf8'),/password|forgot|signup|username|ALIAS_KEY|otp|<input/i,path);
+    assert.doesNotMatch(fs.readFileSync(new URL('./'+path,import.meta.url),'utf8'),/password|forgot|signup|username|ALIAS_KEY|otp|<input[^>]+type="email"/i,path);
   }
 });
 test('only opaque host cookie crosses boundary, no provider errors, addresses or tokens',async()=>{
@@ -170,5 +170,51 @@ test('field policy, merge and translations',()=>{
   assert.deepEqual(merge({},local,remote),{prefs:{...remote,...local},conflicts:['rc-pal']});
   assert.deepEqual(merge(local,{},remote).conflicts,['rc-pal']);
   assert.deepEqual(merge(local,local,remote),{prefs:remote,conflicts:[]});
-  for(const words of Object.values(languages))assert.equal(words.length,19);
+  for(const words of Object.values(languages))assert.equal(words.length,28);
+});
+
+test('self deletion requires a recent bound session and does not reduce the public tally',async()=>{
+  const {env,origin,api,sign,stores,users,rows}=fake();
+  const id=random(),a=cookie(await sign(id)),other=cookie(await sign(id)),b=cookie(await sign(random(),'discord'));
+  const totals=async()=>{
+    const r=await handle(new Request(origin+'/api/total-accounts'),env);
+    assert.equal(r.headers.get('access-control-allow-origin'),'*');
+    assert.equal(r.headers.has('set-cookie'),false);
+    assert.deepEqual(await r.json(),{count:2});
+  };
+  await totals();
+  const data=await (await api('load',{},a)).json();
+  assert.equal((await api('save',{...data,prefs:{'rc-pal':'gold'}},a)).status,200);
+  const payload={binding:data.binding,confirmation:'DELETE'};
+  assert.equal((await api('delete',payload)).status,401);
+  assert.equal((await api('delete',payload,b)).status,401);
+  assert.equal((await api('delete',payload,a,{Origin:'null'})).status,403);
+  assert.equal((await api('delete',{...payload,uid:random()},a)).status,400);
+  assert.equal((await api('delete',{...payload,confirmation:'delete'},a)).status,400);
+  const record=[...stores.values()].map(s=>s.get('session')).find(s=>s?.binding===payload.binding);
+  record.until-=601000;
+  assert.equal((await api('delete',payload,a)).status,412);
+  record.until+=601000;
+  assert.equal(rows.size,1);
+  const r=await api('delete',payload,a);
+  assert.equal(r.status,200);
+  assert.match(r.headers.get('set-cookie'),/Max-Age=0/);
+  assert.equal(rows.size,0);
+  assert(!users.has(id));
+  for(const c of [a,other])assert.equal((await api('load',{},c)).status,401);
+  assert.equal((await api('load',{},b)).status,200);
+  await totals();
+});
+test('privacy and terms are public with the sign-in gate open or closed',async()=>{
+  const {env,origin}=fake();
+  for(const path of ['/privacy.html','/terms.html'])for(const ENABLED of ['yes','no']){
+    const r=await handle(new Request(origin+path),{...env,ENABLED});
+    assert.equal(r.status,200);
+    assert.equal(r.headers.has('set-cookie'),false);
+    assert.doesNotMatch(await r.text(),/<script|\[support email\]/);
+  }
+  const r=await handle(new Request(origin+'/account-manifest.json'),env);
+  assert.equal((await r.json()).start_url,'/');
+  for(const path of ['/apple-touch-icon.png','/icon-192.png','/icon-512.png'])
+    assert.equal((await handle(new Request(origin+path),env)).status,200);
 });

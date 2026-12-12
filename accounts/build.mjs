@@ -15,9 +15,10 @@ function write(file,body) {
   fs.mkdirSync(path.dirname(name),{recursive:true});
   fs.writeFileSync(name,body);
 }
-for(const name of ['account.html','account.css','account.mjs','words.mjs','preferences.mjs','bridge.js'])
+for(const name of ['privacy.html','terms.html','account-manifest.json','account.html','account.css','account.mjs','words.mjs','preferences.mjs','bridge.js'])
   write(name,read('accounts/'+name));
-const omit=new Set(['js/offline.js','js/siteVisitsCounter.js','js/shareWelcomeController.js','js/feedbackScript.js','js/accountLink.js']);
+for(const icon of ['apple-touch-icon.png','icon-192.png','icon-512.png'])write(icon,fs.readFileSync(icon));
+const omit=new Set(['js/offline.js','js/shareWelcomeController.js','js/feedbackScript.js','js/accountLink.js']);
 function router() {
   // Opaque frames can change fragments but cannot change the URL's query in pushState.
   const js=read('js/calculatorRouter.js').replace(

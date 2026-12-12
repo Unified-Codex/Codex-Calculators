@@ -13,7 +13,7 @@ const unavailable = {status:503};
 async function api(env,path,method,body,token) {
   const headers={apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
   if(token) headers.Authorization='Bearer '+token;
-  if(path.startsWith('rest/')) headers.Prefer='return=representation';
+  if(path.startsWith('rest/v1/calculator_settings')) headers.Prefer='return=representation';
   const result=await fetch(env.SUPABASE_URL+'/'+path,{
     method,headers,body:body===undefined?undefined:JSON.stringify(body),
     // This Worker compatibility date supports manual redirects. Never follow
@@ -49,6 +49,11 @@ export async function exchange(env,code,{provider,verifier}) {
   }
   return {status:200,record:{uid:user.id,provider,binding:random(),until:Date.now()+lifetime*1000,
     token:tokens.access_token,refresh:tokens.refresh_token,expires:Date.now()+tokens.expires_in*1000}};
+}
+
+export async function totalAccounts(env) {
+  const {value}=await api(env,'rest/v1/rpc/total_accounts_created','POST',{});
+  return Number.isSafeInteger(value)&&value>=0?value:null;
 }
 
 const table='rest/v1/calculator_settings?select=revision,preferences';
@@ -88,9 +93,21 @@ export async function session(store,env,op,body) {
   }
   // Supabase can invalidate a session before its signed access token expires.
   const user=await auth(env,'user',undefined,record.token,'GET');
-  if(user.status!==200)return reject(user);
+  if(user.status!==200){
+    if([401,403,404].includes(user.status))await store.deleteAll();
+    return reject(user);
+  }
   if(!verified(user.value,record.provider) || user.value.id!==record.uid){
     await store.deleteAll();return failed;
+  }
+  if(op==='delete') {
+    if(body.confirmation!=='DELETE')return {status:400};
+    if(Date.now()>=record.until-lifetime*1000+10*minute)return {status:412};
+    const r=await api(env,'rest/v1/rpc/delete_my_calculator_account','POST',{confirmation:body.confirmation},record.token);
+    if(r.value===false)return {status:412};
+    if(r.value!==true)return r.status===401?failed:unavailable;
+    await store.deleteAll();
+    return {status:200};
   }
   return preferences(env,record,op,body);
 }

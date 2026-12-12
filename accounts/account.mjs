@@ -142,6 +142,33 @@ $('logout').onclick=async()=>{
   }
   signingOut=false;$('logout').disabled=false;$('surface').inert=false;
 };
+const dialog=$('accountDialog'),confirmField=$('confirmDelete');
+$('manage').onclick=()=>{
+  if(!active||signingOut)return;
+  confirmField.value='';
+  $('remove').disabled=true;
+  $('deleteError').textContent='';
+  dialog.showModal();
+};
+$('cancelDelete').onclick=()=>dialog.close();
+dialog.oncancel=e=>{if(signingOut)e.preventDefault()};
+dialog.onclose=()=>{confirmField.value=''};
+confirmField.oninput=()=>{$('remove').disabled=signingOut||confirmField.value!=='DELETE'};
+$('remove').onclick=async()=>{
+  if(!active||signingOut||!dialog.open||confirmField.value!=='DELETE')return;
+  signingOut=true;
+  clearTimeout(timer);
+  $('remove').disabled=confirmField.disabled=$('cancelDelete').disabled=true;
+  $('deleteError').textContent='';
+  await pending;
+  if(!active)return;
+  const result=await request('delete',{binding,confirmation:confirmField.value});
+  if(!result.error||result.error===401){channel?.postMessage('logout');exit();return}
+  signingOut=confirmField.disabled=$('cancelDelete').disabled=false;
+  confirmField.value='';
+  $('deleteError').textContent=words[result.error===412?26:27];
+  if(dirty())schedule();
+};
 const allowed=['google','discord'];
 for(const provider of allowed)$(provider).onclick=async()=>{
   if(busy)return;

@@ -8,6 +8,7 @@ export const home=[
   "i18n/equipment.js",
   "js/offline.js",
   "js/siteVisitsCounter.js",
+  "js/accountCount.js",
   "i18n/tools/fissures.js",
   "i18n/tools/arbitrations.js",
   "i18n/tools/bounties.js",

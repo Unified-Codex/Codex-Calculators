@@ -122,6 +122,18 @@ try {
   assert.notEqual(await fresh.frame.locator('html').getAttribute('data-pal'),'red');
   await fresh.frame.locator('#dashGotIt').waitFor({state:'visible'});
   console.log('Sign-out cleared both tabs. Second user received a fresh dashboard.');
+  await fresh.page.click('#manage');
+  await fresh.page.fill('#confirmDelete','delete');
+  assert(await fresh.page.isDisabled('#remove'));
+  await fresh.page.click('#cancelDelete');
+  await fresh.page.click('#manage');
+  assert.equal(await fresh.page.inputValue('#confirmDelete'),'');
+  await fresh.page.fill('#confirmDelete','DELETE');
+  await fresh.page.click('#remove');
+  await fresh.page.waitForSelector('#google');
+  assert.equal((await desktop.cookies()).length,0);
+  assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
+  console.log('Confirmed removal of the disposable profile left the other user intact.');
   assert.deepEqual(issues,[]);
 } finally {
   console.log('Browser errors',issues.slice(0,5));

@@ -30,3 +30,22 @@ a{display:block;text-align:center;font-size:.93rem;color:var(--accent);padding:.
 iframe{display:block;border:0;width:100%;height:100%}
 iframe[aria-busy=true]{visibility:hidden}
 @media(max-width:610px){#bar strong{display:none}#bar{font-size:.8rem}#bar button{padding:6px}#status{max-width:45vw}}
+
+.legal,.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px}
+.legal{border-top:1px solid var(--stroke);margin-top:1rem;padding-top:.6rem}
+.legal a{color:var(--muted);font-size:.86rem}
+.legal a:hover{color:var(--accent)}
+dialog::backdrop{background:#05090fba}
+dialog.panel{max-height:90dvh;overflow:auto}
+dialog h1{margin:0}
+dialog h2{font-size:1.1rem;color:#ffb7ae;margin:1.5rem 0 .5rem}
+#confirmDelete{display:block;background:#10151c;color:inherit;border:1px solid #62748b;border-radius:8px;font:inherit;letter-spacing:.12em;padding:.65rem;width:100%;margin:.5rem 0 1rem}
+#remove{background:#882e3a;color:#fff;border-color:#cd7682}
+#remove:disabled{cursor:not-allowed}
+#deleteError{color:#ffcf85}
+#deleteError:empty{display:none}
+.actions{justify-content:flex-end}
+.article{max-width:44rem;margin:auto;padding:clamp(16px,5vw,40px)}
+.article h2{font-size:1.1rem;margin-top:1.8rem}
+.article p{font-size:1rem;line-height:1.6}
+.article a{display:inline;padding:0;font-size:inherit}
