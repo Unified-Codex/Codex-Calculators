@@ -1,0 +1,45 @@
+# Codex Calcs · Privacy Policy
+
+Last updated December 12, 2026
+
+Codex Calcs is a free collection of Warframe tools maintained by Unified Codex.
+
+## 1. Using the tools as a guest
+
+Every tool is available without an account. The guest site stores preferences and saved work in your browser. Clearing site data can erase them. Signing in opens a separate address for security. Guest settings stay on that browser and do not automatically transfer to the synced site.
+
+## 2. Signing in
+
+When you choose Google or Discord, the provider sends our authentication service your account identifier, email address and verification status, and basic profile information such as a display name and avatar. Discord may also include a profile banner. The provider handles your password. We do not request access to your inbox, private messages, Discord servers or Warframe account.
+
+## 3. What syncs
+
+Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Codex Calcs account. Custom audio, feedback and Portau games are separate from account sync.
+
+## 4. How data is used
+
+Account information lets us verify your sign-in, load and save your settings, protect sessions and prevent abuse. We do not sell account data or use it for advertising. Patch Notes displays aggregate visit and signup counts without identifying individual users.
+
+## 5. Services involved
+
+Google or Discord authenticates you. Supabase manages sign-in records and stores synced settings. Cloudflare hosts the synced site and handles sessions, feedback, abuse prevention and multiplayer connections. GitHub Pages hosts the guest site, which uses GoatCounter for visit statistics and may load Google Fonts. Live tools request game data from services including browse.wf and WarframeStat.us.
+
+When your browser connects to a service, that service may process network information such as your IP address, browser type and request time. Each provider also applies its own privacy practices.
+
+## 6. Cookies and device storage
+
+The synced site uses a short-lived cookie to complete sign-in and a secure, HTTP-only session cookie lasting up to seven days. These cookies keep the session separate from the guest site. We use no advertising cookies. On a shared device, sign out when you finish.
+
+## 7. Feedback and multiplayer
+
+Feedback you submit, including its category and message, is forwarded through Discord separately from your account. Cloudflare Turnstile helps prevent spam. Leave private information and login details out of feedback. Portau temporarily handles lobby and game state so players can connect and play.
+
+## 8. Security
+
+Connections to the account site use HTTPS. The account server handles authentication tokens and checks the current session. Database access rules restrict synced settings to the account that owns them.
+
+## 9. Managing and deleting your data
+
+Your account and synced settings are retained until you delete the account. You can change synced preferences in the tools and update profile information with Google or Discord. To delete your Codex Calcs account, sign in, open **Account**, type **DELETE** and choose **Delete account**. If prompted, sign out and sign back in first. Confirm within ten minutes of signing in.
+
+Deletion removes your account record and synced settings and invalidates its sessions. It leaves your Google or Discord account, guest storage and previously submitted feedback alone. The lifetime signup count retains only a number. Operational logs, expired session records and backup copies may remain until their respective retention periods end. Signing in again creates a new account.

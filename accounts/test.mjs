@@ -218,3 +218,19 @@ test('privacy and terms are public with the sign-in gate open or closed',async()
   for(const path of ['/apple-touch-icon.png','/icon-192.png','/icon-512.png'])
     assert.equal((await handle(new Request(origin+path),env)).status,200);
 });
+
+function policyMarkdown(html) {
+  // A readable GitHub copy for providers that don't accept workers.dev links.
+  const main=html.split('</header>')[1].split('<nav')[0];
+  return main.trim().split('\n').map(line=>line
+    .replace('<h1>','# Codex Calcs · ').replace('<h2>','## ')
+    .replace(/<\/?strong>/g,'**').replace(/<\/?p>|<\/h[12]>/g,'')
+    .replace('<a href="/privacy.html">Privacy Policy</a>','[Privacy Policy](privacy.md)')
+  ).join('\n\n');
+}
+test('GitHub policy copies match the published account pages',()=>{
+  for(const name of ['privacy','terms']){
+    const read=ext=>fs.readFileSync(new URL('./'+name+'.'+ext,import.meta.url),'utf8').replaceAll('\r\n','\n').trim();
+    assert.equal(read('md'),policyMarkdown(read('html')));
+  }
+});
