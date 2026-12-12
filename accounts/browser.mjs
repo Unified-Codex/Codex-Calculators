@@ -48,12 +48,16 @@ async function setup(size) {
     'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'Authorization'};
   await context.route('https://'+host+'/health',r=>r.fulfill({headers:cors,json:{service:'portau'}}));
   const state={game:null,ready:[false,false],seat:0,round:0,revision:0,closed:false};
-  await context.route('https://'+host+'/rooms/*/create',r=>{
+  await context.route('https://'+host+'/rooms/*/{create,join,resume}',r=>{
     const req=r.request();
     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
     assert.equal(req.headers().origin,'https://unified-codex.github.io');
     assert.match(req.headers().authorization,/^Bearer [a-f0-9]{32}$/);
     assert(!req.headers().cookie);
+    if(req.url().endsWith('/join')){
+      assert(req.url().endsWith('/rooms/ABCD2345/join'));
+      return r.fulfill({status:404,headers:cors,json:{error:'missing'}});
+    }
     return r.fulfill({headers:cors,json:{state,now:Date.now()}});
   });
   await context.routeWebSocket('wss://'+host+'/rooms/*/connect',ws=>{
@@ -174,6 +178,12 @@ try {
     await app.waitFor({state:'visible'});
     assert.equal(await app.locator('[data-tool-retry]').count(),0,id);
     if(id==='portau'){
+      await app.locator('#ptRules').click();
+      await app.locator('#ptCloseRules').click();
+      await app.locator('#ptRulesDialog').waitFor({state:'hidden'});
+      await app.locator('#ptCode').fill('abcd2345');
+      await app.locator('#ptCode').press('Enter');
+      await app.locator('#ptStatus').filter({hasText:/not found|does not exist/i}).waitFor();
       await app.locator('#ptCreate').click();
       await app.locator('#ptStatus').filter({hasText:/waiting/i}).waitFor();
       assert.match(await app.locator('#ptRoomName').innerText(),/[A-HJ-NP-Z2-9]{8}/);

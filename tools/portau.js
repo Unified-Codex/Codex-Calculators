@@ -160,12 +160,17 @@
   $('Create').onclick=()=>conn.connect('create');
   $('Retry').onclick=checkLobbies;
   $('Rules').onclick=()=>rulesDialog.showModal();
+  $('CloseRules').onclick=()=>rulesDialog.close();
   $('ViewResult').onclick=()=>{resultDismissed=false;render()};
   resultDialog.addEventListener('cancel',event=>{
     event.preventDefault();resultDismissed=true;resultDialog.close();$('ViewResult').focus();
   });
-  $('Join').onsubmit=e=>{
-    e.preventDefault();const code=$('Code').value.trim().toUpperCase();
+  // The isolated calculator does not permit form submissions.
+  $('Code').onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();$('JoinButton').click()}
+  };
+  $('JoinButton').onclick=()=>{
+    const code=$('Code').value.trim().toUpperCase();
     if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice='badCode';render();$('Code').focus();return}
     conn.connect('join',code);
   };

@@ -27,7 +27,7 @@
       }
     };
     window.addEventListener('pagehide',()=>{conn.pause();port.close()},{once:true});
-    port.postMessage({ready:true,saved:conn.saved});
+    port.postMessage({ready:true});
   }
   window.addEventListener('message',connect);
 })();

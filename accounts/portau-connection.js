@@ -1,15 +1,16 @@
 // The UI, solo game and router stay in the calculator. Only multiplayer
 // goes through a dedicated channel to the existing Pages game client.
 window.portauConnection=function(update){
-  let port,ready=false,saved=false,online=false,probe;
+  let port,ready=false,saved=false,online=false,receiving=false,probe;
   function send(op,fields){port?.postMessage({op,...fields})}
   function attach(){
     port=window.codexPortauLink();
     port.onmessage=({data})=>{
       if(data.ready)ready=true;
-      if(typeof data.saved==='boolean')saved=data.saved;
       if(typeof data.available==='boolean')probe?.(data.available);
-      if(data.change){
+      // A delayed reconnect must never replace a solo game or a closed lobby.
+      if(receiving&&data.change){
+        saved=data.saved;
         online=!!data.change.online;
         update(data.change);
       }
@@ -18,7 +19,7 @@ window.portauConnection=function(update){
   return {
     get saved(){return saved},
     available(){
-      if(!port){attach();send('resume')}
+      if(!port){attach();receiving=true;send('resume')}
       return new Promise(resolve=>{
         // Slow or blocked third-party frames must never block single player.
         const timer=setTimeout(()=>{
@@ -29,10 +30,10 @@ window.portauConnection=function(update){
         send('available');
       });
     },
-    connect(op,code){saved=true;send(op,{code})},
-    resume(){if(!port)attach();send('resume')},
-    pause(){online=false;send('pause')},
-    clear(){online=false;saved=false;send('clear')},
+    connect(op,code){receiving=true;saved=true;send(op,{code})},
+    resume(){receiving=true;if(!port)attach();send('resume')},
+    pause(){receiving=false;online=false;send('pause')},
+    clear(){receiving=false;online=false;saved=false;send('clear')},
     send(cmd){if(!online)return false;send('send',{cmd});return true}
   };
 };
