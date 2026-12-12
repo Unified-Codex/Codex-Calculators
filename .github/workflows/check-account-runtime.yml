@@ -22,7 +22,9 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           const {compatibility_date,durable_objects,migrations}=JSON.parse(fs.readFileSync('accounts/wrangler.jsonc','utf8'));
-          fs.writeFileSync('accounts/local.jsonc',JSON.stringify({name:'local-account-test',main:'local-test.mjs',compatibility_date,durable_objects,migrations}));
+          const fake=crypto.randomUUID().replaceAll('-','');
+          const vars={ORIGIN:'https://test.invalid',PROVIDERS:'google,discord',ENABLED:'yes',SUPABASE_URL:'https://'+fake.slice(0,20)+'.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+fake};
+          fs.writeFileSync('accounts/local.jsonc',JSON.stringify({name:'local-account-test',main:'local-test.mjs',vars,compatibility_date,durable_objects,migrations}));
           const source=fs.readFileSync('accounts/identity.mjs','utf8');
           fs.writeFileSync('accounts/identity.mjs',source.replace('await fetch(env.SUPABASE_URL','await localFetch(env.SUPABASE_URL'));
           JS
@@ -54,8 +56,7 @@ jobs:
             const limits={limit:async()=>({success:true})};
             const fake=crypto.randomUUID().replaceAll('-','');
             const test=new Request('https://test.invalid'+new URL(req.url).pathname+new URL(req.url).search,req);
-            return handle(test,{...env,VAULT:env.VAULT,LOGIN:limits,TRAFFIC:limits,ORIGIN:'https://test.invalid',PROVIDERS:'google,discord',ENABLED:'yes',
-              SUPABASE_URL:'https://'+fake.slice(0,20)+'.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+fake});
+            return handle(test,{...env,VAULT:env.VAULT,LOGIN:limits,TRAFFIC:limits});
           }};
           JS
           export WRANGLER_SEND_METRICS=false
