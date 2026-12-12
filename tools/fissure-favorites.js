@@ -1,7 +1,7 @@
 window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   const storageKey='codex-fissure-favorites-v1',historyKey='codex-fissure-heard-v1';
   const search=get('Search'),saved=get('Saved'),suggestions=get('Suggestions');
-  const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(),clips=window.fissureClips;
+  const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(()=>armed()),clips=window.fissureClips;
   const read=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key));return value&&typeof value==='object'&&!Array.isArray(value)?value:fallback}catch{return fallback}};
   const prefs=read(storageKey,{}),favorites=new Map(),history=read(historyKey,{});
   const {key,fold:normalize}=window.codexFissureModel;
@@ -50,17 +50,21 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     if(!armed()||pendingAudio)return;
     const now=Date.now();
     if(!current.some(m=>watched(m)&&!(history[m.id]>now)))return;
-    const heard=read(historyKey,{});
-    let fresh=false;
-    for(const m of current){
-      if(!watched(m)||history[m.id]>now)continue;
-      if(heard[m.id]>now){history[m.id]=heard[m.id];continue}
-      history[m.id]=heard[m.id]=m.end;fresh=true;
-    }
-    if(!fresh)return;
-    for(const id in heard)if(!(heard[id]>now))delete heard[id];
-    try{localStorage.setItem(historyKey,JSON.stringify(heard))}catch{}
-    play();
+    const eligible=current.filter(m=>watched(m)&&!(history[m.id]>now));
+    window.codexAlerts.once('fissures',eligible.map(m=>[m.id,m.end]),()=>{
+      if(!armed()||!player.ready()||clipLoading)return;
+      const heard=read(historyKey,{});
+      let fresh=false;
+      for(const m of eligible){
+        if(!watched(m)||history[m.id]>now||m.end<=Date.now())continue;
+        if(heard[m.id]>now){history[m.id]=heard[m.id];continue}
+        history[m.id]=heard[m.id]=m.end;fresh=true;
+      }
+      if(!fresh)return;
+      for(const id in heard)if(!(heard[id]>now))delete heard[id];
+      try{localStorage.setItem(historyKey,JSON.stringify(heard))}catch{}
+      play();
+    });
   }
   function star(item){
     const id=key(item.mode,item.node),on=favorites.has(id),b=document.createElement('button');
@@ -176,9 +180,6 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     }catch{if(request===clipRequest&&cue==='custom'){cue='void';feedback(18)}}
     finally{if(request===clipRequest){clipLoading=false;options()}}
   }
-  document.addEventListener('click',()=>{
-    if(armed()&&!player.ready()&&document.documentElement.dataset.calculatorView==='fissures')unlock();
-  },true);
   return {translate,restore,armed,awaitingAudio:()=>pendingAudio&&armed()&&player.ready()&&!clipLoading,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
     star:m=>star({mode:group(m),node:m.node,missionType:m.missionType,nodeKey:isTau(m)?m.nodeKey:undefined})};
 };

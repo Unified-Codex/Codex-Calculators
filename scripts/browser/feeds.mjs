@@ -1,5 +1,8 @@
 // Synthetic feeds only. The browser suite never depends on the current game rotation.
 export async function installFeeds(ctx){
+  // Explicit outage by default. Individual recovery tests supply a fresh backup.
+  await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/rotations',route=>
+    route.fulfill({status:503,json:{reason:'fixture-offline'},headers:{'access-control-allow-origin':'*'}}));
   let arbRequests=0;
   await ctx.route('https://browse.wf/arbys.txt',route=>{
     arbRequests++;

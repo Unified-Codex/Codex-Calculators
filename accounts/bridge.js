@@ -14,17 +14,48 @@
     port1.onmessage=null;
     const data=new Map(Object.entries(event.data));
     function write(key,value) {
-      if((data.get(key)??null)===value)return;
+      const previous=data.get(key)??null;
+      if(previous===value)return;
       if(value===null)data.delete(key);else data.set(key,value);
-      if(synced.has(key))port1.postMessage({key,value});
+      if(synced.has(key)||key==='codex-bounties-v1-audio')port1.postMessage({key,value,previous});
     }
     window.codexMemory=Object.freeze({
       getItem:key=>data.get(key)??null,
       setItem:(key,value)=>write(key,String(value)),removeItem:key=>write(key,null)
     });
+    let nextClaim=0;
+    const pending=new Map(),requested=new Map();
+    window.codexClaimAlert=(scope,events,play)=>{
+      const now=Date.now();
+      for(const [k,end] of requested)if(end<=now)requested.delete(k);
+      events=events.filter(([id])=>!requested.has(scope+':'+id));
+      if(!events.length)return;
+      for(const [id,end] of events)requested.set(scope+':'+id,end);
+      const claim=++nextClaim;
+      pending.set(claim,play);
+      port1.postMessage({claim,scope,events});
+    };
+    port1.onmessage=({data:message})=>{
+      if(message.claim){
+        const play=pending.get(message.claim);
+        pending.delete(message.claim);
+        if(message.allow)play?.();
+        return;
+      }
+      // Apply peer changes atomically before existing cross-tab listeners run.
+      const updates=[];
+      for(const {key,value,previous} of message.patch||[]){
+        if(!synced.has(key)&&key!=='codex-bounties-v1-audio')continue;
+        const current=data.get(key)??null;
+        if(current===value||current!==previous)continue;
+        if(value===null)data.delete(key);else data.set(key,value);
+        updates.push({key,newValue:value,oldValue:previous,storageArea:window.codexMemory});
+      }
+      for(const update of updates)window.dispatchEvent(Object.assign(new Event('storage'),update));
+    };
     document.addEventListener('click',e=>{
       const btn=e.target.closest('[data-open-calculator="portau"],[data-dashboard-tool="portau"],#feedbackOpen');
-      if(!btn)return;
+      if(!btn||(btn.id!=='feedbackOpen'&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)))return;
       e.stopImmediatePropagation();e.preventDefault();
       window.open(guest+'?tool='+(btn.id==='feedbackOpen'?'home':'portau'),'_blank','noopener,noreferrer');
     },true);

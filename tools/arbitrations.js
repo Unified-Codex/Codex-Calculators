@@ -20,7 +20,8 @@ const overrides=Object.fromEntries(Object.entries(prefs.grades||{}).filter(([,g]
 const tones=new Map(pairs(prefs.tones,isTone));
 const toneFor=id=>tones.get(id)??sound;
 const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
-const audio=window.createFissureAudio();
+const armed=()=>[...favorites].some(toneFor);
+const audio=window.createFissureAudio(armed);
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
 const configKey=key+'-configs';
 const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);
@@ -290,6 +291,16 @@ function schedule(t){
   $('Count').textContent=visible.length+' / '+matches.length+' · '+words[18]+' '+scheduledPlan.length;
   $('PlanAll').disabled=!visible.length;$('Copy').disabled=$('Clear').disabled=!scheduledPlan.length;
 }
+function notify(current){
+  if(!current||lastAlert===current.key||!toneFor(current.id)||!favorites.has(current.id)||!audio.ready())return;
+  if(heard()===current.key){lastAlert=current.key;return}
+  const end=(current.epoch+3600)*1000;
+  window.codexAlerts.once('arbitrations',[[current.key,end]],()=>{
+    if(end<=Date.now()||lastAlert===current.key||heard()===current.key||!favorites.has(current.id)||!toneFor(current.id))return;
+    lastAlert=current.key;audio.play(toneFor(current.id),55);
+    try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
+  });
+}
 function render(){
   if(!inView())return;
   const focus=document.activeElement,card=focus.closest('.ar-row[data-slot]');
@@ -315,10 +326,7 @@ function render(){
   if(current){
     const timer=el('time');timer.dataset.epoch=current.epoch+3600;
     head.append(el('small',words[6]),timer);$('Now').append(row(current));
-    const alertTone=toneFor(current.id);
-    if(inView()&&alertTone&&favorites.has(current.id)&&audio.ready()&&lastAlert!==current.key&&heard()!==current.key){
-      lastAlert=current.key;audio.play(alertTone,55);try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
-    }
+    notify(current);
   }else head.append(el('small',words[42]));
   searchFavorites();upcoming(t);planned(t);schedule(t);countdown();
   if(index>=0){
@@ -352,13 +360,26 @@ async function sync(force=false){
     if(!r.ok)throw Error('Unavailable');
     cache=engine.parse(await r.text(),now());error=false;
     try{localStorage.setItem(key+'-schedule',JSON.stringify(cache))}catch{}
-  }catch{error=true}finally{clearTimeout(timeout);busy=false;if(inView())render()}
+  }catch{error=true}finally{clearTimeout(timeout);busy=false;if(inView())render();else if(armed())checkCurrent()}
+}
+function checkCurrent(){
+  const t=now();
+  notify(engine.rows(t,cache).find(r=>r.epoch<=t&&t<r.epoch+3600));
 }
 function visibility(){
   clearInterval(clockTimer);
-  if(!inView()||document.hidden&&![...favorites].some(toneFor))return;
-  formatters();render();void sync();
-  clockTimer=setInterval(()=>{if(renderHour!==Math.floor(now()/3600)){render();void sync()}else countdown()},1000);
+  const visible=()=>inView()&&!document.hidden;
+  if(!visible()&&!armed())return;
+  let hour=Math.floor(now()/3600);
+  if(visible()){formatters();render()}else checkCurrent();
+  void sync();
+  clockTimer=setInterval(()=>{
+    if(!visible()&&!armed()){clearInterval(clockTimer);return}
+    const next=Math.floor(now()/3600);
+    if(next!==hour){hour=next;if(visible())render();void sync()}
+    else if(visible())countdown();
+    if(armed()&&audio.ready())checkCurrent();
+  },1000);
 }
 function discord(r){
   const n=items[r.index];
@@ -409,7 +430,7 @@ document.addEventListener('calculator-view-change',visibility);
 document.addEventListener('visibilitychange',visibility);
 document.addEventListener('codex-language-changed',configure);
 document.addEventListener('codex-timezone-change',()=>{formatters();render()});
-window.addEventListener('online',()=>{if(inView())void sync()});
+window.addEventListener('online',()=>{if(inView()||armed())void sync()});
 $('Filters').open=matchMedia('(min-width: 1200px)').matches;
 window.codexPreferences.watch(key,()=>{
   const next=read(key,{});
@@ -438,4 +459,5 @@ window.codexPreferences.watch(configKey,()=>{
   configOptions();render();
 });
 configure(false);
+if(armed())visibility();
 })();

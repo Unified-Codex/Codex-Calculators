@@ -5,7 +5,8 @@
   const url='https://api.warframestat.us/pc/fissures';
   const tiers=['Lith','Meso','Neo','Axi','Requiem','Omnia'];
   let mode=0,missions=[],updated=0,failed=false,pending=null,timer=0,nextCheck=0,words;
-  const active=()=>document.documentElement.dataset.calculatorView==='fissures'&&(!document.hidden||favorites.armed());
+  const visible=()=>document.documentElement.dataset.calculatorView==='fissures'&&!document.hidden;
+  const active=()=>visible()||favorites.armed();
   const lang=()=>window.codexResolvedLanguage?.()||'en';
   const clock=ms=>window.codexTime.format(ms,{hour:'numeric',minute:'2-digit'},lang());
   const element=(tag,label)=>{const el=document.createElement(tag);if(label!=null)el.textContent=label;return el};
@@ -37,10 +38,11 @@
   }
   function render(){
     const now=Date.now(),current=missions.filter(m=>live(m,now));
-    favorites.draw(current,mode,words);
     checkAlerts(current);
     boundary=Infinity;
     for(const m of missions)for(const t of [m.start,m.end])if(t>now)boundary=Math.min(boundary,t);
+    if(!visible()){status();return}
+    favorites.draw(current,mode,words);
     const tabs=[[],[],[],[]];
     for(const m of current)tabs[isTau(m)?TAU:group(m)].push(m);
     [...modes.children].forEach((b,i)=>{
@@ -121,7 +123,7 @@
   }
   function tick(){
     const now=Date.now();
-    if(now>=boundary)render();else counts(now);
+    if(now>=boundary)render();else if(visible())counts(now);
     if(now>=nextCheck)void update();
     else if(favorites.awaitingAudio())checkAlerts(missions.filter(m=>live(m,now)));
   }
@@ -137,7 +139,10 @@
     if(!active()){
       clearInterval(timer);timer=0;
       if(pending){pending.abort();pending=null;nextCheck=0}
-    }else if(!timer){restoreSnapshot();render();tick();timer=setInterval(tick,1000)}
+    }else{
+      if(!timer){restoreSnapshot();tick();timer=setInterval(tick,1000)}
+      render();
+    }
   }
   for(let i=0;i<=TAU;i++){
     const b=element('button');b.type='button';b.dataset.mode=i;
@@ -153,5 +158,5 @@
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',update);
   window.addEventListener('offline',()=>{received.clear();failed=true;status()});
-  translate();void favorites.restore();
+  translate();void favorites.restore();visibility();
 })();

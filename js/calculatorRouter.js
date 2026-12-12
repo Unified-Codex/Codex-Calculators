@@ -49,7 +49,16 @@
     if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button)return;
     event.preventDefault();navigate(link.dataset.dashboardTool);
   });
-  document.querySelectorAll('[data-open-calculator]').forEach(button=>button.addEventListener('click',()=>navigate(button.dataset.openCalculator)));
+  // Native links preserve middle-click, Ctrl/Cmd-click, context menus and long presses.
+  document.querySelectorAll('[data-open-calculator]').forEach(link=>{
+    link.addEventListener('click',event=>{
+      if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button)return;
+      event.preventDefault();navigate(link.dataset.openCalculator);
+    });
+    link.addEventListener('keydown',event=>{
+      if(event.key===' '&&!event.repeat){event.preventDefault();link.click()}
+    });
+  });
   document.querySelectorAll('[data-calc-back]').forEach(button=>button.addEventListener('click',()=>{syncDefault();navigate('home');}));
   window.addEventListener('popstate',event=>{
     const route=new URL(window.location.href).searchParams.get('tool');

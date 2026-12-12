@@ -1,3 +1,4 @@
+import sitewide from '../scripts/browser/sitewide.mjs';
 import {chromium} from 'playwright';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
@@ -178,6 +179,11 @@ try {
   assert.equal((await desktop.cookies()).length,0);
   assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
   console.log('Confirmed removal of the disposable profile left the other user intact.');
+  const syncTabs=await setup({width:1440,height:900});
+  const seeded=await open(syncTabs,random());
+  await seeded.page.close();
+  await sitewide(syncTabs,origin+'/',true);
+  await syncTabs.close();
   assert.deepEqual(issues,[]);
 } finally {
   console.log('Browser errors',issues.slice(0,5));

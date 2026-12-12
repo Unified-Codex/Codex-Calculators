@@ -2,6 +2,12 @@
 
 Read this first, including when using the GitHub connector without a checkout. The site lives at https://unified-codex.github.io/Codex-Calculators/ and main is the live branch. Confirm the latest main SHA and version.js before editing. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve the existing site and unrelated edits.
 
+## Verify both versions on every change
+
+Every change must work on both GitHub Pages (guest) and the signed-in calculator at https://codex-accounts.unified-codex.workers.dev/. Exercise the affected flows on both builds at desktop and mobile sizes before publishing. Run the guest source and production checks plus the isolated account build, unit tests and browser checks described in accounts/README.md. Stage changes on a codex/accounts* branch and verify both workflows. After deployment check both live versions. Report any unverified path explicitly.
+
+Preserve the opaque frame boundary. Handle shared session events in the parent and send only validated settings to the frame. Test overlapping edits, stale tabs, duplicate alerts and sign-out when changing tabs or sync. Keep audio files, feed snapshots and alert history out of the cloud. Portau and feedback continue to open the guest service from the signed-in site.
+
 ## Find the smallest source file
 
 | Change | Edit |
@@ -48,7 +54,7 @@ Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build out
 
 Keep catalog downloads outside the startup path. js/offline.js schedules them after load and templates/sw.js shares downloads with both tools. Test first use offline after visiting only the hub.
 
-Live Dashboard uses tools/dashboard-data.js for visible-only polling, tools/dashboard-panels.js for panel data, tools/dashboard-layout.js for saved panel settings and tools/dashboard.js for the view. Reuse tracker models and local preferences. Keep alert permission and audio controls in the individual trackers. Test dashboard-first and tracker-first loading with synthetic feeds.
+Live Dashboard uses tools/dashboard-data.js for visible-only polling, tools/dashboard-panels.js for panel data, tools/dashboard-layout.js for saved panel settings and tools/dashboard.js for the view. Reuse tracker models and local preferences. Keep audio controls in the individual trackers. Enabled favorites continue monitoring across views through js/alerts.js. Test dashboard-first and tracker-first loading with synthetic feeds.
 
 Void Fissures uses tools/fissure-model.js, tools/fissures.js, css/fissures.css and i18n/tools/fissures.js. The latter registers hub strings before the shared translator starts. Both paths use one Railjack rotation and share one favorite per node. Keep non-Railjack modes separate. Use fixtures for deterministic browser tests. Favorites are keyed by path and node. Keep private audio in IndexedDB, use tools/fissure-audio.js for synthesized sounds and data/fissure-nodes.js only for suggestions.
 

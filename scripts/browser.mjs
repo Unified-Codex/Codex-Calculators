@@ -1,3 +1,4 @@
+import sitewide from './browser/sitewide.mjs';
 import widescreen,{wideWidths} from './browser/widescreen.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
@@ -58,6 +59,11 @@ const url='http://127.0.0.1:'+server.address().port+prefix;
 let browser;
 try {
   browser = await browserType.launch(edge?{channel:'msedge'}:{});
+  if(!values.wide&&!values.tool){
+    const tabs=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+    await tabs.route('https://**',r=>r.abort());
+    try{await sitewide(tabs,url)}finally{await tabs.close()}
+  }
   for(const width of values.wide?[]:[1440,393]){
     let stage = 'setup';
     const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===1440?'dark':'light',locale:'en-US',reducedMotion:'reduce'});
@@ -74,18 +80,6 @@ try {
     await ctx.route('https://**',route=>route.abort());
     await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/total-accounts',route=>
       route.fulfill({json:{count:42},headers:{'Access-Control-Allow-Origin':'*'}}));
-    // A controlled page may bypass network interception. The outage tests
-    // need both sources offline even when the public backup is healthy.
-    await page.addInitScript(()=>{
-      const fetch=window.fetch.bind(window);
-      window.fetch=(input,options)=>{
-        const url=input instanceof Request?input.url:String(input);
-        if(url==='https://codex-accounts.unified-codex.workers.dev/api/rotations'){
-          return Promise.resolve(Response.json({reason:'fixture-offline'},{status:503}));
-        }
-        return fetch(input,options);
-      };
-    });
     const feeds=await installFeeds(ctx);
     stage = 'homepage';
     // Start directly on the tool grid to keep feed request counts isolated.

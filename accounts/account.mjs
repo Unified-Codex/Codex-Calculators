@@ -2,6 +2,8 @@ import {keys,valid,merge} from './preferences.mjs';
 import {languages} from './words.mjs';
 const $=id=>document.getElementById(id);
 const guestLanguage=navigator.language.split('-')[0];
+const tool=new URLSearchParams(location.search).get('tool');
+const target=/^[a-z][a-z0-9-]{0,44}$/.test(tool||'')&&tool!=='portau'?'?tool='+tool:'';
 let words;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:'en';
@@ -14,6 +16,69 @@ language(guestLanguage);
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
 let signingOut=false,blocked=false,active=false;
+const audioKey='codex-bounties-v1-audio';
+let peers,audioSetting=null,sessionName='',reading=0;
+const holds=new Map(),heard=new Map();
+// Only the outer shell can coordinate tabs. No credentials, saved builds or audio
+// files go through the channel. Scope ephemeral claims to this login.
+async function connectTabs(id){
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));
+  if(binding!==id||!active)return;
+  sessionName='codex-alerts-'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+  if(typeof BroadcastChannel!=='function')return;
+  peers=new BroadcastChannel(sessionName);
+  peers.onmessage=({data})=>{
+    if(!active||binding!==id||!data)return;
+    if(data.type==='saved'){void refresh(true);return}
+    if(data.type==='heard')heard.set(data.id,data.end);
+    if(data.type==='hello'&&audioSetting)peers.postMessage({type:'audio',initial:true,value:audioSetting});
+    if(data.type==='audio'&&(!data.initial||!audioSetting)){
+      const previous=audioSetting;
+      audioSetting=data.value;
+      port?.postMessage({patch:[{key:audioKey,value:audioSetting,previous}]});
+    }
+  };
+  peers.postMessage({type:'hello'});
+}
+function shareAudio(value){
+  try{
+    const {sound,volume}=JSON.parse(value);
+    if(!['','void','sonar','orokin','surge'].includes(sound)||!Number.isFinite(volume)||volume<0||volume>100)return;
+    audioSetting=JSON.stringify({sound,volume});
+    peers?.postMessage({type:'audio',value:audioSetting});
+  }catch{}
+}
+function claimAlert({claim,events,scope},source){
+  const now=Date.now();
+  for(const [id,end] of heard)if(end<=now)heard.delete(id);
+  if(!Number.isSafeInteger(claim)||!Array.isArray(events)||events.length>256||
+     !['bounties','fissures','arbitrations'].includes(scope))return;
+  let remaining=events.length,allowed=false;
+  const done=won=>{
+    allowed||=won;
+    if(--remaining===0&&port===source)source.postMessage({claim,allow:allowed});
+  };
+  for(const pair of events){
+    const [key,end]=Array.isArray(pair)?pair:[];
+    if(typeof key!=='string'||key.length>600||!Number.isSafeInteger(end)||end<=now||end>now+26*3600000){done(false);continue}
+    const id=scope+':'+key;
+    if(heard.has(id)||holds.size>=512){done(false);continue}
+    const take=lock=>{
+      if(!lock||port!==source||heard.has(id)){done(false);return}
+      heard.set(id,end);
+      peers?.postMessage({type:'heard',id,end});
+      done(true);
+      if(!navigator.locks)return;
+      return new Promise(resolve=>{
+        const release=()=>{clearTimeout(timer);holds.delete(id);resolve()};
+        const timer=setTimeout(release,end-Date.now());
+        holds.set(id,release);
+      });
+    };
+    if(navigator.locks)void navigator.locks.request(sessionName+':'+id,{ifAvailable:true},take).catch(()=>done(false));
+    else take(true);
+  }
+}
 function status(index,risk=false) {
   $('status').textContent=words[index];$('status').toggleAttribute('data-risk',risk);
   $('retry').hidden=index!==6;
@@ -31,6 +96,9 @@ async function request(op,body={}) {
 }
 function reset() {
   active=false;clearTimeout(timer);port?.close();port=null;
+  peers?.close();peers=null;audioSetting=null;
+  for(const release of holds.values())release();
+  heard.clear();
   $('surface').replaceChildren();
   binding=null;base={};prefs={};revision=null;
 }
@@ -51,7 +119,7 @@ function mount() {
   frame.title='Codex Calcs';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('aria-busy','true');
-  frame.src='/tools.html#'+nonce;
+  frame.src='/tools.html'+target+'#'+nonce;
   function connected(event) {
     if(event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
@@ -60,15 +128,20 @@ function mount() {
       if(!active || signingOut || !data)return;
       if(data.ready){frame.removeAttribute('aria-busy');return}
       if(data.error){status(10,true);return}
-      const {key,value}=data;
+      if(data.claim){claimAlert(data,port);return}
+      const {key,value,previous}=data;
+      if(key===audioKey){shareAudio(value);return}
       if(!keys.includes(key) || (value!==null && typeof value!=='string'))return;
+      if((prefs[key]??null)===value)return;
+      if((prefs[key]??null)!==previous)conflict=true;
       if(value===null)delete prefs[key];else prefs[key]=value;
+      if(conflict){clearTimeout(timer);status(9,true);return}
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
       blocked=!valid(prefs);
       if(blocked){status(11,true);return}
       schedule();
     };
-    port.postMessage(prefs);
+    port.postMessage(audioSetting?{...prefs,[audioKey]:audioSetting}:prefs);
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);
@@ -78,13 +151,34 @@ function start(data) {
   const lang=base['riven-language-preference'];
   if(lang && lang!=='auto')language(lang);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
-  status(3);mount();
+  status(3);void connectTabs(binding).finally(()=>{if(active)mount()});
 }
 function check(data) {
   if(!active)return false;
   if(data.error===401 || (!data.error && data.binding!==binding)){exit();return false}
   if(data.error){status(6,true);return false}
   return true;
+}
+// Only push keys whose open views can consume a change. Other settings
+// retain their old baseline and use the existing conflict and reload UI.
+const liveKeys=new Set(['codex-fissure-favorites-v1','codex-bounties-v1','codex-bounties-v1-hidden',
+  'codex-arbitrations-v1','codex-arbitrations-v1-configs','codex-calcs-weekly-tracker-v1',
+  'codex-calcs-weekly-hidden-v1','codex-teshin-weekly-purchase-v1','codex-dashboard-v1',
+  'codex-circuit-wishlist-v1','codex-hidden-tools-v1','codex-tool-order-v2','codex-tools-default-page-v1',
+  'codex-calcs-relic-settings-v1','codex-loadout-settings-v1','riven-language-preference','codex-timezone-preference-v1']);
+function adopt(r){
+  const patch=[];
+  for(const key of liveKeys){
+    if(prefs[key]!==base[key]||base[key]===r.prefs[key])continue;
+    const value=r.prefs[key]??null;
+    patch.push({key,value,previous:base[key]??null});
+    if(value===null){delete base[key];delete prefs[key]}else base[key]=prefs[key]=value;
+    if(key==='riven-language-preference')language(value==='auto'||!value?guestLanguage:value);
+  }
+  if(patch.length)port?.postMessage({patch});
+  const changed=keys.some(k=>base[k]!==r.prefs[k]);
+  if(!changed)revision=r.revision;
+  status(changed?10:3);
 }
 async function save() {
   let snapshot={...prefs};
@@ -101,28 +195,29 @@ async function save() {
   }
   if(!check(r))return;
   base=snapshot;
-  const changed=keys.some(k=>base[k]!==r.prefs[k]);
-  if(!changed)revision=r.revision;
-  status(changed?10:3);
+  reading++;
+  if(!conflict)adopt(r);else status(9,true);
+  peers?.postMessage({type:'saved'});
 }
 async function sync() {
   clearTimeout(timer);
   if(!active||blocked||conflict)return;
   if(pending)await pending;
   if(!active||blocked||conflict)return;
-  if(!dirty()){status(3);return}
+  if(!dirty()&&!pending){status(3);return}
   if(pending)return;
   status(5);
   pending=save().finally(()=>{pending=null});
   await pending;
   if(active && dirty() && $('retry').hidden && !conflict && !blocked && !signingOut)schedule();
 }
-async function refresh() {
-  if(!active||pending||signingOut||blocked||conflict||document.hidden)return;
+async function refresh(peer=false) {
+  if(!active||pending||signingOut||blocked||conflict||(peer!==true&&document.hidden))return;
   if(dirty()){await sync();return}
+  const serial=++reading;
   const r=await request('load');
-  if(!check(r)||dirty()||pending)return;
-  if(r.revision!==revision)status(10);else status(3);
+  if(serial!==reading||!check(r)||dirty()||pending||signingOut||conflict)return;
+  if(r.revision!==revision)adopt(r);else status(3);
 }
 document.addEventListener('visibilitychange',refresh);
 window.addEventListener('online',refresh);
@@ -187,7 +282,7 @@ for(const provider of allowed)$(provider).onclick=async()=>{
   $('notice').textContent=words[result.error===429?15:14];busy=false;
 };
 async function boot(){
-  const signedIn=location.search==='?signed-in=1',failed=location.search||location.hash;
+  const signedIn=location.search==='?signed-in=1',failed=(!target&&location.search)||location.hash;
   if(failed)history.replaceState(null,'','/');
   const options=await request('options');
   if(options.error){$('notice').textContent=words[14];return}

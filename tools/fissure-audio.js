@@ -1,5 +1,5 @@
 // Original synthesized cues. No samples, external requests or microphone access.
-window.createFissureAudio=function(){
+window.createFissureAudio=function(enabled=()=>false){
   let ctx,output,active,custom;
   async function decode(file){
     if(!unlock())throw Error();
@@ -17,6 +17,12 @@ window.createFissureAudio=function(){
     }catch{return false}
     return true;
   }
+  // An interaction anywhere on the calculator can unlock an enabled cue.
+  function enable(event){
+    if(event.isTrusted&&enabled()&&ctx?.state!=='running')unlock();
+  }
+  for(const event of ['click','keydown','touchend'])document.addEventListener(event,enable,true);
+  if(navigator.userActivation?.hasBeenActive)queueMicrotask(()=>{if(enabled())unlock()});
   function stop(){
     if(active){active.disconnect();active=null}
   }

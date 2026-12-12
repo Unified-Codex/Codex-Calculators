@@ -15,6 +15,7 @@ export const home=[
   "i18n/tools/bounties.js",
   "i18n/rivenI18n.js",
   "js/tool-loader.js",
+  "js/alerts.js",
   "i18n/tools/nightwave.js",
   "tools/nightwave.js",
   "js/calculatorRouter.js",

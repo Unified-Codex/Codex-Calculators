@@ -48,6 +48,9 @@ for(const file of JSON.parse(read('build-assets.json')).assets) {
   write(file,js);
 }
 let html=read('index.html').replace(/^.*(?:http-equiv="Content-Security-Policy"|goatcounterConfig|data-goatcounter|rivenShareVisitGuard|fonts\.googleapis|rel="manifest"|name="portau-endpoint").*$/gm,'');
+// Links must open the account shell, never an uninitialized copy of the sandbox.
+html=html.replaceAll('href="?tool=', 'href="/?tool=')
+  .replace('href="/?tool=portau"', 'href="https://unified-codex.github.io/Codex-Calculators/?tool=portau"');
 const scripts=[];
 html=html.replace(/<script[^>]* src="([^"]+)"><\/script>/g,(_,url)=>{scripts.push(url);return ''});
 assert.deepEqual(scripts.map(s=>s.split('?')[0]),['./version.js','./js/theme-preference.js','./js/registry.js','./js/calculatorRouteBoot.js','./js/generated-home.js']);

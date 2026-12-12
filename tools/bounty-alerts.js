@@ -1,12 +1,13 @@
 // Only new feed occurrences can alert. Filtering, starring and language changes never trigger audio.
 window.createBountyAlerts=function($,read,write,key,view){
-  const player=window.createFissureAudio(),ids=['','void','sonar','orokin','surge'];
+  const player=window.createFissureAudio(()=>!!cue),ids=['','void','sonar','orokin','surge'];
   const sound=$('Sound'),volume=$('Volume'),preview=$('Preview'),prefs=read('-audio',{})||{};
   let cue=ids.includes(prefs.sound)?prefs.sound:'',note='',unlock='';
   volume.value=Number(prefs.volume)||55;
   const seen=new Map();
   const save=()=>write('-audio',{sound:cue,volume:Number(volume.value)});
   const armed=()=>!!cue&&player.ready();
+  const enabled=()=>!!cue;
   function status(){
     preview.disabled=volume.disabled=!cue;
     $('AudioNote').textContent=cue&&!armed()?unlock:note;
@@ -15,7 +16,7 @@ window.createBountyAlerts=function($,read,write,key,view){
     if(cue)player.play(cue,Number(volume.value));
     status();setTimeout(status,300);
   }
-  sound.onchange=()=>{player.stop();cue=sound.value;save();play()};
+  sound.onchange=()=>{player.stop();cue=sound.value;save();play();view()};
   preview.onclick=play;
   volume.oninput=()=>player.volume(Number(volume.value));
   volume.onchange=save;
@@ -44,8 +45,7 @@ window.createBountyAlerts=function($,read,write,key,view){
       }
       if(playNow){write('-heard',heard);play()}
     };
-    // Serialize simultaneous refreshes across tabs when Web Locks are available.
-    if(!window.codexMemory&&navigator.locks)void navigator.locks.request(key+'-heard',claim).catch(claim);
+    if(window.codexAlerts)window.codexAlerts.once('bounties',[...fresh],claim);
     else claim();
   }
   function observe(rows,matches,notify,shared=()=>false){
@@ -68,5 +68,5 @@ window.createBountyAlerts=function($,read,write,key,view){
     for(const [key,end] of batch)seen.set(key,end);
     if(fresh.size&&armed())notifyOnce(fresh);
   }
-  return {armed,observe,translate};
+  return {enabled,observe,translate};
 };

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 export default async function bounties({$,page,wait,overflow,width,advanceExpiry}){
   await wait(()=>document.querySelectorAll('#btBoards section').length===8&&!document.querySelector('#btRefresh').disabled);
+  assert.equal(await $('#btMission option').filter({hasText:/^Legacyte Harvest$/}).count(),1);
   const cards=$('#btBoards article');
   const total=31+2+3+8+6; // Main, special and Narmer jobs, night hunts, then field offers by board.
   assert.equal(await cards.count(),total);

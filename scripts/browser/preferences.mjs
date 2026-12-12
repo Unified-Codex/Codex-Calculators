@@ -161,6 +161,8 @@ export default async function preferences(browser,url){
       }finally{Storage.prototype.setItem=original}
     });
     assert(await a.locator('#storageWarning').isVisible());
+    // This test isolates manual handoff from automatic favorite monitoring.
+    await a.evaluate(()=>localStorage.removeItem('codex-fissure-favorites-v1'));
     // Both directions must retain the latest active mission if the second feed fails.
     const world='https://api.warframestat.us/pc',fissures=world+'/fissures';
     const mission=node=>({id:node,node,tier:'Lith',missionType:'Capture',isHard:false,isStorm:false,

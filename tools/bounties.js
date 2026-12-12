@@ -21,7 +21,8 @@
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
   const alerts=window.createBountyAlerts($,read,write,key,view);
-  const active=()=>document.documentElement.dataset.calculatorView==='bounties'&&(!document.hidden||alerts.armed()&&saved.some(f=>f.mission&&f.tier));
+  const visible=()=>document.documentElement.dataset.calculatorView==='bounties'&&!document.hidden;
+  const active=()=>visible()||(alerts.enabled()&&saved.some(f=>f.mission&&f.tier&&!hidden.has(f.board)));
   const expanded=new Set(),openRewards=new Map();
   let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
@@ -76,7 +77,7 @@
     const i=index(r);
     if(i<0)saved.push(r);else saved.splice(i,1);
     persist();
-    render();
+    render();view();
   }
   function configure(rule=menuState()){
     if(hidden.has(rule.board)||hidden.has(rule.mission?.split('|')[1])){
@@ -120,6 +121,16 @@
     for(const r of rows)offer(r.mission,r.board,r.tier);
     if(rule.tier&&!tiers.has(rule.tier))return configure({...rule,tier:''});
     if(rule.board&&rule.mission?.startsWith('type:'))rule.mission=rule.mission.split('|')[0];
+    // A one-node mission can have the same label as its category (Legacyte Harvest).
+    // Keep the broad filter and translate existing node favorites for display only.
+    for(const [b,items] of choices)for(const [id,label] of items){
+      const node=nodes[id];
+      if(!node)continue;
+      const kind=kindId(b,node[2]);
+      if(items.get(kind)!==label)continue;
+      items.delete(id);
+      if(rule.mission===id)rule.mission=kind;
+    }
     const legacyType=!rule.board&&rule.mission?.startsWith('type:')&&!rule.mission.includes('|')&&
       boards.some(b=>choices.get(b).has(rule.mission+'|'+b));
     if(!legacyType&&!boards.some(b=>choices.get(b).has(rule.mission)))rule.mission='';
@@ -346,7 +357,7 @@
     rows=[...current,...arcana,...permanent].sort((a,b)=>priority(a)-priority(b))
       .flatMap(r=>r.tier==='field'&&r.sites?.length
         ?[...new Set(r.sites)].map(site=>({...r,site})):[r]).map(decorate);
-    configure();render(before===signature(filters())?changed:null);
+    if(visible()){configure();render(before===signature(filters())?changed:null)}
   }
   // Check each provider independently. A field location or hunt cannot stand
   // in for the regular board. Keep unexpired slots from the same rotation.
@@ -403,11 +414,12 @@
       for(const f of feeds)f.rows=f.rows.filter(r=>r.end>Date.now());
       next=0;rebuild();
     }
-    else clocks();
+    else if(visible())clocks();
     if(Date.now()>=next)void refresh();
   }
   function view(){
     clearInterval(timer);if(!active())return;
+    if(visible())rebuild();
     tick();timer=setInterval(tick,1000);
   }
   $('Refresh').onclick=refresh;
@@ -436,5 +448,5 @@
     script.onerror=()=>script.remove();
     document.head.append(script);
   });
-  translate();
+  translate();view();
 })();
