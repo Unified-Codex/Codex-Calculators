@@ -57,15 +57,22 @@
     g.board.forEach((card,slot)=>{
       const el=document.createElement('button'),caption=document.createElement('small');
       el.type='button';el.dataset.slot=slot;caption.textContent=names[slot];
-      el.append(caption,card===null?'·':cardText(card));
+      const value=document.createElement('span');
+      value.className='pt-value';
+      if(card!==null&&model.rank(card)===13)value.classList.add('pt-joker');
+      value.textContent=card===null?'·':cardText(card);
+      el.append(caption,value);
       el.disabled=!turn||!allowed(chosen,slot,g.board);
       el.classList.toggle('pt-empty',card===null);el.classList.toggle('pt-target',!el.disabled);
       el.onclick=()=>act({type:'play',card:chosen,slot});host.append(el);
     });
   }
   function render(){
-    words=window.portauWords[window.codexResolvedLanguage?.()]||window.portauWords.en;
-    document.querySelectorAll('#portauApp [data-pt]').forEach(el=>el.textContent=words[el.dataset.pt]);
+    const language=window.portauWords[window.codexResolvedLanguage?.()]||window.portauWords.en;
+    if(language!==words){
+      words=language;
+      document.querySelectorAll('#portauApp [data-pt]').forEach(el=>el.textContent=words[el.dataset.pt]);
+    }
     const inRoom=!!(state||conn.saved),g=state?.game,seat=state?.seat??0;
     $('Menu').hidden=inRoom;$('Room').hidden=!inRoom;$('Table').hidden=!g;
     $('Create').hidden=$('Join').hidden=availability!=='ready';
@@ -121,6 +128,8 @@
   };
   $('Create').onclick=()=>conn.connect('create');
   $('Retry').onclick=checkLobbies;
+  const rulesDialog=$('RulesDialog');
+  $('Rules').onclick=()=>rulesDialog.showModal();
   $('Join').onsubmit=e=>{
     e.preventDefault();const code=$('Code').value.trim().toUpperCase();
     if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice='badCode';render();$('Code').focus();return}
@@ -142,7 +151,7 @@
   function watch(){
     clearInterval(clockTimer);
     if(visible()){if(!solo)conn.resume();checkLobbies();scheduleBot();clockTimer=setInterval(clock,500)}
-    else{conn.pause();clearTimeout(botTimer);online=false}
+    else{if(rulesDialog.open)rulesDialog.close();conn.pause();clearTimeout(botTimer);online=false}
     render();
   }
   document.addEventListener('codex-language-changed',render);

@@ -1,5 +1,61 @@
 import assert from 'node:assert/strict';
+
+async function checkCardLayout(page){
+  const original=page.viewportSize();
+  // Exercise the real solo deal and play with a Joker in each hand.
+  await page.locator('#ptSolo').evaluate(button=>{
+    Object.defineProperty(crypto,'getRandomValues',{configurable:true,value:array=>array.fill(0)});
+    try{button.click()}finally{delete crypto.getRandomValues}
+  });
+  await page.locator('#ptHand button').filter({hasText:'Joker'}).first().click();
+  await page.locator('#ptBoard button:enabled').first().click();
+  await page.locator('#ptBoard .pt-joker').first().waitFor();
+  try{
+    for(const width of [320,393,768,1440,2048,2560]){
+      await page.setViewportSize({width,height:original.height});
+      const layout=await page.evaluate(async()=>{
+        await document.fonts.ready;
+        const board=document.querySelector('#ptBoard');
+        const cells=[...board.children];
+        const labels=[...document.querySelectorAll('#ptTable .pt-face, #ptBoard .pt-value')];
+        const misplaced=labels.filter(label=>{
+          const cell=label.classList.contains('pt-face')?label:label.parentElement;
+          const box=cell.getBoundingClientRect(),range=document.createRange();
+          range.selectNodeContents(label);
+          const text=range.getBoundingClientRect();
+          const centered=Math.abs(text.left+text.width/2-box.left-box.width/2)<=2;
+          const fits=text.left>=box.left&&text.right<=box.right&&text.top>=box.top&&text.bottom<=box.bottom;
+          return !centered||!fits;
+        }).map(el=>el.textContent);
+        const joker=board.querySelector('.pt-joker'),face=joker.getBoundingClientRect();
+        const slot=joker.parentElement,box=slot.getBoundingClientRect();
+        return {misplaced,columns:cells.filter(el=>el.offsetTop===cells[0].offsetTop).length,
+          verticallyCentered:Math.abs(face.top+face.height/2-box.top-box.height/2)<=2,
+          clearCaption:slot.querySelector('small').getBoundingClientRect().bottom<=face.top,
+          boardWidth:board.clientWidth,viewport:document.documentElement.clientWidth,
+          overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+      });
+      assert.deepEqual(layout.misplaced,[],'Card text at '+width+'px');
+      assert(layout.verticallyCentered&&layout.clearCaption,'Joker alignment at '+width+'px');
+      assert(layout.overflow<=2,'Page overflow at '+width+'px');
+      if(width>=1440){
+        assert.equal(layout.columns,13);
+        assert(layout.boardWidth>=.88*layout.viewport,'Desktop board width at '+width+'px');
+      }else assert(layout.columns<13);
+    }
+  }finally{await page.setViewportSize(original)}
+}
+
 export default async function portau({page,ctx,$}){
+  const rules=$('#ptRules'),dialog=$('#ptRulesDialog');
+  await rules.click();
+  await dialog.waitFor();
+  assert(await dialog.evaluate(el=>el.matches(':modal')));
+  assert.deepEqual(await dialog.locator('.pt-points strong').allTextContents(),['2','4','7']);
+  assert.equal(await dialog.locator('footer a').getAttribute('href'),'https://www.warframe.com/en/portau-rules');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert(await rules.evaluate(el=>el===document.activeElement));
   if(process.env.PORTAU_TEST_ORIGIN){
     await $('#ptJoin button').click();
     assert.match(await $('#ptStatus').innerText(),/eight/);
@@ -8,8 +64,12 @@ export default async function portau({page,ctx,$}){
     assert(await $('#ptCreate').isHidden());
     assert.match(await $('#ptStatus').innerText(),/unavailable/i);
   }
-  await $('#ptSolo').click();
+  await checkCardLayout(page);
   await $('#ptTable').waitFor();
+  await rules.click();
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  assert(await $('#ptTable').isVisible());
   assert.equal(await $('#ptOtherHand .pt-face').count(),4);
   assert.equal(await $('#ptBoard button').count(),13);
   const play=async p=>{

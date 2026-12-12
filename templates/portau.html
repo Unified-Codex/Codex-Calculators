@@ -1,7 +1,22 @@
 <main id="portauApp" aria-labelledby="ptTitle">
   {{shortBack}}
   <div data-localized>
-    <header class="pt-heading"><h1 id="ptTitle">Portau</h1><a id="ptRules" data-pt="rules" href="https://www.warframe.com/en/portau-rules" target="_blank" rel="noopener"></a></header>
+    <header class="pt-heading"><h1 id="ptTitle">Portau</h1><button type="button" id="ptRules" data-pt="rules" aria-haspopup="dialog" aria-controls="ptRulesDialog"></button></header>
+    <dialog id="ptRulesDialog" aria-labelledby="ptRulesTitle">
+      <header class="pt-heading"><h2 id="ptRulesTitle" data-pt="rules"></h2><form method="dialog"><button type="submit" data-pt="closeRules" autofocus></button></form></header>
+      <section><h3 data-pt="howTo"></h3><p data-pt="rulePlay"></p></section>
+      <section><h3 data-pt="scoring"></h3>
+        <ul class="pt-points">
+          <li><strong>2</strong><span data-pt="ruleTwo"></span></li>
+          <li><strong>4</strong><span data-pt="ruleFour"></span></li>
+          <li><strong>7</strong><span data-pt="ruleSeven"></span></li>
+        </ul>
+      </section>
+      <section><h3 data-pt="joker"></h3><p data-pt="ruleJoker"></p></section>
+      <section><h3 data-pt="trading"></h3><p data-pt="ruleTrade"></p><p data-pt="ruleDiscard"></p></section>
+      <section><h3 data-pt="winning"></h3><p data-pt="ruleEnd"></p></section>
+      <footer><a data-pt="officialRules" href="https://www.warframe.com/en/portau-rules" target="_blank" rel="noopener"></a></footer>
+    </dialog>
     <section id="ptMenu" class="pt-panel">
       <button type="button" id="ptSolo" data-pt="solo"></button>
       <button type="button" id="ptCreate" data-pt="create" hidden></button>
