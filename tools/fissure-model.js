@@ -28,7 +28,8 @@ window.codexFissureModel=(()=>{
     if(data.length&&!byId.size)throw Error('Invalid missions');
     // A successful HTTP response can contain an entire expired rotation.
     // Do not overwrite a newer live snapshot or reset alert history with it.
-    if(![...byId.values()].some(m=>live(m,Date.now())))throw Error('No current fissures');
+    // An explicit empty list is authoritative. An expired rotation is not.
+    if(data.length&&![...byId.values()].some(m=>live(m,Date.now())))throw Error('No current fissures');
     // A damaged response can add missions but cannot silently cancel live ones.
     const fresh=new Set(byId.keys());
     if(partial)for(const m of missions){

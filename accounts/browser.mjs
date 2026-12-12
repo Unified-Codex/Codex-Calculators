@@ -133,7 +133,8 @@ try {
   const expired={id:'old',node:'Old (Mars)',missionType:'Capture',tier:'Lith',isHard:false,isStorm:false,
     activation:new Date(Date.now()-90000).toISOString(),expiry:new Date(Date.now()-60000).toISOString()};
   await fresh.page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({json:[expired],headers:cors}));
-  await fresh.page.route(origin+'/api/rotations',r=>r.fulfill({headers:cors,json:{time:Date.now(),
+  let backupOnline=false;
+  await fresh.page.route(origin+'/api/rotations',r=>!backupOnline?r.abort():r.fulfill({headers:cors,json:{time:Date.now(),
     fissures:[{...expired,id:'active',node:'Hepit (Void)',expiry:new Date(Date.now()+900000).toISOString()}],
     syndicateMissions:[{id:'CetusSyndicate',expiry:new Date(Date.now()+900000).toISOString(),
       jobs:[{id:'CaptureBountyCapTwo',type:'Spy Catcher',enemyLevels:[5,15]}]}]}}));
@@ -152,6 +153,11 @@ try {
       assert((await app.locator('#btTitle').innerText()).includes('Bounty'));
     }
     if(id==='fissures'){
+      await app.locator('#fxStatus').filter({hasText:'outdated'}).waitFor();
+      assert.equal(await app.locator('#fxModes b').first().innerText(),'—');
+      assert.equal(await app.locator('#fxRows article').count(),0);
+      backupOnline=true;
+      await app.locator('#fxRefresh').click();
       await app.locator('#fxRows article').first().waitFor();
       assert.match(await app.locator('#fxRows').innerText(),/Hepit/);
       assert.match(await app.locator('#fxStatus').innerText(),/Backup feed/);

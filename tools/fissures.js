@@ -14,9 +14,11 @@
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
   const {group,isTau,TAU,live,observe,snapshot,snapshotKey}=window.codexFissureModel;
   let backup=false;
-  const missing=()=>!missions.some(m=>live(m,Date.now()));
+  const missing=()=>!updated||(!missions.length?failed:!missions.some(m=>live(m,Date.now())));
   function status(){
-    get('Status').textContent=pending?words[11]:missing()?(failed||updated?words[20]:words[14]):(failed?words[13]:backup?words[21]:words[12])+' · '+clock(updated);
+    const label=failed?words[13]:backup?words[21]:words[12];
+    const unavailable=failed||updated?words[20]:words[14];
+    get('Status').textContent=pending?words[11]:missing()?unavailable:label+' · '+clock(updated);
     refresh.disabled=!!pending;
   }
   function counts(now){
@@ -46,7 +48,7 @@
       const n=tabs[i].length;
       const marked=tabs[i].some(favorites.watched);
       b.classList.toggle('fx-watched',marked);
-      b.replaceChildren((marked?'★ ':'')+(i===TAU?words[19]:words[2+i]),element('b',!current.length?'—':n));
+      b.replaceChildren((marked?'★ ':'')+(i===TAU?words[19]:words[2+i]),element('b',missing()?'—':n));
     });
     const note=get('Note');
     note.hidden=mode!==2;
@@ -72,7 +74,7 @@
       card.classList.toggle('fx-watched',favorites.watched(m));
       card.append(label,where,kind,ends);fragment.append(card);
     }
-    if(!list.length&&current.length)fragment.append(element('p',words[15]));
+    if(!list.length&&!missing())fragment.append(element('p',words[15]));
     rows.replaceChildren(fragment);
     get('Zone').textContent=window.codexTime.zone().replaceAll('_',' ');
     status();counts(now);
@@ -105,6 +107,7 @@
         if(controller!==pending)return;
         const other=await window.codexRotations();
         if(controller!==pending)return;
+        if(!other.fissures.length)throw Error('Missing backup fissures');
         data=observe(other.fissures,started,true);
       }
       backup=data.backup;
