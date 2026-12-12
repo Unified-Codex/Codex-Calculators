@@ -52,7 +52,8 @@ export default async function fissures({$,page,wait,overflow}){
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
   assert.equal(await $('#fxRows article.fx-watched').count(),1);
   await $('#fxRefresh').click();
-  await wait(()=>document.querySelector('#fxStatus').textContent.includes('Last known'));
+  await wait(()=>!document.querySelector('#fxRefresh').disabled);
+  assert.match(await $('#fxStatus').textContent(),/Last known/);
   assert.equal(await $('#fxRows article').count(),1);
   await $('#fxSummary').click();
   await $('#fxSound').selectOption('void');

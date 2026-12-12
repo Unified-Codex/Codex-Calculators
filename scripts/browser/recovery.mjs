@@ -59,6 +59,23 @@ export default async function recovery(browser,url){
     await page.waitForFunction(()=>!btRefresh.disabled&&btBoards.querySelector('[data-board=z]')&&
       localStorage['codex-bounties-v1-boards-1'].includes('ZarimanExterminateFastCompleteChallenge'));
 
+    // Test the real guest backup request in a separate, service-worker-free context.
+    const expired={id:'old',node:'Old (Earth)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
+      activation:new Date(Date.now()-120000).toISOString(),expiry:new Date(Date.now()-60000).toISOString()};
+    await page.route('https://api.warframestat.us/pc/fissures',r=>reply(r,[expired]));
+    let backupRequests=0;
+    await page.route('https://codex-accounts.unified-codex.workers.dev/api/rotations',r=>{
+      backupRequests++;
+      return reply(r,{time:Date.now(),syndicateMissions:[],fissures:[
+        {...expired,id:'backup',node:'Hepit (Void)',expiry:new Date(Date.now()+600000).toISOString()}
+      ]});
+    });
+    await open('fissures');
+    await page.locator('#fxRows article').filter({hasText:'Hepit'}).waitFor();
+    assert.equal(backupRequests,1);
+    assert.match(await page.locator('#fxStatus').textContent(),/Backup feed/);
+    assert.equal(await page.locator('#fxRows article').count(),1);
+
     // A pending reload must not discard future plans against the bundled fallback.
     await open('arbitrations');
     const key='codex-arbitrations-v1';

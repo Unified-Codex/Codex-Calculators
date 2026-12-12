@@ -74,12 +74,27 @@ try {
     await ctx.route('https://**',route=>route.abort());
     await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/total-accounts',route=>
       route.fulfill({json:{count:42},headers:{'Access-Control-Allow-Origin':'*'}}));
+    // A controlled page may bypass network interception. The outage tests
+    // need both sources offline even when the public backup is healthy.
+    await page.addInitScript(()=>{
+      const fetch=window.fetch.bind(window);
+      window.fetch=(input,options)=>{
+        const url=input instanceof Request?input.url:String(input);
+        if(url==='https://codex-accounts.unified-codex.workers.dev/api/rotations'){
+          return Promise.resolve(Response.json({reason:'fixture-offline'},{status:503}));
+        }
+        return fetch(input,options);
+      };
+    });
     const feeds=await installFeeds(ctx);
     stage = 'homepage';
     // Start directly on the tool grid to keep feed request counts isolated.
     await page.goto(url+'?tool=home');
     const $=s=>page.locator(s);
-    const wait=fn=>page.waitForFunction(fn);
+    const wait=async fn=>{
+      try{await page.waitForFunction(fn)}
+      catch(error){throw new Error(String(fn)+' · '+error.message,{cause:error})}
+    };
     async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click();if(await $('#accountTipClose').isVisible())await $('#accountTipClose').click()}
     await welcome();
     if(targets.includes('dashboard')){
