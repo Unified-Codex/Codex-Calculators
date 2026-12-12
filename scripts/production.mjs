@@ -9,7 +9,7 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const {assets,files}=JSON.parse(fs.readFileSync('build-assets.json','utf8'));
 fs.rmSync('dist',{recursive:true,force:true});
 let before=0,after=0;
-// The account site's game connection is online-only and served by Pages.
+// The signed-in Portau transport is online-only and served by Pages.
 for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js']){
   if(path.isAbsolute(file)||file.includes('..'))throw Error(file);
   const output=path.join('dist',file);

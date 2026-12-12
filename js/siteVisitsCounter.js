@@ -26,7 +26,7 @@
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),8000);
     try{
-      const response=await fetch(window.codexMemory?'https://unified-codex.github.io/Codex-Calculators/data/visits.json':'./data/visits.json',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',signal:controller.signal});
+      const response=await fetch('./data/visits.json',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',signal:controller.signal});
       if(!response.ok)return;
       const data=await response.json();
       if(!render(data))return;

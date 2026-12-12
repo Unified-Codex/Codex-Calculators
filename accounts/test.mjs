@@ -25,7 +25,7 @@ test('closed sign-in only offers the guest site and never starts a session',asyn
     assert.equal(r.headers.get('Set-Cookie'),null);
     const html=await r.text();
     assert(html.includes('lang="'+lang+'"'));
-    assert(html.includes('href="https://unified-codex.github.io/Codex-Calculators/">'+words[2]));
+    assert(html.includes('href="https://unified-codex.github.io/Codex-Calculators/?guest=1">'+words[2]));
     assert.doesNotMatch(html,/<script|<button|<form|undefined/);
   }
   for(const path of ['/account.html','/tools.html','/account.mjs','/callback','/api/options','/api/load']){

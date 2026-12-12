@@ -1,6 +1,7 @@
 import sitewide from '../scripts/browser/sitewide.mjs';
 import {chromium} from 'playwright';
 import {fake} from './fixture.mjs';
+import {shell} from '../scripts/shell.mjs';
 import {handle} from './routes.mjs';
 import assert from 'node:assert/strict';
 import {random} from './identity.mjs';
@@ -19,7 +20,14 @@ try {
     '-subj','/CN=localhost','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
-let nextUser;
+let nextUser,production=false;
+const transfers=new Map();
+function asset(file){
+  const body=readFileSync(production?join('dist',file):file);
+  if(file==='index.html'||file==='js/launch.js')
+    return body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin);
+  return body;
+}
 const server=createServer(tls,async(req,res)=>{
   if(req.headers.host===new URL(pages).host){
     const path=new URL(req.url,pages).pathname;
@@ -29,13 +37,20 @@ const server=createServer(tls,async(req,res)=>{
     }
     const types={js:'text/javascript',css:'text/css',json:'application/json',html:'text/html',png:'image/png',svg:'image/svg+xml',woff2:'font/woff2'};
     let body;
-    try{body=readFileSync(file)}catch{res.writeHead(404);res.end();return}
-    if(file==='index.html'||file==='js/launch.js')
-      body=body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin);
+    try{
+      if(file==='sw.js'){
+        // The source tests inject script failures. The production pass below
+        // uses the real worker with hashes matching the local HTTPS origins.
+        if(!production){res.writeHead(404);res.end();return}
+        body=shell(readFileSync('templates/sw.js','utf8'),JSON.parse(readFileSync('build-assets.json')).files,asset);
+      }else body=asset(file);
+    }catch{res.writeHead(404);res.end();return}
+    transfers.set(file,(transfers.get(file)||0)+1);
     res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream',
       'Access-Control-Allow-Origin':'*'});
     res.end(body);return;
   }
+  if(req.method==='POST')transfers.set(req.url,(transfers.get(req.url)||0)+1);
   const chunks=[];
   for await(const chunk of req)chunks.push(chunk);
   const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
@@ -60,7 +75,7 @@ const site=new URL(pages).origin;
 const browser=await chromium.launch();
 const issues=[];
 async function setup(size) {
-  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true,serviceWorkers:'block'});
+  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
   await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
   const host='codex-portau.unified-codex.workers.dev';
   const cors={'access-control-allow-origin':site,
@@ -348,6 +363,45 @@ try {
     await sitewide(syncTabs,pages,true);
     await syncTabs.close();
   }
+  production=true;
+  execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
+  const cached=await setup({width:393,height:870});
+  transfers.clear();
+  const {page,frame}=await open(cached,random(),'discord','/?tool=home');
+  await page.waitForFunction(async()=>navigator.serviceWorker.controller&&
+    (await Promise.all(['drops','loadouts'].map(name=>caches.match('./data/'+name+'.json')))).every(Boolean),
+    null,{timeout:30000});
+  const files=['data/drops.json','data/loadouts.json'];
+  const counts=()=>files.map(f=>transfers.get(f)||0);
+  assert.deepEqual(counts(),[1,1]);
+  const loads=transfers.get('/api/load');
+  await frame.locator('[data-open-calculator="drops"]').click();
+  await frame.locator('#ddSearch').fill('Calda Toroid');
+  await frame.locator('#ddResults').filter({hasText:'Calda Toroid'}).waitFor();
+  await frame.locator('#dropsApp [data-calc-back]').click();
+  await frame.locator('[data-open-calculator="loadout"]').click();
+  await frame.locator('#lrRefresh:enabled').waitFor();
+  assert.equal(transfers.get('/api/load'),loads);
+  assert.deepEqual(counts(),[1,1]);
+  // A warm application must also work entirely offline as a guest.
+  await page.locator('#status').filter({hasText:'Synced'}).waitFor();
+  await cached.setOffline(true);
+  const offline=await cached.newPage();
+  await offline.goto(pages+'?tool=drops');
+  await offline.locator('#ddSearch').fill('Calda Toroid');
+  await offline.locator('#ddResults').filter({hasText:'Calda Toroid'}).waitFor();
+  assert.equal(await offline.locator('#desk').count(),0);
+  assert.equal(transfers.get('/api/load'),loads);
+  assert.deepEqual(counts(),[1,1]);
+  assert(await page.evaluate(async()=>{
+    for(const name of await caches.keys()){
+      for(const req of await (await caches.open(name)).keys())
+        if(new URL(req.url).origin===window.codexApiOrigin||req.url.includes('finish='))return false;
+    }
+    return true;
+  }));
+  console.log('Production signed-in and offline guest searches shared a single download of each catalog.');
+  await cached.close();
   assert.deepEqual(issues,[]);
 } finally {
   console.log('Browser errors',issues.slice(0,5));

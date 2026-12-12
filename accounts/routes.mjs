@@ -56,7 +56,7 @@ function closed(req){
 <title>Codex Calcs</title><link rel="stylesheet" href="/account.css">
 <main id="entry"><section class="panel"><header>Codex Calcs</header>
 <h1>${title}</h1><p>${closedMessage[lang]}</p>
-<a href="https://unified-codex.github.io/Codex-Calculators/">${guest}</a></section></main></html>`,
+<a href="https://unified-codex.github.io/Codex-Calculators/?guest=1">${guest}</a></section></main></html>`,
   {status:503,headers:{...headers(),'Content-Type':'text/html; charset=utf-8','Vary':'Accept-Language'}});
 }
 const config=env=>['google','discord'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
