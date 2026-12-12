@@ -14,15 +14,30 @@ jobs:
         run: |
           set -euo pipefail
           worker='https://codex-accounts.unified-codex.workers.dev'
-          for path in / /tools.html /account.html /api/load; do
+          for path in / /tools.html /account.html /api/load /api/oauth /callback; do
             status=$(curl --max-time 15 -sS -o body -D headers -w '%{http_code}' "$worker$path")
             echo "$path $status"
             test "$status" = 503
             grep -iq '^cache-control:.*no-store' headers
-            grep -qx '{}' body
-            if grep -iq '^set-cookie: __Host-codex=' headers; then exit 1; fi
+            if [ "$path" = / ]; then
+              grep -Fq 'Continue as guest' body
+              grep -Fq 'https://unified-codex.github.io/Codex-Calculators/' body
+              if grep -Eiq '<(form|button|script)' body; then exit 1; fi
+            else
+              grep -qx '{}' body
+            fi
+            if grep -iq '^set-cookie:' headers; then exit 1; fi
           done
+          curl --max-time 15 -fsS "$worker/account.css" -o styles
+          grep -Fq '#entry' styles
+          echo "Closed landing page and stylesheet confirmed"
           guest='https://unified-codex.github.io/Codex-Calculators/'
-          curl --max-time 15 -fsS "$guest" -o page
+          curl --max-time 15 -fsS "$guest?check=$GITHUB_SHA" -o page
           if grep -q 'codex-accounts.unified-codex' page; then exit 1; fi
-          curl --max-time 15 -fsS "${guest}version.js" | grep -F 'CODEX_VERSION = "8.4.2"'
+          curl --max-time 15 -fsS "${guest}version.js?check=$GITHUB_SHA" | grep -F 'CODEX_VERSION = "8.4.3"'
+          grep -Fq 'js/generated-home.js?v=8.4.3' page
+          curl --max-time 15 -fsS "${guest}js/generated-home.js?v=8.4.3" -o bundle
+          grep -Fq '#versionPopup .patch-header-actions #vc' bundle
+          grep -Fq 'counter.after(link)' bundle
+          test "$(grep -oF 'https://codex-accounts.unified-codex.workers.dev/' bundle | wc -l)" = 1
+          echo "Single account link by Patch Notes counter confirmed"
