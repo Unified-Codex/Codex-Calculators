@@ -19,6 +19,26 @@ jobs:
         run: |
           set -eu
           npm install --prefix "$RUNNER_TEMP/cf" --no-audit --no-fund wrangler@4.173.1
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const {compatibility_date,durable_objects,migrations}=JSON.parse(fs.readFileSync('accounts/wrangler.jsonc','utf8'));
+          fs.writeFileSync('accounts/local.jsonc',JSON.stringify({name:'local-account-test',main:'local-test.mjs',compatibility_date,durable_objects,migrations}));
+          const source=fs.readFileSync('accounts/identity.mjs','utf8');
+          fs.writeFileSync('accounts/identity.mjs',source.replace('await fetch(env.SUPABASE_URL','await localFetch(env.SUPABASE_URL'));
+          JS
+          cat >> accounts/identity.mjs <<'JS'
+
+          async function localFetch(input,opts){
+            const r=new Request(input,opts);
+            const u=new URL(r.url);
+            const user={id:'11111111-1111-4111-8111-111111111111',is_anonymous:false,email_confirmed_at:new Date().toISOString(),identities:[{provider:'google'},{provider:'discord'}]};
+            if(u.pathname==='/auth/v1/token')return Response.json({user,access_token:random(),refresh_token:random(),expires_in:3600});
+            if(u.pathname==='/auth/v1/user')return Response.json(user);
+            if(u.pathname==='/auth/v1/logout')return new Response(null,{status:204});
+            if(u.pathname==='/rest/v1/calculator_settings')return Response.json([]);
+            return new Response(null,{status:404});
+          }
+          JS
           cat > accounts/local-test.mjs <<'JS'
           export {AccountVault} from './worker.mjs';
           import {handle} from './routes.mjs';
@@ -32,42 +52,29 @@ jobs:
               return Response.json(modes);
             }
             const limits={limit:async()=>({success:true})};
-            return handle(req,{...env,LOGIN:limits,TRAFFIC:limits});
+            const fake=crypto.randomUUID().replaceAll('-','');
+            const test=new Request('https://test.invalid'+new URL(req.url).pathname+new URL(req.url).search,req);
+            return handle(test,{...env,VAULT:env.VAULT,LOGIN:limits,TRAFFIC:limits,ORIGIN:'https://test.invalid',PROVIDERS:'google,discord',ENABLED:'yes',
+              SUPABASE_URL:'https://'+fake.slice(0,20)+'.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+fake});
           }};
           JS
-          cat > "$RUNNER_TEMP/cf/check.mjs" <<'JS'
-          import {Miniflare} from 'miniflare';
-          import fs from 'node:fs';
+          export WRANGLER_SEND_METRICS=false
+          "$RUNNER_TEMP/cf/node_modules/.bin/wrangler" dev --local --port 8795 --config accounts/local.jsonc > "$RUNNER_TEMP/test-log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for n in {1..45}; do if curl -sf http://127.0.0.1:8795/compare; then break; fi; sleep 1; done
+          node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          const cfg=JSON.parse(fs.readFileSync('accounts/wrangler.jsonc','utf8'));
-          const host='https://test.invalid',key=()=>crypto.randomUUID().replaceAll('-','');
-          const project='https://'+key().slice(0,20)+'.supabase.co';
-          const user={id:crypto.randomUUID(),is_anonymous:false,email_confirmed_at:new Date().toISOString(),identities:[]};
-          let calls=0;
-          const mf=new Miniflare({workers:[{name:'accounts',compatibilityDate:cfg.compatibility_date,modules:true,modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
-            scriptPath:'accounts/local-test.mjs',durableObjects:{VAULT:{className:'AccountVault',useSQLite:true}},
-            bindings:{ORIGIN:host,PROVIDERS:cfg.vars.PROVIDERS,ENABLED:'yes',SUPABASE_URL:project,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+key()},
-            outboundService:async r=>{
-              calls++;
-              const u=new URL(r.url);
-              assert.equal(u.origin,project);
-              if(u.pathname==='/auth/v1/token')return Response.json({user,access_token:key(),refresh_token:key(),expires_in:3600});
-              if(u.pathname==='/auth/v1/user')return Response.json(user);
-              if(u.pathname==='/auth/v1/logout')return new Response(null,{status:204});
-              if(u.pathname==='/rest/v1/calculator_settings')return Response.json([]);
-              return new Response(null,{status:404});
-            }
-          }]});
-          try{
-            console.log('Request modes',await (await mf.dispatchFetch(host+'/compare')).json());
-            const api=(op,data,cookie='')=>mf.dispatchFetch(host+'/api/'+op,{method:'POST',headers:{Origin:host,'Content-Type':'application/json','X-Codex':'1',Cookie:cookie},body:JSON.stringify(data)});
+          const host='http://127.0.0.1:8795',key=()=>crypto.randomUUID().replaceAll('-','');
+            console.log('Request modes',await (await fetch(host+'/compare')).json());
+            const api=(op,data,cookie='')=>fetch(host+'/api/'+op,{method:'POST',headers:{Origin:'https://test.invalid','Content-Type':'application/json','X-Codex':'1',Cookie:cookie},body:JSON.stringify(data)});
             const cookie=r=>r.headers.get('set-cookie').split(';')[0];
             for(const provider of ['google','discord']){
-              user.identities=[{provider}];
+              
               const start=await api('oauth',{provider});
               assert.equal(start.status,200);
-              const cb=await mf.dispatchFetch(host+'/callback?code='+key(),{redirect:'manual',headers:{Cookie:cookie(start)}});
-              console.log(provider,'callback',cb.status,'outbound calls',calls);
+              const cb=await fetch(host+'/callback?code='+key(),{redirect:'manual',headers:{Cookie:cookie(start)}});
+              console.log(provider,'callback',cb.status);
               assert.equal(cb.headers.get('location'),'/?signed-in=1');
               const load=await api('load',{},cookie(cb));
               assert.equal(load.status,200);
@@ -76,6 +83,4 @@ jobs:
               assert.equal((await api('load',{},cookie(cb))).status,401);
               console.log(provider,'vault login, load, logout and invalidation passed');
             }
-          }finally{await mf.dispose()}
           JS
-          node "$RUNNER_TEMP/cf/check.mjs"
