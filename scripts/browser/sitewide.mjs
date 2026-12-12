@@ -6,7 +6,7 @@ export default async function sitewide(ctx,url,account=false){
   const label=account?'account':'guest';
   ctx.setDefaultTimeout(10000);
   await installFeeds(ctx);
-  const root=page=>account?page.frameLocator('iframe'):page;
+  const root=page=>account?page.frameLocator('iframe[title="Codex Calcs"]'):page;
   const at=(page,css)=>root(page).locator(css);
   const wait=async(test,why)=>{
     const end=Date.now()+10000;
@@ -37,13 +37,13 @@ export default async function sitewide(ctx,url,account=false){
   }));
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
-  if(account)await home.locator('iframe:not([aria-busy])').waitFor();
+  if(account)await home.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
     await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
-    if(account)await p.locator('iframe:not([aria-busy])').waitFor();
+    if(account)await p.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
     await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
     await closeIntro(p);
     assert.equal(new URL(p.url()).origin,new URL(url).origin);
@@ -51,6 +51,29 @@ export default async function sitewide(ctx,url,account=false){
     assert(await at(home,'#calculatorHome').isVisible());
     return p;
   }
+  const portau=at(home,'[data-open-calculator="portau"]');
+  const back=at(home,'#portauApp [data-calc-back]');
+  const count=ctx.pages().length;
+  await portau.click();
+  await at(home,'#ptSolo').waitFor();
+  if(account)await at(home,'#ptCreate').waitFor();
+  await at(home,'#ptSolo').click();
+  await at(home,'#ptTable').waitFor();
+  await back.click();
+  await portau.waitFor();
+  await portau.press('Enter');
+  await at(home,'#ptTable').waitFor();
+  await at(home,'#ptLeave').click();
+  await back.click();
+  await portau.waitFor();
+  assert.equal(ctx.pages().length,count,'Portau should stay in this tab');
+  for(const options of [{modifiers:['Control']},{button:'middle'}]){
+    const game=await open('portau',options);
+    await at(game,'#ptSolo').waitFor();
+    assert.equal(await game.evaluate(()=>window.opener===null),true);
+    await game.close();
+  }
+  console.log(label+' Portau stayed in-page, preserved play and opened separate tabs only on request.');
   const f=await open('fissures',{modifiers:['Control']});
   assert.equal(await f.evaluate(()=>window.opener===null),true);
   const b=await open('bounties',{button:'middle'});

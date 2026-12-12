@@ -3,7 +3,7 @@ import {languages} from './words.mjs';
 const $=id=>document.getElementById(id);
 const guestLanguage=navigator.language.split('-')[0];
 const tool=new URLSearchParams(location.search).get('tool');
-const target=/^[a-z][a-z0-9-]{0,44}$/.test(tool||'')&&tool!=='portau'?'?tool='+tool:'';
+const target=/^[a-z][a-z0-9-]{0,44}$/.test(tool||'')?'?tool='+tool:'';
 let words;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:'en';
@@ -117,6 +117,23 @@ function schedule(delay=650) {
   clearTimeout(timer);
   if(!conflict&&!signingOut&&!blocked){status(5);timer=setTimeout(sync,delay)}
 }
+// Portau accepts connections from Pages. Only this fixed cross-origin helper
+// gets a separate game channel. No preferences or account data are forwarded.
+function attachPortau(link) {
+  const url=new URL('https://unified-codex.github.io/Codex-Calculators/portau-link.html');
+  const relay=document.createElement('iframe');
+  relay.title='Portau';relay.hidden=true;relay.referrerPolicy='no-referrer';
+  relay.setAttribute('sandbox','allow-scripts allow-same-origin');
+  // A reload can resume this tab's game without sharing a seat across logins.
+  const game=history.state?.portau||crypto.randomUUID();
+  history.replaceState({...history.state,portau:game},'');
+  relay.addEventListener('load',()=>{
+    if(relay.isConnected)relay.contentWindow.postMessage({game},url.origin,[link]);
+  },{once:true});
+  relay.src=url.href;
+  $('surface').querySelector('iframe[hidden]')?.remove();
+  $('surface').append(relay);
+}
 function mount() {
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Codex Calcs';
@@ -127,11 +144,12 @@ function mount() {
     if(event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
     port=event.ports[0];
-    port.onmessage=({data})=>{
+    port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
       if(data.ready){frame.removeAttribute('aria-busy');return}
       if(data.error){status(10,true);return}
       if(data.claim){claimAlert(data,port);return}
+      if(data.portau===true&&ports.length===1){attachPortau(ports[0]);return}
       const {key,value,previous}=data;
       if(key===audioKey){shareAudio(value);return}
       if(!keys.includes(key) || (value!==null && typeof value!=='string'))return;

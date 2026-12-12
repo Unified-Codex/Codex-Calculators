@@ -22,7 +22,7 @@ function headers(mode='auth') {
     'Content-Security-Policy':"default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; "+
       (frame?
         "frame-ancestors 'self'; sandbox allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https://unified-codex.github.io/Codex-Calculators/data/visits.json https://browse.wf https://oracle.browse.wf https://api.warframestat.us":
-        "frame-ancestors 'none'; frame-src 'self'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'")
+        "frame-ancestors 'none'; frame-src 'self' https://unified-codex.github.io/Codex-Calculators/portau-link.html; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'")
   };
 }
 const json=(status,data={})=>Response.json(data,{status,headers:headers()});

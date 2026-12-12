@@ -1,17 +1,17 @@
 (() => {
   const base=document.querySelector('meta[name="portau-endpoint"]').content;
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const key='codex-portau-seat-v1',valid=/^[A-HJ-NP-Z2-9]{8}$/;
+  const valid=/^[A-HJ-NP-Z2-9]{8}$/;
   const randomBytes=n=>crypto.getRandomValues(new Uint8Array(n));
   const code=()=>Array.from(randomBytes(8),n=>alphabet[n%32]).join('');
   const token=()=>Array.from(randomBytes(16),n=>n.toString(16).padStart(2,'0')).join('');
-  function saved(){
-    try{const v=JSON.parse(sessionStorage.getItem(key));return valid.test(v?.code)&&/^[a-f0-9]{32}$/.test(v.token)?v:null}catch{return null}
-  }
-  function store(v){
-    try{if(v)sessionStorage.setItem(key,JSON.stringify(v));else sessionStorage.removeItem(key)}catch{}
-  }
-  window.portauConnection=function(update){
+  window.portauConnection=function(update,key='codex-portau-seat-v1'){
+    function saved(){
+      try{const v=JSON.parse(sessionStorage.getItem(key));return valid.test(v?.code)&&/^[a-f0-9]{32}$/.test(v.token)?v:null}catch{return null}
+    }
+    function store(v){
+      try{if(v)sessionStorage.setItem(key,JSON.stringify(v));else sessionStorage.removeItem(key)}catch{}
+    }
     let seat=saved(),socket=null,timer,gen=0,delay=600,attempts=0,active=false;
     function stop(){
       gen++;clearTimeout(timer);

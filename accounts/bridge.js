@@ -61,16 +61,21 @@
       const id=link?.dataset.openCalculator||link?.dataset.dashboardTool;
       if(!id||!Object.hasOwn(window.codexTools||{},id))return;
       event.preventDefault();event.stopImmediatePropagation();
-      window.open((id==='portau'?guest:'/')+'?tool='+encodeURIComponent(id),'_blank','noopener,noreferrer');
+      window.open('/?tool='+encodeURIComponent(id),'_blank','noopener,noreferrer');
     }
     document.addEventListener('click',openTool,true);
     document.addEventListener('auxclick',openTool,true);
     document.addEventListener('click',e=>{
-      const btn=e.target.closest('[data-open-calculator="portau"],[data-dashboard-tool="portau"],#feedbackOpen');
-      if(!btn||(btn.id!=='feedbackOpen'&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)))return;
+      if(!e.target.closest('#feedbackOpen'))return;
       e.stopImmediatePropagation();e.preventDefault();
-      window.open(guest+'?tool='+(btn.id==='feedbackOpen'?'home':'portau'),'_blank','noopener,noreferrer');
+      window.open(guest+'?tool=home','_blank','noopener,noreferrer');
     },true);
+    // The tool gets a game-only channel, never the account port.
+    window.codexPortauLink=()=>{
+      const link=new MessageChannel();
+      port1.postMessage({portau:true},[link.port2]);
+      return link.port1;
+    };
     for(const url of scripts.split(',')) {
       const ok=await new Promise(resolve=>{
         const script=document.createElement('script');

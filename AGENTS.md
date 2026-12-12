@@ -6,7 +6,7 @@ Read this first, including when using the GitHub connector without a checkout. T
 
 Every change must work on both GitHub Pages (guest) and the signed-in calculator at https://codex-accounts.unified-codex.workers.dev/. Exercise the affected flows on both builds at desktop and mobile sizes before publishing. Run the guest source and production checks plus the isolated account build, unit tests and browser checks described in accounts/README.md. Stage changes on a codex/accounts* branch and verify both workflows. After deployment check both live versions. Report any unverified path explicitly.
 
-Preserve the opaque frame boundary. Handle shared session events in the parent and send only validated settings to the frame. Test overlapping edits, stale tabs, duplicate alerts and sign-out when changing tabs or sync. Keep audio files, feed snapshots and alert history out of the cloud. Portau and feedback continue to open the guest service from the signed-in site.
+Preserve the opaque frame boundary. Handle shared session events in the parent and send only validated settings to the frame. Test overlapping edits, stale tabs, duplicate alerts and sign-out when changing tabs or sync. Keep audio files, feed snapshots and alert history out of the cloud. Portau opens in the current calculator view on both sites. Only its multiplayer connection uses the separate guest service via portau-link.html. Keep feedback on the guest site.
 
 ## Find the smallest source file
 

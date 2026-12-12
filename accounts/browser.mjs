@@ -37,6 +37,32 @@ const issues=[];
 async function setup(size) {
   const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
   await context.route(url=>url.origin!==origin,route=>route.abort());
+  // Serve the real Pages transport locally, substituting only the test parent.
+  const pages='https://unified-codex.github.io/Codex-Calculators/';
+  for(const path of ['portau-link.html','tools/portau-link.js','tools/portau-connection.js']){
+    const body=readFileSync(path,'utf8').replace('https://codex-accounts.unified-codex.workers.dev',origin);
+    await context.route(pages+path,r=>r.fulfill({body,contentType:path.endsWith('.html')?'text/html':'text/javascript'}));
+  }
+  const host='codex-portau.unified-codex.workers.dev';
+  const cors={'access-control-allow-origin':'https://unified-codex.github.io',
+    'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'Authorization'};
+  await context.route('https://'+host+'/health',r=>r.fulfill({headers:cors,json:{service:'portau'}}));
+  const state={game:null,ready:[false,false],seat:0,round:0,revision:0,closed:false};
+  await context.route('https://'+host+'/rooms/*/create',r=>{
+    const req=r.request();
+    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+    assert.equal(req.headers().origin,'https://unified-codex.github.io');
+    assert.match(req.headers().authorization,/^Bearer [a-f0-9]{32}$/);
+    assert(!req.headers().cookie);
+    return r.fulfill({headers:cors,json:{state,now:Date.now()}});
+  });
+  await context.routeWebSocket('wss://'+host+'/rooms/*/connect',ws=>{
+    ws.onMessage(raw=>{
+      assert.equal(JSON.parse(raw).type,'leave');
+      ws.send(JSON.stringify({state:{...state,closed:true,revision:1}}));
+    });
+    ws.send(JSON.stringify({state}));
+  });
   context.on('page',page=>{
     page.setDefaultTimeout(9000);
     page.on('pageerror',err=>issues.push(err.name+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
@@ -64,7 +90,7 @@ async function open(context,id,provider='google'){
   await page.waitForSelector('iframe[aria-busy=false], iframe:not([aria-busy])');
   assert.equal(await page.evaluate(()=>document.cookie==='' && !localStorage.length && !sessionStorage.length),true);
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
-  const frame=page.frameLocator('iframe');
+  const frame=page.frameLocator('iframe[title="Codex Calcs"]');
   assert.equal(await frame.locator('body').evaluate(async()=>{
     try{
       const res=await fetch('/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
@@ -139,15 +165,25 @@ try {
     fissures:[{...expired,id:'active',node:'Hepit (Void)',expiry:new Date(Date.now()+900000).toISOString()}],
     syndicateMissions:[{id:'CetusSyndicate',expiry:new Date(Date.now()+900000).toISOString(),
       jobs:[{id:'CaptureBountyCapTwo',type:'Spy Catcher',enemyLevels:[5,15]}]}]}}));
-  // Exercise every in-frame tool under the actual sandbox. Portau opens on the guest site.
+  // Exercise every tool under the actual sandbox.
   const ids=await fresh.frame.locator('[data-open-calculator]').evaluateAll(els=>els.map(el=>el.dataset.openCalculator));
   assert(ids.includes('bounties')&&ids.includes('fissures'));
   for(const id of ids){
-    if(id==='portau')continue;
     await fresh.frame.locator('[data-open-calculator="'+id+'"]').click();
     const app=fresh.frame.locator('#'+id+'App:not([aria-busy])');
     await app.waitFor({state:'visible'});
     assert.equal(await app.locator('[data-tool-retry]').count(),0,id);
+    if(id==='portau'){
+      await app.locator('#ptCreate').click();
+      await app.locator('#ptStatus').filter({hasText:/waiting/i}).waitFor();
+      assert.match(await app.locator('#ptRoomName').innerText(),/[A-HJ-NP-Z2-9]{8}/);
+      await app.locator('#ptLeave').click();
+      await app.locator('#ptMenu').waitFor();
+      assert.equal(await fresh.page.locator('iframe[hidden]').count(),1);
+      assert.equal(await fresh.page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+      assert([...rows.values()].every(row=>!JSON.stringify(row.preferences).includes('portau')));
+      console.log('Portau created and left a lobby through Pages without an account save.');
+    }
     if(id==='bounties'){
       await app.locator('#btBoards .bt-card, #btBoards h2').first().waitFor();
       assert((await app.locator('#btBoard option').count())>1);

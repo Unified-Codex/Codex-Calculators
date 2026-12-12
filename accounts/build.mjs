@@ -35,6 +35,7 @@ for(const file of JSON.parse(read('build-assets.json')).assets) {
   let js=read(file);
   if(file==='js/generated-home.js') js=home.filter(p=>!omit.has(p)).map(p=>
     p==='js/calculatorRouter.js'?router():read(p)).join('\n;\n');
+  if(file==='tools/portau-connection.js') js=read('accounts/portau-connection.js');
   if(file==='tools/fissure-clips.js') js='window.fissureClips=(()=>{let clip;return {load:async()=>clip,save:async v=>{clip=v},remove:async()=>{clip=null}}})();';
   if(file==='tools/weekly.js') {
     // This frame owns one isolated in-memory map. Cross-device changes are
@@ -49,8 +50,7 @@ for(const file of JSON.parse(read('build-assets.json')).assets) {
 }
 let html=read('index.html').replace(/^.*(?:http-equiv="Content-Security-Policy"|goatcounterConfig|data-goatcounter|rivenShareVisitGuard|fonts\.googleapis|rel="manifest"|name="portau-endpoint").*$/gm,'');
 // Links must open the account shell, never an uninitialized copy of the sandbox.
-html=html.replaceAll('href="?tool=', 'href="/?tool=')
-  .replace('href="/?tool=portau"', 'href="https://unified-codex.github.io/Codex-Calculators/?tool=portau"');
+html=html.replaceAll('href="?tool=', 'href="/?tool=');
 const scripts=[];
 html=html.replace(/<script[^>]* src="([^"]+)"><\/script>/g,(_,url)=>{scripts.push(url);return ''});
 assert.deepEqual(scripts.map(s=>s.split('?')[0]),['./version.js','./js/theme-preference.js','./js/registry.js','./js/calculatorRouteBoot.js','./js/generated-home.js']);
