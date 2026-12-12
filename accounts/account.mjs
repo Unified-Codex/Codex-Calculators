@@ -17,7 +17,7 @@ const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-a
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
 let signingOut=false,blocked=false,active=false;
 const audioKey='codex-bounties-v1-audio';
-let peers,audioSetting=null,sessionName='',reading=0;
+let peers,audioSetting=null,sessionName='',reading=0,refreshAfterSave=false;
 const holds=new Map(),heard=new Map();
 // Only the outer shell can coordinate tabs. No credentials, saved builds or audio
 // files go through the channel. Scope ephemeral claims to this login.
@@ -29,7 +29,10 @@ async function connectTabs(id){
   peers=new BroadcastChannel(sessionName);
   peers.onmessage=({data})=>{
     if(!active||binding!==id||!data)return;
-    if(data.type==='saved'){void refresh(true);return}
+    if(data.type==='saved'){
+      if(pending)refreshAfterSave=true;else void refresh(true);
+      return;
+    }
     if(data.type==='heard')heard.set(data.id,data.end);
     if(data.type==='hello'&&audioSetting)peers.postMessage({type:'audio',initial:true,value:audioSetting});
     if(data.type==='audio'&&(!data.initial||!audioSetting)){
@@ -188,8 +191,8 @@ async function save() {
     if(!check(cloud))return;
     const combined=merge(base,prefs,cloud.prefs);
     if(combined.conflicts.length){conflict=true;status(9,true);return}
-    // Keep the frame's old baseline for untouched keys. Otherwise a subsequent
-    // edit from an old UI could silently overwrite a newer device's value.
+    // Reconcile only after the conditional save succeeds. Never acknowledge
+    // a newer edit that arrived while the request was in flight.
     snapshot={...prefs};
     r=await request('save',{binding,revision:cloud.revision,prefs:combined.prefs});
   }
@@ -210,6 +213,7 @@ async function sync() {
   pending=save().finally(()=>{pending=null});
   await pending;
   if(active && dirty() && $('retry').hidden && !conflict && !blocked && !signingOut)schedule();
+  else if(refreshAfterSave&&!dirty()){refreshAfterSave=false;void refresh(true)}
 }
 async function refresh(peer=false) {
   if(!active||pending||signingOut||blocked||conflict||(peer!==true&&document.hidden))return;

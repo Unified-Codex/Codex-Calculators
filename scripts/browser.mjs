@@ -60,9 +60,11 @@ let browser;
 try {
   browser = await browserType.launch(edge?{channel:'msedge'}:{});
   if(!values.wide&&!values.tool){
-    const tabs=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
-    await tabs.route('https://**',r=>r.abort());
-    try{await sitewide(tabs,url)}finally{await tabs.close()}
+    for(const width of [1440,393]){
+      const tabs=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+      await tabs.route('https://**',r=>r.abort());
+      try{await sitewide(tabs,url)}finally{await tabs.close()}
+    }
   }
   for(const width of values.wide?[]:[1440,393]){
     let stage = 'setup';

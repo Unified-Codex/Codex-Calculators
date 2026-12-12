@@ -179,13 +179,13 @@ try {
   assert.equal((await desktop.cookies()).length,0);
   assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
   console.log('Confirmed removal of the disposable profile left the other user intact.');
-  const syncTabs=await setup({width:1440,height:900});
-  const seeded=await open(syncTabs,random());
-  await seeded.page.close();
-  syncTabs.on('page',p=>p.on('framenavigated',f=>console.log('Tab navigation',f.url().split('#')[0])));
-  syncTabs.on('requestfailed',r=>{if(r.isNavigationRequest())console.log('Failed navigation',new URL(r.url()).pathname,r.failure()?.errorText)});
-  await sitewide(syncTabs,origin+'/',true);
-  await syncTabs.close();
+  for(const width of [1440,393]){
+    const syncTabs=await setup({width,height:900});
+    const seeded=await open(syncTabs,random());
+    await seeded.page.close();
+    await sitewide(syncTabs,origin+'/',true);
+    await syncTabs.close();
+  }
   assert.deepEqual(issues,[]);
 } finally {
   console.log('Browser errors',issues.slice(0,5));

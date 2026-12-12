@@ -30,7 +30,11 @@ export default async function sitewide(ctx,url,account=false){
     id:expiry+'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{
       id:'CaptureBountyCapTwo'+expiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500]}]
   }]));
-  ctx.on('response',r=>{if(r.request().isNavigationRequest())console.log('Document',r.status(),r.url().split('#')[0])});
+  const hour=Math.floor(Date.now()/3600000)*3600;
+  await ctx.route('https://browse.wf/arbys.txt',r=>r.fulfill({
+    body:Array.from({length:91*24+1},(_,i)=>(hour+i*3600)+','+(i===1?'SolNode711':'SolNode25')).join('\n'),
+    headers:{'access-control-allow-origin':'*'}
+  }));
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
   if(account)await home.locator('iframe:not([aria-busy])').waitFor();
@@ -38,16 +42,9 @@ export default async function sitewide(ctx,url,account=false){
   await closeIntro(home);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
-    try{
-      await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
-      if(account)await p.locator('iframe:not([aria-busy])').waitFor();
-      await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
-    }catch(error){
-      console.log('Tool navigation',label,tool,p.url().split('#')[0],p.frames().map(f=>f.url().split('#')[0]));
-      console.log('Outer status',await p.locator('body').evaluate(b=>[b.querySelector('h1')?.innerText,b.querySelector('#status')?.innerText,!!b.querySelector('iframe')]));
-      if(p.frames().length>1)console.log('Frame view',await p.frames()[1].evaluate(()=>[location.search,document.documentElement.dataset.calculatorView]));
-      throw error;
-    }
+    await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
+    if(account)await p.locator('iframe:not([aria-busy])').waitFor();
+    await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
     await closeIntro(p);
     assert.equal(new URL(p.url()).origin,new URL(url).origin);
     assert.equal(new URL(p.url()).searchParams.get('tool'),tool);
@@ -55,7 +52,9 @@ export default async function sitewide(ctx,url,account=false){
     return p;
   }
   const f=await open('fissures',{modifiers:['Control']});
+  assert.equal(await f.evaluate(()=>window.opener===null),true);
   const b=await open('bounties',{button:'middle'});
+  assert.equal(await b.evaluate(()=>window.opener===null),true);
   console.log(label+' modifier clicks opened both tools separately.');
   const legacy=at(b,'#btMission option').filter({hasText:/^Legacyte Harvest$/});
   await at(b,'#btBoards [data-board=h] article').first().waitFor();
@@ -100,5 +99,21 @@ export default async function sitewide(ctx,url,account=false){
   assert(await at(home,'#calculatorHome').isVisible());
   assert(await at(f,'#relicApp').isVisible());
   console.log(label+' alerts sounded once per event across three open tabs.');
+  // Queue a per-node override while the general arbitration sound is silent.
+  await at(home,'[data-open-calculator="arbitrations"]').click();
+  await at(home,'#arbNow [data-slot$="-SolNode25"]').waitFor();
+  assert.equal(await at(home,'#arbAudio').inputValue(),'');
+  await at(home,'#arbFavorite').fill('Terrorem');
+  await at(home,'#arbFavorite').press('Enter');
+  await at(home,'#arbNext .ar-tone select').selectOption('surge');
+  await at(home,'#arbitrationsApp [data-calc-back]').click();
+  await wait(async()=> (await Promise.all(tabs.map(p=>get(p,'codex-arbitrations-v1')))).every(v=>v?.tones?.some(([id,tone])=>id==='SolNode711'&&tone==='surge')),'arbitration override did not sync');
+  await wait(async()=> (await Promise.all(tabs.map(p=>get(p,'codex-arbitrations-v1-schedule')))).every(v=>v?.start===hour),'arbitration schedule not loaded in peer');
+  const start=await total();
+  await Promise.all(tabs.map(p=>at(p,'body').evaluate((_,epoch)=>{Date.now=()=>epoch},(hour+3601)*1000)));
+  await wait(async()=>await total()>=start+5,'missed hourly arbitration from another tool');
+  await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))));
+  assert.equal(await total(),start+5,'duplicate arbitration cue');
+  console.log(label+' hourly arbitration alerted outside the tracker.');
   await Promise.all(tabs.map(p=>p.close()));
 }

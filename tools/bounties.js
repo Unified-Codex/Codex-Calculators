@@ -58,7 +58,7 @@
     const ids=read('-hidden',[]);
     hidden.clear();
     for(const b of order)if(Array.isArray(ids)&&ids.includes(b))hidden.add(b);
-    configure();render();
+    configure();render();view();
   });
   const persist=()=>write('',[...saved,...Array.from(pins,board=>({board}))]);
   const index=r=>saved.findIndex(f=>signature(f)===signature(r));
@@ -70,7 +70,7 @@
   function hideBoard(board,hide){
     if(hide)hidden.add(board);else hidden.delete(board);
     write('-hidden',[...hidden]);
-    configure();render();
+    configure();render();view();
   }
   function toggle(r){
     if(legacyFavorite===r)legacyFavorite=null;
@@ -417,9 +417,13 @@
     else if(visible())clocks();
     if(Date.now()>=next)void refresh();
   }
+  let showing=false;
   function view(){
-    clearInterval(timer);if(!active())return;
-    if(visible())rebuild();
+    clearInterval(timer);
+    const entering=visible()&&!showing;
+    showing=visible();
+    if(!active())return;
+    if(entering)rebuild();
     tick();timer=setInterval(tick,1000);
   }
   $('Refresh').onclick=refresh;
