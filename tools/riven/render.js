@@ -5,9 +5,7 @@ function btns(el,items,cur,fn){
 }
 function render(){
   fix();
-  for(const choice of $('rivenRankButtons').children){
-    choice.setAttribute('aria-pressed',String(Number(choice.dataset.rivenRank)===st.rank));
-  }
+  $('rivenRank').value=String(st.rank);
   renderedWeapon=setWeaponLookupSummary($('wn').value);
   updateIPSNotice();
   const cfg=C[st.c];
@@ -52,14 +50,12 @@ function render(){
   });
   if(!$('spp').hidden)renderSplice();
 }
-// Delegation: keep expand/collapse functionality after stat / language / layout changes.
-$('rivenRankButtons').addEventListener('click',event=>{
-  const button=event.target.closest('button[data-riven-rank]');
-  if(!button||st.rank===Number(button.dataset.rivenRank))return;
-  st.rank=Number(button.dataset.rivenRank);
+$('rivenRank').addEventListener('change',event=>{
+  st.rank=Number(event.currentTarget.value);
   render();
   if(!$('bp').hidden)renderBase();
 });
+// Delegate grade controls because render() replaces the result cards.
 $('res').addEventListener('click',event=>{
   const toggle=event.target.closest('button[data-grade-slot]');
   if(!toggle||!$('res').contains(toggle))return;

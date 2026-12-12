@@ -24,7 +24,14 @@
 
 <section class="panel">
  <div class="sh riven-stats-header"><span class="lbl" style="margin:0">Stats on the riven</span>
-  <div id="rivenRankControl"><span class="lbl" id="rivenRankLabel">Riven rank</span><div class="seg" id="rivenRankButtons" role="group" aria-labelledby="rivenRankLabel"><button type="button" data-riven-rank="0" aria-pressed="false">R0</button><button type="button" data-riven-rank="8" aria-pressed="true">R8</button></div></div>
+  <div id="rivenRankControl">
+   <label class="lbl" for="rivenRank">Riven rank</label>
+   <select id="rivenRank" autocomplete="off">
+    <option value="0">R0</option><option value="1">R1</option><option value="2">R2</option>
+    <option value="3">R3</option><option value="4">R4</option><option value="5">R5</option>
+    <option value="6">R6</option><option value="7">R7</option><option value="8" selected>R8</option>
+   </select>
+  </div>
   <button type="button" class="ghost" id="ca">Clear All</button>
  </div>
  <div class="slots" id="slots"></div>

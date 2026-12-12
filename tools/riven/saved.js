@@ -4,7 +4,7 @@ const SAVED_KEY='riven-calculator-saved-setups-v1';
 function setupSnapshot(){return {rank:st.rank,w:st.w,weaponCategory:W[st.w],c:st.c,d:1,sel:[...st.sel],bow:!!st.bow,weaponName:getMatchedWeapon($('wn').value)?.[0]||$('wn').value||''};}
 function validateSnapshot(x){
   if(!x||typeof x!=='object'||!Number.isInteger(x.w)||x.w<0||x.w>=W.length||!Number.isInteger(x.c)||x.c<0||x.c>=C.length)return null;
-  if(x.rank!==undefined&&x.rank!==0&&x.rank!==8)return null;
+  if(x.rank!==undefined&&(!Number.isInteger(x.rank)||x.rank<0||x.rank>8))return null;
   const cfg=C[x.c],need=cfg.p+cfg.n;
   // Explicitly include category names in new share codes; accept older numeric-only codes.
   if(x.weaponCategory!==undefined&&x.weaponCategory!==W[x.w])return null;

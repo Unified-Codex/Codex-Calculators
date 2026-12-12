@@ -1,10 +1,34 @@
 import assert from 'node:assert/strict';
 
 export default async function riven({$,page,wait}){
-  await $('#rivenRankButtons').getByText('R0',{exact:true}).click();
+  const rank=page.getByRole('combobox',{name:'Riven rank',exact:true});
+  assert.equal(await rank.inputValue(),'8');
+  assert.deepEqual(await rank.locator('option').allTextContents(),Array.from({length:9},(_,i)=>'R'+i));
+  await rank.selectOption('0');
   assert.match(await $('#res').innerText(),/16\.9%/);
   assert(await page.evaluate(()=>decodeRivenCode(encodeRivenCode(setupSnapshot())).rank===0));
-  await $('#rivenRankButtons').getByText('R8',{exact:true}).click();
+  await $('#bb').click();
+  const crit=$('#res .card').filter({has:page.getByText('Critical Chance',{exact:true})});
+  await crit.locator('.grade-toggle').click();
+  await rank.selectOption('4');
+  assert.match(await crit.locator('.range').innerText(),/84\.4%\s*to\s*103\.1%/);
+  assert.match(await crit.locator('.grade-panel').innerText(),/103\.1%/);
+  const base=$('#bt tr').filter({has:page.getByText('Critical Chance',{exact:true})});
+  assert.equal(await base.locator('td').last().innerText(),'84.4% to 103.1%');
+  await crit.locator('.grade-toggle').click();
+  await $('#bb').click();
+  await $('#saveSetupBtn').click();
+  await $('#setupNameInput').fill('Rank four');await $('#setupNameInput').press('Enter');
+  await rank.selectOption('7');
+  const code=await page.evaluate(()=>encodeRivenCode(setupSnapshot()));
+  await $('#loadSetupBtn').click();
+  await $('#setupDialogContent .saved-load').filter({hasText:'Rank four'}).click();
+  assert.equal(await rank.inputValue(),'4');
+  await $('#importRivenUrlBtn').click();
+  await $('#setupDialogContent textarea').fill(code);
+  await $('#setupDialogActions .primary').click();
+  assert.equal(await rank.inputValue(),'7');
+  await rank.selectOption('8');
   assert.match(await $('#res').innerText(),/185\.6%/);
   await $('#s0').fill('Gas Damage');
   await $('#s0').press('ArrowDown');

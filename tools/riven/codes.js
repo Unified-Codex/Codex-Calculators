@@ -20,8 +20,10 @@ function encodeRivenCode(snapshot){
   const c=RIVEN_CODE_LAYOUTS_V1.indexOf(C[snap.c].id);
   if(w<0||c<0)throw new Error('This weapon category or Riven layout is not supported by RV1.');
   const nameBytes=new TextEncoder().encode(snap.weaponName);
-  // R8 keeps the byte-for-byte RV1 format. RV2 reserves bit 6 for R0 inside the checksum.
-  const bytes=[w|(c<<3)|(nameBytes.length?32:0)|(snap.rank===0?64:0)];
+  // Keep RV1 (R8) and RV2 (R0) byte-for-byte. RV3 adds a rank byte before the packed stats.
+  const version=snap.rank===8?1:snap.rank===0?2:3;
+  const bytes=[w|(c<<3)|(nameBytes.length?32:0)|((version-1)<<6)];
+  if(version===3)bytes.push(snap.rank);
   let bits=0,buffer=0;
   for(const statIndex of snap.sel){
     const v=statIndex===-1?63:RIVEN_CODE_STATS_V1.indexOf(S[statIndex]?.[0]);
@@ -34,11 +36,11 @@ function encodeRivenCode(snapshot){
   bytes.push(...nameBytes);
   const crc=rivenCrc16(bytes);
   bytes.push(crc>>8,crc&255);
-  return (snap.rank===0?'RV2-':'RV1-')+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return 'RV'+version+'-'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function decodeRivenCode(raw){
   const code=String(raw||'').trim();
-  if(!/^RV[12]-/i.test(code))throw new Error('This Riven Code uses an unsupported format. Update your calculator to import it.');
+  if(!/^RV[123]-/i.test(code))throw new Error('This Riven Code uses an unsupported format. Update your calculator to import it.');
   const payload=code.slice(4);
   if(payload.length>1000||!/^[A-Za-z0-9_-]+$/.test(payload))throw new Error('This Riven Code contains invalid characters.');
   let bytes;
@@ -49,21 +51,23 @@ function decodeRivenCode(raw){
   if(bytes.length<5)throw new Error('This Riven Code is too short.');
   const got=(bytes[bytes.length-2]<<8)|bytes[bytes.length-1];
   if(rivenCrc16(bytes.subarray(0,-2))!==got)throw new Error('This Riven Code appears incomplete or mistyped (checksum mismatch).');
-  const header=bytes[0];
-  if((header&0xc0)!==(code[2]==='2'?64:0))throw new Error('This Riven Code requires a newer calculator version.');
+  const header=bytes[0],version=Number(code[2]);
+  if((header>>6)!==version-1)throw new Error('This Riven Code requires a newer calculator version.');
+  const rank=version===3?bytes[1]:version===2?0:8;
+  if(version===3&&(rank<1||rank>7))throw new Error('This Riven Code describes an invalid or incompatible setup.');
   const cat=RIVEN_CODE_CATEGORIES_V1[header&7];
   const cfgId=RIVEN_CODE_LAYOUTS_V1[(header>>3)&3];
   const hasName=!!(header&32);
   const w=W.indexOf(cat),c=C.findIndex(entry=>entry.id===cfgId);
   if(w<0||c<0)throw new Error('This Riven Code uses an unsupported weapon type or layout.');
   const need=C[c].p+C[c].n,statBytes=Math.ceil(need*6/8);
-  const nameStart=1+statBytes,end=bytes.length-2;
+  const statStart=version===3?2:1,nameStart=statStart+statBytes,end=bytes.length-2;
   if(end<nameStart||(!hasName&&end!==nameStart)||(hasName&&end===nameStart))throw new Error('This Riven Code has an invalid data length.');
   const spareBits=(statBytes*8)-(need*6);
   if(spareBits&&(bytes[nameStart-1]&((1<<spareBits)-1)))throw new Error('This Riven Code contains invalid stat padding.');
   const sel=[];
   for(let k=0;k<need;k++){
-    const bit=k*6,offset=1+(bit>>3),shift=bit&7;
+    const bit=k*6,offset=statStart+(bit>>3),shift=bit&7;
     const slot=(((bytes[offset]<<8)|(bytes[offset+1]||0))>>(10-shift))&63;
     if(slot===63){sel.push(-1);continue;}
     const statName=RIVEN_CODE_STATS_V1[slot];
@@ -76,7 +80,7 @@ function decodeRivenCode(raw){
     try{weaponName=new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(nameStart,end));}
     catch(e){throw new Error('This Riven Code contains an invalid weapon name.');}
   }
-  const snap={rank:header&64?0:8,w,weaponCategory:cat,c,d:1,sel,weaponName};
+  const snap={rank,w,weaponCategory:cat,c,d:1,sel,weaponName};
   if(!validateSnapshot(snap))throw new Error('This Riven Code describes an invalid or incompatible setup.');
   return snap;
 }
@@ -116,7 +120,7 @@ function decodeSharedRivenInput(raw){
 }
 $('importRivenUrlBtn').addEventListener('click',()=>{
   showSetupDialog('Import Riven Code','Paste a compact Riven Code, like RV1-…, to load every stat and weapon choice. This works completely offline. Older Share Setup URLs also work. Importing replaces your current selections.');
-  const field=document.createElement('textarea');field.rows=3;field.placeholder='RV1-… / RV2-…';field.setAttribute('aria-label',rivenUi('Riven Code or older shared URL'));
+  const field=document.createElement('textarea');field.rows=3;field.placeholder='RV1-… / RV2-… / RV3-…';field.setAttribute('aria-label',rivenUi('Riven Code or older shared URL'));
   Object.assign(field.style,{width:'100%',minHeight:'85px',resize:'vertical',background:'var(--panel2)',color:'var(--text)',border:'1px solid var(--line)',borderRadius:'9px',padding:'10px 12px',font:'inherit',overflowWrap:'anywhere'});
   setupContent.appendChild(field);
   setupActions.append(dialogButton('Cancel',closeSetupDialog),dialogButton('Import Riven',()=>{

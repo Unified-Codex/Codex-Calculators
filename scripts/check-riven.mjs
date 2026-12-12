@@ -10,6 +10,13 @@ run(read('tools/riven/options.js').split('const tipEl')[0]);run(read('tools/rive
 const counts=run(`(()=>{
   const old=setupSnapshot();delete old.rank;
   if(validateSnapshot(old)?.rank!==8)throw Error('Legacy rank');
+  for(const rank of [-1,9,2.5,'4',null]){
+    if(validateSnapshot({...old,rank}))throw Error('Accepted invalid rank '+rank);
+  }
+  for(const [rank,code] of [[8,'RV1-OCyCnlNvbWEgUHJpbWU1PQ'],[0,'RV2-eCyCnlNvbWEgUHJpbWUegg']]){
+    const snap=decodeSharedRivenInput(code);
+    if(snap.rank!==rank||snap.weaponName!=='Soma Prime'||encodeRivenCode(snap)!==code)throw Error('Legacy code '+code);
+  }
   // Update 45 increases the shared IPS bases by 50%. Tau itself cannot roll.
   for(const name of ['Impact Damage','Slash Damage','Puncture Damage']){
     const row=S[STAT_INDEX.get(name)],pierce=name==='Puncture Damage';
@@ -22,7 +29,8 @@ const counts=run(`(()=>{
   }
   if(getMatchedWeapon('Stena-Zix'))throw Error('Invalid companion Riven');
   let entries=0,codes=0;
-  for(const w of W.keys())for(const c of C.keys())for(const rank of [0,8]){
+  const ranks=Array.from({length:9},(_,rank)=>rank);
+  for(const w of W.keys())for(const c of C.keys())for(const rank of ranks){
     Object.assign(st,{w,c,rank,sel:[],bow:false});fix();
     for(const v of S.keys())for(const k of [0,C[c].p]){
       if(k===C[c].p&&!C[c].n||!isSelectableStat(v,w,k,C[c],[],null))continue;
@@ -36,16 +44,27 @@ const counts=run(`(()=>{
       }
     }
   }
-  for(const [name,w,,bow] of WP)for(const c of C.keys())for(const rank of [0,8]){
+  for(const [name,w,,bow] of WP)for(const c of C.keys())for(const rank of ranks){
     Object.assign(st,{w,c,rank,bow:!!bow,sel:[]});$('wn').value=name;fix();
     const x=setupSnapshot(),code=encodeRivenCode(x),y=decodeRivenCode(code);
-    if(!code.startsWith(rank?'RV1-':'RV2-')||y.rank!==rank||y.weaponName!==x.weaponName||y.w!==w||
+    const prefix=rank===8?'RV1-':rank===0?'RV2-':'RV3-';
+    if(!code.startsWith(prefix)||y.rank!==rank||y.weaponName!==x.weaponName||y.w!==w||
       y.c!==c||JSON.stringify(y.sel)!==JSON.stringify(x.sel))throw Error('Code '+name);
     codes++;
   }
-  st.rank=0;const saved=setupSnapshot();st.rank=8;
-  if(!applySnapshot(saved)||st.rank!==0)throw Error('Saved rank');
+  for(const rank of ranks){
+    const saved={...setupSnapshot(),rank};
+    if(!applySnapshot(saved)||st.rank!==rank)throw Error('Saved rank '+rank);
+  }
   return {entries,codes};
 })()`);
 assert(counts.entries>1000&&counts.codes>1000);
+const code=run("encodeRivenCode({...setupSnapshot(),rank:4})");
+assert.throws(()=>run('decodeRivenCode('+JSON.stringify(code.replace('RV3-','RV1-'))+')'),/newer calculator/);
+for(const badRank of [0,8,9,255]){
+  const bytes=Buffer.from(code.slice(4),'base64url');
+  bytes[1]=badRank;
+  bytes.writeUInt16BE(run('rivenCrc16('+JSON.stringify([...bytes.subarray(0,-2)])+')'),bytes.length-2);
+  assert.throws(()=>run('decodeRivenCode('+JSON.stringify('RV3-'+bytes.toString('base64url'))+')'),/invalid or incompatible/);
+}
 console.log('Riven grade and code checks',counts);

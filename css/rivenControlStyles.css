@@ -19,7 +19,7 @@
 #rivenApp .cl li:hover:not(.dis),#rivenApp .cl li.act{color:var(--accfg)}
 #rivenRankControl{display:flex;align-items:center;gap:8px}
 #rivenRankControl .lbl{margin:0}
-#rivenRankButtons button{flex:0 0 auto;min-width:46px}
+#rivenRank{width:auto;min-height:44px}
 #rivenApp .riven-stats-header{flex-wrap:wrap;gap:8px}
 @media(max-width:620px){
   #wn{min-height:46px}
