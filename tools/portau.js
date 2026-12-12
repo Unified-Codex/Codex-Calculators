@@ -3,6 +3,8 @@
   const $=id=>document.getElementById('pt'+id);
   const model=window.portauGame, names=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   const suits=['♠','♥','♦','♣'];
+  const resultDialog=$('ResultDialog'),rulesDialog=$('RulesDialog');
+  let resultDismissed=false;
   let words,solo=null,state=null,online=false,pending=false,leaving=false,notice='',roomCode='',chosen=null,clockOffset=0,botTimer;
   const visible=()=>document.documentElement.dataset.calculatorView==='portau';
   let availability='checking',probe=null;
@@ -67,6 +69,39 @@
       el.onclick=()=>act({type:'play',card:chosen,slot});host.append(el);
     });
   }
+  function renderResult(g,seat){
+    $('ViewResult').hidden=!g?.reason;
+    if(!g?.reason)resultDismissed=false;
+    if(!g?.reason||!visible()){
+      if(resultDialog.open)resultDialog.close();
+      return;
+    }
+    const again=$('Again'),requested=state.ready[seat];
+    const invited=!solo&&!state.closed&&!requested&&state.ready[1-seat];
+    $('ResultTitle').textContent=words[g.winner===-1?'draw':g.winner===seat?'win':'lose'];
+    $('ResultMine').textContent=g.scores[seat];
+    $('ResultOther').textContent=g.scores[1-seat];
+    $('ResultOpponent').textContent=words[solo?'cpu':'opponent'];
+    const reason=g.reason==='timeout'||g.reason==='left'?words[g.reason]:'';
+    $('ResultReason').textContent=reason;
+    $('ResultReason').hidden=!reason;
+    const status=state.closed?words.closed:!solo&&!online?words[notice]:requested?words.rematchWait:invited?words.wants:'';
+    $('ResultStatus').textContent=status||'';
+    $('ResultLeave').disabled=pending&&online;
+    again.disabled=state.closed||pending||(!solo&&!online)||requested;
+    again.classList.toggle('pt-rematch-requested',invited&&!again.disabled);
+    if(invited){
+      again.title=words.wants;
+      again.setAttribute('aria-describedby','ptResultStatus');
+    }else{
+      again.removeAttribute('title');
+      again.removeAttribute('aria-describedby');
+    }
+    if(!resultDialog.open&&!resultDismissed){
+      if(rulesDialog.open)rulesDialog.close();
+      resultDialog.showModal();
+    }
+  }
   function render(){
     const language=window.portauWords[window.codexResolvedLanguage?.()]||window.portauWords.en;
     if(language!==words){
@@ -83,6 +118,7 @@
     $('Leave').disabled=pending&&online;
     $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
     $('Status').textContent=words[notice]||(!inRoom?words[availability]||'':!g&&state?words[state.closed?'closed':'waiting']:'');
+    renderResult(g,seat);
     if(!g)return;
     const myTurn=(!!solo||online)&&!pending&&!g.reason&&g.turn===seat;
     $('Opponent').textContent=words[solo?'cpu':'opponent'];
@@ -94,11 +130,6 @@
     $('Trade').hidden=!!g.reason;$('Trade').textContent=words.trade+' · '+g.trades[seat];
     $('Trade').disabled=!myTurn||chosen===null||g.trades[seat]===0||g.scores[seat]===0||g.fresh.includes(chosen);
     $('TradeAll').hidden=!myTurn||g.hands[seat].some(card=>model.playable(g.board,card));
-    $('Again').hidden=!g.reason||state.closed;
-    $('Again').disabled=pending||(!solo&&!online)||state.ready[seat];
-    if(!notice&&g.reason){
-      $('Status').textContent=state.closed?words.closed:state.ready[seat]?words.rematchWait:state.ready[1-seat]?words.wants:'';
-    }
     clock();
   }
   function soloState(){
@@ -128,8 +159,11 @@
   };
   $('Create').onclick=()=>conn.connect('create');
   $('Retry').onclick=checkLobbies;
-  const rulesDialog=$('RulesDialog');
   $('Rules').onclick=()=>rulesDialog.showModal();
+  $('ViewResult').onclick=()=>{resultDismissed=false;render()};
+  resultDialog.addEventListener('cancel',event=>{
+    event.preventDefault();resultDismissed=true;resultDialog.close();$('ViewResult').focus();
+  });
   $('Join').onsubmit=e=>{
     e.preventDefault();const code=$('Code').value.trim().toUpperCase();
     if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice='badCode';render();$('Code').focus();return}
@@ -139,11 +173,12 @@
     try{await navigator.clipboard.writeText(roomCode);notice='copied';render()}
     catch{const range=document.createRange();range.selectNodeContents($('RoomName'));const selection=getSelection();selection.removeAllRanges();selection.addRange(range)}
   };
-  $('Leave').onclick=()=>{
+  function leave(){
     if(!solo&&state&&!state.closed&&online){
       leaving=true;act({type:'leave'});
     }else{reset();render()}
-  };
+  }
+  $('Leave').onclick=$('ResultLeave').onclick=leave;
   $('Trade').onclick=()=>act({type:'trade',card:chosen});
   $('TradeAll').onclick=()=>act({type:'tradeAll'});
   $('Again').onclick=()=>act({type:'rematch'});

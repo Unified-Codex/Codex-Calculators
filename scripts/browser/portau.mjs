@@ -1,5 +1,19 @@
 import assert from 'node:assert/strict';
 
+async function checkResult(page,opponent){
+  const dialog=page.locator('#ptResultDialog');
+  await dialog.waitFor();
+  assert(await dialog.evaluate(el=>el.matches(':modal')));
+  const scores=await dialog.locator('dd').allTextContents();
+  assert.deepEqual(scores,[await page.locator('#ptMyScore').innerText(),await page.locator('#ptOtherScore').innerText()]);
+  assert.deepEqual(await dialog.locator('dt').allTextContents(),['You',opponent]);
+  const [mine,other]=scores.map(Number);
+  const outcome=mine===other?'Draw':mine>other?'Win':'Loss';
+  await dialog.getByRole('heading',{name:outcome,exact:true}).waitFor();
+  assert(await dialog.getByRole('button',{name:'Leave Lobby',exact:true}).isEnabled());
+  assert(await dialog.getByRole('button',{name:'Rematch',exact:true}).isEnabled());
+}
+
 async function checkCardLayout(page){
   const original=page.viewportSize();
   // Exercise the real solo deal and play with a Joker in each hand.
@@ -89,10 +103,15 @@ export default async function portau({page,ctx,$}){
   // Play a complete solo game and restart without a network seat.
   for(let i=0;!(await $('#ptAgain').isVisible());i++){
     assert(i<100);
-    await page.waitForFunction(()=>document.querySelector('#ptHand button:enabled')||!document.querySelector('#ptAgain').hidden);
+    await page.waitForFunction(()=>document.querySelector('#ptHand button:enabled, #ptResultDialog[open]'));
     if(!await $('#ptAgain').isVisible())await play(page);
   }
+  await checkResult(page,'Computer');
+  await page.keyboard.press('Escape');
+  await $('#ptResultDialog').waitFor({state:'hidden'});
+  await $('#ptViewResult').click();
   await $('#ptAgain').click();
+  await $('#ptResultDialog').waitFor({state:'hidden'});
   assert.match(await $('#ptRoomName').innerText(),/Round 2/);
   await $('#ptLeave').click();
   await $('#ptCreate').click();
@@ -113,7 +132,7 @@ export default async function portau({page,ctx,$}){
     assert((await $('#ptRoomName').innerText()).includes(code));
     for(let i=0;!await $('#ptAgain').isVisible();i++){
       assert(i<150);
-      await Promise.race([page,guest].map(p=>p.waitForFunction(()=>document.querySelector('#ptHand button:enabled')||!document.querySelector('#ptAgain').hidden)));
+      await Promise.race([page,guest].map(p=>p.waitForFunction(()=>document.querySelector('#ptHand button:enabled, #ptResultDialog[open]'))));
       if(await $('#ptAgain').isVisible())break;
       const actor=await page.locator('#ptHand button:enabled').count()?page:guest;
       const before=await actor.locator('#ptBoard button:not(.pt-empty)').count();
@@ -122,20 +141,40 @@ export default async function portau({page,ctx,$}){
       // Wait for both clients to see the same turn before selecting the next actor.
       if(!await actor.locator('#ptAgain').isVisible()){
         const next=actor===page?guest:page;
-        await next.waitForFunction(()=>document.querySelector('#ptHand button:enabled')||!document.querySelector('#ptAgain').hidden);
+        await next.waitForFunction(()=>document.querySelector('#ptHand button:enabled, #ptResultDialog[open]'));
       }
     }
-    await guest.locator('#ptAgain').waitFor();
+    await Promise.all([page,guest].map(p=>checkResult(p,'Opponent')));
     assert.equal(await $('#ptMyScore').innerText(),await guest.locator('#ptOtherScore').innerText());
-    await $('#ptAgain').click();await guest.getByText('Opponent wants a rematch.',{exact:true}).waitFor();
-    await guest.locator('#ptAgain').click();
+    await $('#ptAgain').click();
+    await $('#ptResultDialog').getByText('Waiting for a rematch.',{exact:true}).waitFor();
+    assert(await $('#ptAgain').isDisabled());
+    assert.equal(await $('#ptAgain').getAttribute('title'),null);
+    const invited=guest.getByRole('button',{name:'Rematch',exact:true});
+    const invitation='Other player requested rematch';
+    await guest.locator('#ptResultDialog').getByText(invitation,{exact:true}).waitFor();
+    await invited.hover();
+    assert.equal(await invited.getAttribute('title'),invitation);
+    assert.equal(await invited.evaluate(el=>getComputedStyle(el).animationName),'pt-rematch-glow');
+    await guest.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await invited.evaluate(el=>getComputedStyle(el).animationName),'none');
+    await guest.reload();
+    await guest.locator('#ptResultDialog[open] #ptAgain.pt-rematch-requested:enabled').waitFor();
+    await invited.click();
     for(const p of [page,guest]){
       await p.waitForFunction(()=>document.getElementById('ptRoomName').textContent.includes('Round 2'));
+      assert(await p.locator('#ptResultDialog').isHidden());
       assert((await p.locator('#ptRoomName').innerText()).includes(code));
       assert.equal(await p.locator('#ptMyScore').innerText(),'0');
       assert.equal(await p.locator('#ptBoard button:not(.pt-empty)').count(),1);
     }
     await $('#ptLeave').click();await $('#ptMenu').waitFor();
-    await guest.getByText('This lobby is closed.',{exact:true}).waitFor();
+    const ended=guest.locator('#ptResultDialog');
+    await ended.getByRole('heading',{name:'Win',exact:true}).waitFor();
+    await ended.getByText('This lobby is closed.',{exact:true}).waitFor();
+    assert(await invited.isDisabled());
+    await ended.getByRole('button',{name:'Leave Lobby',exact:true}).click();
+    await guest.locator('#ptMenu').waitFor();
+    assert(await ended.isHidden());
   }finally{await guest.close();await third.close()}
 }

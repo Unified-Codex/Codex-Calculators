@@ -60,7 +60,7 @@
 #ptBoard .pt-joker{white-space:normal;overflow-wrap:anywhere;font-size:.88em}
 #ptBoard .pt-empty{border-style:dashed;font-weight:400}
 #ptRoomName,#ptClock{font-variant-numeric:tabular-nums}#ptHint,#ptStatus{color:var(--muted);min-height:1.25em}
-#ptRulesDialog{
+#ptRulesDialog,#ptResultDialog{
   width:min(36rem,calc(100% - 1.5rem));
   max-height:85dvh;
   overflow:auto;
@@ -71,7 +71,7 @@
   border-radius:16px;
   padding:0 clamp(1rem,3vw,1.6rem) 1.3rem;
 }
-#ptRulesDialog::backdrop{background:rgb(0 0 0/.65)}
+#ptRulesDialog::backdrop,#ptResultDialog::backdrop{background:rgb(0 0 0/.65)}
 #ptRulesDialog .pt-heading{
   position:sticky;top:0;margin:0;padding:.75rem 0;
   border-bottom:1px solid var(--line);background:var(--panel);
@@ -84,5 +84,29 @@
 .pt-points strong{font-variant-numeric:tabular-nums;color:var(--acc)}
 #ptRulesDialog footer{margin-top:1rem;padding-top:.75rem;border-top:1px solid var(--line)}
 #ptRulesDialog a{color:var(--acc)}
-html[lang=ar] #ptRulesDialog{direction:rtl;text-align:start}
+html[lang=ar] :is(#ptRulesDialog,#ptResultDialog){direction:rtl}
+html[lang=ar] #ptRulesDialog{text-align:start}
+#ptResultDialog{
+  width:min(25rem,calc(100% - 1.5rem));
+  padding:clamp(1rem,4vw,2rem);
+  text-align:center;
+}
+#ptResultDialog h2{margin:0;font-size:clamp(2rem,6vw,3rem);line-height:1.1}
+.pt-scores,.pt-result-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.pt-scores{margin:1.35rem 0}
+.pt-scores div{padding:.75rem .25rem;background:var(--panel2);border-radius:9px}
+.pt-scores dt,#ptResultReason,#ptResultStatus{color:var(--muted)}
+.pt-scores dd{margin:.2rem 0 0;font-size:2rem;font-weight:bold;font-variant-numeric:tabular-nums}
+#ptResultStatus:empty{margin:0}
+#ptResultDialog #ptAgain.pt-rematch-requested{
+  border-color:#dcad4a;
+  background:color-mix(in srgb,#e5b34e 22%,var(--panel));
+  color:var(--text);
+  animation:pt-rematch-glow 2s ease-in-out infinite alternate;
+}
+@keyframes pt-rematch-glow{
+  from{box-shadow:0 0 0 1px rgb(229 179 78 / .25)}
+  to{box-shadow:0 0 12px 3px rgb(229 179 78 / .7)}
+}
+@media(prefers-reduced-motion:reduce){#ptResultDialog #ptAgain.pt-rematch-requested{animation:none;box-shadow:0 0 0 2px #dcad4a}}
 @media(max-width:700px){.pt-hand{gap:.35rem}#ptMenu{align-items:stretch}#ptJoin{width:100%}#ptMenu>button{flex:1}#ptRoomName{width:100%}}

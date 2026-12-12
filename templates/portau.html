@@ -32,9 +32,22 @@
         <div id="ptBoard" dir="ltr"></div>
         <div class="pt-heading"><h2 data-pt="you"></h2><strong id="ptMyScore"></strong></div>
         <div id="ptHand" class="pt-hand"></div><p id="ptHint"></p>
-        <div class="pt-row"><button type="button" id="ptTrade"></button><button type="button" id="ptTradeAll" data-pt="all"></button><button type="button" id="ptAgain" data-pt="again"></button></div>
+        <div class="pt-row"><button type="button" id="ptTrade"></button><button type="button" id="ptTradeAll" data-pt="all"></button><button type="button" id="ptViewResult" data-pt="viewResult" aria-haspopup="dialog" aria-controls="ptResultDialog" hidden></button></div>
       </section>
     </div>
+    <dialog id="ptResultDialog" aria-labelledby="ptResultTitle">
+      <h2 id="ptResultTitle" tabindex="-1" autofocus></h2>
+      <dl class="pt-scores">
+        <div><dt data-pt="you"></dt><dd id="ptResultMine"></dd></div>
+        <div><dt id="ptResultOpponent"></dt><dd id="ptResultOther"></dd></div>
+      </dl>
+      <p id="ptResultReason" hidden></p>
+      <p id="ptResultStatus" role="status"></p>
+      <div class="pt-result-actions">
+        <button type="button" id="ptResultLeave" data-pt="leaveLobby"></button>
+        <button type="button" id="ptAgain" data-pt="again"></button>
+      </div>
+    </dialog>
     <p id="ptStatus" role="status" aria-live="polite"></p>
   </div>
 </main>
