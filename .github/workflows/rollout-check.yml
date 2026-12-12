@@ -1,0 +1,28 @@
+name: Account rollout check
+on:
+  push:
+    branches: ['checks/accounts-rollout']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Confirm gated account service and current guest site
+        shell: bash
+        run: |
+          set -euo pipefail
+          worker='https://codex-accounts.unified-codex.workers.dev'
+          for path in / /tools.html /account.html /api/load; do
+            status=$(curl --max-time 15 -sS -o body -D headers -w '%{http_code}' "$worker$path")
+            echo "$path $status"
+            test "$status" = 503
+            grep -iq '^cache-control:.*no-store' headers
+            grep -qx '{}' body
+            if grep -iq '^set-cookie: __Host-codex=' headers; then exit 1; fi
+          done
+          guest='https://unified-codex.github.io/Codex-Calculators/'
+          curl --max-time 15 -fsS "$guest" -o page
+          if grep -q 'codex-accounts.unified-codex' page; then exit 1; fi
+          curl --max-time 15 -fsS "${guest}version.js" | grep -F 'CODEX_VERSION = "8.4.2"'
