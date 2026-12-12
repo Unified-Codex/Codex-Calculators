@@ -1,0 +1,50 @@
+// Run after node scripts/build.mjs. Only the dedicated Worker serves this directory.
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {home} from '../scripts/bundles.mjs';
+import assert from 'node:assert/strict';
+import {keys} from './preferences.mjs';
+process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const read=p=>fs.readFileSync(p,'utf8').replaceAll('\r\n','\n');
+const output=path.resolve('accounts/public');
+fs.rmSync(output,{recursive:true,force:true});
+function write(file,body) {
+  const name=path.resolve(output,file);
+  assert(name.startsWith(output+path.sep));
+  fs.mkdirSync(path.dirname(name),{recursive:true});
+  fs.writeFileSync(name,body);
+}
+for(const name of ['account.html','account.css','account.mjs','words.mjs','preferences.mjs','bridge.js'])
+  write(name,read('accounts/'+name));
+const omit=new Set(['js/offline.js','js/siteVisitsCounter.js','js/shareWelcomeController.js','js/feedbackScript.js']);
+function router() {
+  // Opaque frames can change fragments but cannot change the URL's query in pushState.
+  const js=read('js/calculatorRouter.js').replace(
+    /function routeURL\(view\)\{[\s\S]*?return url.pathname\+url.search\+url.hash;\s*\}/,
+    "function routeURL(view){ return '#tool='+encodeURIComponent(view); }"
+  ).replaceAll('new URL(window.location.href).searchParams','new URLSearchParams(location.hash.slice(1))')
+   .replaceAll('new URL(location.href).searchParams','new URLSearchParams(location.hash.slice(1))');
+  assert(js.includes("return '#tool='"));
+  return js;
+}
+for(const file of JSON.parse(read('build-assets.json')).assets) {
+  if(['index.html','manifest.json','js/goatcounterConfig.js','js/rivenShareVisitGuard.js'].includes(file)) continue;
+  if(!file.endsWith('.js')) {write(file,fs.readFileSync(file));continue}
+  let js=read(file);
+  if(file==='js/generated-home.js') js=home.filter(p=>!omit.has(p)).map(p=>
+    p==='js/calculatorRouter.js'?router():read(p)).join('\n;\n');
+  if(file==='tools/fissure-clips.js') js='window.fissureClips=(()=>{let clip;return {load:async()=>clip,save:async v=>{clip=v},remove:async()=>{clip=null}}})();';
+  if(file==='tools/weekly.js') js=js.replace('if(!navigator.locks)return withDatabaseLock(run);','return Promise.resolve(run());');
+  js=js.replace(/\b(?:window\.)?(?:localStorage|sessionStorage)\b/g,'window.codexMemory');
+  assert(!/\b(localStorage|sessionStorage)\b|navigator\.serviceWorker\.register/.test(js),file);
+  write(file,js);
+}
+let html=read('index.html').replace(/^.*(?:http-equiv="Content-Security-Policy"|goatcounterConfig|data-goatcounter|rivenShareVisitGuard|fonts\.googleapis|rel="manifest"|name="portau-endpoint").*$/gm,'');
+const scripts=[];
+html=html.replace(/<script[^>]* src="([^"]+)"><\/script>/g,(_,url)=>{scripts.push(url);return ''});
+assert.deepEqual(scripts.map(s=>s.split('?')[0]),['./version.js','./js/theme-preference.js','./js/registry.js','./js/calculatorRouteBoot.js','./js/generated-home.js']);
+assert(!html.includes('<script src='));
+assert(!html.includes('https://gc.zgo.at'));
+write('tools.html',html.replace('</body>','<script src="./bridge.js" data-scripts="'+scripts.join(',')+'" data-keys="'+keys.join(',')+'"></script></body>'));
+console.log('Built isolated calculator frame and account page.');

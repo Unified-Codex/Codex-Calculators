@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Codex Calcs</title>
+<link rel="icon" href="/favicon-32.png">
+<link rel="stylesheet" href="/account.css">
+<script type="module" src="/account.mjs"></script>
+</head>
+<body>
+<main id="entry">
+  <section class="panel">
+    <header><img src="/icon-192.png" width="44" height="44" alt="">Codex Calcs</header>
+    <h1 id="title" data-t="0"></h1>
+    <p data-t="1"></p>
+    <div id="oauth" hidden>
+      <button type="button" id="google" hidden>Google</button>
+      <button type="button" id="discord" hidden>Discord</button>
+    </div>
+    <form id="credentials" method="post" hidden>
+      <label><span id="identity" data-t="2"></span><input id="loginId" required autocomplete="username" maxlength="254" spellcheck="false" autocapitalize="none"></label>
+      <label hidden><span data-t="7"></span><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10"></label>
+      <label><span data-t="3"></span><input type="password" id="password" autocomplete="current-password" minlength="12" maxlength="72" required><small data-t="8" hidden></small></label>
+      <button class="primary" id="submit" data-t="0"></button>
+    </form>
+    <nav><button id="signup" data-t="4" hidden></button><button id="forgot" data-t="5" hidden></button><button id="verify" data-t="9" hidden></button><button id="back" data-t="0" hidden></button></nav>
+    <p id="notice" role="status"></p>
+    <a href="https://unified-codex.github.io/Codex-Calculators/" data-t="10"></a>
+  </section>
+</main>
+<section id="desk" hidden>
+  <div id="bar">
+    <img src="/icon-192.png" width="28" height="28" alt="">
+    <strong>Codex Calcs</strong>
+    <span id="status" role="status"></span>
+    <button id="retry" data-t="15" hidden></button>
+    <button id="latest" data-t="16" hidden></button>
+    <button id="manage" data-t="17" hidden></button>
+    <button id="logout" data-t="12"></button>
+  </div>
+  <div id="surface"></div>
+</section>
+<dialog id="profile">
+  <form id="aliasForm" method="post">
+    <label><span data-t="17"></span><input id="alias" autocomplete="off" pattern="[A-Za-z0-9_]{3,24}" maxlength="24" spellcheck="false" autocapitalize="none"></label>
+    <small data-t="18"></small>
+    <p id="aliasStatus" role="status"></p>
+    <button class="primary" data-t="19"></button>
+    <button type="button" id="close" data-t="20"></button>
+  </form>
+</dialog>
+</body>
+</html>
