@@ -238,19 +238,22 @@ test('GitHub policy copies match the published account pages',()=>{
 
 test('fixed public rotation fallback strips credentials, rejects stale data and maps missions',async()=>{
   const {origin,env}=fake();
-  const now=Date.now(),date=n=>({$date:{$numberLong:String(now+n)}});
-  const base={Activation:date(-60000),Expiry:date(600000),_id:{$oid:'example'}};
-  const world={Time:Math.floor(now/1000),ActiveMissions:[{...base,Node:'SolNode1',Modifier:'VoidT2',Hard:true},
-    {...base,Node:'SolNode1',Modifier:'VoidT1',Expiry:date(-1)}],
-    VoidStorms:[{...base,Node:'CrewBattleNode555',ActiveMissionTier:'VoidT4'}],
-    SyndicateMissions:[{...base,Tag:'CetusSyndicate',Jobs:[{jobType:'/Types/CaptureBountyCapTwo',
-      minEnemyLevel:5,maxEnemyLevel:15,xpAmounts:[500,900]}]}],unused:'private'};
-  assert.throws(()=>rotations({...world,Time:world.Time-3600}));
+  const now=Date.now(),date=n=>new Date(now+n).toISOString();
+  const base={activation:date(-60000),expiry:date(600000)};
+  const world={timestamp:date(0),fissures:[{...base,id:'storm',isStorm:true,node:'R-9 Cloud (Veil)',tier:'Axi',missionType:'Exterminate'}],
+    syndicateMissions:[{...base,id:'123CetusSyndicate',jobs:[{id:'CaptureBountyCapTwo123',type:'Capture',enemyLevels:[5,15]}]}],unused:'private'};
+  const f={start:Math.floor(now/1000)-60,end:Math.floor(now/1000)+600,id:'one',location:'Neptune/Galatea',tier:'Meso',missionType:'Capture',hard:true};
+  const mirror={time:Math.floor(now/1000),fissures:{data:[f,{...f,id:'expired',end:f.start+1}]}};
+  assert.throws(()=>rotations({...world,timestamp:date(-3600000)},{...mirror,time:mirror.time-3600}));
+  assert.equal(rotations(null,mirror).fissures.length,1);
+  assert.equal(rotations(world,null).fissures.length,1);
+  assert.equal(rotations({...world,fissures:[{...world.fissures[0],id:'one'}]},mirror).fissures.length,1);
   let calls=0;
   globalThis.fetch=async(url,options)=>{
     calls++;
-    assert.equal(url,'https://api.warframe.com/cdn/worldState.php');
     assert.equal(options.redirect,'manual');assert.deepEqual(Object.keys(options.headers).sort(),['Accept','User-Agent']);
+    if(url==='https://api.tenno.tools/worldstate/pc/fissures')return Response.json(mirror);
+    assert.equal(url,'https://api.warframestat.us/pc');
     return Response.json(world);
   };
   const get=s=>handle(new Request(origin+'/api/rotations'+s,{headers:{Cookie:'test=ignore'}}),env);
@@ -262,11 +265,11 @@ test('fixed public rotation fallback strips credentials, rejects stale data and 
   const body=await r.json();
   assert.equal(body.unused,undefined);
   assert.deepEqual(body.fissures.map(m=>[m.node,m.tier,m.isHard,m.isStorm]),
-    [['Galatea (Neptune)','Meso',true,false],['R-9 Cloud (Veil)','Axi',false,true]]);
-  assert.equal(body.syndicateMissions[0].jobs[0].id,'CaptureBountyCapTwo'+(now+600000));
-  assert.equal(calls,1);
+    [['R-9 Cloud (Veil)','Axi',false,true],['Galatea (Neptune)','Meso',true,false]]);
+  assert.equal(body.syndicateMissions[0].jobs[0].id,'CaptureBountyCapTwo123');
+  assert.equal(calls,2);
   globalThis.fetch=async()=>new Response('upstream details',{status:503});
   const down=await get('');
   assert.equal(down.status,503);
-  assert.deepEqual(await down.json(),{reason:'feed-http-503'});
+  assert.deepEqual(await down.json(),{reason:'no-current-rotations'});
 });
