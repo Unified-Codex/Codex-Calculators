@@ -32,11 +32,21 @@ export default async function sitewide(ctx,url,account=false){
   }]));
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
+  if(account)await home.locator('iframe:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
-    await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
+    await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
+    try{
+      if(account)await p.locator('iframe:not([aria-busy])').waitFor();
+      await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
+    }catch(error){
+      console.log('Tool navigation',label,tool,p.frames().map(f=>new URL(f.url()).pathname));
+      console.log('Outer status',await p.locator('body').evaluate(b=>[b.querySelector('h1')?.innerText,b.querySelector('#status')?.innerText,!!b.querySelector('iframe')]));
+      if(p.frames().length>1)console.log('Frame view',await p.frames()[1].evaluate(()=>[location.search,document.documentElement.dataset.calculatorView]));
+      throw error;
+    }
     await closeIntro(p);
     assert.equal(new URL(p.url()).origin,new URL(url).origin);
     assert.equal(new URL(p.url()).searchParams.get('tool'),tool);

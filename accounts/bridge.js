@@ -8,7 +8,8 @@
   const guest='https://unified-codex.github.io/Codex-Calculators/';
   const nonce=location.hash.slice(1);
   if(parent===window || !/^[a-f0-9-]{36}$/.test(nonce))return;
-  history.replaceState(null,'','#');
+  const destination=new URL(location.href).searchParams.get('tool');
+  history.replaceState(null,'',destination?'#tool='+encodeURIComponent(destination):'#');
   parent.postMessage({nonce},new URL(location.href).origin,[port2]);
   port1.onmessage=async event=>{
     port1.onmessage=null;

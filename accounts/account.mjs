@@ -204,7 +204,7 @@ async function sync() {
   if(!active||blocked||conflict)return;
   if(pending)await pending;
   if(!active||blocked||conflict)return;
-  if(!dirty()&&!pending){status(3);return}
+  if(!dirty()){status(3);return}
   if(pending)return;
   status(5);
   pending=save().finally(()=>{pending=null});
