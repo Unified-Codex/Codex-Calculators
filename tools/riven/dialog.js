@@ -44,12 +44,12 @@ function saveNamedSetup(name,replace){
     localStorage.setItem(SAVED_KEY,JSON.stringify(list));
     closeSetupDialog();setStatus(rivenUi('Saved configuration:')+' '+snap.name);
   }catch{
-    setupMessage.textContent=rivenUi('Could not save. Browser storage may be full or unavailable.');
+    setupMessage.textContent=window.codexAccountText?.().failed||rivenUi('Could not save. Browser storage may be full or unavailable.');
     setupActions.append(dialogButton('Close',closeSetupDialog));
   }
 }
 function openSaveDialog(prefill=''){
-  showSetupDialog('Save Riven Configuration','Give this setup a name so you can find it again on this device.');
+  showSetupDialog('Save Riven Configuration',window.codexAccountText?.().name||'Give this setup a name so you can find it again on this device.');
   const label=document.createElement('label'),input=document.createElement('input');
   label.htmlFor='setupNameInput';label.textContent=rivenUi('Configuration name');
   input.id='setupNameInput';input.type='text';input.maxLength=80;input.autocomplete='off';
@@ -76,7 +76,7 @@ function deleteSaved(item){
     localStorage.setItem(SAVED_KEY,JSON.stringify(current));
     openLoadDialog();setStatus(rivenUi('Saved configuration deleted.'));
   }catch{
-    setupMessage.textContent=rivenUi('Could not delete the configuration because browser storage is unavailable.');
+    setupMessage.textContent=window.codexAccountText?.().failed||rivenUi('Could not delete the configuration because browser storage is unavailable.');
     const close=dialogButton('Close',closeSetupDialog);
     setupActions.replaceChildren(close);close.focus();
   }
@@ -93,14 +93,14 @@ function savedRow(item,index){
   meta.textContent=item.weaponName||rivenLabel(W[item.w]||'Riven setup');
   label.append(meta);load.append(label);
   const del=dialogButton('Delete',()=>{
-    showSetupDialog('Delete saved configuration?',rivenUi('Delete')+' "'+(item.name||rivenUi('this setup'))+'" '+rivenUi('from this browser?'));
+    showSetupDialog('Delete saved configuration?',window.codexAccountText?.().remove||rivenUi('Delete')+' "'+(item.name||rivenUi('this setup'))+'" '+rivenUi('from this browser?'));
     setupActions.append(dialogButton('Cancel',openLoadDialog),dialogButton('Delete',()=>deleteSaved(item),true));
   });
   del.className='saved-delete';row.append(load,del);return row;
 }
 function openLoadDialog(){
   const list=getSaved();
-  showSetupDialog('Load Saved Configuration',list.length?'Choose a saved setup to restore.':'No saved configurations in this browser yet.');
+  showSetupDialog('Load Saved Configuration',list.length?'Choose a saved setup to restore.':window.codexAccountText?.().empty||'No saved configurations in this browser yet.');
   if(list.length){
     const wrap=document.createElement('div');wrap.className='saved-list';
     wrap.append(...list.map(savedRow));setupContent.append(wrap);

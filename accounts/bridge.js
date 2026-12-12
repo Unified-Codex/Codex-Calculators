@@ -1,3 +1,4 @@
+import {storageLabels} from './words.mjs';
 import {keys,valid} from './preferences.mjs';
 (()=>{
   'use strict';
@@ -29,6 +30,7 @@ import {keys,valid} from './preferences.mjs';
       }
       if(value===null)data.delete(key);else data.set(key,value);
     }
+    window.codexAccountText=()=>storageLabels(window.codexResolvedLanguage?.()||'en');
     window.codexRemount=id=>port1.postMessage({remount:id});
     window.codexMemory=Object.freeze({
       getItem:key=>data.get(key)??null,

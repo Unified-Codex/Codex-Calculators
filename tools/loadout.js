@@ -255,7 +255,12 @@ fullCatalog=!!cached;
 const starter=validate(parseJSON($('lrStarterCatalog')?.textContent||''),false);
 if(cached)displayCatalog(cached,'saved');else if(starter)displayCatalog(starter,'starter');
 retry=!cached;
+function storageNote(){
+ if(window.codexAccountText)document.querySelector('#loadoutApp .lr-panel-settings .lr-small').textContent=window.codexAccountText().loadout;
+}
+storageNote();
 document.addEventListener('codex-language-changed',()=>{
+ storageNote();
  dom.status.textContent=lastStatus();renderSlots();renderExcluded();renderMods();
 });
 window.addEventListener('online',()=>{if(retry&&document.documentElement.dataset.calculatorView==='loadout')check(true)});

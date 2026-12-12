@@ -40,6 +40,9 @@ export default async function preferences(browser,url){
       }
       if(id==='fissures')await b.locator('#fxModes [data-mode="1"]').evaluate(el=>el.click());
       await b.locator(selector+'[aria-pressed="false"]').first().evaluate(el=>el.click());
+      // Lock requests run after the click handler. Queue behind the write,
+      // then assert the persisted count from the other tab.
+      if(id==='bounties'||id==='fissures')await b.evaluate(k=>navigator.locks.request(k,()=>{}),key);
       const stored=await a.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
       assert.equal((field?stored[field]:stored).length,2,id+' lost a favorite');
     }

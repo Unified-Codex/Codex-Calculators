@@ -6,7 +6,7 @@ import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,merge,audioKey} from './preferences.mjs';
 import {random} from './identity.mjs';
-import {languages} from './words.mjs';
+import {languages,storageLabels} from './words.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
 
 test('fail closed on missing settings, incorrect host, insecure requests and elevated keys',async()=>{
@@ -197,7 +197,10 @@ test('field policy, merge and translations',()=>{
   assert.deepEqual(merge({},local,remote),{prefs:{...remote,...local},conflicts:['rc-pal']});
   assert.deepEqual(merge(local,{},remote).conflicts,['rc-pal']);
   assert.deepEqual(merge(local,local,remote),{prefs:remote,conflicts:[]});
-  for(const words of Object.values(languages))assert.equal(words.length,32);
+  for(const [lang,words] of Object.entries(languages)){
+    assert.equal(words.length,32);
+    assert(Object.values(storageLabels(lang)).every(Boolean));
+  }
 });
 
 test('self deletion requires a recent bound session and does not reduce the public tally',async()=>{

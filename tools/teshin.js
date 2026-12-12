@@ -30,7 +30,7 @@ function render(){
  $('teshinWeekNumber').textContent=t('week').replace('{n}',String(w.number+1));
  $('teshinResetLabel').textContent=t('reset');$('teshinScheduleTitle').textContent=t('schedule');$('teshinScheduleDesc').textContent=t('scheduleDesc');
  $('teshinResetDate').textContent=date(w.end,dateOpts);$('teshinCurrentDates').textContent=date(w.start,shortOpts)+' – '+date(w.end,shortOpts);
- $('teshinNote').textContent=t('note');$('teshinSourceLink').textContent=t('source');
+ $('teshinNote').textContent=window.codexAccountText?.().teshin||t('note');$('teshinSourceLink').textContent=t('source');
  $('teshinTimezone').textContent=t('zone')+': '+(window.codexTime?.zone?.()||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC').replaceAll('_',' ');
  const purchasedBox=$('teshinPurchased');purchasedBox.checked=purchased(w.start);$('teshinPurchasedLabel').textContent=t(purchasedBox.checked?'marked':'mark');
  const umbra=(8-w.number)%8;

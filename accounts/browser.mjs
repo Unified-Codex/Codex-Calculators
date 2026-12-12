@@ -160,7 +160,43 @@ async function checkActions(context,width){
   assert.equal(stored['codex-arbitrations-v1'].q,'level > 80');
   assert.equal(stored['codex-arbitrations-v1-configs'].active,'c:Launch');
   assert.equal(stored['riven-calculator-saved-setups-v1'][0].name,'Crit > Damage');
-  await page.close();
+  const key='codex-timezone-preference-v1';
+  const writeZone=zone=>at('body').evaluate((_,[key,value])=>window.codexMemory.setItem(key,value),[key,zone]);
+  const storedZone=()=>at('body').evaluate((_,key)=>window.codexMemory.getItem(key),key);
+  // Force a startup exception without throwing an unrelated uncaught browser error.
+  await page.route('**/tools/duplicate.js*',route=>route.fulfill({contentType:'text/javascript',
+    body:"window.dispatchEvent(new ErrorEvent('error',{filename:document.currentScript.src}))"}),{times:1});
+  await at('#invigorationsApp [data-calc-back]').click();
+  await at('[data-open-calculator="duplicate"]').click();
+  await at('[data-tool-retry="duplicate"]').click();
+  await at('#duplicateApp:not([aria-busy]) #duplicateOptimalCC').filter({hasText:'%'}).waitFor();
+  assert.equal(await page.locator('iframe[title="Codex Calcs"]').count(),1);
+  // Reject one edit during a delayed request, without blocking the next one.
+  let release;
+  const barrier=new Promise(resolve=>{release=resolve});
+  await page.route(origin+'/api/save',async route=>{await barrier;await route.continue()},{times:1});
+  await Promise.all([page.waitForRequest(origin+'/api/save'),writeZone('UTC')]);
+  const rejected=await at('body').evaluate((_,key)=>{
+    try{window.codexMemory.setItem(key,'?');return false}catch{return true}
+  },key);
+  assert(rejected);assert.equal(await storedZone(),'UTC');
+  await Promise.all([page.waitForResponse(origin+'/api/save'),Promise.resolve().then(release)]);
+  await page.locator('#status').filter({hasText:'Cannot sync this setting'}).waitFor();
+  await Promise.all([page.waitForResponse(origin+'/api/save'),writeZone('Europe/Paris')]);
+  await synced();
+  // Expire this disposable session. The draft stays hidden until the same
+  // verified account signs back in. No storage or secrets cross the frame.
+  await context.clearCookies();
+  await writeZone('Asia/Tokyo');
+  await page.locator('#recovery').waitFor();
+  assert.equal(await page.locator('iframe').count(),0);
+  const restored=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+    r.request().postDataJSON().prefs[key]==='Asia/Tokyo');
+  const again=await open(context,id,width===393?'discord':'google','/?tool=home');
+  await restored;await synced();
+  assert.equal(await storedZone(),'Asia/Tokyo');
+  await again.page.close();await page.close();
+  console.log(width,'remount, deferred save validation and session recovery passed.');
   console.log(width,'provider return route, prediction, configuration, colors and saved build survived checks.');
 }
 try {

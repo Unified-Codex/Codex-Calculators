@@ -145,5 +145,30 @@ export default async function sitewide(ctx,url,account=false){
   await at(fresh,'#calculatorHome').waitFor();
   await wait(async()=> (await get(fresh,'codex-bounties-v1-audio'))?.sound==='orokin','cold start lost the Bounty tone');
   await wait(async()=> !!(await get(fresh,'codex-bounties-v1-boards-0'))?.rows?.length,'cold start skipped the Bounty tracker');
+  if(!account){
+    // Hold storage notifications until both tabs have acted on their initial UI.
+    const other=await ctx.newPage();
+    await other.goto(url+'?tool=home');
+    const pair=[fresh,other];
+    await Promise.all(pair.map(async(p,i)=>{
+      await closeIntro(p);
+      await p.evaluate(()=>window.addEventListener('storage',e=>e.stopImmediatePropagation(),true));
+      await at(p,'[data-open-calculator="fissures"]').click();
+      await at(p,'#fissuresApp:not([aria-busy])').waitFor();
+      await at(p,'#fxSearch').fill(i?'Teshub':'Ukko');
+      await at(p,'#fxSuggestions .fx-star').first().waitFor();
+    }));
+    await Promise.all(pair.map(p=>at(p,'#fxSuggestions .fx-star').first().click()));
+    await wait(async()=> (await get(fresh,'codex-fissure-favorites-v1')).nodes.length===3,'simultaneous stars overwrote a node');
+    await Promise.all(pair.map(async p=>{
+      await at(p,'#fissuresApp [data-calc-back]').click();
+      await at(p,'[data-open-calculator="bounties"]').click();
+      await at(p,'#btBoards .bt-pin').first().waitFor();
+    }));
+    await Promise.all(pair.map((p,i)=>at(p,'#btBoards [data-board="'+(i?'e':'h')+'"] .bt-pin').first().click()));
+    await wait(async()=> (await get(fresh,'codex-bounties-v1')).filter(r=>r.board&&!r.mission).length===2,'simultaneous pins overwrote a board');
+    await other.close();
+    console.log(label+' simultaneous stars and pins survived delayed storage events.');
+  }
   await fresh.close();
 }
