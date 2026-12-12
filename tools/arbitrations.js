@@ -79,14 +79,13 @@ $('ColorReset').onclick=()=>{
   $('ColorMode').value='grade';
   for(const input of $('Swatches').querySelectorAll('input'))input.value=defaults[input.name];
 };
-$('ColorForm').onsubmit=e=>{
-  e.preventDefault();
+window.codexFormAction($('ColorForm'),$('ColorSave'),null,()=>{
   colorMode=$('ColorMode').value;
-  colors=Object.fromEntries(new FormData(e.currentTarget));
+  colors=Object.fromEntries(new FormData($('ColorForm')));
   $('ColorDialog').close();render();
   try{localStorage.setItem(paletteKey,JSON.stringify({mode:colorMode,colors}))}
   catch{$('Message').textContent=words[59]}
-};
+});
 function configure(refresh=true){
   const c=filters(),compare=$('Compare').value;
   lang=window.codexResolvedLanguage?.()||'en';words=(window.arbitrationWords[lang]||window.arbitrationWords.en).split('|');
@@ -150,8 +149,7 @@ on('Config',()=>{
 $('NewConfig').onclick=()=>askName(true);
 $('CancelName').onclick=closeName;
 $('NameForm').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeName();$('Config').focus()}};
-$('NameForm').onsubmit=e=>{
-  e.preventDefault();
+window.codexFormAction($('NameForm'),$('ConfirmName'),$('ConfigName'),()=>{
   const name=$('ConfigName').value.trim();
   if(!name){$('ConfigName').focus();return}
   if(Array.from($('Config').options).some(o=>o.text.trim().toLowerCase()===name.toLowerCase())){
@@ -159,7 +157,7 @@ $('NameForm').onsubmit=e=>{
   }
   if(copying){saveConfig(name);return}
   draft=name;active='draft';selected.clear();closeName();configOptions();matrix();change();
-};
+});
 $('SaveConfig').onclick=()=>{if(draft)saveConfig(draft)};
 function matrix(){
   const table=el('table'),head=el('tr');head.append(el('th',words[43]));

@@ -1,9 +1,9 @@
-import {keys,valid,merge} from './preferences.mjs';
+import {keys,valid,merge,tools,audioKey} from './preferences.mjs';
 import {languages} from './words.mjs';
 const $=id=>document.getElementById(id);
 const guestLanguage=navigator.language.split('-')[0];
 const tool=new URLSearchParams(location.search).get('tool');
-const target=/^[a-z][a-z0-9-]{0,44}$/.test(tool||'')?'?tool='+tool:'';
+const target=tools.has(tool)?'?tool='+tool:'';
 let words;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:'en';
@@ -15,9 +15,9 @@ function language(lang) {
 language(guestLanguage);
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
-let signingOut=false,blocked=false,active=false;
-const audioKey='codex-bounties-v1-audio';
-let peers,audioSetting=null,sessionName='',reading=0,refreshAfterSave=false;
+let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=false;
+let peers,sessionName='',reading=0,refreshAfterSave=false,peerWarning;
+const challenge=crypto.randomUUID(),stale=new Set();
 const holds=new Map(),heard=new Map();
 // Only the outer shell can coordinate tabs. No credentials, saved builds or audio
 // files go through the channel. Scope ephemeral claims to this login.
@@ -34,22 +34,17 @@ async function connectTabs(id){
       return;
     }
     if(data.type==='heard')heard.set(data.id,data.end);
-    if(data.type==='hello'&&audioSetting)peers.postMessage({type:'audio',initial:true,value:audioSetting});
-    if(data.type==='audio'&&(!data.initial||!audioSetting)){
-      const previous=audioSetting;
-      audioSetting=data.value;
-      port?.postMessage({patch:[{key:audioKey,value:audioSetting,previous}]});
-    }
+    if(data.type==='leaving'&&(dirty()||pending||conflict))peers.postMessage({type:'unsaved'});
+    if(data.type==='unsaved')peerWarning?.(true);
   };
-  peers.postMessage({type:'hello'});
 }
-function shareAudio(value){
-  try{
-    const {sound,volume}=JSON.parse(value);
-    if(!['','void','sonar','orokin','surge'].includes(sound)||!Number.isFinite(volume)||volume<0||volume>100)return;
-    audioSetting=JSON.stringify({sound,volume});
-    peers?.postMessage({type:'audio',value:audioSetting});
-  }catch{}
+function otherEdits(){
+  if(!peers)return false;
+  return new Promise(resolve=>{
+    const timeout=setTimeout(()=>peerWarning(false),350);
+    peerWarning=value=>{clearTimeout(timeout);peerWarning=null;resolve(value)};
+    peers.postMessage({type:'leaving'});
+  });
 }
 function claimAlert({claim,events,scope},source){
   const now=Date.now();
@@ -83,6 +78,12 @@ function claimAlert({claim,events,scope},source){
   }
 }
 function status(index,risk=false) {
+  if(index===3||index===10){
+    if(conflict){index=9;risk=true}
+    else if(rejected){index=11;risk=true}
+    else if(dirty())index=5;
+    else if(stale.size)index=10;
+  }
   $('status').textContent=words[index];$('status').toggleAttribute('data-risk',risk);
   $('retry').hidden=index!==6;
   $('latest').hidden=![9,10].includes(index);
@@ -99,23 +100,57 @@ async function request(op,body={}) {
 }
 function reset() {
   active=false;clearTimeout(timer);port?.close();port=null;
-  peers?.close();peers=null;audioSetting=null;
+  peers?.close();peers=null;reading++;stale.clear();
+  conflict=false;rejected=false;refreshAfterSave=false;
   for(const release of holds.values())release();
   heard.clear();
   $('surface').replaceChildren();
-  binding=null;base={};prefs={};revision=null;
+  binding=null;base={};prefs={};revision=null;owner=null;
 }
-function exit() {reset();location.replace('/')}
-channel?.addEventListener('message',()=>{if(active)exit()});
+function exit() {expired=null;reset();location.replace('/')}
+function expire(){
+  if(!dirty()||!owner){exit();return}
+  // Keep unsent settings only in this tab's shell. Remove all visible personal
+  // data before offering a separate sign-in, and never hand the draft to a new user.
+  expired={base,prefs,owner};
+  reset();signingOut=false;
+  if($('accountDialog').open)$('accountDialog').close();
+  $('desk').hidden=true;$('entry').hidden=false;$('oauth').hidden=true;
+  $('notice').textContent=words[28];$('recovery').hidden=false;
+}
+async function recover(){
+  if(!expired||recovering)return;
+  recovering=true;
+  const draft=expired;
+  const data=await request('load',{challenge});
+  recovering=false;
+  if(expired!==draft||data.error)return;
+  if(!data.owner||draft.owner!==data.owner){exit();return}
+  const combined=merge(draft.base,draft.prefs,data.prefs);
+  expired=null;
+  $('recovery').hidden=true;$('notice').textContent='';
+  $('logout').disabled=false;$('surface').inert=false;
+  start(data,combined);
+}
+$('resume').onclick=recover;
+$('discard').onclick=()=>{if(confirm(words[12]))exit()};
+window.addEventListener('focus',()=>{if(expired)void recover()});
+channel?.addEventListener('message',({data})=>{
+  if(data==='logout'&&(active||expired)){exit();return}
+  if(data==='login'){
+    if(active)expire();
+    if(expired)void recover();
+  }
+});
 window.addEventListener('pagehide',reset);
 window.addEventListener('pageshow',e=>{if(e.persisted)exit()});
 function dirty() {return keys.some(k=>prefs[k]!==base[k])}
 window.addEventListener('beforeunload',e=>{
-  if(active&&!signingOut&&(dirty()||pending||blocked)){e.preventDefault();e.returnValue=true}
+  if(expired||(active&&!signingOut&&(dirty()||pending))){e.preventDefault();e.returnValue=true}
 });
 function schedule(delay=650) {
   clearTimeout(timer);
-  if(!conflict&&!signingOut&&!blocked){status(5);timer=setTimeout(sync,delay)}
+  if(!conflict&&!signingOut){status(5);timer=setTimeout(sync,delay)}
 }
 // Portau accepts connections from Pages. Only this fixed cross-origin helper
 // gets a separate game channel. No preferences or account data are forwarded.
@@ -134,79 +169,94 @@ function attachPortau(link) {
   $('surface').querySelector('iframe[hidden]')?.remove();
   $('surface').append(relay);
 }
-function mount() {
+function mount(route=target) {
+  port?.close();port=null;stale.clear();
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Codex Calcs';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('aria-busy','true');
-  frame.src='/tools.html'+target+'#'+nonce;
+  frame.src='/tools.html'+route+'#'+nonce;
   function connected(event) {
-    if(event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
+    if(!active||event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
     port=event.ports[0];
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
       if(data.ready){frame.removeAttribute('aria-busy');return}
+      if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
+      if(data.rejected){rejected=true;status(11,true);return}
       if(data.error){status(10,true);return}
       if(data.claim){claimAlert(data,port);return}
       if(data.portau===true&&ports.length===1){attachPortau(ports[0]);return}
       const {key,value,previous}=data;
-      if(key===audioKey){shareAudio(value);return}
       if(!keys.includes(key) || (value!==null && typeof value!=='string'))return;
-      if((prefs[key]??null)===value)return;
+      if((prefs[key]??null)===value){stale.delete(key);return}
+      const next={...prefs};
+      if(value===null)delete next[key];else next[key]=value;
+      if(!valid(next)){
+        port.postMessage({patch:[{key,previous:value,value:prefs[key]??null}]});
+        rejected=true;status(11,true);return;
+      }
       if((prefs[key]??null)!==previous)conflict=true;
-      if(value===null)delete prefs[key];else prefs[key]=value;
+      prefs=next;rejected=false;
       if(conflict){clearTimeout(timer);status(9,true);return}
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
-      blocked=!valid(prefs);
-      if(blocked){status(11,true);return}
       schedule();
     };
-    port.postMessage(audioSetting?{...prefs,[audioKey]:audioSetting}:prefs);
+    port.postMessage(prefs);
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);
 }
-function start(data) {
-  binding=data.binding;revision=data.revision;base=data.prefs;prefs={...base};
-  const lang=base['riven-language-preference'];
+function start(data,recovered) {
+  owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
+  prefs=recovered?.prefs||{...base};
+  conflict=!!recovered?.conflicts.length;
+  const lang=prefs['riven-language-preference'];
   if(lang && lang!=='auto')language(lang);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
-  status(3);void connectTabs(binding).finally(()=>{if(active)mount()});
+  status(3);void connectTabs(binding).finally(()=>{if(active&&binding===data.binding)mount()});
+  if(dirty()&&!conflict)schedule();
 }
 function check(data) {
   if(!active)return false;
-  if(data.error===401 || (!data.error && data.binding!==binding)){exit();return false}
+  if(data.error===401 || (!data.error && data.binding!==binding)){expire();return false}
   if(data.error){status(6,true);return false}
   return true;
 }
 // Only push keys whose open views can consume a change. Other settings
-// retain their old baseline and use the existing conflict and reload UI.
-const liveKeys=new Set(['codex-fissure-favorites-v1','codex-bounties-v1','codex-bounties-v1-hidden',
+// still advance the server revision. Detect stale edits via the frame's previous value.
+const liveKeys=new Set([audioKey,'codex-fissure-favorites-v1','codex-bounties-v1','codex-bounties-v1-hidden',
   'codex-arbitrations-v1','codex-arbitrations-v1-configs','codex-calcs-weekly-tracker-v1',
   'codex-calcs-weekly-hidden-v1','codex-teshin-weekly-purchase-v1','codex-dashboard-v1',
   'codex-circuit-wishlist-v1','codex-hidden-tools-v1','codex-tool-order-v2','codex-tools-default-page-v1',
   'codex-calcs-relic-settings-v1','codex-loadout-settings-v1','riven-language-preference','codex-timezone-preference-v1']);
-function adopt(r){
+function adopt(r,snapshot=base){
   const patch=[];
-  for(const key of liveKeys){
-    if(prefs[key]!==base[key]||base[key]===r.prefs[key])continue;
+  for(const key of keys){
+    if(snapshot[key]===r.prefs[key])continue;
+    if(prefs[key]!==snapshot[key]){
+      if(prefs[key]!==r.prefs[key])conflict=true;
+      continue;
+    }
     const value=r.prefs[key]??null;
-    patch.push({key,value,previous:base[key]??null});
-    if(value===null){delete base[key];delete prefs[key]}else base[key]=prefs[key]=value;
+    if(liveKeys.has(key))patch.push({key,value,previous:snapshot[key]??null});
+    else stale.add(key);
+    if(value===null)delete prefs[key];else prefs[key]=value;
     if(key==='riven-language-preference')language(value==='auto'||!value?guestLanguage:value);
   }
   if(patch.length)port?.postMessage({patch});
-  const changed=keys.some(k=>base[k]!==r.prefs[k]);
-  if(!changed)revision=r.revision;
-  status(changed?10:3);
+  base=r.prefs;revision=r.revision;
+  status(3);
 }
 async function save() {
+  const session=binding;
   let snapshot={...prefs};
   let r=await request('save',{binding,revision,prefs:snapshot});
+  if(session!==binding)return;
   if(r.error===409) {
     const cloud=await request('load');
-    if(!check(cloud))return;
+    if(session!==binding||!check(cloud))return;
     const combined=merge(base,prefs,cloud.prefs);
     if(combined.conflicts.length){conflict=true;status(9,true);return}
     // Reconcile only after the conditional save succeeds. Never acknowledge
@@ -214,27 +264,26 @@ async function save() {
     snapshot={...prefs};
     r=await request('save',{binding,revision:cloud.revision,prefs:combined.prefs});
   }
-  if(!check(r))return;
-  base=snapshot;
+  if(session!==binding||!check(r))return;
   reading++;
-  if(!conflict)adopt(r);else status(9,true);
+  adopt(r,snapshot);
   peers?.postMessage({type:'saved'});
 }
 async function sync() {
   clearTimeout(timer);
-  if(!active||blocked||conflict)return;
+  if(!active||conflict)return;
   if(pending)await pending;
-  if(!active||blocked||conflict)return;
+  if(!active||conflict)return;
   if(!dirty()){status(3);return}
   if(pending)return;
   status(5);
   pending=save().finally(()=>{pending=null});
   await pending;
-  if(active && dirty() && $('retry').hidden && !conflict && !blocked && !signingOut)schedule();
+  if(active && dirty() && $('retry').hidden && !conflict && !signingOut)schedule();
   else if(refreshAfterSave&&!dirty()){refreshAfterSave=false;void refresh(true)}
 }
 async function refresh(peer=false) {
-  if(!active||pending||signingOut||blocked||conflict||(peer!==true&&document.hidden))return;
+  if(!active||pending||signingOut||conflict||(peer!==true&&document.hidden))return;
   if(dirty()){await sync();return}
   const serial=++reading;
   const r=await request('load');
@@ -252,7 +301,9 @@ $('logout').onclick=async()=>{
   $('surface').inert=true;
   await sync();
   if(!active)return;
-  if((!dirty()&&!blocked)||confirm(words[12])) {
+  const other=await otherEdits();
+  if(!active)return;
+  if((!other&&!dirty())||confirm(words[other?29:12])) {
     const r=await request('logout',{binding});
     if(!r.error||r.error===401){channel?.postMessage('logout');exit();return}
     status(13,true);
@@ -291,7 +342,7 @@ for(const provider of allowed)$(provider).onclick=async()=>{
   if(busy)return;
   busy=true;
   for(const p of allowed)$(p).disabled=true;
-  const result=await request('oauth',{provider});
+  const result=await request('oauth',target?{provider,tool}:{provider});
   if(result.url){
     const url=new URL(result.url);
     if(/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url.origin) &&
@@ -304,13 +355,14 @@ for(const provider of allowed)$(provider).onclick=async()=>{
   $('notice').textContent=words[result.error===429?15:14];busy=false;
 };
 async function boot(){
-  const signedIn=location.search==='?signed-in=1',failed=(!target&&location.search)||location.hash;
-  if(failed)history.replaceState(null,'','/');
+  const signedIn=new URLSearchParams(location.search).get('signed-in')==='1';
+  const failed=!signedIn&&((!target&&location.search)||location.hash);
+  if(failed||signedIn)history.replaceState(null,'','/'+target);
   const options=await request('options');
   if(options.error){$('notice').textContent=words[14];return}
   const providers=allowed.filter(p=>options.providers?.includes(p));
   if(!providers.length){$('notice').textContent=words[14];return}
-  const data=await request('load');
+  const data=await request('load',{challenge});
   if(!data.error){
     if(signedIn)channel?.postMessage('login');
     start(data);return;

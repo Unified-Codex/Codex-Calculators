@@ -31,6 +31,7 @@
   }
   input.addEventListener('input',calculate);
 document.addEventListener('codex-language-changed',calculate);
-document.getElementById('duplicateCalculatorForm').addEventListener('submit',event=>{event.preventDefault();calculate()});
+  const form=document.getElementById('duplicateCalculatorForm');
+  window.codexFormAction(form,form.querySelector('.dupe-submit'),input,calculate);
   calculate();
 })();

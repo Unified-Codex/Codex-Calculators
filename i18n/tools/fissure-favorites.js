@@ -11,3 +11,16 @@ window.fissureFavoriteWords={
   "ja": "ノード、ミッション、時代、勢力を検索|お気に入り|通知音|無音|Voidの風鈴|レールジャックのソナー|オロキンの鐘|エネルギーパルス|自分の音声|音量|試聴|音声を選択|音声を削除|サイトを開いている間は、他のツールでも通知が鳴ります。選択した経路のノードを全時代で追跡します。音声は端末内のみで最大2 MB、12秒です。|お気に入りに追加|お気に入りから削除|ノード一覧 · 出現状況は変動|試聴を押して音声を有効化|対応する最大2 MB、12秒の音声を選択してください。|保存できません",
   "ar": "ابحث عن عقدة أو مهمة أو فئة أو فصيل|المفضلة|صوت التنبيه|صامت|رنين الفويد|سونار ريلجاك|جرس أوروكين|نبضة طاقة|مقطعي|مستوى الصوت|معاينة|اختر صوتًا|حذف المقطع|تعمل التنبيهات في كل الأدوات ما دام الموقع مفتوحًا. تتبع المفضلة العقدة والمسار لكل الفئات. يُحفظ الصوت محليًا حتى 2 ميغابايت و12 ثانية.|إضافة للمفضلة|إزالة من المفضلة|دليل العقد · التوفر متغير|اضغط معاينة لتفعيل الصوت|اختر صوتًا مدعومًا حتى 2 ميغابايت و12 ثانية.|التخزين غير متاح"
 };
+window.fissureSessionHint={
+  en:'Alerts work across tools. Uploaded audio stays in this tab until reload. Up to 2 MB and 12 seconds.',
+  es:'Las alertas funcionan en todas las herramientas. El audio se queda en esta pestaña hasta recargarla. Máximo 2 MB y 12 segundos.',
+  pt:'Alertas em todas as ferramentas. O áudio fica nesta aba até recarregar. Até 2 MB e 12 segundos.',
+  fr:'Alertes dans tous les outils. Le son importé reste dans cet onglet jusqu’au rechargement. 2 Mo et 12 secondes maximum.',
+  de:'Alarme gelten in allen Tools. Eigene Audiodateien bleiben bis zum Neuladen in diesem Tab. Bis zu 2 MB und 12 Sekunden.',
+  it:'Avvisi in tutti gli strumenti. Il file audio resta in questa scheda fino alla ricarica. Massimo 2 MB e 12 secondi.',
+  pl:'Alerty działają we wszystkich narzędziach. Dźwięk pozostaje w tej karcie do odświeżenia. Do 2 MB i 12 sekund.',
+  ru:'Оповещения работают во всех инструментах. Аудио хранится в этой вкладке до перезагрузки. До 2 МБ и 12 секунд.',
+  zh:'所有工具均可收到提醒。上传的音频仅保留在当前标签页，刷新后清除。最大 2 MB，最长 12 秒。',
+  ja:'すべてのツールで通知します。音声はこのタブの再読み込みまで保持されます。最大 2 MB、12 秒です。',
+  ar:'تعمل التنبيهات في كل الأدوات. يبقى الصوت في علامة التبويب هذه حتى إعادة التحميل. الحد الأقصى 2 ميغابايت و12 ثانية.'
+};

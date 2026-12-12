@@ -1,6 +1,6 @@
 import {publicRotations} from './rotations.mjs';
 import {random,digest,lifetime,exchange,totalAccounts} from './identity.mjs';
-import {valid} from './preferences.mjs';
+import {valid,tools} from './preferences.mjs';
 import {languages} from './words.mjs';
 const sessionCookie='__Host-codex',flowCookie='__Host-pkce';
 const set=(name,value,seconds)=>name+'='+value+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+seconds;
@@ -59,12 +59,12 @@ function closed(req){
 }
 const config=env=>['google','discord'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
 const object=async(env,prefix,id)=>env.VAULT.getByName(prefix+':'+await digest(id));
-async function create(env,result) {
+async function create(env,result,tool) {
   const id=random();
   const target=await object(env,'session',id);
   await target.save('session',result.record,result.record.until);
   const cookie=set(sessionCookie,id,lifetime);
-  return redirect('/?signed-in=1',[cookie,set(flowCookie,'',0)]);
+  return redirect('/?signed-in=1'+(tools.has(tool)?'&tool='+tool:''),[cookie,set(flowCookie,'',0)]);
 }
 const failure=()=>redirect('/?error=signin',[set(flowCookie,'',0)]);
 async function callback(env,req,url) {
@@ -76,7 +76,7 @@ async function callback(env,req,url) {
      url.searchParams.getAll('code').length!==1 || !/^[\w-]{20,256}$/.test(code||'')) return failure();
   const result=await exchange(env,code,flow);
   if(!result.record) return failure();
-  return create(env,result);
+  return create(env,result,flow.tool);
 }
 async function parse(req,limit) {
   if(!req.body || Number(req.headers.get('Content-Length'))>limit) return null;
@@ -171,16 +171,17 @@ async function route(req,env) {
       return out;
     }
     if(!valid(result.prefs)) return json(422);
-    const {prefs,revision,binding}=result;
-    return json(200,{prefs,revision,binding});
+    const {prefs,revision,binding,owner}=result;
+    return json(200,{prefs,revision,binding,owner});
   }
   if(!(await env.LOGIN.limit({key:ip})).success) return json(429);
   if(op==='oauth') {
-    const provider=body.provider;
-    if(Object.keys(body).length!==1 || !providers.includes(provider)) return bad();
+    const {provider,tool}=body;
+    if(!providers.includes(provider)||Object.keys(body).some(k=>k!=='provider'&&k!=='tool')||
+       (tool!==undefined&&!tools.has(tool)))return bad();
     const id=random(),verifier=random(),until=Date.now()+600000;
     const target=await object(env,'flow',id);
-    await target.save('flow',{until,verifier,provider},until);
+    await target.save('flow',{until,verifier,provider,tool},until);
     const params=new URLSearchParams({provider,redirect_to:env.ORIGIN+'/callback',
       code_challenge:await digest(verifier),code_challenge_method:'s256'});
     const r=json(200,{url:env.SUPABASE_URL+'/auth/v1/authorize?'+params});

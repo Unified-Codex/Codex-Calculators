@@ -1,3 +1,4 @@
+import {audioKey} from './preferences.mjs';
 // Only the Worker and its private Durable Objects import this module.
 export const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
   .replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
@@ -56,18 +57,41 @@ export async function totalAccounts(env) {
   return Number.isSafeInteger(value)&&value>=0?value:null;
 }
 
+// The existing database allowlist has one Bounty key. Store the two independent
+// client preferences together there, and still accept legacy list-only rows.
+const bountyKey='codex-bounties-v1';
+function pack(prefs){
+  if(!Object.hasOwn(prefs,audioKey))return prefs;
+  const {[audioKey]:audio,...stored}=prefs;
+  stored[bountyKey]=JSON.stringify({rules:stored[bountyKey],audio});
+  return stored;
+}
+function unpack(stored){
+  if(!stored[bountyKey])return stored;
+  try{
+    const packed=JSON.parse(stored[bountyKey]);
+    if(!packed||typeof packed.audio!=='string')return stored;
+    const prefs={...stored,[audioKey]:packed.audio};
+    if(packed.rules===undefined)delete prefs[bountyKey];else prefs[bountyKey]=packed.rules;
+    return prefs;
+  }catch{return stored}
+}
 const table='rest/v1/calculator_settings?select=revision,preferences';
 async function preferences(env,record,op,body) {
   const path=table+'&user_id=eq.'+record.uid;
   if(op==='save' && body.revision!==null && (typeof body.revision!=='string'||!uuid.test(body.revision))) return {status:400};
+  const stored=op==='save'?pack(body.prefs):null;
   const r=op==='load'?await api(env,path,'GET',undefined,record.token):
-    body.revision===null?await api(env,table,'POST',{preferences:body.prefs},record.token):
+    body.revision===null?await api(env,table,'POST',{preferences:stored},record.token):
     await api(env,path+'&revision=eq.'+body.revision,'PATCH',
-      {preferences:body.prefs,revision:crypto.randomUUID()},record.token);
+      {preferences:stored,revision:crypto.randomUUID()},record.token);
   if(r.status===409 || (r.status===200 && op==='save' && !r.value.length)) return {status:409};
   if(r.status!==200) return [401,403].includes(r.status)?failed:unavailable;
   const row=r.value[0];
-  return {status:200,prefs:row?.preferences||{},revision:row?.revision||null,binding:record.binding};
+  // Compare re-authentication with a fresh per-tab challenge. Never send a user ID.
+  const owner=op==='load'&&typeof body.challenge==='string'&&uuid.test(body.challenge)?
+    await digest(record.uid+':'+body.challenge):undefined;
+  return {status:200,prefs:unpack(row?.preferences||{}),revision:row?.revision||null,binding:record.binding,owner};
 }
 
 // Called serially per opaque session to avoid a refresh-token race.

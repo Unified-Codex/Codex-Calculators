@@ -184,6 +184,23 @@ sounds=0;
  for(const batch of [[tentA],[tentA,tentC],[tentC]])alerts.observe(batch,match,true);
  assert.equal(sounds,1);
 }
+// Recheck queued matches after audio unlock, even without another feed response.
+{
+  const saved=context.window.createFissureAudio;
+  let ready=false,favorite=true;
+  context.window.createFissureAudio=()=>({ready:()=>ready,play:()=>sounds++});
+  for(const keep of [true,false]){
+    sounds=0;ready=false;favorite=true;
+    const alerts=context.window.createBountyAlerts(()=>({}),()=>({sound:'void'}),()=>{});
+    alerts.observe([tentA],()=>favorite,false);
+    alerts.observe([tentA,tentC],()=>favorite,true);
+    assert.equal(sounds,0);
+    favorite=keep;ready=true;
+    alerts.flush();alerts.flush();alerts.observe([tentA,tentC],()=>true,true);
+    assert.equal(sounds,keep?1:0);
+  }
+  context.window.createFissureAudio=saved;
+}
 // Two tabs use one persisted occurrence key even without Web Locks.
 {
   sounds=0;

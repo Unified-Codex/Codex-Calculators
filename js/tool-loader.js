@@ -1,5 +1,16 @@
 // Classic scripts share existing calculator globals. Load dependencies in registry order.
 (() => {
+  // The isolated frame cannot submit forms. Keep the same actions and Enter
+  // behavior on both builds without permitting navigation or network submission.
+  window.codexFormAction=(form,button,input,act)=>{
+    form.addEventListener('submit',event=>event.preventDefault());
+    button.addEventListener('click',act);
+    input?.addEventListener('keydown',event=>{
+      if(event.key!=='Enter'||event.isComposing)return;
+      event.preventDefault();
+      if(!event.repeat)button.click();
+    });
+  };
   const loaded = new Map();
   const ready = new Set();
   const hints = new Map();
@@ -88,7 +99,11 @@
       retry.type = 'button';
       retry.dataset.toolRetry = id;
       retry.textContent = '↻ ' + document.getElementById('calcChoiceTitle-' + id).textContent;
-      retry.onclick = () => { if (error.reload) location.reload(); else window.loadCodexTool(id); };
+      retry.onclick = () => {
+        if (!error.reload) return window.loadCodexTool(id);
+        if (window.codexRemount) return window.codexRemount(id);
+        location.reload();
+      };
       progress.replaceWith(retry);
     } finally {
       for (const path of paths) { hints.get(path)?.remove(); hints.delete(path); }

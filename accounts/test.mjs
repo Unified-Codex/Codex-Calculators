@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {rotations} from './rotations.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
-import {keys,valid,merge} from './preferences.mjs';
+import {keys,valid,merge,audioKey} from './preferences.mjs';
 import {random} from './identity.mjs';
 import {languages} from './words.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
@@ -162,8 +162,34 @@ test('account artifacts contain no server credentials or guest service worker',(
   const manifest=JSON.parse(fs.readFileSync(new URL('../build-assets.json',import.meta.url),'utf8'));
   assert.ok(manifest.assets.every(p=>!p.startsWith('accounts/')));
 });
+test('tool links survive both providers and accept registered destinations only',async()=>{
+  for(const provider of ['google','discord']){
+    const {api,authorize,callback}=fake();
+    const start=await api('oauth',{provider,tool:'portau'});
+    const ok=await callback(authorize((await start.json()).url,random()),cookie(start));
+    assert.equal(ok.headers.get('location'),'/?signed-in=1&tool=portau');
+    assert.equal((await api('oauth',{provider,tool:'unknown'})).status,403);
+  }
+});
+test('recover only the same user and store Bounty tone separately from rules',async()=>{
+  const {api,sign,rows}=fake(),id=random(),challenge=crypto.randomUUID();
+  const first=cookie(await sign(id));
+  const load=async c=>(await api('load',{challenge},c)).json();
+  const initial=await load(first),key='codex-bounties-v1';
+  assert.ok(initial.owner);
+  const prefs={[key]:'[{"board":"z"}]',[audioKey]:'{"sound":"sonar","volume":48}'};
+  assert.equal((await api('save',{...initial,prefs},first)).status,200);
+  assert.deepEqual(Object.keys([...rows.values()][0].preferences),[key]);
+  const next=await load(cookie(await sign(id)));
+  assert.deepEqual(next.prefs,prefs);
+  assert.equal(next.owner,initial.owner);
+  assert.notEqual(next.owner,(await load(cookie(await sign(random())))).owner);
+  assert.notEqual(next.owner,(await (await api('load',{challenge:crypto.randomUUID()},first)).json()).owner);
+  assert(!valid({[audioKey]:'{"sound":"custom","volume":48}'}));
+  assert(valid({'riven-calculator-saved-setups-v1':'[{"name":"Crit > Damage"}]','codex-arbitrations-v1':'{"q":"level > 80"}'}));
+});
 test('field policy, merge and translations',()=>{
-  for(const key of keys)assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
+  for(const key of keys.filter(k=>k!==audioKey))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
   assert.ok(valid({'rc-pal':'','codex-calcs-weekly-tracker-v1':'{"counts":{"test":1}}'}));
   for(const key of ['email','login','private-audio','codex-portau','feedback','__proto__'])assert.ok(!valid({[key]:'x'}));
   for(const value of ['{"token":"x"}','{"__proto__":{}}','{"a":"<b>"}','x'.repeat(210000)])assert.ok(!valid({'codex-dashboard-v1':value}));
@@ -171,7 +197,7 @@ test('field policy, merge and translations',()=>{
   assert.deepEqual(merge({},local,remote),{prefs:{...remote,...local},conflicts:['rc-pal']});
   assert.deepEqual(merge(local,{},remote).conflicts,['rc-pal']);
   assert.deepEqual(merge(local,local,remote),{prefs:remote,conflicts:[]});
-  for(const words of Object.values(languages))assert.equal(words.length,28);
+  for(const words of Object.values(languages))assert.equal(words.length,32);
 });
 
 test('self deletion requires a recent bound session and does not reduce the public tally',async()=>{

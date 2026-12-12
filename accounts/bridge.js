@@ -1,9 +1,10 @@
+import {keys,valid} from './preferences.mjs';
 (()=>{
   'use strict';
   // The frame is sandboxed without allow-same-origin. No credentials, account
   // methods, raw storage, third-party scripts or service workers in this context.
-  const {scripts,keys}=document.currentScript.dataset;
-  const synced=new Set(keys.split(','));
+  const {scripts}=document.getElementById('codexBridge').dataset;
+  const synced=new Set(keys);
   const {port1,port2}=new MessageChannel();
   const guest='https://unified-codex.github.io/Codex-Calculators/';
   const nonce=location.hash.slice(1);
@@ -17,9 +18,18 @@
     function write(key,value) {
       const previous=data.get(key)??null;
       if(previous===value)return;
+      if(synced.has(key)){
+        const candidate=Object.fromEntries(keys.filter(k=>data.has(k)).map(k=>[k,data.get(k)]));
+        if(value===null)delete candidate[key];else candidate[key]=value;
+        if(!valid(candidate)){
+          port1.postMessage({rejected:true});
+          throw new DOMException('Invalid account setting','DataError');
+        }
+        port1.postMessage({key,value,previous});
+      }
       if(value===null)data.delete(key);else data.set(key,value);
-      if(synced.has(key)||key==='codex-bounties-v1-audio')port1.postMessage({key,value,previous});
     }
+    window.codexRemount=id=>port1.postMessage({remount:id});
     window.codexMemory=Object.freeze({
       getItem:key=>data.get(key)??null,
       setItem:(key,value)=>write(key,String(value)),removeItem:key=>write(key,null)
@@ -46,7 +56,7 @@
       // Apply peer changes atomically before existing cross-tab listeners run.
       const updates=[];
       for(const {key,value,previous} of message.patch||[]){
-        if(!synced.has(key)&&key!=='codex-bounties-v1-audio')continue;
+        if(!synced.has(key))continue;
         const current=data.get(key)??null;
         if(current===value||current!==previous)continue;
         if(value===null)data.delete(key);else data.set(key,value);

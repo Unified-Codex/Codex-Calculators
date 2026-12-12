@@ -138,5 +138,12 @@ export default async function sitewide(ctx,url,account=false){
   await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))));
   assert.equal(await total(),start+5,'duplicate arbitration cue');
   console.log(label+' hourly arbitration alerted outside the tracker.');
+  if(account)await wait(async()=> (await Promise.all(tabs.map(p=>p.locator('#status').innerText()))).every(v=>v==='Synced'),'final account save');
   await Promise.all(tabs.map(p=>p.close()));
+  const fresh=await ctx.newPage();
+  await fresh.goto(url+'?tool=home');
+  await at(fresh,'#calculatorHome').waitFor();
+  await wait(async()=> (await get(fresh,'codex-bounties-v1-audio'))?.sound==='orokin','cold start lost the Bounty tone');
+  await wait(async()=> !!(await get(fresh,'codex-bounties-v1-boards-0'))?.rows?.length,'cold start skipped the Bounty tracker');
+  await fresh.close();
 }

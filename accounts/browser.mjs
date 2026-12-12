@@ -76,9 +76,9 @@ async function setup(size) {
   });
   return context;
 }
-async function open(context,id,provider='google'){
+async function open(context,id,provider='google',route=''){
   const page=await context.newPage();
-  await page.goto(origin);
+  await page.goto(origin+route);
   if(id) {
     assert.equal(await page.locator('input:not(#confirmDelete),form').count(),0);
     assert.equal(await page.locator('#entry input').count(),0);
@@ -108,6 +108,60 @@ async function home(frame) {
   await frame.locator('#dashGotIt').click();
   await frame.locator('#dashboardApp [data-calc-back]').click();
   await frame.locator('#tb').waitFor({state:'visible'});
+}
+// Use actual buttons in the opaque frame. A visible tool alone does not prove
+// that any of its actions work in the sandbox.
+async function checkActions(context,width){
+  const id=random();
+  const {page,frame}=await open(context,id,width===393?'discord':'google','/?tool=invigorations');
+  const at=css=>frame.locator(css);
+  const synced=()=>page.locator('#status').filter({hasText:/^Synced$/}).waitFor();
+  await at('#invigorationsApp:not([aria-busy])').waitFor();
+  assert(await at('#invRemember').isHidden());
+  await at('#invRun').click();
+  await at('#invStatus').filter({hasText:/four characters/i}).waitFor();
+  const frames=await at('body').evaluate(()=>window.invigorationsData.frames);
+  await page.route('https://oracle.browse.wf/invigorations?*',route=>{
+    const upgrades=(kind,names)=>names.map(n=>'/Lotus/Upgrades/Invigorations/'+kind+'/'+kind+'Invigoration'+n);
+    return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{
+      suits:[frames.Harrow,frames.Garuda,frames.Limbo],
+      offensiveUpgrades:upgrades('Offensive',['PowerDuration','MeleeCritChance','MeleeDamage']),
+      defensiveUpgrades:upgrades('Utility',['Armor','PowerEfficiency','Energy'])
+    }});
+  });
+  await at('#invName').fill('Test_Tenno');await at('#invName').press('Enter');
+  await at('#invWeeks article').nth(5).waitFor();
+  await at('#invigorationsApp [data-calc-back]').click();
+  await at('[data-open-calculator="arbitrations"]').click();
+  await at('#arbitrationsApp:not([aria-busy])').waitFor();
+  await at('#arbColors').click();await at('#arbColorMode').selectOption('row');
+  await at('#arbColorSave').click();await at('#arbColorDialog').waitFor({state:'hidden'});
+  if(!await at('#arbFilters').evaluate(el=>el.open))await at('#arbFiltersLabel').click();
+  await at('#arbConfig').selectOption('create');
+  await at('#arbConfigName').fill('Recommended Basics');await at('#arbConfirmName').click();
+  await at('#arbConfigError').filter({hasText:/already/i}).waitFor();
+  await at('#arbConfigName').fill('Launch');await at('#arbConfigName').press('Enter');
+  await at('#arbMatrix input').first().check();
+  await at('#arbSaveConfig').click();
+  assert.equal(await at('#arbConfig').inputValue(),'c:Launch');
+  await at('#arbSearch').fill('level > 80');
+  await at('#arbitrationsApp [data-calc-back]').click();
+  await at('[data-open-calculator="riven"]').click();
+  await at('#saveSetupBtn').click();await at('#setupNameInput').fill('Crit > Damage');
+  await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+    r.request().postDataJSON().prefs['riven-calculator-saved-setups-v1']?.includes('Crit > Damage')),
+    at('#setupNameInput').press('Enter')]);
+  await synced();
+  await page.reload();
+  await at('#invigorationsApp:not([aria-busy])').waitFor();
+  const stored=await at('body').evaluate(()=>Object.fromEntries(['codex-arbitrations-v1-palette','codex-arbitrations-v1',
+    'codex-arbitrations-v1-configs','riven-calculator-saved-setups-v1'].map(k=>[k,JSON.parse(window.codexMemory.getItem(k))])));
+  assert.equal(stored['codex-arbitrations-v1-palette'].mode,'row');
+  assert.equal(stored['codex-arbitrations-v1'].q,'level > 80');
+  assert.equal(stored['codex-arbitrations-v1-configs'].active,'c:Launch');
+  assert.equal(stored['riven-calculator-saved-setups-v1'][0].name,'Crit > Damage');
+  await page.close();
+  console.log(width,'provider return route, prediction, configuration, colors and saved build survived checks.');
 }
 try {
   const desktop=await setup({width:1440,height:900});
@@ -227,6 +281,9 @@ try {
   console.log('Confirmed removal of the disposable profile left the other user intact.');
   for(const width of [1440,393]){
     const syncTabs=await setup({width,height:900});
+    const actions=await setup({width,height:900});
+    await checkActions(actions,width);
+    await actions.close();
     const seeded=await open(syncTabs,random());
     await seeded.page.close();
     await sitewide(syncTabs,origin+'/',true);

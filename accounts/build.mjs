@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {home} from '../scripts/bundles.mjs';
 import assert from 'node:assert/strict';
-import {keys} from './preferences.mjs';
+import {tools} from './preferences.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const read=p=>fs.readFileSync(p,'utf8').replaceAll('\r\n','\n');
 const output=path.resolve('accounts/public');
@@ -56,5 +56,6 @@ html=html.replace(/<script[^>]* src="([^"]+)"><\/script>/g,(_,url)=>{scripts.pus
 assert.deepEqual(scripts.map(s=>s.split('?')[0]),['./version.js','./js/theme-preference.js','./js/registry.js','./js/calculatorRouteBoot.js','./js/generated-home.js']);
 assert(!html.includes('<script src='));
 assert(!html.includes('https://gc.zgo.at'));
-write('tools.html',html.replace('</body>','<script src="./bridge.js" data-scripts="'+scripts.join(',')+'" data-keys="'+keys.join(',')+'"></script></body>'));
+assert.deepEqual(tools,new Set(['home',...Object.keys(JSON.parse(read('tools.json')))]));
+write('tools.html',html.replace('</body>','<script type="module" id="codexBridge" src="./bridge.js" data-scripts="'+scripts.join(',')+'"></script></body>'));
 console.log('Built isolated calculator frame and account page.');

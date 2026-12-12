@@ -17,6 +17,10 @@ concurrency:
   group: calculator-checks-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  accounts:
+    uses: ./.github/workflows/accounts.yml
+    with:
+      candidate: ${{ inputs.catalog_sha || github.sha }}
   verify:
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -66,7 +70,7 @@ jobs:
         with:
           path: dist
   promote:
-    needs: verify
+    needs: [verify, accounts]
     if: inputs.catalog_sha != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -83,9 +87,9 @@ jobs:
   publish:
     if: >-
       always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      needs.verify.result == 'success' &&
+      needs.verify.result == 'success' && needs.accounts.result == 'success' &&
       (needs.promote.result == 'success' || (needs.promote.result == 'skipped' && !inputs.catalog_sha))
-    needs: [verify, promote]
+    needs: [verify, accounts, promote]
     runs-on: ubuntu-24.04
     permissions:
       pages: write

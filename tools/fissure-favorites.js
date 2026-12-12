@@ -23,10 +23,22 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   const feedback=i=>get('AudioStatus').textContent=labels[i]||'';
   // A clip can change while every visible preference stays the same.
   let clipRevision=prefs.clipRevision||'',clipRequest=0;
-  const persist=()=>{
-    try{localStorage.setItem(storageKey,JSON.stringify({nodes:[...favorites.values()],sound:cue,volume:volume.value,clipRevision}))}
-    catch{feedback(19);get('Alerts').open=true}
-  };
+  function persist(fields,change,focusId){
+    window.codexPreferences.edit(storageKey,()=>{
+      const latest=read(storageKey,{});
+      readNodes(latest);
+      change?.();
+      const next={...latest,nodes:[...favorites.values()],...fields};
+      try{localStorage.setItem(storageKey,JSON.stringify(next))}
+      catch{readNodes(latest);feedback(19);get('Alerts').open=true}
+      if(change){
+        render();visibility();
+        for(const next of document.querySelectorAll('#fissuresApp .fx-star')){
+          if(next.dataset.favorite===focusId){next.focus({preventScroll:true});break}
+        }
+      }
+    });
+  }
   const armed=()=>!!(cue&&favorites.size);
   function summary(){
     get('Summary').textContent=labels[2]+' · '+labels[3+ids.indexOf(cue)]+(armed()&&!player.ready()?' · '+labels[17]:'');
@@ -72,9 +84,8 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     b.setAttribute('aria-pressed',String(on));b.title=(on?labels[15]:labels[14])+' · '+(isTau(item)?pathLabels[item.mode+2]+' · ':'')+item.node;
     b.setAttribute('aria-label',b.title);b.dataset.favorite=id;
     b.addEventListener('click',()=>{
-      if(on)favorites.delete(id);else{favorites.set(id,item);unlock()}
-      persist();render();visibility();
-      for(const next of document.querySelectorAll('#fissuresApp .fx-star'))if(next.dataset.favorite===id){next.focus({preventScroll:true});break}
+      if(!on)unlock();
+      persist({},()=>{if(on)favorites.delete(id);else favorites.set(id,item)},id);
     });
     return b;
   }
@@ -118,14 +129,15 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     labels=(window.fissureFavoriteWords[lang]||window.fissureFavoriteWords.en).split('|');
     search.placeholder=labels[0];search.setAttribute('aria-label',labels[0]);
     for(const [id,i] of Object.entries({SoundLabel:2,VolumeLabel:9,Preview:10,Upload:11,Delete:12,Privacy:13}))get(id).textContent=labels[i];
+    if(window.codexMemory)get('Privacy').textContent=window.fissureSessionHint[lang]||window.fissureSessionHint.en;
     options();
   }
   search.addEventListener('input',render);
   saved.addEventListener('click',()=>{only=!only;search.value='';render()});
   sound.addEventListener('change',()=>{
-    cue=sound.value;player.stop();feedback(-1);unlock();persist();summary();visibility();play();
+    cue=sound.value;player.stop();feedback(-1);unlock();if(!window.codexMemory||cue!=='custom')persist({sound:cue});summary();visibility();play();
   });
-  volume.addEventListener('input',()=>{player.volume(Number(volume.value));persist()});
+  volume.addEventListener('input',()=>{player.volume(Number(volume.value));persist({volume:volume.value})});
   get('Preview').addEventListener('click',()=>{feedback(-1);unlock();play()});
   get('File').addEventListener('change',async e=>{
     const file=e.target.files[0];if(!file)return;
@@ -138,7 +150,9 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
       await clips.save(file);
       if(request!==clipRequest)return;
       clipRevision=crypto.randomUUID();
-      player.clip(buffer);custom=file;cue='custom';persist();options();feedback(-1);play();visibility();
+      player.clip(buffer);custom=file;cue='custom';
+      if(!window.codexMemory)persist({sound:cue,clipRevision});
+      options();feedback(-1);play();visibility();
     }catch{if(request===clipRequest)feedback(18)}finally{if(request===clipRequest)clipLoading=false}
   });
   get('Delete').addEventListener('click',async()=>{
@@ -149,18 +163,19 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
       clipRevision=crypto.randomUUID();
       custom=null;player.stop();player.clip(null);
       if(cue==='custom')cue='void';
-      persist();options();feedback(-1);
+      persist(window.codexMemory?{sound:cue}:{sound:cue,clipRevision});options();feedback(-1);
     }catch{feedback(19)}
   });
   window.codexPreferences.watch(storageKey,()=>{
     const next=read(storageKey,{});
     readNodes(next);
     const prev=cue;
-    cue=ids.includes(next.sound)?next.sound:'void';
+    const localClip=window.codexMemory&&custom&&prev==='custom';
+    cue=localClip?'custom':ids.includes(next.sound)?next.sound:'void';
     volume.value=Number(next.volume)||55;
     if(prev!==cue)player.stop();
     player.volume(Number(volume.value));
-    if(clipRevision!==(next.clipRevision||'')){
+    if(!window.codexMemory&&clipRevision!==(next.clipRevision||'')){
       clipRevision=next.clipRevision||'';
       player.stop();player.clip(null);custom=null;
       void restore();

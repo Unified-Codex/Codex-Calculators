@@ -24,4 +24,17 @@ const accountText={
   "ja": "アカウント|プライバシーポリシー|利用規約|アカウントを削除|Codex Calcs アカウントとすべての端末の同期設定が完全に削除されます。Google または Discord アカウントとローカルのゲスト設定には影響しません。|確認のため DELETE と入力してください。|キャンセル|一度ログアウトし、再ログイン後 10 分以内に確認してください。|削除を確認できません。接続を確認してもう一度お試しください。",
   "ar": "الحساب|سياسة الخصوصية|شروط الخدمة|حذف الحساب|سيُحذف حساب Codex Calcs وإعداداتك المتزامنة على كل الأجهزة نهائيًا. سيبقى حساب Google أو Discord وإعدادات الضيف المحلية دون تغيير.|اكتب DELETE للتأكيد.|إلغاء|سجّل الخروج ثم ادخل من جديد وأكّد خلال 10 دقائق.|تعذر تأكيد الحذف. تحقق من الاتصال وحاول مجددًا."
 };
-for(const key in languages)languages[key]=(languages[key]+'|'+accountText[key]).split('|');
+const recoveryText={
+  en:'Session expired. Keep this tab open and sign in to the same account in another tab to recover unsaved changes.|Another tab has unsaved changes. Discard all unsaved changes and sign out?|Sign in in a new tab|Discard changes',
+  es:'Sesión caducada. Mantén esta pestaña abierta e inicia sesión con la misma cuenta en otra pestaña para recuperar tus cambios.|Hay cambios sin guardar en otra pestaña. ¿Descartar todos los cambios y cerrar sesión?|Iniciar sesión en otra pestaña|Descartar cambios',
+  pt:'Sessão expirada. Mantenha esta aba aberta e entre na mesma conta em outra aba para recuperar as alterações.|Outra aba tem alterações não salvas. Descartar todas e sair?|Entrar em outra aba|Descartar alterações',
+  fr:'Session expirée. Gardez cet onglet ouvert et reconnectez-vous au même compte dans un autre onglet pour récupérer vos modifications.|Des modifications sont en attente dans un autre onglet. Tout abandonner et se déconnecter ?|Se connecter dans un autre onglet|Abandonner les modifications',
+  de:'Sitzung abgelaufen. Lass diesen Tab geöffnet und melde dich in einem anderen Tab mit demselben Konto an, um Änderungen wiederherzustellen.|Ein anderer Tab enthält ungespeicherte Änderungen. Alle verwerfen und abmelden?|In anderem Tab anmelden|Änderungen verwerfen',
+  it:'Sessione scaduta. Tieni aperta questa scheda e accedi allo stesso account in un’altra scheda per recuperare le modifiche.|Ci sono modifiche non salvate in un’altra scheda. Scartarle tutte e uscire?|Accedi in un’altra scheda|Scarta modifiche',
+  pl:'Sesja wygasła. Zostaw tę kartę otwartą i zaloguj się na to samo konto w innej karcie, aby odzyskać zmiany.|Inna karta ma niezapisane zmiany. Odrzucić wszystkie i wylogować się?|Zaloguj się w innej karcie|Odrzuć zmiany',
+  ru:'Сессия истекла. Оставьте вкладку открытой и войдите в тот же аккаунт в другой вкладке для восстановления изменений.|В другой вкладке есть несохранённые изменения. Отменить всё и выйти?|Войти в другой вкладке|Отменить изменения',
+  zh:'会话已过期。请保留此标签页，在另一个标签页登录同一账号以恢复未保存的更改。|其他标签页有未保存的更改。放弃所有更改并退出登录吗？|在新标签页登录|放弃更改',
+  ja:'セッションが切れました。このタブを開いたまま別のタブで同じアカウントにログインすると、未保存の変更を復元できます。|他のタブに未保存の変更があります。すべて破棄してログアウトしますか？|新しいタブでログイン|変更を破棄',
+  ar:'انتهت الجلسة. أبقِ هذه الصفحة مفتوحة وسجّل الدخول بالحساب نفسه في علامة تبويب أخرى لاستعادة التغييرات.|هناك تغييرات غير محفوظة في علامة تبويب أخرى. هل تريد تجاهل الكل وتسجيل الخروج؟|تسجيل الدخول في علامة تبويب جديدة|تجاهل التغييرات'
+};
+for(const key in languages)languages[key]=(languages[key]+'|'+accountText[key]+'|'+recoveryText[key]).split('|');

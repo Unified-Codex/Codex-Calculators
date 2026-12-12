@@ -125,7 +125,8 @@
       if(job===running){running=null;status(notice);render()}
     }
   }
-  form.onsubmit=e=>{e.preventDefault();if(!running)submit()};
+  if(window.codexMemory)remember.closest('label').hidden=true;
+  window.codexFormAction(form,$('invRun'),name,()=>{if(!running)submit()});
   let owner=saved?.name;
   name.oninput=()=>{
     // Do not discard a first-time user's slot choices if they fill in the name last.

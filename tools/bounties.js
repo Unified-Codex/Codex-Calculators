@@ -54,30 +54,42 @@
   }
   readFavorites();
   window.codexPreferences.watch(key,()=>{readFavorites();render();view()});
-  window.codexPreferences.watch(key+'-hidden',()=>{
+  function readHidden(){
     const ids=read('-hidden',[]);
     hidden.clear();
     for(const b of order)if(Array.isArray(ids)&&ids.includes(b))hidden.add(b);
-    configure();render();view();
-  });
+  }
+  window.codexPreferences.watch(key+'-hidden',()=>{readHidden();configure();render();view()});
   const persist=()=>write('',[...saved,...Array.from(pins,board=>({board}))]);
   const index=r=>saved.findIndex(f=>signature(f)===signature(r));
   const visibleBoards=()=>order.filter(b=>!hidden.has(b));
+  function editFavorites(apply){
+    window.codexPreferences.edit(key,()=>{
+      readFavorites();
+      apply();
+      persist();render();view();
+    });
+  }
   function togglePin(board){
-    if(pins.has(board))pins.delete(board);else pins.add(board);
-    persist();render();
+    const remove=pins.has(board);
+    editFavorites(()=>{if(remove)pins.delete(board);else pins.add(board)});
   }
   function hideBoard(board,hide){
-    if(hide)hidden.add(board);else hidden.delete(board);
-    write('-hidden',[...hidden]);
-    configure();render();view();
+    window.codexPreferences.edit(key+'-hidden',()=>{
+      readHidden();
+      if(hide)hidden.add(board);else hidden.delete(board);
+      write('-hidden',[...hidden]);
+      configure();render();view();
+    });
   }
   function toggle(r){
     if(legacyFavorite===r)legacyFavorite=null;
-    const i=index(r);
-    if(i<0)saved.push(r);else saved.splice(i,1);
-    persist();
-    render();view();
+    const remove=index(r)>=0;
+    editFavorites(()=>{
+      const i=index(r);
+      if(remove&&i>=0)saved.splice(i,1);
+      if(!remove&&i<0)saved.push(r);
+    });
   }
   function configure(rule=menuState()){
     if(hidden.has(rule.board)||hidden.has(rule.mission?.split('|')[1])){
@@ -410,6 +422,7 @@
     $('Search').placeholder=w[11];$('Search').setAttribute('aria-label',w[11]);rebuild();
   }
   function tick(){
+    alerts.flush();
     if(feeds.some(f=>f.rows.some(r=>r.end<=Date.now()))){
       for(const f of feeds)f.rows=f.rows.filter(r=>r.end>Date.now());
       next=0;rebuild();

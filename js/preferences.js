@@ -38,5 +38,30 @@ window.codexPreferences=(()=>{
     try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
   }
   function writeJSON(key,value){return write(key,JSON.stringify(value))}
-  return {watch,write,warn,readJSON,writeJSON};
+  // Keep the entire read/modify/write in one turn under a cross-tab lock.
+  // The account frame has private memory and uses server revision checks.
+  let database;
+  function edit(key,apply){
+    if(window.codexMemory)return apply();
+    function fallback(){
+      if(!window.indexedDB)return apply();
+      database??=new Promise((resolve,reject)=>{
+        const request=indexedDB.open('codex-preference-locks',1);
+        request.onupgradeneeded=()=>request.result.createObjectStore('writes');
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error);
+      });
+      return database.then(db=>{
+        const tx=db.transaction('writes','readwrite');
+        tx.objectStore('writes').get(key).onsuccess=()=>apply();
+        tx.onabort=warn;
+      },()=>apply());
+    }
+    if(!navigator.locks)return fallback();
+    return navigator.locks.request(key,apply).catch(error=>{
+      if(error.name==='SecurityError')return fallback();
+      warn();
+    });
+  }
+  return {watch,write,warn,readJSON,writeJSON,edit};
 })();

@@ -1,8 +1,10 @@
 name: Isolated account checks
 on:
-  push:
-    branches: ['codex/accounts*']
-    paths: ['accounts/**', '.github/workflows/accounts.yml']
+  workflow_call:
+    inputs:
+      candidate:
+        type: string
+        required: true
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,13 +16,14 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+          ref: ${{ inputs.candidate || github.sha }}
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 22
       - run: node scripts/build.mjs && node accounts/build.mjs
       - run: node --test accounts/test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx playwright install chromium
+      - run: npx playwright install --with-deps chromium
       - run: node accounts/browser.mjs
       - name: Validate the isolated Worker bundle without deploying
         run: npx --yes wrangler@4.173.1 deploy --dry-run --config accounts/wrangler.jsonc

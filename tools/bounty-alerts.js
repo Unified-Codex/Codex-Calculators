@@ -4,11 +4,12 @@ window.createBountyAlerts=function($,read,write,key,view){
   const sound=$('Sound'),volume=$('Volume'),preview=$('Preview'),prefs=read('-audio',{})||{};
   let cue=ids.includes(prefs.sound)?prefs.sound:'',note='',unlock='';
   volume.value=Number(prefs.volume)||55;
-  const seen=new Map();
+  const seen=new Map(),pending=new Map();
   const save=()=>write('-audio',{sound:cue,volume:Number(volume.value)});
   const armed=()=>!!cue&&player.ready();
   const enabled=()=>!!cue;
   function status(){
+    if(!cue)pending.clear();
     preview.disabled=volume.disabled=!cue;
     $('AudioNote').textContent=cue&&!armed()?unlock:note;
   }
@@ -48,25 +49,33 @@ window.createBountyAlerts=function($,read,write,key,view){
     if(window.codexAlerts)window.codexAlerts.once('bounties',[...fresh],claim);
     else claim();
   }
+  function flush(){
+    const fresh=new Map();
+    for(const [id,{row,matches}] of pending){
+      if(!cue||row.end<=Date.now()||!matches(row))pending.delete(id);
+      else if(armed()){fresh.set(id,row.end);pending.delete(id)}
+    }
+    if(fresh.size)notifyOnce(fresh);
+  }
   function observe(rows,matches,notify,shared=()=>false){
     const now=Date.now();
     for(const [key,end] of seen)if(end<=now)seen.delete(key);
-    const fresh=new Map();
     const batch=new Map();
     for(const r of rows){
       if(!r.end||r.end<=now)continue;
       const key=[r.board,r.tier,r.mission,r.taskKey,Math.round(r.end/60000)].join('|');
       // Track each location, but ordinary mission favorites still share a single alert.
       const location=r.site?key+'|'+r.site:key;
-      if(notify&&!seen.has(location)&&matches(r)){
+      if(cue&&notify&&!seen.has(location)&&matches(r)){
         const id=shared(r)?key:location;
-        if(!seen.has(id))fresh.set(id,r.end);
+        if(!seen.has(id))pending.set(id,{row:r,matches});
       }
       batch.set(location,r.end);
       batch.set(key,r.end);
     }
     for(const [key,end] of batch)seen.set(key,end);
-    if(fresh.size&&armed())notifyOnce(fresh);
+    for(const id of pending.keys())if(!batch.has(id))pending.delete(id);
+    flush();
   }
-  return {enabled,observe,translate};
+  return {enabled,observe,translate,flush};
 };
