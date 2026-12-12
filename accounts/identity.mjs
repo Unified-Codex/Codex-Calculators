@@ -1,0 +1,93 @@
+// Only the Worker and its private Durable Objects import this module.
+export const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+  .replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+export const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
+const buffer = value => new TextEncoder().encode(value);
+export const digest = async value => encode(await crypto.subtle.digest('SHA-256',buffer(value)));
+const minute = 60000;
+export const lifetime = 7*24*60*60;
+const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const failed = {status:401};
+const unavailable = {status:503};
+
+async function api(env,path,method,body,token) {
+  const headers={apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
+  if(token) headers.Authorization='Bearer '+token;
+  if(path.startsWith('rest/')) headers.Prefer='return=representation';
+  const result=await fetch(env.SUPABASE_URL+'/'+path,{
+    method,headers,body:body===undefined?undefined:JSON.stringify(body),
+    redirect:'error',signal:AbortSignal.timeout(6500),cache:'no-store'
+  });
+  if(result.status===429) return {status:429};
+  if(result.status>=500) return unavailable;
+  if(!result.ok) return {status:result.status};
+  return {status:200,value:result.status===204?null:await result.json()};
+}
+const auth=(env,path,body,token,method='POST')=>api(env,'auth/v1/'+path,method,body,token);
+const grant=(env,type,body)=>auth(env,'token?grant_type='+type,body);
+const reject = result => [429,503].includes(result.status)?{status:result.status}:failed;
+
+const revoke=async (env,token)=>{
+  try { await auth(env,'logout?scope=local',undefined,token); } catch { /* Local session already destroyed. */ }
+};
+// Use only identities returned by Supabase Auth, never user-editable metadata.
+function verified(user,provider) {
+  return user?.email_confirmed_at && uuid.test(user.id) && !user.is_anonymous &&
+    ['google','discord'].includes(provider) && user.identities?.some(i=>i.provider===provider);
+}
+export async function exchange(env,code,{provider,verifier}) {
+  const response=await grant(env,'pkce',{auth_code:code,code_verifier:verifier});
+  const tokens=response.value;
+  if(!tokens?.access_token || !tokens.refresh_token || !(tokens.expires_in>0)) return reject(response);
+  const {value:user}=await auth(env,'user',undefined,tokens.access_token,'GET');
+  if(!verified(user,provider) || user.id!==tokens.user?.id) {
+    await revoke(env,tokens.access_token);
+    return failed;
+  }
+  return {status:200,record:{uid:user.id,provider,binding:random(),until:Date.now()+lifetime*1000,
+    token:tokens.access_token,refresh:tokens.refresh_token,expires:Date.now()+tokens.expires_in*1000}};
+}
+
+const table='rest/v1/calculator_settings?select=revision,preferences';
+async function preferences(env,record,op,body) {
+  const path=table+'&user_id=eq.'+record.uid;
+  if(op==='save' && body.revision!==null && (typeof body.revision!=='string'||!uuid.test(body.revision))) return {status:400};
+  const r=op==='load'?await api(env,path,'GET',undefined,record.token):
+    body.revision===null?await api(env,table,'POST',{preferences:body.prefs},record.token):
+    await api(env,path+'&revision=eq.'+body.revision,'PATCH',
+      {preferences:body.prefs,revision:crypto.randomUUID()},record.token);
+  if(r.status===409 || (r.status===200 && op==='save' && !r.value.length)) return {status:409};
+  if(r.status!==200) return [401,403].includes(r.status)?failed:unavailable;
+  const row=r.value[0];
+  return {status:200,prefs:row?.preferences||{},revision:row?.revision||null,binding:record.binding};
+}
+
+// Called serially per opaque session to avoid a refresh-token race.
+export async function session(store,env,op,body) {
+  const record=await store.get('session');
+  if(!record || record.until<=Date.now()) {await store.deleteAll();return failed}
+  if(op!=='load' && record.binding!==body.binding) return failed;
+  if(op==='logout') {
+    await store.deleteAll();
+    await revoke(env,record.token);
+    return {status:200};
+  }
+  if(!(record.expires>Date.now()+minute)) {
+    const next=await grant(env,'refresh_token',{refresh_token:record.refresh});
+    if(!next.value?.access_token || !next.value.refresh_token || !(next.value.expires_in>0) || next.value.user?.id!==record.uid) {
+      if([400,401,403].includes(next.status)) await store.deleteAll();
+      return reject(next);
+    }
+    record.token=next.value.access_token;
+    record.refresh=next.value.refresh_token;
+    record.expires=Date.now()+next.value.expires_in*1000;
+    await store.put('session',record);
+  }
+  // Supabase can invalidate a session before its signed access token expires.
+  const user=await auth(env,'user',undefined,record.token,'GET');
+  if(user.status!==200)return reject(user);
+  if(!verified(user.value,record.provider) || user.value.id!==record.uid){
+    await store.deleteAll();return failed;
+  }
+  return preferences(env,record,op,body);
+}

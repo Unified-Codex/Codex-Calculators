@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Codex Calcs</title>
+<link rel="icon" href="/favicon-32.png">
+<link rel="stylesheet" href="/account.css">
+<script type="module" src="/account.mjs"></script>
+</head>
+<body>
+<main id="entry">
+  <section class="panel">
+    <header><img src="/icon-192.png" width="44" height="44" alt="">Codex Calcs</header>
+    <h1 id="title" data-t="0"></h1>
+    <p data-t="1"></p>
+    <div id="oauth" hidden>
+      <button type="button" id="google" data-t="17" hidden></button>
+      <button type="button" id="discord" data-t="18" hidden></button>
+    </div>
+    <p id="notice" role="status"></p>
+    <a href="https://unified-codex.github.io/Codex-Calculators/" data-t="2"></a>
+  </section>
+</main>
+<section id="desk" hidden>
+  <div id="bar">
+    <img src="/icon-192.png" width="28" height="28" alt="">
+    <strong>Codex Calcs</strong>
+    <span id="status" role="status"></span>
+    <button id="retry" data-t="7" hidden></button>
+    <button id="latest" data-t="8" hidden></button>
+    <button id="logout" data-t="4"></button>
+  </div>
+  <div id="surface"></div>
+</section>
+</body>
+</html>

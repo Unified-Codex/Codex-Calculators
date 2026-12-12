@@ -1,0 +1,32 @@
+# Optional Google and Discord accounts
+
+The signed-in site runs on the separate codex-accounts Cloudflare Worker. It returns 503 until enabled with its own secrets. Keep Portau and feedback on their current services. The guest build contains a link to the account site and makes no account requests during normal use.
+
+## Security boundary
+
+- The outer page owns sign-in. The Worker accepts JSON POST requests from its exact HTTPS origin with a custom header. It checks rate limits, disables HTTP caching, keeps provider tokens in expiring private Durable Objects and issues a random host-only HttpOnly cookie. A separate per-session binding rejects writes from stale tabs after an account switch.
+- Google and Discord use a one-time PKCE verifier with a ten-minute lifetime. Redirects go only to the configured callback. The Worker checks the requested provider against the user's verified identities. It never asks for a password, stores an email directory or issues reset codes. Supabase handles account identities.
+- Only explicitly allowed settings enter the sandboxed calculator frame. It has opaque origin, no persistent preference storage, no account credentials and a one-use message channel. Guest settings remain on GitHub Pages. Audio files, feedback, logins, game sessions, downloads and feed caches are excluded from sync. Avoid sensitive information in saved configuration names. Portau and the feedback link open the guest site. The signed-in build needs connectivity for startup and saving. Unsaved changes live in the tab. A collision on the same setting pauses writes until the user loads the latest version or signs out.
+- Every database request runs as the verified user. The settings row is protected by row-level security and an owner ID assigned by the database. Updates compare a revision to prevent stale writes. No Supabase administrative key is needed.
+
+## Reproduce checks from the repository root
+
+Run Node 22 or newer and install the repository dependencies with npm ci. Browser tests require Chromium from Playwright and OpenSSL. They use a temporary loopback TLS server, synthetic credentials and an in-process Supabase and storage fixture. No provider or live account is contacted.
+
+```sh
+node scripts/build.mjs
+node accounts/build.mjs
+node --test accounts/test.mjs
+node accounts/browser.mjs
+npx wrangler deploy --dry-run --config accounts/wrangler.jsonc
+```
+
+Apply schema.sql, then oauth-only.sql, once per project. Both have already been applied to the dedicated Supabase project. Run isolation.sql in a transaction-capable SQL editor in that project to check ownership restrictions and guest denial. The test ends with rollback.
+
+## Deployment and checks
+
+1. Use a separate Worker and restrict test access before enabling it. Set the build command to `node scripts/build.mjs && node accounts/build.mjs` and the deploy command to `npx wrangler deploy --config accounts/wrangler.jsonc` with repository root as working directory. Use the tested commit and keep provider credentials out of builds. The config supplies the account origin and Google/Discord allowlist. Keep previews and request-body logging off.
+2. In Cloudflare, store SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as runtime secrets for this Worker only. Never use a service role or administrative key. Keep ENABLED unset until the private launch check. Protect management accounts with MFA.
+3. In Supabase set Site URL to the account origin, allow its exact /callback URL, and disable email, anonymous and other unused sign-ins. Configure Google and Discord with the callback shown by Supabase in each provider console. Store client secrets only in Supabase Auth provider settings. Review verified email linking and rate limits.
+4. Set the Worker secret ENABLED to yes for testing behind access controls. Check real sign-ins on both providers, cancellation, replay, logout, refresh, settings, different users, mobile and desktop, log redaction, live tracker feeds, privacy disclosures and the account removal process. Guest settings are separate and are never transferred automatically.
+5. Publish the guest release only after the account hostname works. For rollback, disable the Worker by removing ENABLED and remove the link from the guest site. Revoke affected sessions separately.

@@ -1,0 +1,130 @@
+import {chromium} from 'playwright';
+import {fake} from './fixture.mjs';
+import {handle} from './routes.mjs';
+import assert from 'node:assert/strict';
+import {random} from './identity.mjs';
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:https';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const {env,rows,authorize}=fake();
+const first=random();
+// Exercise real browser cookie, CORS and sandbox behavior without a public server.
+const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
+let tls;
+try {
+  execFileSync('openssl',['req','-new','-newkey','rsa:2048','-nodes','-x509','-days','1',
+    '-subj','/CN=localhost','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
+  tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
+} finally {rmSync(dir,{recursive:true,force:true})}
+const server=createServer(tls,async(req,res)=>{
+  const chunks=[];
+  for await(const chunk of req)chunks.push(chunk);
+  const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
+    body:chunks.length?Buffer.concat(chunks):undefined});
+  const output=await handle(input,env);
+  const headers=Object.fromEntries(output.headers);
+  if(output.headers.has('set-cookie'))headers['set-cookie']=output.headers.getSetCookie();
+  res.writeHead(output.status,headers);
+  res.end(Buffer.from(await output.arrayBuffer()));
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin=env.ORIGIN='https://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch();
+const issues=[];
+async function setup(size) {
+  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
+  await context.route(url=>url.origin!==origin,route=>route.abort());
+  context.on('page',page=>{
+    page.setDefaultTimeout(9000);
+    page.on('pageerror',err=>issues.push(err.name+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
+    page.on('console',log=>{
+      if(log.type()==='error'&&/content security policy/i.test(log.text()))issues.push('CSP violation '+log.text().slice(0,105));
+    });
+  });
+  return context;
+}
+async function open(context,id,provider='google'){
+  const page=await context.newPage();
+  await page.goto(origin);
+  if(id) {
+    assert.equal(await page.locator('input,form').count(),0);
+    await page.locator('#'+provider).waitFor();
+    await page.route(env.SUPABASE_URL+'/auth/v1/authorize**',async route=>{
+      assert.equal(new URL(route.request().url()).searchParams.get('provider'),provider);
+      const destination=authorize(route.request().url(),id);
+      await route.fulfill({status:302,headers:{Location:destination}});
+    });
+    await page.click('#'+provider);
+  }
+  await page.waitForSelector('iframe[aria-busy=false], iframe:not([aria-busy])');
+  assert.equal(await page.evaluate(()=>document.cookie==='' && !localStorage.length && !sessionStorage.length),true);
+  assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
+  const frame=page.frameLocator('iframe');
+  assert.equal(await frame.locator('body').evaluate(async()=>{
+    try{
+      const res=await fetch('/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
+      return res.status!==403 || await res.text()!=='{}';
+    }catch{return false}
+  }),false);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  return {page,frame};
+}
+async function home(frame) {
+  await frame.locator('#dashGotIt').click();
+  await frame.locator('#dashboardApp [data-calc-back]').click();
+  await frame.locator('#tb').waitFor({state:'visible'});
+}
+try {
+  const desktop=await setup({width:1440,height:900});
+  const mobile=await setup({width:375,height:780});
+  const a=await open(desktop,first);
+  await home(a.frame);
+  await a.frame.locator('#tb').click();
+  await a.frame.locator('#tl [data-k="gold"]').click();
+  await Promise.all([
+    a.page.waitForResponse(r=>r.url()===origin+'/api/save' && r.ok() &&
+      r.request().postDataJSON().prefs['codex-tools-default-page-v1']==='weekly'),
+    a.frame.locator('[data-default-tool="weekly"]').check()
+  ]);
+  await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
+  assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
+  const b=await open(mobile,first);
+  await b.frame.locator('#weeklyApp').waitFor({state:'visible'});
+  assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
+  console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
+  await b.frame.locator('#weeklyApp [data-calc-back]').click();
+  await b.frame.locator('#tb').click();
+  await Promise.all([
+    b.page.waitForResponse(r=>r.url()===origin+'/api/save' && r.ok() &&
+      r.request().postDataJSON().prefs['rc-pal']==='red'),
+    b.frame.locator('#tl [data-k="red"]').click()
+  ]);
+  await b.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
+  assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
+  await a.frame.locator('#tb').click();
+  await a.frame.locator('#tl [data-k="corpus"]').click();
+  await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Conflicting changes');
+  assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
+  console.log('Conflicting edits left the newer remote setting intact.');
+  a.page.once('dialog',dialog=>dialog.accept());
+  await a.page.locator('#latest').click();
+  await a.frame.locator('#weeklyApp').waitFor({state:'visible'});
+  assert.equal(await a.frame.locator('html').getAttribute('data-pal'),'red');
+  const other=await open(desktop);
+  await a.page.click('#logout');
+  await a.page.waitForSelector('#google');
+  await other.page.waitForSelector('#google');
+  assert.equal(await a.page.locator('iframe').count(),0);
+  assert.equal((await desktop.cookies()).length,0);
+  const fresh=await open(desktop,random(),'discord');
+  assert.notEqual(await fresh.frame.locator('html').getAttribute('data-pal'),'red');
+  await fresh.frame.locator('#dashGotIt').waitFor({state:'visible'});
+  console.log('Sign-out cleared both tabs. Second user received a fresh dashboard.');
+  assert.deepEqual(issues,[]);
+} finally {
+  console.log('Browser errors',issues.slice(0,5));
+  await browser.close();
+  server.close();
+}
