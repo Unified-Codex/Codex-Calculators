@@ -35,7 +35,13 @@ for(const file of JSON.parse(read('build-assets.json')).assets) {
   if(file==='js/generated-home.js') js=home.filter(p=>!omit.has(p)).map(p=>
     p==='js/calculatorRouter.js'?router():read(p)).join('\n;\n');
   if(file==='tools/fissure-clips.js') js='window.fissureClips=(()=>{let clip;return {load:async()=>clip,save:async v=>{clip=v},remove:async()=>{clip=null}}})();';
-  if(file==='tools/weekly.js') js=js.replace('if(!navigator.locks)return withDatabaseLock(run);','return Promise.resolve(run());');
+  if(file==='tools/weekly.js') {
+    // This frame owns one isolated in-memory map. Cross-device changes are
+    // serialized by the revision check, not the guest browser's local locks.
+    js=js.replace(/\/\/ Older browsers can serialize[\s\S]*?(?=function transact\(action\))/,'')
+      .replace(/if\(!navigator\.locks\)[\s\S]*?\n    \}\);/,'return Promise.resolve(run());');
+    assert(!/indexedDB|navigator\.locks/.test(js));
+  }
   js=js.replace(/\b(?:window\.)?(?:localStorage|sessionStorage)\b/g,'window.codexMemory');
   assert(!/\b(localStorage|sessionStorage)\b|navigator\.serviceWorker\.register/.test(js),file);
   write(file,js);

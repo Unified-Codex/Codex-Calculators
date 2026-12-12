@@ -73,6 +73,41 @@ test('PKCE verifier remains private and callbacks are browser-bound and single u
   assert.equal((await api('oauth',{provider:'discord'})).status,403);
   assert.equal((await api('signup')).status,403);
 });
+test('signup requires confirmation and resetting invalidates all earlier sessions',async()=>{
+  const {api,email,password}=fake(),id=email,otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
+  for(const action of ['signup','forgot']) {
+    const r=await api(action,{id,password});
+    assert.equal(r.status,202);assert.ok(!r.headers.has('Set-Cookie'));
+  }
+  const a=cookie(await api('verify',{id,otp})),b=cookie(await api('login',{id,password}));
+  assert.equal((await api('load',{},a)).status,200);
+  assert.equal((await api('reset',{id,otp,password:random()})).status,200);
+  assert.equal((await api('load',{},a)).status,401);
+  assert.equal((await api('load',{},b)).status,401);
+});
+test('expiry and failed refresh clear the server session',async()=>{
+  const {api,email,password,stores}=fake();
+  const c=cookie(await api('login',{id:email,password}));
+  const store=[...stores.values()].find(s=>s.get('session'));
+  const record=store.get('session');
+  record.expires=0;
+  const token=record.token;
+  assert.equal((await api('load',{},c)).status,200);
+  assert.ok(token!==store.get('session').token);
+  record.expires=0;
+  globalThis.fetch=async()=>Response.json({},{status:400});
+  assert.equal((await api('load',{},c)).status,401);
+  assert.ok(!store.get('session'));
+});
+test('account artifacts contain no server credentials or guest service worker',()=>{
+  const sources=['routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
+  for(const source of sources){
+    const body=fs.readFileSync(new URL('./'+source,import.meta.url),'utf8');
+    assert.ok(!/(?:sb_(?:publishable|secret)_[\w-]{15,}|eyJ[\w-]{10,}\.[\w-]{8,}|-----BEGIN .*PRIVATE KEY|https:\/\/[a-z0-9]{20}\.supabase\.co|(?:password|access_token|refresh_token|client_secret|api_key)\s*[:=]\s*['"][^'"]{5,}['"])/i.test(body),source);
+  }
+  const manifest=JSON.parse(fs.readFileSync(new URL('../build-assets.json',import.meta.url),'utf8'));
+  assert.ok(manifest.assets.every(p=>!p.startsWith('accounts/')));
+});
 test('field policy, merge and translations',()=>{
   for(const key of keys)assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
   assert.ok(valid({'rc-pal':'','codex-calcs-weekly-tracker-v1':'{"counts":{"test":1}}'}));

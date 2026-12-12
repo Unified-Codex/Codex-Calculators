@@ -43,6 +43,11 @@ async function address(env,alias,uid,value) {
 }
 export async function directory(store,env,{action,alias,uid,email}) {
   const owner='owner:'+uid, name='alias:'+alias;
+  if(action==='invalidate') {
+    await store.put('revoked:'+uid,Date.now());
+    return;
+  }
+  if(action==='since') return (await store.get('revoked:'+uid))||0;
   if(action==='lookup') {
     const entry=await store.get(name);
     if(!entry) return null;
@@ -66,6 +71,7 @@ const revoke=async (env,token)=>{
   try { await auth(env,'logout?scope=local',undefined,token); } catch { /* Local session already destroyed. */ }
 };
 export async function login(env,op,body) {
+  const started=Date.now();
   const id=typeof body.id==='string'?body.id.trim().toLowerCase():'';
   const email=emailPattern.test(id) && id.length<=254;
   const otp=typeof body.otp==='string' && /^\d{6,10}$/.test(body.otp);
@@ -79,11 +85,14 @@ export async function login(env,op,body) {
   if(op==='reset') {
     if(!email || !otp || !passwordOK(body.password)) return {status:400};
     const r=await auth(env,'verify',{email:id,token:body.otp,type:'recovery'});
-    if(!r.value?.access_token) return reject(r);
+    if(!r.value?.access_token || !uuid.test(r.value.user?.id)) return reject(r);
     const token=r.value.access_token;
     try {
       const updated=await auth(env,'user',{password:body.password},token,'PUT');
       if(updated.status!==200) return reject(updated);
+      // Also invalidate other Worker sessions immediately, including their
+      // still-unexpired access tokens, even if remote sign-out is interrupted.
+      await names(env,{action:'invalidate',uid:r.value.user.id});
       const result=await auth(env,'logout?scope=global',undefined,token);
       return {status:result.status===200?200:503};
     } finally {await revoke(env,token)}
@@ -107,7 +116,7 @@ export async function login(env,op,body) {
     await revoke(env,tokens.access_token);
     return failed;
   }
-  return {status:200,record:{uid:user.id,binding:random(),until:Date.now()+lifetime*1000,
+  return {status:200,record:{uid:user.id,started,binding:random(),until:Date.now()+lifetime*1000,
     token:tokens.access_token,refresh:tokens.refresh_token,expires:Date.now()+tokens.expires_in*1000}};
 }
 
@@ -134,6 +143,9 @@ export async function session(store,env,op,body) {
     await store.deleteAll();
     await revoke(env,record.token);
     return {status:200};
+  }
+  if(!(record.started>await names(env,{action:'since',uid:record.uid}))) {
+    await store.deleteAll();return failed;
   }
   if(!(record.expires>Date.now()+minute)) {
     const next=await grant(env,'refresh_token',{refresh_token:record.refresh});

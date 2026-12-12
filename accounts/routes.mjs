@@ -116,6 +116,8 @@ async function route(req,env) {
     const result=await target.run(op,body);
     if(result.status!==200) return json(result.status);
     if(op==='logout') {
+      const flow=read(req,flowCookie);
+      if(flow)await (await object(env,'flow',flow)).consume();
       const out=json(200);
       out.headers.append('Set-Cookie',set(sessionCookie,'',0));
       out.headers.append('Set-Cookie',set(flowCookie,'',0));
