@@ -3,20 +3,38 @@ import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import assert from 'node:assert/strict';
 import {random} from './identity.mjs';
-const {env,origin,email,password,rows}=fake();
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:https';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const {env,email,password,rows}=fake();
+// Exercise real browser cookie, CORS and sandbox behavior without a public server.
+const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
+let tls;
+try {
+  execFileSync('openssl',['req','-new','-newkey','rsa:2048','-nodes','-x509','-days','1',
+    '-subj','/CN=localhost','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
+  tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
+} finally {rmSync(dir,{recursive:true,force:true})}
+const server=createServer(tls,async(req,res)=>{
+  const chunks=[];
+  for await(const chunk of req)chunks.push(chunk);
+  const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
+    body:chunks.length?Buffer.concat(chunks):undefined});
+  const output=await handle(input,env);
+  const headers=Object.fromEntries(output.headers);
+  if(output.headers.has('set-cookie'))headers['set-cookie']=output.headers.getSetCookie();
+  res.writeHead(output.status,headers);
+  res.end(Buffer.from(await output.arrayBuffer()));
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin=env.ORIGIN='https://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch();
 const issues=[];
 async function setup(size) {
-  const context=await browser.newContext({viewport:size});
-  await context.route('**/*',async route=>{
-    const r=route.request(),url=new URL(r.url());
-    if(url.origin!==origin)return route.abort();
-    const headers=await r.allHeaders();
-    if(url.pathname==='/tools.html')headers['sec-fetch-dest']='iframe';
-    const req=new Request(url,{method:r.method(),body:r.postDataBuffer(),headers});
-    const res=await handle(req,env);
-    await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
-  });
+  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
+  await context.route(url=>url.origin!==origin,route=>route.abort());
   context.on('page',page=>{
     page.setDefaultTimeout(9000);
     page.on('pageerror',err=>issues.push(err.name+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
@@ -38,7 +56,10 @@ async function open(context,id){
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
   const frame=page.frameLocator('iframe');
   assert.equal(await frame.locator('body').evaluate(async()=>{
-    try{await fetch('/api/load',{method:'POST',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});return true}catch{return false}
+    try{
+      const res=await fetch('/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
+      return res.status!==403 || await res.text()!=='{}';
+    }catch{return false}
   }),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   return {page,frame};
@@ -76,4 +97,5 @@ try {
 } finally {
   console.log('Browser errors',issues.slice(0,5));
   await browser.close();
+  server.close();
 }
