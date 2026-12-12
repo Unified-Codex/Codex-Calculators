@@ -250,7 +250,7 @@ test('fixed public rotation fallback strips credentials, rejects stale data and 
   globalThis.fetch=async(url,options)=>{
     calls++;
     assert.equal(url,'https://api.warframe.com/cdn/worldState.php');
-    assert.equal(options.redirect,'manual');assert.equal(options.headers,undefined);
+    assert.equal(options.redirect,'manual');assert.deepEqual(Object.keys(options.headers).sort(),['Accept','User-Agent']);
     return Response.json(world);
   };
   const get=s=>handle(new Request(origin+'/api/rotations'+s,{headers:{Cookie:'test=ignore'}}),env);
@@ -265,4 +265,8 @@ test('fixed public rotation fallback strips credentials, rejects stale data and 
     [['Galatea (Neptune)','Meso',true,false],['R-9 Cloud (Veil)','Axi',false,true]]);
   assert.equal(body.syndicateMissions[0].jobs[0].id,'CaptureBountyCapTwo'+(now+600000));
   assert.equal(calls,1);
+  globalThis.fetch=async()=>new Response('upstream details',{status:503});
+  const down=await get('');
+  assert.equal(down.status,503);
+  assert.deepEqual(await down.json(),{reason:'feed-http-503'});
 });

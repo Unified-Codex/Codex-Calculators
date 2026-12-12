@@ -46,11 +46,19 @@ export function rotations(world,now=Date.now()){
 export async function publicRotations(origin){
   const cache=globalThis.caches?.default;
   const key=origin+'/api/rotations';
-  const hit=await cache?.match(key);
+  const hit=await cache?.match(key).catch(()=>null);
   if(hit)return hit;
-  const reply=await fetch(source,{redirect:'manual',signal:AbortSignal.timeout(6000)});
-  if(!reply.ok)throw Error('Unavailable');
-  const response=Response.json(rotations(await reply.json()),{headers:{
+  const unavailable=reason=>Response.json({reason},{status:503,headers:{'Cache-Control':'no-store'}});
+  let reply,data;
+  try{
+    reply=await fetch(source,{redirect:'manual',signal:AbortSignal.timeout(6000),
+      headers:{'User-Agent':'CodexCalculators/9.0.1 (+https://unified-codex.github.io/Codex-Calculators/)',Accept:'application/json'}});
+    if(!reply.ok)return unavailable('feed-http-'+reply.status);
+    data=await reply.json();
+  }catch{return unavailable(reply?'feed-format':'feed-unreachable')}
+  let payload;
+  try{payload=rotations(data)}catch{return unavailable('no-current-rotations')}
+  const response=Response.json(payload,{headers:{
     'Access-Control-Allow-Origin':'*','Cache-Control':'public, max-age=45',
     'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"
   }});
