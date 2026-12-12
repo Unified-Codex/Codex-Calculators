@@ -19,6 +19,7 @@ export const home=[
   "js/homeToolPersonalizationScript.js",
   "js/shareWelcomeController.js",
   "js/feedbackScript.js",
+  "js/accountLink.js",
   "js/weakpointExplanationLogic.js",
   "js/aiDisclaimerLogic.js",
   "i18n/aiDisclaimerTranslations.js"
