@@ -49,7 +49,9 @@ async function open(context,id,provider='google'){
   const page=await context.newPage();
   await page.goto(origin);
   if(id) {
-    assert.equal(await page.locator('input,form').count(),0);
+    assert.equal(await page.locator('input:not(#confirmDelete),form').count(),0);
+    assert.equal(await page.locator('#entry input').count(),0);
+    assert(await page.locator('#accountDialog input#confirmDelete[type=text]').isHidden());
     await page.locator('#'+provider).waitFor();
     await page.route(env.SUPABASE_URL+'/auth/v1/authorize**',async route=>{
       assert.equal(new URL(route.request().url()).searchParams.get('provider'),provider);
@@ -81,6 +83,10 @@ try {
   const mobile=await setup({width:375,height:780});
   const a=await open(desktop,first);
   await home(a.frame);
+  await a.frame.locator('#versionBtn').click();
+  await a.frame.locator('#ac').waitFor({state:'visible'});
+  assert.equal(await a.frame.locator('#ac b').innerText(),'1');
+  await a.frame.locator('#versionClose').click();
   await a.frame.locator('#tb').click();
   await a.frame.locator('#tl [data-k="gold"]').click();
   await Promise.all([

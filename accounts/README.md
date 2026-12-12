@@ -1,10 +1,10 @@
 # Optional Google and Discord accounts
 
-The signed-in site runs on the separate codex-accounts Cloudflare Worker. It returns 503 until enabled with its own secrets. Keep Portau and feedback on their current services. The guest build contains a link to the account site and makes no account requests during normal use.
+The signed-in site runs on the separate codex-accounts Cloudflare Worker. It returns 503 until enabled with its own secrets. Keep Portau and feedback on their current services. The guest site links to the account site beside Themes. Opening Patch Notes requests only a public total with credentials omitted. This GET endpoint returns just the lifetime count, initialized from existing accounts when the migration runs. Account removal does not decrement it.
 
 ## Security boundary
 
-- The outer page owns sign-in. The Worker accepts JSON POST requests from its exact HTTPS origin with a custom header. It checks rate limits, disables HTTP caching, keeps provider tokens in expiring private Durable Objects and issues a random host-only HttpOnly cookie. A separate per-session binding rejects writes from stale tabs after an account switch.
+- The outer page owns sign-in. Session operations accept JSON POST requests from its exact HTTPS origin with a custom header. It checks rate limits, disables HTTP caching, keeps provider tokens in expiring private Durable Objects and issues a random host-only HttpOnly cookie. A separate per-session binding rejects writes from stale tabs after an account switch.
 - Google and Discord use a one-time PKCE verifier with a ten-minute lifetime. Redirects go only to the configured callback. The Worker checks the requested provider against the user's verified identities. It never asks for a password, stores an email directory or issues reset codes. Supabase handles account identities.
 - Only explicitly allowed settings enter the sandboxed calculator frame. It has opaque origin, no persistent preference storage, no account credentials and a one-use message channel. Guest settings remain on GitHub Pages. Audio files, feedback, logins, game sessions, downloads and feed caches are excluded from sync. Avoid sensitive information in saved configuration names. Portau and the feedback link open the guest site. The signed-in build needs connectivity for startup and saving. Unsaved changes live in the tab. A collision on the same setting pauses writes until the user loads the latest version or signs out.
 - Every database request runs as the verified user. The settings row is protected by row-level security and an owner ID assigned by the database. Updates compare a revision to prevent stale writes. No Supabase administrative key is needed.
@@ -21,7 +21,9 @@ node accounts/browser.mjs
 npx wrangler deploy --dry-run --config accounts/wrangler.jsonc
 ```
 
-Apply schema.sql, then oauth-only.sql, once per project. Both have already been applied to the dedicated Supabase project. Run isolation.sql in a transaction-capable SQL editor in that project to check ownership restrictions and guest denial. The test ends with rollback.
+Apply schema.sql, oauth-only.sql and account-lifecycle.sql in order, once per project. All three are installed on the dedicated Supabase project. Keep codex_private outside the exposed Data API schemas. Run isolation.sql and test-lifecycle.sql in a transaction-capable SQL editor to check ownership, guest denial, deletion and the counter. Both test scripts roll back.
+
+Deletion requires the current session binding and typed confirmation. The Worker and database independently limit confirmation to ten minutes from sign-in. The database takes the subject from the authenticated token, checks its matching session, and deletes only that subject. Foreign keys remove settings and sessions. The Worker clears its session and cookies on success. Expired and revoked sessions on other devices are rejected on their next authenticated operation.
 
 ## Deployment and checks
 
