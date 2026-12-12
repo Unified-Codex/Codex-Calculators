@@ -30,6 +30,10 @@ const prefix='/Codex-Calculators/';
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.json':'application/json'};
 const server=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/health'){
+    res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    res.end(JSON.stringify({error:'offline fixture'}));return;
+  }
   // The release job writes the real aggregate after both browser runs.
   if(url.pathname===prefix+'data/visits.json'){
     res.setHeader('Content-Type','application/json');
@@ -295,6 +299,10 @@ try {
         localStorage.setItem('codex-arbitrations-v1',JSON.stringify({tones:{},hidden:3,plan:false}));
         localStorage.setItem('codex-arbitrations-v1-configs','{"entries":[null]}');
       });
+      if(id==='portau'&&!process.env.PORTAU_TEST_ORIGIN){
+        // A service-worker-controlled page can bypass Playwright's external route interception.
+        await page.locator('meta[name="portau-endpoint"]').evaluate(meta=>{meta.content=location.origin});
+      }
       await enter(id);
       const {default:exercise}=await import('./browser/'+id+'.mjs');
       await exercise({$,page,wait,welcome,overflow,width,ctx,checkOffsets,dropRequests:()=>dropRequests,
