@@ -65,8 +65,8 @@ async function create(env,result) {
   const cookie=set(sessionCookie,id,lifetime);
   return redirect('/?signed-in=1',[cookie,set(flowCookie,'',0)]);
 }
+const failure=()=>redirect('/?error=signin',[set(flowCookie,'',0)]);
 async function callback(env,req,url) {
-  const failure=()=>redirect('/?error=signin',[set(flowCookie,'',0)]);
   const id=read(req,flowCookie),code=url.searchParams.get('code');
   if(!id) return failure();
   const target=await object(env,'flow',id);
@@ -108,7 +108,8 @@ async function route(req,env) {
   const ip=req.headers.get('CF-Connecting-IP')||'local';
   if(path==='/callback' && req.method==='GET') {
     if(!(await env.LOGIN.limit({key:ip})).success) return json(429);
-    return callback(env,req,url);
+    // Always leave the one-time code URL, including on upstream timeouts.
+    return callback(env,req,url).catch(failure);
   }
   if(!path.startsWith('/api/')) {
     if(req.method!=='GET' || (path!=='/' && !/^\/[\w./-]+\.(?:js|mjs|json|css|png|svg|woff2|webp|jpg|ico|html)$/.test(path))) return json(404);

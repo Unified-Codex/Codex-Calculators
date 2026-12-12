@@ -70,6 +70,28 @@ test('only opaque host cookie crosses boundary, no provider errors, addresses or
       assert.ok(!data.includes(secret) && !cookie(ok).includes(secret));
   }
 });
+test('upstream redirects and network failures leave the callback without creating a session',async()=>{
+  for(const provider of ['google','discord']){
+    for(const status of [301,302,303,307,308,null]){
+      const {sign}=fake();
+      let requests=0,mode;
+      globalThis.fetch=async(url,options)=>{
+        requests++;
+        mode=options.redirect;
+        if(!status)throw new Error('temporary connection failure');
+        return Response.redirect('https://other.invalid/',status);
+      };
+      const response=await sign(random(),provider);
+      assert.equal(requests,1);
+      assert.equal(mode,'manual');
+      assert.equal(response.status,303);
+      assert.equal(response.headers.get('location'),'/?error=signin');
+      assert.equal(response.headers.get('referrer-policy'),'no-referrer');
+      assert.equal(response.headers.getSetCookie().length,1);
+      assert.match(response.headers.get('set-cookie'),/^__Host-pkce=; .*Max-Age=0$/);
+    }
+  }
+});
 test('separate sessions, stale writes and logout invalidation',async()=>{
   const {api,sign}=fake();
   const one=random(),a=cookie(await sign(one)),b=cookie(await sign(random(),'discord'));

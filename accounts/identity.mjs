@@ -16,8 +16,11 @@ async function api(env,path,method,body,token) {
   if(path.startsWith('rest/')) headers.Prefer='return=representation';
   const result=await fetch(env.SUPABASE_URL+'/'+path,{
     method,headers,body:body===undefined?undefined:JSON.stringify(body),
-    redirect:'error',signal:AbortSignal.timeout(6500),cache:'no-store'
+    // This Worker compatibility date supports manual redirects. Never follow
+    // a Location header with the project key or a user's authorization.
+    redirect:'manual',signal:AbortSignal.timeout(6500),cache:'no-store'
   });
+  if(result.status>=300 && result.status<400) return unavailable;
   if(result.status===429) return {status:429};
   if(result.status>=500) return unavailable;
   if(!result.ok) return {status:result.status};

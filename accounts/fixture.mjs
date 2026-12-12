@@ -48,6 +48,8 @@ export function fake(){
   globalThis.fetch=async(input,opts)=>{
     const url=new URL(input);
     assert.equal(url.origin,env.SUPABASE_URL);
+    assert.equal(opts.redirect,'manual');
+    assert.equal(opts.cache,'no-store');
     assert.ok(opts.headers.apikey===env.SUPABASE_PUBLISHABLE_KEY);
     const path=url.pathname,body=JSON.parse(opts.body||'{}');
     const token=opts.headers.Authorization?.slice(7);
