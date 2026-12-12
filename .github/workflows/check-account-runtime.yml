@@ -1,0 +1,81 @@
+name: Verify account Worker runtime
+on:
+  push:
+    branches: ['checks/accounts-workerd']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Exercise the configured compatibility date and private Durable Objects without contacting providers
+        run: |
+          set -eu
+          npm install --prefix "$RUNNER_TEMP/cf" --no-audit --no-fund wrangler@4.173.1
+          cat > accounts/local-test.mjs <<'JS'
+          export {AccountVault} from './worker.mjs';
+          import {handle} from './routes.mjs';
+          export default {async fetch(req,env) {
+            if(new URL(req.url).pathname==='/compare') {
+              const modes={};
+              for(const redirect of ['error','manual']){
+                try{new Request('https://example.invalid',{redirect,cache:'no-store',signal:AbortSignal.timeout(6500)});modes[redirect]=true}
+                catch{modes[redirect]=false}
+              }
+              return Response.json(modes);
+            }
+            const limits={limit:async()=>({success:true})};
+            return handle(req,{...env,LOGIN:limits,TRAFFIC:limits});
+          }};
+          JS
+          cat > "$RUNNER_TEMP/cf/check.mjs" <<'JS'
+          import {Miniflare} from 'miniflare';
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const cfg=JSON.parse(fs.readFileSync('accounts/wrangler.jsonc','utf8'));
+          const host='https://test.invalid',key=()=>crypto.randomUUID().replaceAll('-','');
+          const project='https://'+key().slice(0,20)+'.supabase.co';
+          const user={id:crypto.randomUUID(),is_anonymous:false,email_confirmed_at:new Date().toISOString(),identities:[]};
+          let calls=0;
+          const mf=new Miniflare({compatibilityDate:cfg.compatibility_date,modules:true,modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
+            scriptPath:'accounts/local-test.mjs',durableObjects:{VAULT:{className:'AccountVault',useSQLite:true}},
+            bindings:{ORIGIN:host,PROVIDERS:cfg.vars.PROVIDERS,ENABLED:'yes',SUPABASE_URL:project,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+key()},
+            outboundService:async r=>{
+              calls++;
+              const u=new URL(r.url);
+              assert.equal(u.origin,project);
+              if(u.pathname==='/auth/v1/token')return Response.json({user,access_token:key(),refresh_token:key(),expires_in:3600});
+              if(u.pathname==='/auth/v1/user')return Response.json(user);
+              if(u.pathname==='/auth/v1/logout')return new Response(null,{status:204});
+              if(u.pathname==='/rest/v1/calculator_settings')return Response.json([]);
+              return new Response(null,{status:404});
+            }
+          });
+          try{
+            console.log('Request modes',await (await mf.dispatchFetch(host+'/compare')).json());
+            const api=(op,data,cookie='')=>mf.dispatchFetch(host+'/api/'+op,{method:'POST',headers:{Origin:host,'Content-Type':'application/json','X-Codex':'1',Cookie:cookie},body:JSON.stringify(data)});
+            const cookie=r=>r.headers.get('set-cookie').split(';')[0];
+            for(const provider of ['google','discord']){
+              user.identities=[{provider}];
+              const start=await api('oauth',{provider});
+              assert.equal(start.status,200);
+              const cb=await mf.dispatchFetch(host+'/callback?code='+key(),{redirect:'manual',headers:{Cookie:cookie(start)}});
+              console.log(provider,'callback',cb.status,'outbound calls',calls);
+              assert.equal(cb.headers.get('location'),'/?signed-in=1');
+              const load=await api('load',{},cookie(cb));
+              assert.equal(load.status,200);
+              const binding=(await load.json()).binding;
+              assert.equal((await api('logout',{binding},cookie(cb))).status,200);
+              assert.equal((await api('load',{},cookie(cb))).status,401);
+              console.log(provider,'vault login, load, logout and invalidation passed');
+            }
+          }finally{await mf.dispose()}
+          JS
+          node "$RUNNER_TEMP/cf/check.mjs"
