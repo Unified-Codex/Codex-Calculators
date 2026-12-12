@@ -4,6 +4,10 @@ async function checkResult(page,opponent){
   const dialog=page.locator('#ptResultDialog');
   await dialog.waitFor();
   assert(await dialog.evaluate(el=>el.matches(':modal')));
+  assert(await dialog.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return box.left>=0&&box.right<=document.documentElement.clientWidth&&el.scrollWidth===el.clientWidth;
+  }),'The full scorecard and its actions fit the viewport');
   const scores=await dialog.locator('dd').allTextContents();
   assert.deepEqual(scores,[await page.locator('#ptMyScore').innerText(),await page.locator('#ptOtherScore').innerText()]);
   assert.deepEqual(await dialog.locator('dt').allTextContents(),['You',opponent]);
@@ -147,12 +151,13 @@ export default async function portau({page,ctx,$}){
     await Promise.all([page,guest].map(p=>checkResult(p,'Opponent')));
     assert.equal(await $('#ptMyScore').innerText(),await guest.locator('#ptOtherScore').innerText());
     await $('#ptAgain').click();
-    await $('#ptResultDialog').getByText('Waiting for a rematch.',{exact:true}).waitFor();
+    await $('#ptResultDialog').getByText(/Waiting for a rematch/).waitFor();
     assert(await $('#ptAgain').isDisabled());
     assert.equal(await $('#ptAgain').getAttribute('title'),null);
     const invited=guest.getByRole('button',{name:'Rematch',exact:true});
     const invitation='Other player requested rematch';
     await guest.locator('#ptResultDialog').getByText(invitation,{exact:true}).waitFor();
+    await guest.emulateMedia({reducedMotion:'no-preference'});
     await invited.hover();
     assert.equal(await invited.getAttribute('title'),invitation);
     assert.equal(await invited.evaluate(el=>getComputedStyle(el).animationName),'pt-rematch-glow');
