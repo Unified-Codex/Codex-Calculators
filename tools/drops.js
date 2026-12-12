@@ -146,7 +146,7 @@ for(const id of ['ddScope','ddSort','ddMinimum'])$(id).addEventListener('change'
 $('ddClear').addEventListener('click',()=>{$('ddSearch').value='';search();$('ddSearch').focus();});
 $('ddMore').addEventListener('click',()=>{limit+=50;paint(limit-50);});
 $('ddRefresh').addEventListener('click',()=>refresh(true));
-async function getJSON(url,manual){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return {data:await r.json(),fallback:r.headers.get('X-Codex-Stale')==='1',checked:Number(r.headers.get('X-Codex-Cached-At'))||Date.now()};}finally{clearTimeout(timer);}}
+async function getJSON(url,manual){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=window.codexPublicCatalog?await window.codexPublicCatalog('drops',manual,controller.signal):await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return {data:await r.json(),fallback:r.headers.get('X-Codex-Stale')==='1',checked:Number(r.headers.get('X-Codex-Cached-At'))||Date.now()};}finally{clearTimeout(timer);}}
 async function refresh(manual=false){
  if(busy||(!manual&&!stale&&catalog&&Date.now()-lastCheck<86400000))return;
  busy=true;$('ddRefresh').disabled=true;setStatus(words[2]);

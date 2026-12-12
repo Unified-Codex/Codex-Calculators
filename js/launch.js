@@ -10,7 +10,7 @@
   function load(source) {
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
-      if(!source.async)script.async=false;
+      if(!source.hasAttribute('async'))script.async=false;
       for(const a of source.attributes)script.setAttribute(a.name,a.value);
       script.onload=resolve;script.onerror=reject;
       document.head.append(script);
@@ -18,14 +18,19 @@
   }
   function visible(){document.body.hidden=false}
   window.codexPrograms=async()=>{
+    // Set force-async to false explicitly, including scripts read from inert templates.
+    // The registry must be available before route selection.
     const pending=[];
     for(const source of programs){
-      if(sandbox&&(source.id==='rivenShareVisitGuard'||source.id==='goatcounterConfig'||source.async))continue;
-      if(source.async)void load(source).catch(()=>{});
-      else pending.push(load(source));
+      if(sandbox&&(source.id==='rivenShareVisitGuard'||source.id==='goatcounterConfig'||source.hasAttribute('async')))continue;
+      if(source.hasAttribute('async'))void load(source).catch(()=>{});
+      else if(source.getAttribute('src').startsWith('./js/generated-home.js')){
+        await Promise.all(pending);
+        visible();
+        await load(source);
+      }else pending.push(load(source));
     }
     await Promise.all(pending);
-    visible();
   };
   let resume=false;
   try{resume=parent===window&&localStorage.getItem('codex-account-enabled-v1')==='1'}catch{}

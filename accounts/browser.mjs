@@ -19,6 +19,7 @@ try {
     '-subj','/CN=localhost','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
+let nextUser;
 const server=createServer(tls,async(req,res)=>{
   if(req.headers.host===new URL(pages).host){
     const path=new URL(req.url,pages).pathname;
@@ -41,6 +42,13 @@ const server=createServer(tls,async(req,res)=>{
     body:chunks.length?Buffer.concat(chunks):undefined});
   const output=await handle(input,env);
   const headers=Object.fromEntries(output.headers);
+  // Playwright routing only intercepts the first navigation in a redirect chain.
+  // Stand in for the provider at this boundary while retaining the real cookies.
+  if(headers.location?.startsWith(env.SUPABASE_URL+'/auth/v1/authorize?')){
+    assert.equal(new URL(headers.location).searchParams.get('provider'),nextUser.provider);
+    headers.location=authorize(headers.location,nextUser.id);
+    nextUser=null;
+  }
   if(output.headers.has('set-cookie'))headers['set-cookie']=output.headers.getSetCookie();
   res.writeHead(output.status,headers);
   res.end(Buffer.from(await output.arrayBuffer()));
@@ -97,14 +105,16 @@ async function open(context,id,provider='google',route=''){
     assert.equal(await page.locator('#entry input').count(),0);
     assert(await page.locator('#accountDialog input#confirmDelete[type=text]').isHidden());
     await page.locator('#'+provider).waitFor();
-    await page.route(env.SUPABASE_URL+'/auth/v1/authorize**',async route=>{
-      assert.equal(new URL(route.request().url()).searchParams.get('provider'),provider);
-      const destination=authorize(route.request().url(),id);
-      await route.fulfill({status:302,headers:{Location:destination}});
-    });
+    nextUser={id,provider};
     await page.click('#'+provider);
   }
-  await page.waitForSelector('iframe[aria-busy=false], iframe:not([aria-busy])');
+  try{await page.waitForSelector('iframe[aria-busy=false], iframe:not([aria-busy])')}
+  catch(error){
+    console.log('Sign-in state',page.frames().map(f=>new URL(f.url()).pathname),
+      await page.evaluate(()=>['notice','status'].map(id=>document.getElementById(id)?.textContent)),
+      (await context.cookies()).map(c=>c.name));
+    throw error;
+  }
   assert.equal(await page.evaluate(()=>document.cookie==='' && localStorage.length===1 && localStorage.getItem('codex-account-enabled-v1')==='1' && !sessionStorage.getItem('codex-sign-in-proof')),true);
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
   const frame=page.frameLocator('iframe[title="Codex Calcs"]');

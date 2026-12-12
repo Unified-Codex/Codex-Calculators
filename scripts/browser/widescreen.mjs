@@ -79,7 +79,7 @@ export default async function widescreen(browser,url,ids){
       await context.route('https://**',r=>r.abort());
       await installFeeds(context);
       const page=await context.newPage(),errors=[];
-      page.on('pageerror',error=>errors.push(error.message));
+      page.on('pageerror',error=>errors.push(error.message+' '+(error.stack||'').split('\n').slice(1,3).join(' ')));
       page.setDefaultTimeout(10000);
       for(const id of ids){
         where=id+' at '+dpr+'x';

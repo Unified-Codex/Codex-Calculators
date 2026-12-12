@@ -108,7 +108,7 @@ async function check(force=false){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
  setStatus('checking');
  try{
-  const r=await fetch('./data/loadouts.json',{cache:force?'reload':'no-cache',signal:controller.signal});
+  const r=window.codexPublicCatalog?await window.codexPublicCatalog('loadouts',force,controller.signal):await fetch('./data/loadouts.json',{cache:force?'reload':'no-cache',signal:controller.signal});
   if(!r.ok)throw Error();
   const data=validate(globalThis.codexCatalog.loadouts(await r.json()));
   if(!data)throw Error();

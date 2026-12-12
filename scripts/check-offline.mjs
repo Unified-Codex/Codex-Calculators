@@ -22,9 +22,9 @@ for(const value of ['12,34','-1','',0,1.5,null,'9007199254740992'])assert.throws
 const savedVisits={count:321,time:1000};
 assert.deepEqual(await snapshot(async url=>url.endsWith('/TOTAL.json')?{count:'invalid'}:savedVisits),savedVisits);
 assert.equal((await snapshot(async()=>({count:'12,345'}))).count,12345);
-const navigate=url=>{
+const navigate=(url,cache='default',destination='document')=>{
   let reply;
-  listeners.fetch({request:{method:'GET',mode:'navigate',url},respondWith:x=>reply=x});
+  listeners.fetch({request:{method:'GET',mode:'navigate',url,cache,destination},respondWith:x=>reply=x});
   return reply;
 };
 assert.equal(navigate(scope+'manifest.json'),undefined);
@@ -36,10 +36,14 @@ for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
   network=()=>html(body);
   assert.equal(await (await navigate(scope+'?tool=weekly')).text(),'known good');
 }
-network=()=>html(markup('7.0','same-version replacement'));
+let checks=0;
+network=()=>{checks++;return html(markup('7.0','same-version replacement'))};
 for(let tab=0;tab<2;tab++)assert.equal(await (await navigate(home)).text(),'known good');
+assert.equal(await (await navigate(scope+'?account=1')).text(),'known good');
+assert.equal(await (await navigate(scope+'?tool=weekly','default','iframe')).text(),'known good');
+assert.equal(checks,1,'repeat visits, sign-in and sandbox reuse one public shell');
 network=()=>html(markup('9.0'));
-assert.equal(await (await navigate(scope+'?tool=weekly')).text(),markup('9.0'));
+assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const packed=packDrops(JSON.parse(read('data/drops.json')));

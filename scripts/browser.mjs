@@ -77,7 +77,7 @@ try {
     page.on('request',r=>{if(r.url().endsWith('/data/drops.json'))dropRequests++});
     page.on('console',m=>{if(m.type()==='error'&&/violates.*Content Security Policy/i.test(m.text()))errors.push(m.text())});
     page.setDefaultTimeout(10000);
-    page.on('pageerror',e=>errors.push(e.message));
+    page.on('pageerror',e=>errors.push(e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')));
     page.on('response',r=>{if(r.url().startsWith(url)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
     await ctx.route('https://**',route=>route.abort());
     await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/total-accounts',route=>

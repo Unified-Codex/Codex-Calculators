@@ -147,23 +147,31 @@ self.addEventListener('message',event=>{
   }
 });
 
-// Only installation can replace the offline entry point.
+// Serve repeat visits and the nested calculator from one validated public shell.
+// An explicit reload always checks Pages. A newer response never replaces the
+// active cache until its matching worker finishes installation.
+let checkedShell=0;
 async function servePage(request){
+  const cache=await caches.open(SHELL_CACHE);
+  const active=await cache.match(APP_INDEX);
+  const age=Date.now()-Math.max(checkedShell,Date.parse(active?.headers.get('Date'))||0);
+  if(active&&request.cache!=='reload'&&request.cache!=='no-cache'&&
+     (request.destination==='iframe'||(age>=0&&age<1800000)))return active;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
-    const result=await fetch(request,{cache:'no-store',signal:controller.signal});
+    const result=await fetch(request,{cache:'no-cache',signal:controller.signal});
     // A valid newer page can load while its worker waits for activation.
     const version=await shellVersion(result);
     if(!version)throw new Error('Navigation unavailable');
     if(version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})<=0){
       // Unversioned catalog refreshes can republish HTML under the same URL.
-      const active=await (await caches.open(SHELL_CACHE)).match(APP_INDEX);
+      checkedShell=Date.now();
       if(active)return active;
     }
     return result;
   }catch(error){
-    return (await (await caches.open(SHELL_CACHE)).match(APP_INDEX))||new Response('Offline copy not ready. Reconnect and open the calculator once.',{
+    return active||new Response('Offline copy not ready. Reconnect and open the calculator once.',{
       status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}
     });
   }finally{clearTimeout(timer);}

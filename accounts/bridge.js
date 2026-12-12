@@ -34,6 +34,18 @@ import {keys,valid} from './preferences.mjs';
       getItem:key=>data.get(key)??null,
       setItem:(key,value)=>write(key,String(value)),removeItem:key=>write(key,null)
     });
+    window.codexPublicCatalog=(name,force,signal)=>new Promise((resolve,reject)=>{
+      const channel=new MessageChannel();
+      function abort(){channel.port1.close();reject(signal.reason)}
+      if(signal.aborted){abort();return}
+      signal.addEventListener('abort',abort,{once:true});
+      channel.port1.onmessage=({data})=>{
+        channel.port1.close();signal.removeEventListener('abort',abort);
+        if(data.error)reject(Error('Catalog unavailable'));
+        else resolve(new Response(data.bytes,{headers:data.headers}));
+      };
+      port1.postMessage({catalog:name,force:!!force},[channel.port2]);
+    });
     let nextClaim=0;
     const pending=new Map(),requested=new Map();
     window.codexClaimAlert=(scope,events,play)=>{

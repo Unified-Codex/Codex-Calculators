@@ -139,12 +139,17 @@ async function route(req,env) {
   }
   if(path==='/api/total-accounts' && req.method==='GET' && !url.search) {
     if(!(await env.TRAFFIC.limit({key:ip})).success)return json(429);
+    const cache=globalThis.caches?.default;
+    const key=new Request(url.origin+'/api/total-accounts');
+    const cached=await cache?.match(key).catch(()=>null);
+    if(cached)return cached;
     const count=await totalAccounts(env);
     if(count===null)return json(503);
     // Public tally. Never forward cookies or session data.
     const response=json(200,{count});
     response.headers.set('Access-Control-Allow-Origin','*');
     response.headers.set('Cache-Control','public, max-age=300');
+    if(cache)await cache.put(key,response.clone()).catch(()=>{});
     return response;
   }
   if(path==='/callback' && req.method==='GET') {

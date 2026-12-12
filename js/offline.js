@@ -92,7 +92,6 @@
     return 0;
   }
   let updateCheckGeneration=0;
-  let newestPublishedVersion=null;
   function hideUpdateNotice(){updateNotice.hidden=true;}
   async function getPublishedVersion(){
     // Cache-busting avoids both the service worker's shell-asset cache and HTTP cache.
@@ -146,16 +145,10 @@
   async function checkForUpdates(force=false){
     if(!serviceWorkerRegistration||!navigator.onLine)return;
     const now=Date.now();
-    if(!force&&now-lastUpdateCheck<60000)return;
+    if(!force&&now-lastUpdateCheck<1800000)return;
     lastUpdateCheck=now;
-    // Check the current published HTML, not simply whether the browser happens
-    // to have a waiting worker. A version match dismisses stale prompts.
-    try{
-      newestPublishedVersion=await getPublishedVersion();
-      if(newestPublishedVersion&&compareVersions(newestPublishedVersion,currentVersion)<=0){
-        hideUpdateNotice();
-      }
-    }catch(_){/* Offline or blocked: do not manufacture an update alert. */}
+    // Browser registration checks the worker on navigation. On a long-lived
+    // page, check at most twice per hour, without polling version.js as well.
     try{await serviceWorkerRegistration.update();await showUpdateReady();}
     catch(_){/* Try again on reconnect/focus. */}
   }
@@ -190,7 +183,7 @@
       }else{void showUpdateReady();}
     });
     navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
-      .then(reg=>{watchRegistration(reg);void checkForUpdates(true);})
+      .then(reg=>{watchRegistration(reg);lastUpdateCheck=Date.now();})
       .catch(()=>{/* Browser settings may block offline use; online calculator still works. */});
     window.addEventListener('online',()=>void checkForUpdates(true));
     window.addEventListener('focus',()=>void checkForUpdates());

@@ -168,6 +168,21 @@ function attachPortau(link) {
   $('surface').querySelector('iframe[hidden]')?.remove();
   $('surface').append(relay);
 }
+// Only these public resources can be requested by the sandbox. Use the
+// top-level Pages service worker so both modes share its validated 24h cache.
+async function publicCatalog(name,force,reply){
+  try{
+    if(!['drops','loadouts'].includes(name))throw Error();
+    const r=await fetch('./data/'+name+'.json',{credentials:'omit',redirect:'error',
+      cache:force?'reload':'default',signal:AbortSignal.timeout(18000)});
+    if(!r.ok)throw Error();
+    const bytes=await r.arrayBuffer();
+    const headers={};
+    for(const key of ['X-Codex-Stale','X-Codex-Cached-At'])if(r.headers.has(key))headers[key]=r.headers.get(key);
+    reply.postMessage({bytes,headers},[bytes]);
+  }catch{reply.postMessage({error:true})}
+  finally{reply.close()}
+}
 function mount(route=target) {
   port?.close();port=null;stale.clear();
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
@@ -181,6 +196,7 @@ function mount(route=target) {
     port=event.ports[0];
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
+      if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
       if(data.ready){frame.removeAttribute('aria-busy');return}
       if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
       if(data.rejected){rejected=true;status(11,true);return}

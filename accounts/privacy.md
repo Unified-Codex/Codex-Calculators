@@ -6,7 +6,7 @@ Codex Calcs is a free collection of Warframe tools maintained by Unified Codex.
 
 ## 1. Using the tools as a guest
 
-Every tool is available without an account. The guest site stores preferences and saved work in your browser. Clearing site data can erase them. Signing in opens a separate address for security. Guest settings stay on that browser and do not automatically transfer to the synced site.
+Every tool is available without an account. Guest preferences and saved work stay in this browser. Clearing site data can erase them. Signing in on the same site keeps your account settings separate and does not upload your guest settings.
 
 ## 2. Signing in
 
@@ -22,13 +22,13 @@ Account information lets us verify your sign-in, load and save your settings, pr
 
 ## 5. Services involved
 
-Google or Discord authenticates you. Supabase manages sign-in records and stores synced settings. Cloudflare hosts the synced site and handles sessions, feedback, abuse prevention and multiplayer connections. GitHub Pages hosts the guest site, which uses GoatCounter for visit statistics and may load Google Fonts. Live tools request game data from services including browse.wf and WarframeStat.us.
+Google or Discord authenticates you. Supabase manages sign-in records and stores synced settings. GitHub Pages hosts the tools for everyone. Cloudflare handles sessions, feedback, abuse prevention and multiplayer connections. Guest mode uses GoatCounter for visit statistics. The site may load Google Fonts. Live tools request game data from services including browse.wf and WarframeStat.us.
 
 When your browser connects to a service, that service may process network information such as your IP address, browser type and request time. Each provider also applies its own privacy practices.
 
 ## 6. Cookies and device storage
 
-The synced site uses a short-lived cookie to complete sign-in and a secure, HTTP-only session cookie lasting up to seven days. These cookies keep the session separate from the guest site. We use no advertising cookies. On a shared device, sign out when you finish.
+The account service uses a short-lived sign-in cookie and a secure, HTTP-only session cookie lasting up to seven days. The site keeps a temporary sign-in verifier in the tab and a flag on this device to resume signed-in mode. Blocking cross-site cookies can prevent sign-in. Public tool files and reference data may be cached for offline use. Account responses are not cached. We use no advertising cookies. On a shared device, sign out when you finish.
 
 ## 7. Feedback and multiplayer
 

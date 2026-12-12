@@ -2,11 +2,11 @@
 
 Read this first, including when using the GitHub connector without a checkout. The site lives at https://unified-codex.github.io/Codex-Calculators/ and main is the live branch. Confirm the latest main SHA and version.js before editing. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve the existing site and unrelated edits.
 
-## Verify both versions on every change
+## Verify both modes of the original site on every change
 
-Every change must work on both GitHub Pages (guest) and the signed-in calculator at https://codex-accounts.unified-codex.workers.dev/. Exercise the affected flows on both builds at desktop and mobile sizes before publishing. Run the guest source and production checks plus the isolated account build, unit tests and browser checks described in accounts/README.md. Stage changes on a codex/accounts* branch and verify both workflows. After deployment check both live versions. Report any unverified path explicitly.
+GitHub Pages serves the only calculator UI. Guests and signed-in players load the same shell and tools. The account Worker serves the API, OAuth redirects and policies only. Never fork the calculator to add a feature. Verify guest and signed-in behavior on desktop and mobile, including affected tools, the Pages base path and existing preferences. Run guest source and production tests, the account checks in accounts/README.md and both workflows on a codex/accounts* branch. After an authorized deployment, check both modes live and report any gaps.
 
-Preserve the opaque frame boundary. Handle shared session events in the parent and send only validated settings to the frame. Test overlapping edits, stale tabs, duplicate alerts and sign-out when changing tabs or sync. Keep audio files, feed snapshots and alert history out of the cloud. Portau opens in the current calculator view on both sites. Only its multiplayer connection uses the separate guest service via portau-link.html. Keep feedback on the guest site.
+Preserve the opaque signed-in frame. Only validated settings and fixed public catalogs cross its private channel. Keep account credentials, raw storage, feedback, custom audio and live snapshots out of cloud preferences. Test overlapping edits, stale tabs, duplicate alerts and sign-out. Portau opens in the current view. Its multiplayer channel uses portau-link.html. Share static caches across modes. Never cache account responses or add idle account polling.
 
 ## Find the smallest source file
 
