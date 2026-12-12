@@ -3,7 +3,7 @@ export const styles={
   riven:'riven rivenControlStyles dialogs hub',weekly:'hub',duplicate:'hub dupeCritCompactStyles v6FixedToolLayouts',
   relic:'hub',circuit:'dialogs',coin:'coinTossStyle',gunco:'codexGuncoStyles',nightwave:'nightwaveStyles',
   loadout:'loadoutRandomizerStyle',teshin:'teshinToolStyles',drops:'loadoutRandomizerStyle hub',
-  invigorations:'invigorations',dashboard:'dashboard',fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
+  portau:'portau',invigorations:'invigorations',dashboard:'dashboard',fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
 };
 export const shared={
   widescreen:['css/wide-layout.css','tools/dashboard.js#function columnCount','tools/bounties.js#const stacks','scripts/browser/widescreen.mjs'],
@@ -17,6 +17,7 @@ export const shared={
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
 };
 export const additional={
+  portau:['portau-server/worker.mjs','portau-server/wrangler.jsonc','scripts/check-portau.mjs'],
   riven:['tools/riven.js',...['stats','grades','render','options','picker','saved','dialog','codes','restore','export','tables'].map(k=>'tools/riven/'+k+'.js'),'scripts/check-riven.mjs','scripts/check-kuva.mjs'],
   nightwave:['tools/nightwave.js'],loadout:['scripts/build_loadout_catalog.py'],drops:['scripts/build_drop_database.py','scripts/catalog.mjs'],
 };

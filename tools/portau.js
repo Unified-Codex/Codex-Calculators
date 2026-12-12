@@ -1,0 +1,142 @@
+(() => {
+  'use strict';
+  const $=id=>document.getElementById('pt'+id);
+  const model=window.portauGame, names=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const suits=['♠','♥','♦','♣'];
+  let words,solo=null,state=null,online=false,pending=false,leaving=false,notice='',roomCode='',chosen=null,clockOffset=0,botTimer;
+  const visible=()=>document.documentElement.dataset.calculatorView==='portau';
+  const conn=window.portauConnection(change=>{
+    if(change.reset){reset();notice=change.status;render();return}
+    if(change.state){
+      if(change.state.revision!==state?.revision)chosen=null;
+      state=change.state;pending=false;
+      if(leaving&&state.closed){reset();render();return}
+    }
+    if(change.now)clockOffset=change.now-Date.now();
+    if(change.code)roomCode=change.code;
+    online=change.online;notice=change.status;
+    render();
+  });
+  function reset(){
+    clearTimeout(botTimer);conn.clear();solo=null;state=null;online=false;
+    pending=false;leaving=false;roomCode='';chosen=null;notice='';
+  }
+  function cardText(card){return card>=52?words.joker:names[card%13]+' '+suits[Math.floor(card/13)]}
+  function allowed(card,slot,board){
+    if(card===null)return false;
+    const rank=model.rank(card);
+    return (rank===13||rank===slot)&&(board[slot]===null||(rank!==13&&model.rank(board[slot])===13));
+  }
+  function clock(){
+    const deadline=state?.game?.deadline;
+    $('Clock').textContent=!solo&&deadline?Math.max(0,Math.ceil((deadline-Date.now()-clockOffset)/1000))+' s':'';
+  }
+  function hand(host,cards,mine,turn){
+    host.replaceChildren();
+    for(const card of cards){
+      const el=document.createElement(mine?'button':'span');
+      el.className='pt-face';el.textContent=cardText(card);
+      if(mine){
+        el.type='button';el.dataset.card=card;el.disabled=!turn;
+        el.setAttribute('aria-pressed',String(card===chosen));
+        el.onclick=()=>{chosen=card;render();$('Hand').querySelector('[data-card="'+card+'"]')?.focus()};
+      }
+      host.append(el);
+    }
+  }
+  function board(g,turn){
+    const host=$('Board');host.replaceChildren();
+    g.board.forEach((card,slot)=>{
+      const el=document.createElement('button'),caption=document.createElement('small');
+      el.type='button';el.dataset.slot=slot;caption.textContent=names[slot];
+      el.append(caption,card===null?'·':cardText(card));
+      el.disabled=!turn||!allowed(chosen,slot,g.board);
+      el.classList.toggle('pt-empty',card===null);el.classList.toggle('pt-target',!el.disabled);
+      el.onclick=()=>act({type:'play',card:chosen,slot});host.append(el);
+    });
+  }
+  function render(){
+    words=window.portauWords[window.codexResolvedLanguage?.()]||window.portauWords.en;
+    document.querySelectorAll('#portauApp [data-pt]').forEach(el=>el.textContent=words[el.dataset.pt]);
+    const inRoom=!!(state||conn.saved),g=state?.game,seat=state?.seat??0;
+    $('Menu').hidden=inRoom;$('Room').hidden=!inRoom;$('Table').hidden=!g;
+    $('RoomName').textContent=solo?words.single:roomCode?words.code+' · '+roomCode:'';
+    if(g)$('RoomName').textContent+=' · '+words.round+' '+state.round;
+    $('Copy').hidden=!roomCode||!!solo;
+    $('Leave').disabled=pending&&online;
+    $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
+    $('Status').textContent=words[notice]||(!g&&state?words[state.closed?'closed':'waiting']:'');
+    if(!g)return;
+    const myTurn=(!!solo||online)&&!pending&&!g.reason&&g.turn===seat;
+    $('Opponent').textContent=words[solo?'cpu':'opponent'];
+    $('OtherScore').textContent=g.scores[1-seat];$('MyScore').textContent=g.scores[seat];
+    $('Turn').textContent=g.reason?words[g.winner===-1?'draw':g.winner===seat?'win':'lose']:words[g.turn===seat?'mine':'theirs'];
+    hand($('OtherHand'),g.hands[1-seat],false,false);
+    hand($('Hand'),g.hands[seat],true,myTurn);board(g,myTurn);
+    $('Hint').textContent=g.reason?words[g.reason==='timeout'?'timeout':g.reason==='left'?'left':'']||'':myTurn?words.hint:'';
+    $('Trade').hidden=!!g.reason;$('Trade').textContent=words.trade+' · '+g.trades[seat];
+    $('Trade').disabled=!myTurn||chosen===null||g.trades[seat]===0||g.scores[seat]===0||g.fresh.includes(chosen);
+    $('TradeAll').hidden=!myTurn||g.hands[seat].some(card=>model.playable(g.board,card));
+    $('Again').hidden=!g.reason||state.closed;
+    $('Again').disabled=pending||(!solo&&!online)||state.ready[seat];
+    if(!notice&&g.reason){
+      $('Status').textContent=state.closed?words.closed:state.ready[seat]?words.rematchWait:state.ready[1-seat]?words.wants:'';
+    }
+    clock();
+  }
+  function soloState(){
+    state=model.view(solo,0);chosen=null;notice='';render();scheduleBot();
+  }
+  function scheduleBot(){
+    clearTimeout(botTimer);
+    if(!visible()||!solo||solo.game.reason||solo.game.turn!==1)return;
+    botTimer=setTimeout(()=>{
+      const cmd=window.portauBot(model.view(solo,1).game,1);
+      model.command(solo,1,{...cmd,round:solo.round,revision:solo.revision},0);
+      soloState();
+    },450);
+  }
+  function act(action){
+    if(!state||pending)return;
+    const cmd={...action,round:state.round,revision:state.revision};
+    if(solo){
+      if(model.command(solo,0,cmd,0)&&action.type==='rematch')
+        model.command(solo,1,cmd,0);
+      soloState();return;
+    }
+    if(conn.send(cmd)){pending=true;render()}
+  }
+  $('Solo').onclick=()=>{
+    reset();solo=model.lobby('human',0);solo.tokens[1]='computer';model.start(solo,0);soloState();
+  };
+  $('Create').onclick=()=>conn.connect('create');
+  $('Join').onsubmit=e=>{
+    e.preventDefault();const code=$('Code').value.trim().toUpperCase();
+    if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice='badCode';render();$('Code').focus();return}
+    conn.connect('join',code);
+  };
+  $('Copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(roomCode);notice='copied';render()}
+    catch{const range=document.createRange();range.selectNodeContents($('RoomName'));const selection=getSelection();selection.removeAllRanges();selection.addRange(range)}
+  };
+  $('Leave').onclick=()=>{
+    if(!solo&&state&&!state.closed&&online){
+      leaving=true;act({type:'leave'});
+    }else{reset();render()}
+  };
+  $('Trade').onclick=()=>act({type:'trade',card:chosen});
+  $('TradeAll').onclick=()=>act({type:'tradeAll'});
+  $('Again').onclick=()=>act({type:'rematch'});
+  let clockTimer;
+  function watch(){
+    clearInterval(clockTimer);
+    if(visible()){if(!solo)conn.resume();scheduleBot();clockTimer=setInterval(clock,500)}
+    else{conn.pause();clearTimeout(botTimer);online=false}
+    render();
+  }
+  document.addEventListener('codex-language-changed',render);
+  document.addEventListener('calculator-view-change',watch);
+  window.addEventListener('pagehide',()=>{conn.pause();clearTimeout(botTimer);clearInterval(clockTimer)});
+  window.addEventListener('pageshow',watch);
+  watch();
+})();

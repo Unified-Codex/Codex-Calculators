@@ -40,6 +40,13 @@ const server=http.createServer((req,res)=>{
     res.writeHead(404);res.end();return;
   }
   res.setHeader('Content-Type',types[path.extname(p)]||'application/octet-stream');
+  if(path.basename(p)==='index.html' && process.env.PORTAU_TEST_ORIGIN){
+    const local=new URL(process.env.PORTAU_TEST_ORIGIN);
+    assert(local.hostname==='127.0.0.1' && local.protocol==='http:');
+    const host='codex-portau.unified-codex.workers.dev';
+    res.end(fs.readFileSync(p,'utf8').replaceAll('https://'+host,local.origin).replaceAll('wss://'+host,'ws://'+local.host));
+    return;
+  }
   res.end(fs.readFileSync(p));
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

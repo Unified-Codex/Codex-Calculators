@@ -1,0 +1,36 @@
+name: Portau multiplayer
+on:
+  push:
+    branches: [main, 'codex/**', 'release/**']
+    paths: ['portau-server/**', 'tools/portau*.js', 'templates/portau.html', 'scripts/browser/portau.mjs', '.github/workflows/portau.yml']
+  pull_request:
+    paths: ['portau-server/**', 'tools/portau*.js', 'templates/portau.html', 'scripts/browser/portau.mjs', '.github/workflows/portau.yml']
+permissions:
+  contents: read
+jobs:
+  match:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/build.mjs
+      - name: Play two browsers against the local Cloudflare runtime
+        env:
+          PORTAU_TEST_ORIGIN: http://127.0.0.1:8799
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx --yes wrangler@4.56.0 dev --config portau-server/wrangler.jsonc --ip 127.0.0.1 --port 8799 --local > "$RUNNER_TEMP/portau.log" 2>&1 &
+          for attempt in {1..90}; do
+            if curl -fsS "$PORTAU_TEST_ORIGIN/health" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS "$PORTAU_TEST_ORIGIN/health" || { cat "$RUNNER_TEMP/portau.log"; exit 1; }
+          node scripts/browser.mjs --tool portau || { cat "$RUNNER_TEMP/portau.log"; exit 1; }
+

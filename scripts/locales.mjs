@@ -9,7 +9,7 @@ export function buildLocales(read,output){
     ...languages.map(lang=>'i18n/locales/'+lang+'.js'),
     'i18n/riven_long_extra.js','i18n/weekly_launch_translations.js',
     'i18n/gunco_home_translations.js','i18n/codex_game_terms.js',
-    ...['fissures','arbitrations','bounties','dashboard','invigorations'].map(id=>'i18n/tools/'+id+'.js'),
+    ...['fissures','arbitrations','bounties','dashboard','invigorations','portau'].map(id=>'i18n/tools/'+id+'.js'),
     'scripts/locale-maps.js'
   ];
   for(const filename of sources)vm.runInContext(read(filename),context,{filename});
@@ -17,7 +17,7 @@ export function buildLocales(read,output){
   for(const lang of languages){
     const map=context.window.mergedMaps[lang];
     if(!map||!Object.keys(map).length)throw Error('Empty language '+lang);
-    for(const words of [context.window.dashboardWords,context.window.invigorationsWords]){
+    for(const words of [context.window.dashboardWords,context.window.invigorationsWords,context.window.portauWords]){
       for(const k of ['title','about'])map[words.en[k]]=words[lang][k];
     }
     for(const [key,translations] of Object.entries(controls)){

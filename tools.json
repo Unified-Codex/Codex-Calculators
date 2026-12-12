@@ -244,5 +244,20 @@
     "styles": [
       "css/invigorations.css"
     ]
+  },
+  "portau": {
+    "title": "Portau",
+    "description": "Play Portau solo or challenge a friend with a lobby code.",
+    "pageTitle": "Portau | Codex Calcs",
+    "scripts": [
+      "i18n/tools/portau.js",
+      "tools/portau-model.js",
+      "tools/portau-bot.js",
+      "tools/portau-connection.js",
+      "tools/portau.js"
+    ],
+    "styles": [
+      "css/portau.css"
+    ]
   }
 }

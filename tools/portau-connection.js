@@ -1,0 +1,69 @@
+(() => {
+  const base=document.querySelector('meta[name="portau-endpoint"]').content;
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const key='codex-portau-seat-v1',valid=/^[A-HJ-NP-Z2-9]{8}$/;
+  const randomBytes=n=>crypto.getRandomValues(new Uint8Array(n));
+  const code=()=>Array.from(randomBytes(8),n=>alphabet[n%32]).join('');
+  const token=()=>Array.from(randomBytes(16),n=>n.toString(16).padStart(2,'0')).join('');
+  function saved(){
+    try{const v=JSON.parse(sessionStorage.getItem(key));return valid.test(v?.code)&&/^[a-f0-9]{32}$/.test(v.token)?v:null}catch{return null}
+  }
+  function store(v){
+    try{if(v)sessionStorage.setItem(key,JSON.stringify(v));else sessionStorage.removeItem(key)}catch{}
+  }
+  window.portauConnection=function(update){
+    let seat=saved(),socket=null,timer,gen=0,delay=600,attempts=0,active=false;
+    function stop(){
+      gen++;clearTimeout(timer);
+      if(socket){socket.onclose=null;socket.close();socket=null}
+    }
+    function clear(){stop();seat=null;store(null);active=false;attempts=0;delay=600}
+    function retry(){
+      if(!active||!seat)return;
+      if(seat.op && ++attempts>=3){clear();update({reset:true,status:'failed'});return}
+      update({status:'reconnect',online:false});
+      clearTimeout(timer);timer=setTimeout(()=>open(seat.op||'resume'),delay);
+      delay=Math.min(delay*2,8000);
+    }
+    async function open(op){
+      stop();active=true;
+      const mine=gen;
+      update({status:op==='resume'?'reconnect':'connecting',online:false});
+      try{
+        const url=base+'/rooms/'+seat.code+'/';
+        const response=await fetch(url+op,{method:'POST',headers:{Authorization:'Bearer '+seat.token},
+          cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+        const data=await response.json();
+        if(gen!==mine)return;
+        if(!response.ok){
+          if(op==='create' && data.error==='exists'){seat.code=code();store(seat);open(op);return}
+          if(response.status>=500)throw Error();
+          clear();update({reset:true,status:['missing','full','closed'].includes(data.error)?data.error:'missing'});return;
+        }
+        delete seat.op;store(seat);
+        update({state:data.state,code:seat.code,now:data.now,status:'connecting',online:false});
+        const ws=socket=new WebSocket(url.replace(/^http/,'ws')+'connect',['portau',seat.token]);
+        ws.onmessage=e=>{
+          if(gen!==mine)return;
+          let data;try{data=JSON.parse(e.data)}catch{return}
+          if(!data.state)return;
+          delay=600;attempts=0;update({state:data.state,now:data.now,code:seat.code,status:data.error||'',online:true});
+        };
+        ws.onerror=()=>{};
+        ws.onclose=e=>{
+          if(gen!==mine)return;
+          if([4001,4004].includes(e.code)){clear();update({reset:true,status:e.code===4004?'missing':'closed'});return}
+          retry();
+        };
+      }catch{if(gen===mine)retry()}
+    }
+    return {
+      get saved(){return !!seat},
+      connect(op,input){clear();seat={code:op==='create'?code():input,token:token(),op};store(seat);open(op)},
+      resume(){if(seat&&!active)open(seat.op||'resume')},
+      pause(){active=false;stop()},
+      clear,
+      send(cmd){if(socket?.readyState!==WebSocket.OPEN)return false;socket.send(JSON.stringify(cmd));return true}
+    };
+  };
+})();

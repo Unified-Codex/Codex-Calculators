@@ -1,0 +1,18 @@
+#portauApp{max-width:1080px;margin:auto;padding:22px clamp(14px,3vw,30px) 55px;color:var(--text)}
+#portauApp [hidden]{display:none!important}
+.pt-heading,.pt-row,.pt-hand,#ptMenu{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+.pt-heading{justify-content:space-between;margin:1rem 0}.pt-heading :is(p,h1,h2){margin:0}
+#portauApp h2{font-size:1.05rem}.pt-heading a{color:var(--acc)}
+.pt-panel{padding:clamp(14px,2.5vw,28px);background:var(--panel);border:1px solid var(--line);border-radius:16px}
+#ptMenu{align-items:end}#ptJoin label{display:block;margin-bottom:.3rem;color:var(--muted)}#ptCode{width:11ch;text-transform:uppercase}
+#portauApp :is(input,button:not(.calc-back),.pt-face){box-sizing:border-box;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:.55rem .85rem;min-height:44px}
+#portauApp button:not(:disabled){cursor:pointer}#portauApp button:disabled{cursor:default}
+#portauApp :is(#ptSolo,#ptAgain,.pt-target,[aria-pressed=true]){border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel))}
+#portauApp :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#ptTrade:disabled,#ptAgain:disabled{opacity:.65}.pt-hand>*{min-width:3.4rem;text-align:center}
+#ptBoard{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+#ptBoard button{min-width:0;padding:.25rem .1rem;min-height:3.6rem;line-height:1.25}
+#ptBoard small{display:block;opacity:.8;font-size:.7em}
+#ptBoard .pt-empty{border-style:dashed;font-weight:400}
+#ptRoomName,#ptClock{font-variant-numeric:tabular-nums}#ptHint,#ptStatus{color:var(--muted);min-height:1.25em}
+@media(max-width:700px){#ptBoard{grid-template-columns:repeat(7,minmax(0,1fr))}.pt-hand{gap:.35rem}#ptMenu{align-items:stretch}#ptJoin{width:100%}#ptMenu>button{flex:1}#ptRoomName{width:100%}}

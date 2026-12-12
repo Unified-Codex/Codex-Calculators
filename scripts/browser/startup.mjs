@@ -3,7 +3,7 @@ import {installFeeds} from './feeds.mjs';
 
 export default async function startup(browser,url,width){
   const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce',locale:'en-US'});
-  const order=['dashboard','riven','weekly','fissures','arbitrations','bounties','drops','teshin','circuit','gunco','nightwave','loadout','relic','coin','duplicate','invigorations'];
+  const order=['dashboard','riven','weekly','fissures','arbitrations','bounties','drops','teshin','circuit','gunco','nightwave','loadout','relic','coin','duplicate','invigorations','portau'];
   try{
     await ctx.route('https://**',r=>r.abort());
     await installFeeds(ctx);
@@ -38,7 +38,7 @@ export default async function startup(browser,url,width){
         }
         return [...counts.values()];
       });
-      assert.deepEqual(rows,w>=1100?[5,5,5,1]:Array(order.length).fill(1));
+      assert.deepEqual(rows,w>=1100?[5,5,5,2]:Array(order.length).fill(1));
     }
     await page.setViewportSize({width,height:850});
     await page.reload();await ready();

@@ -64,6 +64,9 @@ function checkMessages(dict){
   }
 }
 const {codex_relic_strings:relic,codex_weekly_strings:weekly,codex_circuit_strings:circuit,codex_coin_strings:coin}=context.window;
+run('i18n/tools/portau.js');
+checkMessages(context.window.portauWords);
+assert.equal(registry.portau.description,context.window.portauWords.en.about);
 checkMessages(context.window.invigorationsWords);
 assert.equal(registry.invigorations.description,context.window.invigorationsWords.en.about);
 assert.equal(registry.invigorations.title,context.window.invigorationsWords.en.title);
@@ -214,7 +217,7 @@ const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
-for(const suite of ['kuva','riven','offline','dashboard'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
+for(const suite of ['kuva','riven','offline','dashboard','portau'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);
