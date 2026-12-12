@@ -88,7 +88,7 @@ for(const lang of ['en',...languages]){
   const terms=context.window.codexMissionTerms[lang].split('|');
   assert(terms.length===26&&terms.every(Boolean),lang+' mission labels');
   const words=context.window.codexFissures[lang];
-  assert(words.length===20&&words.every(Boolean),lang+' fissure labels');
+  assert(words.length===22&&words.every(Boolean),lang+' fissure labels');
 }
 assert.equal(registry.fissures.description,context.window.codexFissures.en[1]);
 run('data/fornax.js');

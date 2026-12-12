@@ -45,7 +45,7 @@ window.createBountyAlerts=function($,read,write,key,view){
       if(playNow){write('-heard',heard);play()}
     };
     // Serialize simultaneous refreshes across tabs when Web Locks are available.
-    if(navigator.locks)void navigator.locks.request(key+'-heard',claim).catch(claim);
+    if(!window.codexMemory&&navigator.locks)void navigator.locks.request(key+'-heard',claim).catch(claim);
     else claim();
   }
   function observe(rows,matches,notify,shared=()=>false){

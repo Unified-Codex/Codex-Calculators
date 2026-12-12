@@ -357,11 +357,18 @@
     const results=await Promise.allSettled(sources.map(async([url,parse],i)=>{
       const controller=new AbortController(),stop=setTimeout(()=>controller.abort(),12000);
       try{
-        const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-        if(!reply.ok)throw Error();
-        const json=await reply.json(),now=Date.now();
         const damaged=new Set();
-        const incoming=parse(json,now,damaged);
+        let incoming;
+        try{
+          const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+          if(!reply.ok)throw Error();
+          incoming=parse(await reply.json(),Date.now(),damaged);
+          if(!incoming.length)throw Error('No current rotation');
+        }catch(error){
+          if(i!==0)throw error;
+          incoming=parse((await window.codexRotations()).syndicateMissions,Date.now(),damaged);
+        }
+        const now=Date.now();
         if(!incoming.length||!incoming.every(validRow))throw Error('Invalid bounty data');
         const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now,damaged);
         for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
@@ -420,7 +427,8 @@
   document.addEventListener('codex-timezone-change',render);
   window.addEventListener('online',refresh);
   // An already open tracker may outlive a same-version catalog deployment.
-  navigator.serviceWorker?.addEventListener('message',({data})=>{
+  // The isolated account frame cannot access service workers, even with optional chaining.
+  if(!window.codexMemory)navigator.serviceWorker?.addEventListener('message',({data})=>{
     if(data?.type!=='REWARDS_READY'||data.version!==window.CODEX_VERSION)return;
     const script=document.createElement('script');
     script.src='./data/bounty-rewards.js?v='+window.CODEX_VERSION+'&catalog='+encodeURIComponent(data.build);

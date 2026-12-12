@@ -13,8 +13,10 @@
   let vocabulary=new Map();
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
   const {group,isTau,TAU,live,observe,snapshot,snapshotKey}=window.codexFissureModel;
+  let backup=false;
+  const missing=()=>!missions.some(m=>live(m,Date.now()));
   function status(){
-    get('Status').textContent=pending?words[11]:updated?(failed?words[13]:words[12])+' · '+clock(updated):words[14];
+    get('Status').textContent=pending?words[11]:missing()?(failed||updated?words[20]:words[14]):(failed?words[13]:backup?words[21]:words[12])+' · '+clock(updated);
     refresh.disabled=!!pending;
   }
   function counts(now){
@@ -44,7 +46,7 @@
       const n=tabs[i].length;
       const marked=tabs[i].some(favorites.watched);
       b.classList.toggle('fx-watched',marked);
-      b.replaceChildren((marked?'★ ':'')+(i===TAU?words[19]:words[2+i]),element('b',!updated?'—':n));
+      b.replaceChildren((marked?'★ ':'')+(i===TAU?words[19]:words[2+i]),element('b',!current.length?'—':n));
     });
     const note=get('Note');
     note.hidden=mode!==2;
@@ -70,7 +72,7 @@
       card.classList.toggle('fx-watched',favorites.watched(m));
       card.append(label,where,kind,ends);fragment.append(card);
     }
-    if(!list.length&&updated)fragment.append(element('p',words[15]));
+    if(!list.length&&current.length)fragment.append(element('p',words[15]));
     rows.replaceChildren(fragment);
     get('Zone').textContent=window.codexTime.zone().replaceAll('_',' ');
     status();counts(now);
@@ -92,11 +94,20 @@
     pending=controller;status();
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
-      const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-      if(!response.ok)throw Error('Feed unavailable');
-      const raw=await response.json();
-      if(controller!==pending)return;
-      const data=observe(raw,started);
+      let data;
+      try{
+        const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+        if(!response.ok)throw Error('Feed unavailable');
+        const raw=await response.json();
+        if(controller!==pending)return;
+        data=observe(raw,started);
+      }catch{
+        if(controller!==pending)return;
+        const other=await window.codexRotations();
+        if(controller!==pending)return;
+        data=observe(other.fissures,started,true);
+      }
+      backup=data.backup;
       missions=data.rows;received=data.fresh;failed=data.partial;
       updated=data.time;
     }catch{if(controller===pending){restoreSnapshot();received.clear();failed=true}}
@@ -114,7 +125,7 @@
   function restoreSnapshot(){
     const saved=snapshot();
     if(!saved||saved.time<=updated)return;
-    missions=saved.rows;updated=saved.time;failed=saved.partial;received.clear();
+    missions=saved.rows;backup=saved.backup;updated=saved.time;failed=saved.partial;received.clear();
   }
   function sharedChange(){if(!pending){restoreSnapshot();if(active())render()}}
   window.addEventListener(snapshotKey,sharedChange);

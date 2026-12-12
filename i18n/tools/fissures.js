@@ -234,6 +234,19 @@ window.codexFissures={
 };
 for(const [lang,words] of Object.entries(window.codexFissures)){
   words.push(({ru:'Тау',ar:'تاو'})[lang]||'Tau');
+  words.push(...({
+    en:['Live fissure data is outdated or unavailable. Retrying automatically.','Backup feed'],
+    es:['Datos de fisuras desactualizados o no disponibles. Reintentando automáticamente.','Fuente alternativa'],
+    pt:['Dados de fissuras desatualizados ou indisponíveis. Tentando novamente.','Fonte alternativa'],
+    fr:['Données de fissures périmées ou indisponibles. Nouvelle tentative automatique.','Source de secours'],
+    de:['Rissdaten veraltet oder nicht verfügbar. Automatischer Neuversuch.','Ersatzquelle'],
+    it:['Dati delle fratture obsoleti o non disponibili. Nuovo tentativo automatico.','Fonte alternativa'],
+    pl:['Dane szczelin są nieaktualne lub niedostępne. Ponawiam automatycznie.','Źródło zapasowe'],
+    ru:['Данные о разрывах устарели или недоступны. Повторная попытка автоматически.','Резервный источник'],
+    zh:['裂缝数据已过期或不可用。将自动重试。','备用数据源'],
+    ja:['亀裂データが古いか利用できません。自動で再試行します。','予備データ'],
+    ar:['بيانات الشقوق قديمة أو غير متاحة. ستتم إعادة المحاولة تلقائيًا.','مصدر احتياطي']
+  })[lang]);
   const pack=window.codexPacks?.[lang]?.CODEX_NEW_TOOL_I18N;
   if(pack)for(const i of [0,1])pack[window.codexFissures.en[i]]=words[i];
 }

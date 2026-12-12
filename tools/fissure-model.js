@@ -26,7 +26,9 @@ window.codexFissureModel=(()=>{
       byId.set(id,row);
     }
     if(data.length&&!byId.size)throw Error('Invalid missions');
-    // A valid complete feed remains authoritative, even when it is empty.
+    // A successful HTTP response can contain an entire expired rotation.
+    // Do not overwrite a newer live snapshot or reset alert history with it.
+    if(![...byId.values()].some(m=>live(m,Date.now())))throw Error('No current fissures');
     // A damaged response can add missions but cannot silently cancel live ones.
     const fresh=new Set(byId.keys());
     if(partial)for(const m of missions){
@@ -48,17 +50,17 @@ window.codexFissureModel=(()=>{
       disk={time:legacy.time,rows:legacy.missions};
     }
     if(usable(disk)&&(!usable(memory)||disk.time>memory.time)){
-      memory={time:disk.time,partial:!!disk.partial,rows:disk.rows.filter(m=>
+      memory={time:disk.time,backup:!!disk.backup,partial:!!disk.partial,rows:disk.rows.filter(m=>
         typeof m?.id==='string'&&typeof m.node==='string'&&typeof m.tier==='string'&&
         typeof m.missionType==='string'&&Number.isSafeInteger(m.start)&&Number.isSafeInteger(m.end))};
     }
     return usable(memory)?memory:null;
   }
-  function observe(raw,time){
+  function observe(raw,time,backup=false){
     const previous=snapshot();
-    if(previous&&time<previous.time)return {...previous,fresh:new Set()};
     const data=normalize(raw,previous?.rows);
-    memory={rows:data.rows,time,partial:data.partial};
+    if(previous&&time<previous.time&&previous.rows.some(m=>live(m,Date.now())))return {...previous,fresh:new Set()};
+    memory={rows:data.rows,time,backup,partial:data.partial};
     try{localStorage.setItem(snapshotKey,JSON.stringify(memory))}catch{}
     window.dispatchEvent(new Event(snapshotKey));
     return {...memory,fresh:data.fresh};

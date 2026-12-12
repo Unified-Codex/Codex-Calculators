@@ -1,3 +1,4 @@
+import {publicRotations} from './rotations.mjs';
 import {random,digest,lifetime,exchange,totalAccounts} from './identity.mjs';
 import {valid} from './preferences.mjs';
 import {languages} from './words.mjs';
@@ -107,11 +108,15 @@ async function route(req,env) {
     if(req.method!=='GET' || (!legal && path!=='/account.css')) return json(503);
   }
   const ip=req.headers.get('CF-Connecting-IP')||'local';
+  if(path==='/api/rotations' && req.method==='GET' && !url.search){
+    if(!(await env.TRAFFIC.limit({key:ip})).success)return json(429);
+    return publicRotations(url.origin);
+  }
   if(path==='/api/total-accounts' && req.method==='GET' && !url.search) {
     if(!(await env.TRAFFIC.limit({key:ip})).success)return json(429);
     const count=await totalAccounts(env);
     if(count===null)return json(503);
-    // The only public API. Never forward cookies or session data.
+    // Public tally. Never forward cookies or session data.
     const response=json(200,{count});
     response.headers.set('Access-Control-Allow-Origin','*');
     response.headers.set('Cache-Control','public, max-age=300');

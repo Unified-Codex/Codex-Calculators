@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {rotations} from './rotations.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,merge} from './preferences.mjs';
@@ -153,7 +154,7 @@ test('expiry and failed refresh clear the server session',async()=>{
   assert.ok(!store.get('session'));
 });
 test('account artifacts contain no server credentials or guest service worker',()=>{
-  const sources=['routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
+  const sources=['rotations.mjs','routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
   for(const source of sources){
     const body=fs.readFileSync(new URL('./'+source,import.meta.url),'utf8');
     assert.ok(!/(?:sb_(?:publishable|secret)_[\w-]{15,}|eyJ[\w-]{10,}\.[\w-]{8,}|-----BEGIN .*PRIVATE KEY|https:\/\/[a-z0-9]{20}\.supabase\.co|(?:password|access_token|refresh_token|client_secret|api_key)\s*[:=]\s*['"][^'"]{5,}['"])/i.test(body),source);
@@ -233,4 +234,35 @@ test('GitHub policy copies match the published account pages',()=>{
     const read=ext=>fs.readFileSync(new URL('./'+name+'.'+ext,import.meta.url),'utf8').replaceAll('\r\n','\n').trim();
     assert.equal(read('md'),policyMarkdown(read('html')));
   }
+});
+
+test('fixed public rotation fallback strips credentials, rejects stale data and maps missions',async()=>{
+  const {origin,env}=fake();
+  const now=Date.now(),date=n=>({$date:{$numberLong:String(now+n)}});
+  const base={Activation:date(-60000),Expiry:date(600000),_id:{$oid:'example'}};
+  const world={Time:Math.floor(now/1000),ActiveMissions:[{...base,Node:'SolNode1',Modifier:'VoidT2',Hard:true},
+    {...base,Node:'SolNode1',Modifier:'VoidT1',Expiry:date(-1)}],
+    VoidStorms:[{...base,Node:'CrewBattleNode555',ActiveMissionTier:'VoidT4'}],
+    SyndicateMissions:[{...base,Tag:'CetusSyndicate',Jobs:[{jobType:'/Types/CaptureBountyCapTwo',
+      minEnemyLevel:5,maxEnemyLevel:15,xpAmounts:[500,900]}]}],unused:'private'};
+  assert.throws(()=>rotations({...world,Time:world.Time-3600}));
+  let calls=0;
+  globalThis.fetch=async(url,options)=>{
+    calls++;
+    assert.equal(url,'https://api.warframe.com/cdn/worldState.php');
+    assert.equal(options.redirect,'manual');assert.equal(options.headers,undefined);
+    return Response.json(world);
+  };
+  const get=s=>handle(new Request(origin+'/api/rotations'+s,{headers:{Cookie:'test=ignore'}}),env);
+  assert.equal((await get('?url=test')).status,403);
+  const r=await get('');
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get('access-control-allow-origin'),'*');
+  assert.equal(r.headers.has('set-cookie'),false);
+  const body=await r.json();
+  assert.equal(body.unused,undefined);
+  assert.deepEqual(body.fissures.map(m=>[m.node,m.tier,m.isHard,m.isStorm]),
+    [['Galatea (Neptune)','Meso',true,false],['R-9 Cloud (Veil)','Axi',false,true]]);
+  assert.equal(body.syndicateMissions[0].jobs[0].id,'CaptureBountyCapTwo'+(now+600000));
+  assert.equal(calls,1);
 });

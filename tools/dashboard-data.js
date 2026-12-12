@@ -121,7 +121,7 @@ window.createDashboardFeed=paint=>{
   };
   const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};
   const pending=new Map();
-  let wanted=new Set(),lastExpired,dirty=false;
+  let wanted=new Set(),lastExpired,dirty=false,needFissures=false,needBoards=false;
   function flush(){
     state.busy=!!pending.size;
     if(!state.busy&&dirty){store();dirty=false}
@@ -149,6 +149,8 @@ window.createDashboardFeed=paint=>{
     if(bountyBoards.some(b=>['e','v','d','t'].includes(b)))next.add('world');
     if(bountyBoards.some(b=>['e','v','d'].includes(b)))next.add('field');
     if(bountyBoards.some(b=>['z','c','h'].includes(b)))next.add('oracle');
+    needFissures=shown.has('fissures')||!!(shown.has('favorites')&&prefs.readJSON('codex-fissure-favorites-v1',{}).nodes?.length);
+    needBoards=bountyBoards.some(b=>['e','v','d','t'].includes(b));
     wanted=next;
     for(const name of pending.keys())if(!wanted.has(name))cancel(name);
     flush();
@@ -160,6 +162,19 @@ window.createDashboardFeed=paint=>{
     return {active:!!names.length,time:Math.max(0,...names.map(k=>state.updated[k]||stamps[k])),
       cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-state.time>5*minute,
       failed:names.some(k=>state.failed.has(k))};
+  }
+  async function recover(task){
+    if(!needFissures&&!needBoards)return;
+    const other=await window.codexRotations();
+    if(task!==pending.get('world'))return;
+    if(needFissures&&other.fissures.length){
+      const observed=fx.observe(other.fissures,other.time,true);
+      state.missions=observed.rows;state.missionTime=observed.time;dirty=true;
+    }
+    if(needBoards&&other.syndicateMissions.length){
+      merge(0,boards.world,other.syndicateMissions,other.time);
+      dirty=true;
+    }
   }
   async function refresh(force=false){
     if(!navigator.onLine)return;
@@ -192,9 +207,12 @@ window.createDashboardFeed=paint=>{
         }
         else due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
         if(incomplete)due[name]=Math.min(due[name],now+minute);
+        if(name==='world'&&incomplete&&((needFissures&&!state.missions.some(m=>fx.live(m,now)))||
+           (needBoards&&!state.boards[0].some(m=>m.end>now))))await recover(task).catch(()=>{});
       }catch{
         if(pending.get(name)!==task)return;
         state.failed.add(name);due[name]=Date.now()+minute;
+        if(name==='world')await recover(task).catch(()=>{});
       }finally{
         clearTimeout(timeout);
         if(pending.get(name)===task){

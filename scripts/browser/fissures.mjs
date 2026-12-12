@@ -113,4 +113,13 @@ export default async function fissures({$,page,wait,overflow}){
   await $('#fxTier').selectOption('');
   assert.equal(await $('#fxRows article').count(),5);
   assert(await overflow()<=3);
+  // Expired feeds must not overwrite a newer still-live rotation.
+  const expired={id:'expired',node:'Gone (Earth)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
+    activation:new Date(Date.now()-120000).toISOString(),expiry:new Date(Date.now()-60000).toISOString()};
+  await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
+    headers:{'access-control-allow-origin':'*'},json:[expired]}),{times:1});
+  await $('#fxRefresh').click();
+  await wait(()=>!document.querySelector('#fxRefresh').disabled);
+  assert.match(await $('#fxStatus').textContent(),/Last known/);
+  assert.equal(await $('#fxRows article').count(),5);
 }

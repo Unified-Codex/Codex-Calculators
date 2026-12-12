@@ -7,7 +7,7 @@ const locale=()=>{let v=$('rivenLanguage')?.value||'auto';if(v==='auto'){v=(wind
 const { rollExtras } = window.codex_roll_cost_strings;
 
 let t=dict.en, chosen=[], previousLayout=null, lastFocus=null;
-let generation=0,worker=null,background=true;
+let generation=0,worker=null,background=!window.codexMemory;
 function invalidate(){
  generation++;
  // Retain an idle worker's cached plan, cancel obsolete work immediately.

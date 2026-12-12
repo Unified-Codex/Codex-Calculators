@@ -65,7 +65,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   const byEnd=(a,b)=>Number(!!b.star)-Number(!!a.star)||a.end-b.end;
   const tabs=[0,1,3,2].map(i=>[String(i),modes[i]+' ('+groups[i].length+')']);
   const pathId=Object.hasOwn(groups,selection.fissures)&&/^[0-3]$/.test(selection.fissures)?+selection.fissures:[0,1,3,2].find(i=>groups[i].length)||0;
-  make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!(feed.missionTime??feed.time)});
+  make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!groups.some(group=>group.length)});
 
   const engine=window.arbitrationSchedule,arb=read('codex-arbitrations-v1');
   const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites)),items=engine.names(lang);

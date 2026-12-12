@@ -128,6 +128,38 @@ try {
   assert.notEqual(await fresh.frame.locator('html').getAttribute('data-pal'),'red');
   await fresh.frame.locator('#dashGotIt').waitFor({state:'visible'});
   console.log('Sign-out cleared both tabs. Second user received a fresh dashboard.');
+  await home(fresh.frame);
+  const cors={'Access-Control-Allow-Origin':'*'};
+  const expired={id:'old',node:'Old (Mars)',missionType:'Capture',tier:'Lith',isHard:false,isStorm:false,
+    activation:new Date(Date.now()-90000).toISOString(),expiry:new Date(Date.now()-60000).toISOString()};
+  await fresh.page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({json:[expired],headers:cors}));
+  await fresh.page.route(origin+'/api/rotations',r=>r.fulfill({headers:cors,json:{time:Date.now(),
+    fissures:[{...expired,id:'active',node:'Hepit (Void)',expiry:new Date(Date.now()+900000).toISOString()}],
+    syndicateMissions:[{id:'CetusSyndicate',expiry:new Date(Date.now()+900000).toISOString(),
+      jobs:[{id:'CaptureBountyCapTwo',type:'Spy Catcher',enemyLevels:[5,15]}]}]}}));
+  // Exercise every in-frame tool under the actual sandbox. Portau opens on the guest site.
+  const ids=await fresh.frame.locator('[data-open-calculator]').evaluateAll(els=>els.map(el=>el.dataset.openCalculator));
+  assert(ids.includes('bounties')&&ids.includes('fissures'));
+  for(const id of ids){
+    if(id==='portau')continue;
+    await fresh.frame.locator('[data-open-calculator="'+id+'"]').click();
+    const app=fresh.frame.locator('#'+id+'App:not([aria-busy])');
+    await app.waitFor({state:'visible'});
+    assert.equal(await app.locator('[data-tool-retry]').count(),0,id);
+    if(id==='bounties'){
+      await app.locator('#btBoards .bt-card, #btBoards h2').first().waitFor();
+      assert((await app.locator('#btBoard option').count())>1);
+      assert((await app.locator('#btTitle').innerText()).includes('Bounty'));
+    }
+    if(id==='fissures'){
+      await app.locator('#fxRows article').first().waitFor();
+      assert.match(await app.locator('#fxRows').innerText(),/Hepit/);
+      assert.match(await app.locator('#fxStatus').innerText(),/Backup feed/);
+    }
+    await app.locator('[data-calc-back]').click();
+    await fresh.frame.locator('#tb').waitFor({state:'visible'});
+  }
+  console.log('Signed-in tools initialized, including backup rotations.');
   await fresh.page.click('#manage');
   await fresh.page.fill('#confirmDelete','delete');
   assert(await fresh.page.isDisabled('#remove'));
