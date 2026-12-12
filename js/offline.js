@@ -1,5 +1,6 @@
 /* Offline mobile app support (the calculator itself remains fully client-side). */
 (function initOfflineApp(){
+  if(window.codexMemory)return;
   const button=$('installOfflineBtn');
   const installContainer=$('mobileOfflineInstall');
   const guide=$('offlineInstallOverlay');

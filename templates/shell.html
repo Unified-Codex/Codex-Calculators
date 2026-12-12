@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://gc.zgo.at https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; connect-src 'self' https://codex-accounts.unified-codex.workers.dev https://browse.wf https://oracle.browse.wf https://api.warframestat.us https://unified-codex.goatcounter.com https://codex-portau.unified-codex.workers.dev wss://codex-portau.unified-codex.workers.dev https://codex-tools-feedback.unified-codex.workers.dev https://challenges.cloudflare.com">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://gc.zgo.at https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; connect-src 'self' https://codex-accounts.unified-codex.workers.dev https://browse.wf https://oracle.browse.wf https://api.warframestat.us https://unified-codex.goatcounter.com https://codex-portau.unified-codex.workers.dev wss://codex-portau.unified-codex.workers.dev https://codex-tools-feedback.unified-codex.workers.dev https://challenges.cloudflare.com">
 <meta name="portau-endpoint" content="https://codex-portau.unified-codex.workers.dev">
 <meta name="description" content="Warframe calculators for Rivens, relic odds, drop rates, weekly resets, Circuit rotations and more.">
 <link rel="canonical" href="https://unified-codex.github.io/Codex-Calculators/">
@@ -14,7 +14,6 @@
 <meta name="theme-color" content="#12111c">
 <meta name="riven-version" content="{{version}}">
 <script src="./version.js"></script>
-<script src="./js/theme-preference.js"></script>
 
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,8 +24,6 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="./js/registry.js"></script>
-<script id="calculatorRouteBoot" src="./js/calculatorRouteBoot.js"></script>
 <link rel="stylesheet" href="./css/base.css">
 <link rel="stylesheet" href="./css/damage-icons.css">
 <link rel="stylesheet" href="./css/combined-icons.css">
@@ -36,9 +33,6 @@
 <link rel="stylesheet" href="./css/riven.css">
 <link rel="stylesheet" href="./css/dialogs.css">
 <link rel="stylesheet" href="./css/hub.css">
-<script id="rivenShareVisitGuard" src="./js/rivenShareVisitGuard.js"></script>
-<script id="goatcounterConfig" src="./js/goatcounterConfig.js"></script>
-<script data-goatcounter="https://unified-codex.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <link rel="stylesheet" id="arabicBidiFix" href="./css/arabicBidiFix.css"><link rel="stylesheet" id="coinTossStyle" href="./css/coinTossStyle.css">
 <link rel="stylesheet" id="feedbackStyle" href="./css/feedbackStyle.css">
 <link rel="stylesheet" id="aiDisclaimerStyles" href="./css/aiDisclaimerStyles.css">
@@ -59,7 +53,7 @@
 <link rel="stylesheet" href="./css/portau.css">
 <link rel="stylesheet" href="./css/wide-layout.css">
 </head>
-<body>
+<body hidden>
 {{view:home}}
 <div class="version-overlay" id="aiDisclaimerDialog" role="dialog" aria-modal="true" aria-labelledby="aiDisclaimerTitle" hidden>
   <div class="version-dialog ai-disclaimer-dialog">
@@ -158,6 +152,21 @@
 <script type="application/json" id="patchNotesData"></script>
 <script id="guncoData" type="application/json"></script>
 <script type="application/json" id="lrStarterCatalog"></script>
+<template id="calculatorScripts">
+<script src="./js/theme-preference.js"></script>
+<script src="./js/registry.js"></script>
+<script id="calculatorRouteBoot" src="./js/calculatorRouteBoot.js"></script>
+<script id="rivenShareVisitGuard" src="./js/rivenShareVisitGuard.js"></script>
+<script id="goatcounterConfig" src="./js/goatcounterConfig.js"></script>
+<script data-goatcounter="https://unified-codex.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <script src="./js/generated-home.js"></script>
+</template>
+<template id="accountControls">{{account}}</template>
+<template id="accountScripts">
+<link href="./css/generated-profile.css" rel="stylesheet">
+<script src="./js/generated-profile.js"></script>
+<script src="./js/generated-bridge.js"></script>
+</template>
+<script src="./js/launch.js"></script>
 </body>
 </html>

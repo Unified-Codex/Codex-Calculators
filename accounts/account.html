@@ -1,22 +1,6 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Codex Calcs</title>
-<link rel="icon" href="/favicon-32.png">
-<link rel="manifest" href="/account-manifest.json">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#10151c">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/account.css">
-<script type="module" src="/account.mjs"></script>
-</head>
-<body>
-<main id="entry">
+<main role="main" id="entry">
   <section class="panel">
-    <header><img src="/icon-192.png" width="44" height="44" alt="">Codex Calcs</header>
+    <header><img src="./icon-192.png" width="44" height="44" alt="">Codex Calcs</header>
     <h1 id="title" data-t="0"></h1>
     <p data-t="1"></p>
     <div id="oauth" hidden>
@@ -25,17 +9,17 @@
     </div>
     <p id="notice" role="status"></p>
     <div id="recovery" hidden>
-      <a href="/" target="_blank" rel="noopener noreferrer" data-t="30"></a>
+      <a href="?account=1" target="_blank" rel="noopener noreferrer" data-t="30"></a>
       <button type="button" id="resume" data-t="7"></button>
       <button type="button" id="discard" data-t="31"></button>
     </div>
-    <a href="https://unified-codex.github.io/Codex-Calculators/" data-t="2"></a>
-    <nav class="legal"><a href="/privacy.html" data-t="20">Privacy Policy</a><a href="/terms.html" data-t="21">Terms of Service</a></nav>
+    <a href="?guest=1" data-t="2"></a>
+    <nav class="legal"><a href="https://codex-accounts.unified-codex.workers.dev/privacy.html" data-t="20">Privacy Policy</a><a href="https://codex-accounts.unified-codex.workers.dev/terms.html" data-t="21">Terms of Service</a></nav>
   </section>
 </main>
 <section id="desk" hidden>
   <div id="bar">
-    <img src="/icon-192.png" width="28" height="28" alt="">
+    <img src="./icon-192.png" width="28" height="28" alt="">
     <strong>Codex Calcs</strong>
     <span id="status" role="status"></span>
     <button id="retry" data-t="7" hidden></button>
@@ -47,7 +31,7 @@
 </section>
 <dialog id="accountDialog" class="panel" aria-labelledby="accountTitle" aria-describedby="deleteDescription">
   <h1 id="accountTitle" data-t="19"></h1>
-  <nav class="legal"><a href="/privacy.html" target="_blank" rel="noopener" data-t="20"></a><a href="/terms.html" target="_blank" rel="noopener" data-t="21"></a></nav>
+  <nav class="legal"><a href="https://codex-accounts.unified-codex.workers.dev/privacy.html" target="_blank" rel="noopener" data-t="20"></a><a href="https://codex-accounts.unified-codex.workers.dev/terms.html" target="_blank" rel="noopener" data-t="21"></a></nav>
   <h2 data-t="22"></h2>
   <p id="deleteDescription" data-t="23"></p>
   <label for="confirmDelete" data-t="24"></label>
@@ -58,5 +42,3 @@
     <button type="button" id="remove" data-t="22" disabled></button>
   </div>
 </dialog>
-</body>
-</html>

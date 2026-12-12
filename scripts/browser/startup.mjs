@@ -28,7 +28,8 @@ export default async function startup(browser,url,width){
     assert(!await $('#shareWelcomeOverlay').isVisible());
     await $('#accountTip').waitFor();
     const tip=await $('#accountTip').innerText();
-    for(const phrase of ['optional','different URL','Bookmark','guest','Add to Home Screen'])assert(tip.includes(phrase));
+    for(const phrase of ['optional','guest','separate on this device'])assert(tip.includes(phrase));
+    assert.doesNotMatch(tip,/bookmark|different URL|add to home screen/i);
     const link=await $('#accountLink').boundingBox(),box=await $('#accountTip').boundingBox();
     assert(box.y>=link.y+link.height && box.x>=0 && box.x+box.width<=width+1);
     assert(Math.abs((await $('#accountTip').evaluate(el=>parseFloat(getComputedStyle(el,'::before').left)))+box.x-link.x-link.width/2)<4);

@@ -1,24 +1,25 @@
 // Guest browsing never starts a session or sends preferences to the account site.
 (()=>{
+  if(window.codexMemory)return;
   const labels={
-    "en": "Account|Privacy Policy|Terms of Service|Accounts are optional|Every tool works as a guest. Sign in only if you want to sync settings, favorites and saved builds across devices.|For security, the synced site uses a different URL. Bookmark it after signing in. Your old bookmark opens the guest site, where changes stay in that browser.|On mobile, open the synced site and choose Add to Home Screen for a new web app shortcut.|Got it",
-    "es": "Cuenta|Política de privacidad|Términos de servicio|La cuenta es opcional|Todas las herramientas funcionan como invitado. Inicia sesión solo si quieres sincronizar ajustes, favoritos y configuraciones guardadas entre dispositivos.|Por seguridad, el sitio sincronizado usa otra URL. Guárdala en favoritos al iniciar sesión. El marcador anterior abre el sitio de invitado, que solo guarda cambios en ese navegador.|En el móvil, abre el sitio sincronizado y elige Añadir a pantalla de inicio para crear un nuevo acceso directo a la aplicación web.|Entendido",
-    "pt": "Conta|Política de privacidade|Termos de serviço|A conta é opcional|Todas as ferramentas funcionam como visitante. Entre apenas para sincronizar ajustes, favoritos e configurações salvas entre dispositivos.|Por segurança, o site sincronizado usa outra URL. Adicione-a aos favoritos após entrar. O favorito antigo abre o site de visitante, que salva alterações só nesse navegador.|No celular, abra o site sincronizado e escolha Adicionar à tela inicial para criar um novo atalho do aplicativo web.|Entendi",
-    "fr": "Compte|Politique de confidentialité|Conditions d’utilisation|Le compte est facultatif|Tous les outils fonctionnent en mode invité. Connectez-vous uniquement pour synchroniser vos réglages, favoris et configurations entre appareils.|Pour votre sécurité, le site synchronisé utilise une autre URL. Ajoutez-la à vos favoris après la connexion. L’ancien favori ouvre le site invité, qui enregistre les changements dans ce navigateur uniquement.|Sur mobile, ouvrez le site synchronisé et choisissez Ajouter à l’écran d’accueil pour créer un nouveau raccourci vers l’application web.|Compris",
-    "de": "Konto|Datenschutz|Nutzungsbedingungen|Ein Konto ist freiwillig|Alle Tools funktionieren als Gast. Melde dich nur an, wenn du Einstellungen, Favoriten und gespeicherte Builds auf deinen Geräten synchronisieren möchtest.|Zur Sicherheit hat die synchronisierte Seite eine eigene URL. Setze nach der Anmeldung ein neues Lesezeichen. Das alte öffnet die Gastseite, die Änderungen nur in diesem Browser speichert.|Öffne die synchronisierte Seite auf dem Handy und wähle „Zum Home-Bildschirm“, um eine neue Verknüpfung zur Web-App anzulegen.|Verstanden",
-    "it": "Account|Informativa sulla privacy|Termini di servizio|L’account è facoltativo|Puoi usare ogni strumento come ospite. Accedi solo per sincronizzare impostazioni, preferiti e configurazioni salvate tra dispositivi.|Per sicurezza il sito sincronizzato ha un URL diverso. Aggiungilo ai preferiti dopo l’accesso. Il vecchio preferito apre il sito ospite, che salva le modifiche solo in quel browser.|Sul telefono apri il sito sincronizzato e scegli Aggiungi alla schermata Home per creare un nuovo collegamento all’app web.|Ho capito",
-    "pl": "Konto|Polityka prywatności|Warunki korzystania|Konto jest opcjonalne|Wszystkie narzędzia działają w trybie gościa. Zaloguj się tylko po to, by synchronizować ustawienia, ulubione i zapisane konfiguracje między urządzeniami.|Dla bezpieczeństwa strona z synchronizacją ma inny adres URL. Po zalogowaniu dodaj ją do zakładek. Stara zakładka otwiera stronę gościa, która zapisuje zmiany tylko w tej przeglądarce.|Na telefonie otwórz stronę z synchronizacją i wybierz Dodaj do ekranu głównego, aby utworzyć nowy skrót do aplikacji internetowej.|Rozumiem",
-    "ru": "Аккаунт|Политика конфиденциальности|Условия использования|Аккаунт необязателен|Все инструменты доступны гостям. Войдите только для синхронизации настроек, избранного и сохранённых сборок между устройствами.|В целях безопасности у сайта с синхронизацией другой URL. После входа сохраните его в закладках. Старая закладка открывает гостевой сайт, где изменения сохраняются только в этом браузере.|На телефоне откройте сайт с синхронизацией и выберите «На экран Домой», чтобы создать новый ярлык веб-приложения.|Понятно",
-    "zh": "账户|隐私政策|服务条款|账户完全可选|访客可以使用所有工具。仅在需要跨设备同步设置、收藏和已保存的配装时登录。|为安全起见，同步版使用不同的网址。登录后请重新添加书签。旧书签会打开访客版，更改仅保存在当前浏览器中。|在手机上打开同步版，选择“添加到主屏幕”，创建新的网页应用快捷方式。|知道了",
-    "ja": "アカウント|プライバシーポリシー|利用規約|アカウントは任意です|ゲストでも全機能を使えます。設定、お気に入り、保存したビルドを端末間で同期したい場合だけログインしてください。|セキュリティのため、同期版は別の URL を使います。ログイン後にブックマークし直してください。以前のブックマークはゲスト版を開き、変更はそのブラウザ内だけに保存されます。|スマホでも同期版を開き、「ホーム画面に追加」でウェブアプリの新しいショートカットを作成してください。|了解",
-    "ar": "الحساب|سياسة الخصوصية|شروط الخدمة|الحساب اختياري|كل الأدوات متاحة للضيف. سجّل الدخول فقط لمزامنة الإعدادات والمفضلة والتجهيزات المحفوظة بين أجهزتك.|لأسباب أمنية تستخدم النسخة المتزامنة رابطًا مختلفًا. احفظه في المفضلة بعد تسجيل الدخول. الرابط القديم يفتح نسخة الضيف التي تحفظ التغييرات في هذا المتصفح فقط.|على الهاتف افتح النسخة المتزامنة واختر «إضافة إلى الشاشة الرئيسية» لإنشاء اختصار جديد لتطبيق الويب.|فهمت"
+    "en": "Account|Privacy Policy|Terms of Service|Accounts are optional|Every tool works as a guest. Sign in only if you want to sync settings, favorites and saved builds across devices.|Guest saves stay separate on this device.|Got it",
+    "es": "Cuenta|Política de privacidad|Términos de servicio|La cuenta es opcional|Todas las herramientas funcionan como invitado. Inicia sesión solo si quieres sincronizar ajustes, favoritos y configuraciones guardadas entre dispositivos.|Los datos de invitado se guardan por separado en este dispositivo.|Entendido",
+    "pt": "Conta|Política de privacidade|Termos de serviço|A conta é opcional|Todas as ferramentas funcionam como visitante. Entre apenas para sincronizar ajustes, favoritos e configurações salvas entre dispositivos.|Os dados de visitante ficam separados neste dispositivo.|Entendi",
+    "fr": "Compte|Politique de confidentialité|Conditions d’utilisation|Le compte est facultatif|Tous les outils fonctionnent en mode invité. Connectez-vous uniquement pour synchroniser vos réglages, favoris et configurations entre appareils.|Les données invité restent séparées sur cet appareil.|Compris",
+    "de": "Konto|Datenschutz|Nutzungsbedingungen|Ein Konto ist freiwillig|Alle Tools funktionieren als Gast. Melde dich nur an, wenn du Einstellungen, Favoriten und gespeicherte Builds auf deinen Geräten synchronisieren möchtest.|Gastdaten bleiben auf diesem Gerät getrennt gespeichert.|Verstanden",
+    "it": "Account|Informativa sulla privacy|Termini di servizio|L’account è facoltativo|Puoi usare ogni strumento come ospite. Accedi solo per sincronizzare impostazioni, preferiti e configurazioni salvate tra dispositivi.|I dati degli ospiti restano separati su questo dispositivo.|Ho capito",
+    "pl": "Konto|Polityka prywatności|Warunki korzystania|Konto jest opcjonalne|Wszystkie narzędzia działają w trybie gościa. Zaloguj się tylko po to, by synchronizować ustawienia, ulubione i zapisane konfiguracje między urządzeniami.|Dane gościa są przechowywane oddzielnie na tym urządzeniu.|Rozumiem",
+    "ru": "Аккаунт|Политика конфиденциальности|Условия использования|Аккаунт необязателен|Все инструменты доступны гостям. Войдите только для синхронизации настроек, избранного и сохранённых сборок между устройствами.|Данные гостя хранятся отдельно на этом устройстве.|Понятно",
+    "zh": "账户|隐私政策|服务条款|账户完全可选|访客可以使用所有工具。仅在需要跨设备同步设置、收藏和已保存的配装时登录。|访客数据单独保存在此设备上。|知道了",
+    "ja": "アカウント|プライバシーポリシー|利用規約|アカウントは任意です|ゲストでも全機能を使えます。設定、お気に入り、保存したビルドを端末間で同期したい場合だけログインしてください。|ゲストのデータはこの端末に別に保存されます。|了解",
+    "ar": "الحساب|سياسة الخصوصية|شروط الخدمة|الحساب اختياري|كل الأدوات متاحة للضيف. سجّل الدخول فقط لمزامنة الإعدادات والمفضلة والتجهيزات المحفوظة بين أجهزتك.|تُحفظ بيانات الضيف بشكل منفصل على هذا الجهاز.|فهمت"
 };
   const row=document.querySelector('#calculatorHome .calc-topline');
   if(!row)return;
   const base='https://codex-accounts.unified-codex.workers.dev/';
   function anchor(href){
     const a=document.createElement('a');
-    a.href=base+href;
+    a.href=href?base+href:'?account=1';
     a.rel='noreferrer noopener';
     a.dataset.localized='';
     return a;
@@ -40,7 +41,7 @@
   tip.id='accountTip';
   tip.dataset.localized='';
   tip.setAttribute('aria-labelledby','accountTipTitle');
-  tip.innerHTML='<strong id="accountTipTitle"></strong><p></p><p></p><p></p><button type="button" id="accountTipClose"></button>';
+  tip.innerHTML='<strong id="accountTipTitle"></strong><p></p><p></p><button type="button" id="accountTipClose"></button>';
   function render(){
     const words=(labels[window.codexResolvedLanguage?.()]||labels.en).split('|');
     [name,privacy,terms,...tip.children].forEach((el,i)=>{el.textContent=words[i]});

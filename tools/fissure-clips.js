@@ -1,5 +1,9 @@
 // A personal alert never leaves the browser.
 window.fissureClips=(()=>{
+  if(window.codexMemory){
+    let clip;
+    return {load:async()=>clip,save:async v=>{clip=v},remove:async()=>{clip=null}};
+  }
   function storage(action){
     return new Promise((resolve,reject)=>{
       const req=indexedDB.open('codex-fissure-audio',1);

@@ -20,6 +20,21 @@ try {
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
 const server=createServer(tls,async(req,res)=>{
+  if(req.headers.host===new URL(pages).host){
+    const path=new URL(req.url,pages).pathname;
+    const file=path.slice('/Codex-Calculators/'.length)||'index.html';
+    if(!path.startsWith('/Codex-Calculators/')||!/^[\w./-]+$/.test(file)||file.includes('..')){
+      res.writeHead(404);res.end();return;
+    }
+    const types={js:'text/javascript',css:'text/css',json:'application/json',html:'text/html',png:'image/png',svg:'image/svg+xml',woff2:'font/woff2'};
+    let body;
+    try{body=readFileSync(file)}catch{res.writeHead(404);res.end();return}
+    if(file==='index.html'||file==='js/launch.js')
+      body=body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin);
+    res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream',
+      'Access-Control-Allow-Origin':'*'});
+    res.end(body);return;
+  }
   const chunks=[];
   for await(const chunk of req)chunks.push(chunk);
   const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
@@ -32,26 +47,22 @@ const server=createServer(tls,async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=env.ORIGIN='https://127.0.0.1:'+server.address().port;
+const pages=env.PAGES='https://localhost:'+server.address().port+'/Codex-Calculators/';
+const site=new URL(pages).origin;
 const browser=await chromium.launch();
 const issues=[];
 async function setup(size) {
-  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
-  await context.route(url=>url.origin!==origin,route=>route.abort());
-  // Serve the real Pages transport locally, substituting only the test parent.
-  const pages='https://unified-codex.github.io/Codex-Calculators/';
-  for(const path of ['portau-link.html','tools/portau-link.js','tools/portau-connection.js']){
-    const body=readFileSync(path,'utf8').replace('https://codex-accounts.unified-codex.workers.dev',origin);
-    await context.route(pages+path,r=>r.fulfill({body,contentType:path.endsWith('.html')?'text/html':'text/javascript'}));
-  }
+  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true,serviceWorkers:'block'});
+  await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
   const host='codex-portau.unified-codex.workers.dev';
-  const cors={'access-control-allow-origin':'https://unified-codex.github.io',
+  const cors={'access-control-allow-origin':site,
     'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'Authorization'};
   await context.route('https://'+host+'/health',r=>r.fulfill({headers:cors,json:{service:'portau'}}));
   const state={game:null,ready:[false,false],seat:0,round:0,revision:0,closed:false};
   await context.route('https://'+host+'/rooms/*/{create,join,resume}',r=>{
     const req=r.request();
     if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
-    assert.equal(req.headers().origin,'https://unified-codex.github.io');
+    assert.equal(req.headers().origin,site);
     assert.match(req.headers().authorization,/^Bearer [a-f0-9]{32}$/);
     assert(!req.headers().cookie);
     if(req.url().endsWith('/join')){
@@ -69,7 +80,7 @@ async function setup(size) {
   });
   context.on('page',page=>{
     page.setDefaultTimeout(9000);
-    page.on('pageerror',err=>issues.push(err.name+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
+    page.on('pageerror',err=>issues.push(err.name+' '+err.message.slice(0,90)+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
     page.on('console',log=>{
       if(log.type()==='error'&&/content security policy/i.test(log.text()))issues.push('CSP violation '+log.text().slice(0,105));
     });
@@ -78,7 +89,9 @@ async function setup(size) {
 }
 async function open(context,id,provider='google',route=''){
   const page=await context.newPage();
-  await page.goto(origin+route);
+  const start=new URL(route.replace(/^\//,''),pages);
+  if(id)start.searchParams.set('account','1');
+  await page.goto(start.href);
   if(id) {
     assert.equal(await page.locator('input:not(#confirmDelete),form').count(),0);
     assert.equal(await page.locator('#entry input').count(),0);
@@ -92,12 +105,12 @@ async function open(context,id,provider='google',route=''){
     await page.click('#'+provider);
   }
   await page.waitForSelector('iframe[aria-busy=false], iframe:not([aria-busy])');
-  assert.equal(await page.evaluate(()=>document.cookie==='' && !localStorage.length && !sessionStorage.length),true);
+  assert.equal(await page.evaluate(()=>document.cookie==='' && localStorage.length===1 && localStorage.getItem('codex-account-enabled-v1')==='1' && !sessionStorage.getItem('codex-sign-in-proof')),true);
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
   const frame=page.frameLocator('iframe[title="Codex Calcs"]');
   assert.equal(await frame.locator('body').evaluate(async()=>{
     try{
-      const res=await fetch('/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
+      const res=await fetch(window.codexApiOrigin+'/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
       return res.status!==403 || await res.text()!=='{}';
     }catch{return false}
   }),false);
@@ -322,7 +335,7 @@ try {
     await actions.close();
     const seeded=await open(syncTabs,random());
     await seeded.page.close();
-    await sitewide(syncTabs,origin+'/',true);
+    await sitewide(syncTabs,pages,true);
     await syncTabs.close();
   }
   assert.deepEqual(issues,[]);

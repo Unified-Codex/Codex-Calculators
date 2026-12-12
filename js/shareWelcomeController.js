@@ -1,5 +1,6 @@
 
 (function(){
+  if(window.codexMemory)return;
   'use strict';
   const overlay=document.getElementById('shareWelcomeOverlay');
   if(!overlay || !window.rivenShowSharePromptOnce)return;

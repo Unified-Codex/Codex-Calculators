@@ -24,7 +24,11 @@
   }
   // Each tool visit is a real browser history entry. Preserve unrelated URL
   // parameters and shared-Riven hash data instead of rewriting the whole URL.
+  function routeParams(){
+    return window.codexMemory?new URLSearchParams(location.hash.slice(1)):new URL(window.location.href).searchParams;
+  }
   function routeURL(view){
+    if(window.codexMemory)return '#tool='+encodeURIComponent(view);
     const url=new URL(window.location.href);
     if(view==='home'){
       url.searchParams.delete('tool');
@@ -61,7 +65,7 @@
   });
   document.querySelectorAll('[data-calc-back]').forEach(button=>button.addEventListener('click',()=>{syncDefault();navigate('home');}));
   window.addEventListener('popstate',event=>{
-    const route=new URL(window.location.href).searchParams.get('tool');
+    const route=routeParams().get('tool');
     const view=supported.includes(route)?route:hasSetup()?'riven':'home';
     syncDefault();
     show(view);
@@ -81,9 +85,9 @@
   window.addEventListener('hashchange',()=>{
     if(!hasSetup())return;
     if(typeof restoreSharedSetupFromURL==='function')restoreSharedSetupFromURL();
-    if(!new URL(location.href).searchParams.has('tool'))show('riven');
+    if(!routeParams().has('tool'))show('riven');
   });
-  const initialRoute=new URL(window.location.href).searchParams.get('tool');
+  const initialRoute=routeParams().get('tool');
   const initialView=supported.includes(initialRoute)?initialRoute:hasSetup()?'riven':(document.documentElement.getAttribute('data-calculator-view')||'home');
   history.replaceState({codexTool:initialView,fromHub:!!history.state?.fromHub&&initialView!=='home'},'',initialRoute!==null&&initialRoute!=='home'&&!supported.includes(initialRoute)?routeURL(initialView):location.href);
   show(initialView,false);

@@ -1,4 +1,5 @@
 (() => {
+  if(window.codexMemory)return;
   const base=document.querySelector('meta[name="portau-endpoint"]').content;
   const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const valid=/^[A-HJ-NP-Z2-9]{8}$/;

@@ -71,7 +71,17 @@ const separate=new Set([...icons,...Object.values(registry).flatMap(tool=>tool.s
 output('js/registry.js','// Generated from tools.json\nwindow.codexTools = '+JSON.stringify(registry)+';\n');
 buildLocales(read,output);
 const versioned = p => p+'?v='+version;
-let html = fill(template('shell'),{version,'view:home':fill(template('home'),{cards}),views});
+// One application shell and one set of tools. These two small entry points
+// are inert until the user opens Account or the signed-in sandbox.
+function controller(name,files) {
+  const code=['preferences.mjs','words.mjs',...files].map(p=>
+    read('accounts/'+p).replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n;\n');
+  output('js/generated-'+name+'.js',"(()=>{\n'use strict';\n"+code+"\n})();\n");
+}
+controller('profile',['account.mjs']);
+controller('bridge',['portau-connection.js','bridge.js']);
+output('css/generated-profile.css',read('accounts/account.css'));
+let html = fill(template('shell'),{version,account:read('accounts/account.html'),'view:home':fill(template('home'),{cards}),views});
 // Preserve cascade order and relative image paths. All local styles live in css/.
 const styles=[];
 html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{

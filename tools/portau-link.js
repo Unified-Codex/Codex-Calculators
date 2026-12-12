@@ -3,7 +3,7 @@
 (()=>{
   if(parent===window)return;
   function connect(event){
-    if(event.source!==parent||event.origin!=='https://codex-accounts.unified-codex.workers.dev'||
+    if(event.source!==parent||![location.origin,'https://codex-accounts.unified-codex.workers.dev'].includes(event.origin)||
        event.ports.length!==1||!/^[0-9a-f-]{36}$/.test(event.data?.game))return;
     window.removeEventListener('message',connect);
     const [port]=event.ports;

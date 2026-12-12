@@ -162,6 +162,50 @@ test('account artifacts contain no server credentials or guest service worker',(
   const manifest=JSON.parse(fs.readFileSync(new URL('../build-assets.json',import.meta.url),'utf8'));
   assert.ok(manifest.assets.every(p=>!p.startsWith('accounts/')));
 });
+test('one Pages app, one-use sign-in, cookie isolation, existing saves and logout',async()=>{
+  const {digest,random}=await import('./identity.mjs');
+  const {api,env,sign,authorize,callback,origin}=fake();
+  const site='https://unified-codex.github.io',pages=site+'/Codex-Calculators/';
+  const headers={Origin:site,'Sec-Fetch-Site':'cross-site'};
+  const get=path=>handle(new Request(origin+path),env);
+  const id=random(),legacy=cookie(await sign(id));
+  const {binding}=await (await api('load',{},legacy)).json();
+  assert.equal((await api('save',{binding,revision:null,prefs:{'rc-pal':'red'}},legacy)).status,200);
+  assert.equal((await get('/?tool=weekly')).headers.get('Location'),pages+'?account=1&tool=weekly');
+  assert.equal((await get('/js/generated-home.js')).status,404);
+  const preflight=await handle(new Request(origin+'/api/load',{method:'OPTIONS',headers}),env);
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'),site);
+  assert.equal(preflight.headers.get('access-control-allow-credentials'),'true');
+  assert.equal((await api('load',{},legacy,headers)).status,401);
+  assert.equal((await api('oauth',{provider:'google'},'',headers)).status,403);
+  async function login(){
+    const verifier=random();
+    const start=await get('/start?provider=google&tool=weekly&challenge='+await digest(verifier));
+    const redirect=authorize(start.headers.get('Location'),id);
+    const response=await callback(redirect,cookie(start));
+    const destination=new URL(response.headers.get('location'));
+    assert.equal(destination.origin+destination.pathname+destination.search,pages+'?account=1&tool=weekly');
+    assert.match(destination.hash,/^#finish=[\w-]{43}$/);
+    return {ticket:destination.hash.slice(8),verifier};
+  }
+  const wrong=await login();
+  assert.equal((await api('claim',{...wrong,verifier:random()},'',headers)).status,403);
+  assert.equal((await api('claim',wrong,'',headers)).status,403);
+  const proof=await login();
+  const response=await api('claim',proof,'',headers);
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('set-cookie'),/^__Host-codex-pages=[\w-]{43}; Secure; HttpOnly; SameSite=None; Partitioned; Path=\//);
+  const session=cookie(response);
+  assert.equal((await api('claim',proof,'',headers)).status,403);
+  assert.equal((await api('load',{},session,{Origin:'null'})).status,403);
+  const data=await (await api('load',{},session,headers)).json();
+  assert.equal(data.prefs['rc-pal'],'red');
+  const out=await api('logout',{binding:data.binding},session,headers);
+  assert.equal(out.status,200);
+  assert(!out.headers.has('clear-site-data'));
+  assert.equal((await api('load',{},session,headers)).status,401);
+});
 test('tool links survive both providers and accept registered destinations only',async()=>{
   for(const provider of ['google','discord']){
     const {api,authorize,callback}=fake();

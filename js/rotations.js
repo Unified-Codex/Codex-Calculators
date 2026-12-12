@@ -4,7 +4,7 @@
   window.codexRotations=async()=>{
     if(last&&Date.now()-checked<30000)return last;
     if(pending)return pending;
-    const origin=window.codexMemory?location.origin:'https://codex-accounts.unified-codex.workers.dev';
+    const origin=window.codexApiOrigin||'https://codex-accounts.unified-codex.workers.dev';
     pending=(async()=>{
       const response=await fetch(origin+'/api/rotations',{credentials:'omit',referrerPolicy:'no-referrer',
         redirect:'error',signal:AbortSignal.timeout(8000)});

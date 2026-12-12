@@ -20,7 +20,9 @@ const all=[...new Set([...files,...lazy,'js/generated-riven.js','js/generated-no
 for(const p of all)new vm.Script(read(p),{filename:p});
 new vm.Script(files.map(read).join('\n;\n'),{filename:'shared globals'});
 const source=all.map(read).join('\n');
-assert((source.match(/navigator\.language/g)||[]).length<=2,'Use codexResolvedLanguage');
+// The account picker starts before calculator translations are mounted.
+const toolsSource=all.filter(p=>p!=='js/generated-profile.js').map(read).join('\n');
+assert((toolsSource.match(/navigator\.language/g)||[]).length<=2,'Use codexResolvedLanguage');
 for(const id of ids){
   for(const attr of ['open-calculator','default-tool','drag-tool','hide-tool'])
     assert.equal(html.split('data-'+attr+'="'+id+'"').length,2,id+' '+attr);

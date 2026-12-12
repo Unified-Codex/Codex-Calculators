@@ -37,7 +37,7 @@
     if(busy||Date.now()-stamp<300000||!navigator.onLine)return;
     busy=true;
     try{
-      const base=window.codexMemory?location.origin:'https://codex-accounts.unified-codex.workers.dev';
+      const base=window.codexApiOrigin||'https://codex-accounts.unified-codex.workers.dev';
       const res=await fetch(base+'/api/total-accounts',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6500)});
       if(!res.ok)return;
       const data=await res.json();

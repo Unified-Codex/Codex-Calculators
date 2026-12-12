@@ -112,6 +112,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
       render();
       return message.textContent;
     };
+    if(window.codexMemory)return Promise.resolve(run());
     if(!navigator.locks)return withDatabaseLock(run);
     return navigator.locks.request(KEY,run).catch(error=>{
       if(error.name==='SecurityError')return withDatabaseLock(run);

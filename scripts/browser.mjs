@@ -243,7 +243,7 @@ try {
     const account=$('#calculatorHome .tm + #accountLink');
     assert(await account.isVisible());
     assert.equal(await account.innerText(),'Account');
-    assert.equal(await account.getAttribute('href'),'https://codex-accounts.unified-codex.workers.dev/');
+    assert.equal(await account.getAttribute('href'),'?account=1');
     assert(await account.evaluate(a=>{
       const r=a.getBoundingClientRect(),icon=a.querySelector('svg').getBoundingClientRect();
       return r.width>=44 && r.height>=44 && icon.width>=16 && r.right<=innerWidth &&

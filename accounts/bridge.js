@@ -4,10 +4,8 @@ import {keys,valid} from './preferences.mjs';
   'use strict';
   // The frame is sandboxed without allow-same-origin. No credentials, account
   // methods, raw storage, third-party scripts or service workers in this context.
-  const {scripts}=document.getElementById('codexBridge').dataset;
   const synced=new Set(keys);
   const {port1,port2}=new MessageChannel();
-  const guest='https://unified-codex.github.io/Codex-Calculators/';
   const nonce=location.hash.slice(1);
   if(parent===window || !/^[a-f0-9-]{36}$/.test(nonce))return;
   const destination=new URL(location.href).searchParams.get('tool');
@@ -73,14 +71,14 @@ import {keys,valid} from './preferences.mjs';
       const id=link?.dataset.openCalculator||link?.dataset.dashboardTool;
       if(!id||!Object.hasOwn(window.codexTools||{},id))return;
       event.preventDefault();event.stopImmediatePropagation();
-      window.open('/?tool='+encodeURIComponent(id),'_blank','noopener,noreferrer');
+      window.open('./?account=1&tool='+encodeURIComponent(id),'_blank','noopener,noreferrer');
     }
     document.addEventListener('click',openTool,true);
     document.addEventListener('auxclick',openTool,true);
     document.addEventListener('click',e=>{
       if(!e.target.closest('#feedbackOpen'))return;
       e.stopImmediatePropagation();e.preventDefault();
-      window.open(guest+'?tool=home','_blank','noopener,noreferrer');
+      window.open('./?guest=1&tool=home','_blank','noopener,noreferrer');
     },true);
     // The tool gets a game-only channel, never the account port.
     window.codexPortauLink=()=>{
@@ -88,14 +86,12 @@ import {keys,valid} from './preferences.mjs';
       port1.postMessage({portau:true},[link.port2]);
       return link.port1;
     };
-    for(const url of scripts.split(',')) {
-      const ok=await new Promise(resolve=>{
-        const script=document.createElement('script');
-        script.onload=()=>resolve(true);script.onerror=()=>resolve(false);
-        script.src=url;document.head.append(script);
-      });
-      if(!ok){port1.postMessage({error:true});return}
-    }
+    // Native storage is unavailable to this opaque frame. Shared tools see
+    // only the validated, per-session in-memory adapter.
+    Object.defineProperties(window,{
+      localStorage:{value:window.codexMemory},sessionStorage:{value:window.codexMemory}
+    });
+    try{await window.codexPrograms()}catch{port1.postMessage({error:true});return}
     port1.postMessage({ready:true});
   };
 })();

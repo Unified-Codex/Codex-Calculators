@@ -1,5 +1,6 @@
 
 (()=>{'use strict';
+  if(window.codexMemory)return;
   const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
   const open=document.getElementById('feedbackOpen'),dialog=document.getElementById('feedbackDialog');
   const close=document.getElementById('feedbackClose'),form=document.getElementById('feedbackForm');

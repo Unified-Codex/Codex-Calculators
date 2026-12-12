@@ -1,7 +1,7 @@
 import {keys,valid,merge,tools,audioKey} from './preferences.mjs';
 import {languages} from './words.mjs';
 const $=id=>document.getElementById(id);
-const guestLanguage=navigator.language.split('-')[0];
+const guestLanguage=(navigator.languages?.[0]||navigator.language).split('-')[0];
 const tool=new URLSearchParams(location.search).get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
 let words;
@@ -91,8 +91,8 @@ function status(index,risk=false) {
 async function request(op,body={}) {
   let res;
   try {
-    res=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Codex':'1'},
-      body:JSON.stringify(body),credentials:'same-origin',cache:'no-store',redirect:'error',
+    res=await fetch(window.codexApiOrigin+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Codex':'1'},
+      body:JSON.stringify(body),credentials:'include',cache:'no-store',redirect:'error',
       signal:AbortSignal.timeout(15000)});
     if(!res.ok) return {error:res.status};
     return await res.json();
@@ -107,7 +107,7 @@ function reset() {
   $('surface').replaceChildren();
   binding=null;base={};prefs={};revision=null;owner=null;
 }
-function exit() {expired=null;reset();location.replace('/')}
+function exit() {expired=null;reset();location.replace('./?account=1')}
 function expire(){
   if(!dirty()||!owner){exit();return}
   // Keep unsent settings only in this tab's shell. Remove all visible personal
@@ -148,17 +148,16 @@ function dirty() {return keys.some(k=>prefs[k]!==base[k])}
 window.addEventListener('beforeunload',e=>{
   if(expired||(active&&!signingOut&&(dirty()||pending))){e.preventDefault();e.returnValue=true}
 });
-function schedule(delay=650) {
+function schedule(delay=1200) {
   clearTimeout(timer);
   if(!conflict&&!signingOut){status(5);timer=setTimeout(sync,delay)}
 }
-// Portau accepts connections from Pages. Only this fixed cross-origin helper
+// Portau accepts connections from Pages. Only this fixed Pages helper
 // gets a separate game channel. No preferences or account data are forwarded.
 function attachPortau(link) {
-  const url=new URL('https://unified-codex.github.io/Codex-Calculators/portau-link.html');
+  const url=new URL('./portau-link.html',location.href);
   const relay=document.createElement('iframe');
   relay.title='Portau';relay.hidden=true;relay.referrerPolicy='no-referrer';
-  relay.setAttribute('sandbox','allow-scripts allow-same-origin');
   // A reload can resume this tab's game without sharing a seat across logins.
   const game=history.state?.portau||crypto.randomUUID();
   history.replaceState({...history.state,portau:game},'');
@@ -175,7 +174,7 @@ function mount(route=target) {
   frame.title='Codex Calcs';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('aria-busy','true');
-  frame.src='/tools.html'+route+'#'+nonce;
+  frame.src='./'+route+'#'+nonce;
   function connected(event) {
     if(!active||event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
@@ -208,7 +207,13 @@ function mount(route=target) {
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);
 }
+const marker='codex-account-enabled-v1';
+function remember(enabled) {
+  try{if(enabled)localStorage.setItem(marker,'1');else localStorage.removeItem(marker)}catch{}
+}
 function start(data,recovered) {
+  remember(true);
+  history.replaceState(history.state,'','./'+target);
   owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
   prefs=recovered?.prefs||{...base};
   conflict=!!recovered?.conflicts.length;
@@ -285,14 +290,18 @@ async function sync() {
 async function refresh(peer=false) {
   if(!active||pending||signingOut||conflict||(peer!==true&&document.hidden))return;
   if(dirty()){await sync();return}
+  lastRead=Date.now();
   const serial=++reading;
   const r=await request('load');
   if(serial!==reading||!check(r)||dirty()||pending||signingOut||conflict)return;
   if(r.revision!==revision)adopt(r);else status(3);
 }
-document.addEventListener('visibilitychange',refresh);
-window.addEventListener('online',refresh);
-setInterval(refresh,120000);
+// Reconcile after a real absence. Same-browser saves notify peers immediately.
+let lastRead=Date.now();
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&navigator.onLine&&Date.now()-lastRead>=120000)void refresh();
+});
+window.addEventListener('online',()=>void refresh());
 $('retry').onclick=refresh;
 $('latest').onclick=()=>{if(!dirty()||confirm(words[12]))exit()};
 $('logout').onclick=async()=>{
@@ -305,7 +314,7 @@ $('logout').onclick=async()=>{
   if(!active)return;
   if((!other&&!dirty())||confirm(words[other?29:12])) {
     const r=await request('logout',{binding});
-    if(!r.error||r.error===401){channel?.postMessage('logout');exit();return}
+    if(!r.error||r.error===401){remember(false);channel?.postMessage('logout');exit();return}
     status(13,true);
   }
   signingOut=false;$('logout').disabled=false;$('surface').inert=false;
@@ -331,7 +340,7 @@ $('remove').onclick=async()=>{
   await pending;
   if(!active)return;
   const result=await request('delete',{binding,confirmation:confirmField.value});
-  if(!result.error||result.error===401){channel?.postMessage('logout');exit();return}
+  if(!result.error||result.error===401){remember(false);channel?.postMessage('logout');exit();return}
   signingOut=confirmField.disabled=$('cancelDelete').disabled=false;
   confirmField.value='';
   $('deleteError').textContent=words[result.error===412?26:27];
@@ -342,34 +351,52 @@ for(const provider of allowed)$(provider).onclick=async()=>{
   if(busy)return;
   busy=true;
   for(const p of allowed)$(p).disabled=true;
-  const result=await request('oauth',target?{provider,tool}:{provider});
-  if(result.url){
-    const url=new URL(result.url);
-    if(/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url.origin) &&
-       url.pathname==='/auth/v1/authorize' && url.searchParams.get('provider')===provider &&
-       url.searchParams.get('redirect_to')===location.origin+'/callback'){
-      location.assign(url.href);return;
-    }
+  try {
+    const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value)))
+      .replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+    const verifier=encode(crypto.getRandomValues(new Uint8Array(32)));
+    const proof=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+    sessionStorage.setItem('codex-sign-in-proof',verifier);
+    const params=new URLSearchParams({provider,challenge:proof});
+    if(target)params.set('tool',tool);
+    location.assign(window.codexApiOrigin+'/start?'+params);
+  }catch{
+    for(const p of allowed)$(p).disabled=false;
+    $('notice').textContent=words[14];busy=false;
   }
-  for(const p of allowed)$(p).disabled=false;
-  $('notice').textContent=words[result.error===429?15:14];busy=false;
 };
 async function boot(){
-  const signedIn=new URLSearchParams(location.search).get('signed-in')==='1';
-  const failed=!signedIn&&((!target&&location.search)||location.hash);
-  if(failed||signedIn)history.replaceState(null,'','/'+target);
-  const options=await request('options');
-  if(options.error){$('notice').textContent=words[14];return}
-  const providers=allowed.filter(p=>options.providers?.includes(p));
-  if(!providers.length){$('notice').textContent=words[14];return}
-  const data=await request('load',{challenge});
+  const ticket=location.hash.match(/^#finish=([\w-]{43})$/)?.[1];
+  let failed=new URLSearchParams(location.search).has('error')||!!location.hash&&!ticket;
+  if(failed||ticket)history.replaceState(null,'','./?account=1'+(target?'&tool='+tool:''));
+  if(ticket){
+    let verifier;
+    try{
+      verifier=sessionStorage.getItem('codex-sign-in-proof');
+      sessionStorage.removeItem('codex-sign-in-proof');
+    }catch{}
+    failed=!verifier||!!(await request('claim',{ticket,verifier})).error;
+  }
+  const data=failed?{error:401}:await request('load',{challenge});
   if(!data.error){
-    if(signedIn)channel?.postMessage('login');
+    if(ticket)channel?.postMessage('login');
     start(data);return;
   }
   if(data.error!==401){$('notice').textContent=words[14];return}
+  if(!failed)remember(false);
+  const options=await request('options');
+  const providers=allowed.filter(p=>options.providers?.includes(p));
+  if(!providers.length){$('notice').textContent=words[14];return}
   for(const p of providers)$(p).hidden=false;
   $('oauth').hidden=false;
-  if(failed)$('notice').textContent=words[16];
+  if(failed||ticket)$('notice').textContent=words[16];
+}
+// Only public, release-versioned assets and validated catalogs use this cache.
+if('serviceWorker' in navigator&&window.isSecureContext){
+  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+    .then(()=>navigator.serviceWorker.ready).then(reg=>{
+      const warm=()=>{if(navigator.onLine)reg.active?.postMessage({type:'CACHE_CATALOGS'})};
+      if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:5000});else setTimeout(warm,1500);
+    }).catch(()=>{});
 }
 boot();
