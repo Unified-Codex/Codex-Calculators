@@ -8,7 +8,8 @@ import {createServer} from 'node:https';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const {env,email,password,rows}=fake();
+const {env,rows,authorize}=fake();
+const first=random();
 // Exercise real browser cookie, CORS and sandbox behavior without a public server.
 const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
@@ -44,12 +45,18 @@ async function setup(size) {
   });
   return context;
 }
-async function open(context,id){
+async function open(context,id,provider='google'){
   const page=await context.newPage();
   await page.goto(origin);
   if(id) {
-    await page.fill('#loginId',id);await page.fill('#password',password);
-    await page.click('#submit');
+    assert.equal(await page.locator('input,form').count(),0);
+    await page.locator('#'+provider).waitFor();
+    await page.route(env.SUPABASE_URL+'/auth/v1/authorize**',async route=>{
+      assert.equal(new URL(route.request().url()).searchParams.get('provider'),provider);
+      const destination=authorize(route.request().url(),id);
+      await route.fulfill({status:302,headers:{Location:destination}});
+    });
+    await page.click('#'+provider);
   }
   await page.waitForSelector('iframe[aria-busy=false], iframe:not([aria-busy])');
   assert.equal(await page.evaluate(()=>document.cookie==='' && !localStorage.length && !sessionStorage.length),true);
@@ -72,7 +79,7 @@ async function home(frame) {
 try {
   const desktop=await setup({width:1440,height:900});
   const mobile=await setup({width:375,height:780});
-  const a=await open(desktop,email);
+  const a=await open(desktop,first);
   await home(a.frame);
   await a.frame.locator('#tb').click();
   await a.frame.locator('#tl [data-k="gold"]').click();
@@ -83,7 +90,7 @@ try {
   ]);
   await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
   assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
-  const b=await open(mobile,email);
+  const b=await open(mobile,first);
   await b.frame.locator('#weeklyApp').waitFor({state:'visible'});
   assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
   console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
@@ -107,11 +114,11 @@ try {
   assert.equal(await a.frame.locator('html').getAttribute('data-pal'),'red');
   const other=await open(desktop);
   await a.page.click('#logout');
-  await a.page.waitForSelector('#loginId');
-  await other.page.waitForSelector('#loginId');
+  await a.page.waitForSelector('#google');
+  await other.page.waitForSelector('#google');
   assert.equal(await a.page.locator('iframe').count(),0);
   assert.equal((await desktop.cookies()).length,0);
-  const fresh=await open(desktop,random()+'@example.invalid');
+  const fresh=await open(desktop,random(),'discord');
   assert.notEqual(await fresh.frame.locator('html').getAttribute('data-pal'),'red');
   await fresh.frame.locator('#dashGotIt').waitFor({state:'visible'});
   console.log('Sign-out cleared both tabs. Second user received a fresh dashboard.');

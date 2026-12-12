@@ -1,4 +1,4 @@
-import {random,digest,lifetime,login,aliasPattern} from './identity.mjs';
+import {random,digest,lifetime,exchange} from './identity.mjs';
 import {valid} from './preferences.mjs';
 const sessionCookie='__Host-codex',flowCookie='__Host-pkce';
 const set=(name,value,seconds)=>name+'='+value+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+seconds;
@@ -30,27 +30,26 @@ const redirect=(url,cookies=[])=>{
   return new Response(null,{status:303,headers:h});
 };
 const bad=()=>json(403);
-const config=env=>['google','discord','password'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
+const config=env=>['google','discord'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
 const object=async(env,prefix,id)=>env.VAULT.getByName(prefix+':'+await digest(id));
-async function create(env,result,oauth=false) {
+async function create(env,result) {
   const id=random();
   const target=await object(env,'session',id);
   await target.save('session',result.record,result.record.until);
   const cookie=set(sessionCookie,id,lifetime);
-  if(oauth) return redirect('/',[cookie,set(flowCookie,'',0)]);
-  const r=json(200);r.headers.append('Set-Cookie',cookie);
-  return r;
+  return redirect('/?signed-in=1',[cookie,set(flowCookie,'',0)]);
 }
 async function callback(env,req,url) {
   const failure=()=>redirect('/?error=signin',[set(flowCookie,'',0)]);
   const id=read(req,flowCookie),code=url.searchParams.get('code');
-  if(!id || !/^[\w-]{20,256}$/.test(code||'')) return failure();
+  if(!id) return failure();
   const target=await object(env,'flow',id);
   const flow=await target.consume();
-  if(!flow || !config(env).includes(flow.provider)) return failure();
-  const result=await login(env,'callback',{code,verifier:flow.verifier});
+  if(!flow || !config(env).includes(flow.provider) || url.searchParams.has('error') ||
+     url.searchParams.getAll('code').length!==1 || !/^[\w-]{20,256}$/.test(code||'')) return failure();
+  const result=await exchange(env,code,flow);
   if(!result.record) return failure();
-  return create(env,result,true);
+  return create(env,result);
 }
 async function parse(req,limit) {
   if(!req.body || Number(req.headers.get('Content-Length'))>limit) return null;
@@ -74,7 +73,7 @@ async function route(req,env) {
   if(url.protocol!=='https:' || env.ORIGIN!==url.origin || env.ENABLED!=='yes' ||
      !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(env.SUPABASE_URL) ||
      !/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(env.SUPABASE_PUBLISHABLE_KEY) ||
-     !/^[A-Za-z0-9+/]{43}=$/.test(env.ALIAS_KEY) || !env.LOGIN || !env.TRAFFIC ||
+     !env.LOGIN || !env.TRAFFIC ||
      !env.VAULT || !config(env).length) return json(503);
   const ip=req.headers.get('CF-Connecting-IP')||'local';
   if(path==='/callback' && req.method==='GET') {
@@ -102,16 +101,15 @@ async function route(req,env) {
      req.headers.get('X-Codex')!=='1' || req.headers.get('Content-Type')!=='application/json' || url.search) return bad();
   const op=path.slice(5);
   if(!(await env.TRAFFIC.limit({key:ip})).success) return json(429);
+  if(!['options','oauth','load','save','logout'].includes(op)) return json(404);
   const body=await parse(req,op==='save'?210000:2048);
   if(!body) return json(400);
   const providers=config(env);
   if(op==='options') return json(200,{providers});
-  if(['load','save','logout','alias'].includes(op)) {
+  if(['load','save','logout'].includes(op)) {
     const id=read(req,sessionCookie);
     if(!id) return json(401);
     if(op==='save' && !valid(body.prefs)) return json(400);
-    if(op==='alias' && (!providers.includes('password') || typeof body.alias!=='string' ||
-       (body.alias!=='' && !aliasPattern.test(body.alias)))) return json(400);
     const target=await object(env,'session',id);
     const result=await target.run(op,body);
     if(result.status!==200) return json(result.status);
@@ -124,15 +122,14 @@ async function route(req,env) {
       out.headers.set('Clear-Site-Data','"cache", "storage"');
       return out;
     }
-    if(op==='alias') return json(200);
     if(!valid(result.prefs)) return json(422);
-    const {prefs,revision,binding,alias}=result;
-    return json(200,{prefs,revision,binding,alias});
+    const {prefs,revision,binding}=result;
+    return json(200,{prefs,revision,binding});
   }
   if(!(await env.LOGIN.limit({key:ip})).success) return json(429);
   if(op==='oauth') {
     const provider=body.provider;
-    if(!['google','discord'].includes(provider) || !providers.includes(provider)) return bad();
+    if(Object.keys(body).length!==1 || !providers.includes(provider)) return bad();
     const id=random(),verifier=random(),until=Date.now()+600000;
     const target=await object(env,'flow',id);
     await target.save('flow',{until,verifier,provider},until);
@@ -142,10 +139,7 @@ async function route(req,env) {
     r.headers.set('Set-Cookie',set(flowCookie,id,600));
     return r;
   }
-  if(!providers.includes('password') || !['login','signup','verify','forgot','reset'].includes(op)) return bad();
-  if(typeof body.id!=='string' || !(await env.LOGIN.limit({key:'id:'+await digest(body.id.trim().toLowerCase())})).success) return json(429);
-  const result=await login(env,op,body);
-  return result.record?create(env,result):json(result.status);
+  return json(404);
 }
 export async function handle(req,env) {
   try {return await route(req,env)} catch {return json(503)}

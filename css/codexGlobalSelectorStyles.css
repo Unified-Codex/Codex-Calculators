@@ -8,7 +8,12 @@
 }
 #calculatorHome .calc-topline .calc-lang-box{white-space:nowrap}
 #calculatorHome .codex-zone-box select{max-width:205px}
+.codex-sign-in{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:.92rem;font-weight:600;line-height:1.25;min-height:42px;max-width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:9px;color:var(--acc);text-decoration:none;background:var(--panel);overflow-wrap:anywhere}
+.codex-sign-in svg{flex:none}
+.codex-sign-in:hover,.codex-sign-in:focus-visible{border-color:var(--acc)}
 @media(max-width:620px){
+  #calculatorHome .codex-sign-in{grid-column:1/-1}
+  #dashboardApp .codex-sign-in{flex:1 0 100%}
   #calculatorHome .calc-topline{display:grid;grid-template-columns:auto minmax(0,1fr)}
   #calculatorHome .calc-topline>.tm{position:static;margin:0}
   #calculatorHome .calc-topline #tb{min-height:44px}

@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {directory,session} from './identity.mjs';
+import {session} from './identity.mjs';
 import {handle} from './routes.mjs';
 
 // RPC methods are available only on the Worker's private binding.
@@ -19,9 +19,6 @@ export class AccountVault extends DurableObject {
   }
   run(op,body) {
     return this.ctx.blockConcurrencyWhile(()=>session(this.ctx.storage,this.env,op,body));
-  }
-  names(input) {
-    return this.ctx.blockConcurrencyWhile(()=>directory(this.ctx.storage,this.env,input));
   }
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
