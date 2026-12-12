@@ -14,6 +14,26 @@ test('fail closed on missing settings, incorrect host, insecure requests and ele
     assert.equal((await handle(new Request(origin),{...env,...invalid})).status,503);
   assert.equal((await handle(new Request(origin.replace('https','http')) ,env)).status,503);
 });
+test('closed sign-in only offers the guest site and never starts a session',async()=>{
+  const {env,origin,api}=fake();
+  delete env.ENABLED;
+  for(const [lang,words] of Object.entries(languages)){
+    const r=await handle(new Request(origin,{headers:{'Accept-Language':lang+'-US,en'}}),env);
+    assert.equal(r.status,503);
+    assert.match(r.headers.get('Cache-Control'),/no-store/);
+    assert.equal(r.headers.get('Set-Cookie'),null);
+    const html=await r.text();
+    assert(html.includes('lang="'+lang+'"'));
+    assert(html.includes('href="https://unified-codex.github.io/Codex-Calculators/">'+words[2]));
+    assert.doesNotMatch(html,/<script|<button|<form|undefined/);
+  }
+  for(const path of ['/account.html','/tools.html','/account.mjs','/callback','/api/options','/api/load']){
+    const r=await handle(new Request(origin+path),env);
+    assert.equal(r.status,503);
+    assert.deepEqual(await r.json(),{});
+  }
+  assert.equal((await api('oauth',{provider:'google'})).status,503);
+});
 test('deny foreign origins, sandbox, forged requests, large input and throttled logins',async()=>{
   const {api,env}=fake();
   for(const headers of [{Origin:'null'},{Origin:'https://example.invalid'},{'Sec-Fetch-Site':'cross-site'},{'X-Codex':''},{'Content-Type':'text/plain'}])

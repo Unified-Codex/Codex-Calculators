@@ -152,6 +152,10 @@
 #versionPopup .patch-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
 #versionPopup .patch-header h2{margin:0;min-width:0;overflow-wrap:anywhere}
 #versionPopup .patch-header-actions{display:flex;align-items:center;gap:12px;flex:none}
+#versionPopup .codex-sign-in{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--line);border-radius:9px;color:var(--mute);background:var(--panel);text-decoration:none}
+#versionPopup .codex-sign-in:is(:hover,:focus-visible){color:var(--acc);border-color:var(--acc)}
+#versionPopup .codex-sign-in:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+@media(max-width:420px){#versionPopup .patch-header{flex-wrap:wrap}#versionPopup .patch-header-actions{margin-inline-start:auto}}
 #versionPopup .vc{display:inline-flex;align-items:center;gap:6px;flex:none;padding:4px 2px;background:none;border:0;color:var(--mute);font-size:.84rem;font-weight:600;white-space:nowrap;cursor:help;line-height:1.2;direction:ltr;unicode-bidi:isolate}
 #versionPopup .vc svg{width:16px;height:16px;fill:currentColor;flex:none;transition:color .18s}
 #versionPopup .vc:hover svg{color:var(--acc)}

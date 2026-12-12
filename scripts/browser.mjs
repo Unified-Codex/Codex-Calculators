@@ -64,7 +64,8 @@ try {
     await ctx.tracing.start({screenshots:true,snapshots:true});
     try{
     const page=await ctx.newPage(),errors=[];
-    let dropRequests=0;
+    let dropRequests=0,accountRequests=0;
+    page.on('request',r=>{if(r.url().startsWith('https://codex-accounts.unified-codex.workers.dev/'))accountRequests++});
     page.on('request',r=>{if(r.url().endsWith('/data/drops.json'))dropRequests++});
     page.on('console',m=>{if(m.type()==='error'&&/violates.*Content Security Policy/i.test(m.text()))errors.push(m.text())});
     page.setDefaultTimeout(10000);
@@ -226,7 +227,20 @@ try {
     assert(await overflow()<=2,'Homepage overflow at '+width);
     if (!values.tool) {
     stage = 'hub icons and languages';
+    const account=$('#versionPopup .patch-header-actions #vc + a.codex-sign-in');
+    assert.equal(await $('a[href^="https://codex-accounts.unified-codex.workers.dev/"]').count(),1);
+    assert(await account.isHidden());
     await $('#versionBtn').click();await $('#versionPopup').waitFor({state:'visible'});
+    assert(await account.isVisible());
+    assert.equal(await account.getAttribute('aria-label'),'Sign in to sync');
+    assert.equal(await account.getAttribute('href'),'https://codex-accounts.unified-codex.workers.dev/');
+    assert(await account.evaluate(a=>{
+      const r=a.getBoundingClientRect(), icon=a.querySelector('svg').getBoundingClientRect();
+      return r.width>=34 && r.height>=34 && icon.width>=16 && r.right<=innerWidth &&
+        r.left>=a.previousElementSibling.getBoundingClientRect().right &&
+        r.right<=document.querySelector('#versionClose').getBoundingClientRect().left;
+    }),'Account icon fits between visits and close at '+width);
+    assert.equal(accountRequests,0,'No account requests on the guest site');
     const publicVersion=await page.evaluate(()=>self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION);
     assert.equal(await $('#patchCurrentVersion').innerText(),'v'+publicVersion);
     const newestNote=await page.evaluate(()=>JSON.parse(document.querySelector('#patchNotesData').textContent)[0].version);
@@ -240,6 +254,7 @@ try {
     assert(position('6.6')>=0&&position('6.6')<position('6.23.2'),'Search must respect releaseOrder');
     await $('#patchSearch').fill('');
     await $('#versionClose').click();
+    assert(await account.isHidden());
     await page.evaluate(async()=>{
       for(const card of document.querySelectorAll('[data-open-calculator]')){
         const badge=card.querySelector('.choice-icon'),art=badge.firstElementChild;
