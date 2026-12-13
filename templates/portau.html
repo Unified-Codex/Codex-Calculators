@@ -1,7 +1,7 @@
 <main id="portauApp" aria-labelledby="ptTitle">
   {{shortBack}}
   <div data-localized>
-    <header class="pt-heading"><h1 id="ptTitle">Portau</h1><button type="button" id="ptRules" data-pt="rules" aria-haspopup="dialog" aria-controls="ptRulesDialog"></button></header>
+    <header class="pt-heading"><h1 id="ptTitle">Portau</h1><button type="button" id="ptRules" hidden data-pt="rules" aria-haspopup="dialog" aria-controls="ptRulesDialog"></button></header>
     <dialog id="ptRulesDialog" aria-labelledby="ptRulesTitle">
       <header class="pt-heading"><h2 id="ptRulesTitle" data-pt="rules"></h2><button type="button" id="ptCloseRules" data-pt="closeRules" autofocus></button></header>
       <section><h3 data-pt="howTo"></h3><p data-pt="rulePlay"></p></section>
@@ -17,7 +17,7 @@
       <section><h3 data-pt="winning"></h3><p data-pt="ruleEnd"></p></section>
       <footer><a data-pt="officialRules" href="https://www.warframe.com/en/portau-rules" target="_blank" rel="noopener"></a></footer>
     </dialog>
-    <section id="ptMenu" class="pt-panel">
+    <section id="ptMenu" class="pt-panel" hidden>
       <button type="button" id="ptSolo" data-pt="solo"></button>
       <button type="button" id="ptCreate" data-pt="create" hidden></button>
       <div id="ptJoin" role="group" hidden><label for="ptCode" data-pt="code"></label><div class="pt-row"><input id="ptCode" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" id="ptJoinButton" data-pt="join"></button></div></div>

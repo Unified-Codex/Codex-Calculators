@@ -240,18 +240,19 @@ async function checkRestart(){
     const cookie=(await ctx.cookies()).find(c=>c.name==='__Host-codex-pages');
     assert(cookie?.secure&&cookie.httpOnly&&cookie.expires>Date.now()/1000+6*86400);
     await restart();
-    let stale=0,corrected=0;
-    await ctx.route(u=>u.origin===site&&u.searchParams.get('tool')==='portau',route=>{
-      const req=route.request();
-      if(!req.isNavigationRequest()||!req.frame().parentFrame())return route.continue();
-      if(new URL(req.url()).searchParams.has('_release_check')){corrected++;return route.continue()}
-      stale++;
-      return route.fulfill({contentType:'text/html',body:asset('index.html').replace(
-        /name="riven-version" content="[^"]+"/,'name="riven-version" content="9.2.0"')});
-    });
     const resumed=await open(ctx,null,'google','/?tool=portau');
-    assert.deepEqual([stale,corrected],[1,1],'old cached frame should be refreshed exactly once');
     await resumed.frame.locator('#ptSolo').waitFor();
+    console.log('Remembered sign-in restored Portau after restarting Chromium.');
+    // Simulate the previous release's handshake without intercepting navigations
+    // (the browser needs to retain the frame's private fragment).
+    await ctx.route('**/js/generated-bridge.js*',route=>route.fulfill({
+      contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},
+      body:asset('js/generated-bridge.js').toString().replace('postMessage({nonce,version}', 'postMessage({nonce}')
+    }),{times:1});
+    await resumed.page.reload();
+    await resumed.page.locator('iframe[title="Codex Calcs"][src*="_release_check="]:not([aria-busy])').waitFor();
+    await resumed.frame.locator('#ptSolo').waitFor();
+    console.log('Discarded a stale frame and resumed with the current calculator.');
     assert((await ctx.cookies()).some(c=>c.name===cookie.name&&c.value===cookie.value));
     await resumed.page.click('#logout');
     await resumed.page.locator('#google').waitFor();

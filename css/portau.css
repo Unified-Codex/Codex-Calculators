@@ -109,4 +109,4 @@ html[lang=ar] #ptRulesDialog{text-align:start}
   to{box-shadow:0 0 12px 3px rgb(229 179 78 / .7)}
 }
 @media(prefers-reduced-motion:reduce){#ptResultDialog #ptAgain.pt-rematch-requested{animation:none;box-shadow:0 0 0 2px #dcad4a}}
-@media(max-width:700px){.pt-hand{gap:.35rem}#ptMenu{align-items:stretch}#ptJoin{width:100%}#ptMenu>button{flex:1}#ptRoomName{width:100%}}
+@media(max-width:700px){.pt-hand{gap:.35rem}#ptMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}#ptJoin{grid-column:1/-1}#ptMenu>button{overflow-wrap:anywhere}#ptRoomName{width:100%}}

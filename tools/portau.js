@@ -161,6 +161,7 @@
   $('Create').onclick=()=>conn.connect('create');
   $('Retry').onclick=checkLobbies;
   $('Rules').onclick=()=>rulesDialog.showModal();
+  $('Rules').hidden=false;
   $('CloseRules').onclick=()=>rulesDialog.close();
   $('ViewResult').onclick=()=>{resultDismissed=false;render()};
   resultDialog.addEventListener('cancel',event=>{

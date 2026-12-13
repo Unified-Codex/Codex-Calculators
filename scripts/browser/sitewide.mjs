@@ -128,9 +128,9 @@ export default async function sitewide(ctx,url,account=false){
   const back=at(home,'#portauApp [data-calc-back]');
   const count=ctx.pages().length;
   await portau.click();
-  await at(home,'#ptSolo').waitFor();
+  await at(home,'#portauApp:not([aria-busy]) #ptSolo').waitFor();
   await home.waitForURL(u=>u.searchParams.get('tool')==='portau');
-  if(account)await at(home,'#ptCreate').waitFor();
+  await at(home,'#ptCreate').waitFor();
   await at(home,'#ptSolo').click();
   await at(home,'#ptTable').waitFor();
   await back.click();
