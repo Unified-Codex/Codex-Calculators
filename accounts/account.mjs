@@ -181,17 +181,27 @@ async function publicCatalog(name,force,reply){
   }catch{reply.postMessage({error:true})}
   finally{reply.close()}
 }
-function mount(route=target) {
+function mount(route=target,retry=false) {
   port?.close();port=null;stale.clear();
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Codex Calcs';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('allow',"clipboard-write 'src'");
   frame.setAttribute('aria-busy','true');
-  frame.src='./'+route+'#'+nonce;
+  const version=document.querySelector('meta[name="riven-version"]').content;
+  const refresh=retry?(route?'&':'?')+'_release_check='+encodeURIComponent(version):'';
+  frame.src='./'+route+refresh+'#'+nonce;
   function connected(event) {
     if(!active||event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
+    // A refreshed parent can be newer than the cached frame while an update waits.
+    // Retry only the mismatched frame once, before handing over any settings.
+    if(event.data.version!==version){
+      event.ports[0].close();
+      if(!retry)mount(route,true);
+      else{frame.remove();status(10,true)}
+      return;
+    }
     port=event.ports[0];
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;

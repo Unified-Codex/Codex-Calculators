@@ -79,10 +79,11 @@ const site=new URL(pages).origin;
 // Trust this ephemeral loopback key for service worker requests as well as pages.
 const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'});
 const pin=createHash('sha256').update(spki).digest('base64');
-const browser=await chromium.launch({args:['--ignore-certificate-errors-spki-list='+pin]});
+const args=['--ignore-certificate-errors-spki-list='+pin];
+const browser=await chromium.launch({args});
 const issues=[];
-async function setup(size) {
-  const context=await browser.newContext({viewport:size});
+async function setup(size,existing) {
+  const context=existing||await browser.newContext({viewport:size});
   await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
   await installLobbies(context,site);
   context.on('page',page=>{
@@ -222,6 +223,51 @@ async function checkActions(context,width){
   console.log(width,'remount, deferred save validation and session recovery passed.');
   console.log(width,'provider return route, prediction, configuration, colors and saved build survived checks.');
 }
+// Use a real temporary browser profile. Closing a tab alone doesn't exercise cookie persistence.
+async function checkRestart(){
+  const profile=mkdtempSync(join(tmpdir(),'codex-restart-'));
+  const viewport={width:393,height:870};
+  let ctx;
+  async function restart(){
+    await ctx?.close();
+    ctx=await chromium.launchPersistentContext(profile,{args,viewport});
+    await setup(viewport,ctx);
+  }
+  try{
+    await restart();
+    const first=await open(ctx,random(),'google','/?tool=home');
+    await first.frame.locator('#calculatorHome').waitFor();
+    const cookie=(await ctx.cookies()).find(c=>c.name==='__Host-codex-pages');
+    assert(cookie?.secure&&cookie.httpOnly&&cookie.expires>Date.now()/1000+6*86400);
+    await restart();
+    let stale=0,corrected=0;
+    await ctx.route(u=>u.origin===site&&u.searchParams.get('tool')==='portau',route=>{
+      const req=route.request();
+      if(!req.isNavigationRequest()||!req.frame().parentFrame())return route.continue();
+      if(new URL(req.url()).searchParams.has('_release_check')){corrected++;return route.continue()}
+      stale++;
+      return route.fulfill({contentType:'text/html',body:asset('index.html').replace(
+        /name="riven-version" content="[^"]+"/,'name="riven-version" content="9.2.0"')});
+    });
+    const resumed=await open(ctx,null,'google','/?tool=portau');
+    assert.deepEqual([stale,corrected],[1,1],'old cached frame should be refreshed exactly once');
+    await resumed.frame.locator('#ptSolo').waitFor();
+    assert((await ctx.cookies()).some(c=>c.name===cookie.name&&c.value===cookie.value));
+    await resumed.page.click('#logout');
+    await resumed.page.locator('#google').waitFor();
+    await restart();
+    const guest=await ctx.newPage();
+    await guest.goto(pages+'?tool=home');
+    await guest.locator('#calculatorHome').waitFor();
+    assert.equal(await guest.locator('#desk').count(),0);
+    assert.equal((await ctx.cookies()).some(c=>c.name===cookie.name),false);
+    assert.equal(await guest.evaluate(()=>localStorage.getItem('codex-account-enabled-v1')),null);
+    console.log('Remembered sign-in survived a full browser restart. Manual logout survived the next restart.');
+  }finally{
+    await ctx?.close();
+    rmSync(profile,{recursive:true,force:true});
+  }
+}
 try {
   const desktop=await setup({width:1440,height:900});
   const mobile=await setup({width:375,height:780});
@@ -348,6 +394,7 @@ try {
     await sitewide(syncTabs,pages,true);
     await syncTabs.close();
   }
+  await checkRestart();
   production=true;
   execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
   const cached=await setup({width:393,height:870});

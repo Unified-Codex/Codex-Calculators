@@ -39,19 +39,20 @@ async function checkLobbyCopy(page,root){
   assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/);
   const copy=at('Copy'),field=at('ManualCode');
   await ctx.grantPermissions(['clipboard-write','clipboard-read']);
-  const check=async()=>{
+  const check=async(blocked=false)=>{
     await page.evaluate(()=>navigator.clipboard.writeText('before'));
+    if(blocked)await copy.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,
+      value:{writeText:async()=>{throw Error('Clipboard blocked')}}}));
     await copy.click();
     await copy.filter({hasText:/copied/i}).waitFor();
+    if(blocked)await copy.evaluate(()=>{delete navigator.clipboard});
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),code);
     assert.match(await at('Status').innerText(),/waiting/i);
     assert(await field.isHidden());
   };
   try{
     await check();
-    await copy.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,
-      value:{writeText:async()=>{throw Error('Clipboard blocked')}}}));
-    await check();
+    await check(true);
     await copy.evaluate(()=>{
       delete navigator.clipboard;
       Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined});
