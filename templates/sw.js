@@ -30,6 +30,11 @@ async function matchesRevision(response,key,expected=REVISIONS[key]){
   const digest=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
   return Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('')===expected;
 }
+// On a reward-only deployment the pinned digest in the document changes too.
+// Compare all other markup before sharing a replacement table.
+function comparablePage(html){
+  return html.replace(/(script-src 'self') (?:'sha256-[A-Za-z0-9+/=]+' )+/,"$1 ");
+}
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
   // A complete build is immutable. Never write into an active shell during install.
@@ -65,7 +70,7 @@ async function precacheCore(){
     Object.keys(REVISIONS).length===Object.keys(revisions).length&&
     Object.keys(REVISIONS).every(k=>k===reward||REVISIONS[k]===revisions[k])){
     const before=await prior.match(APP_INDEX),after=await cache.match(APP_INDEX);
-    if(before&&after&&await before.text()===await after.text()){
+    if(before&&after&&comparablePage(await before.text())===comparablePage(await after.text())){
       // A busy controller can delay activation. Publish the complete table to
       // the current release separately, without modifying its immutable shell.
       const updated=await cache.match(rewardURL);

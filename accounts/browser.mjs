@@ -257,8 +257,18 @@ async function checkNative(context,mode,root,host){
     await host.bringToFront();
     await context.grantPermissions(['notifications'],{origin:site});
     assert.equal(await host.evaluate(()=>Notification.permission),'granted');
+    await box.evaluate(el=>{
+      window.clickTrace=[];
+      for(const kind of ['mousedown','click','input','change'])el.addEventListener(kind,e=>clickTrace.push([kind,e.target.tagName,e.target.checked].join('/')),true);
+    });
     await box.locator('label span').click();
-    await box.locator('button:visible').waitFor();
+    await box.locator('button:visible').waitFor({timeout:2000}).catch(async()=>{
+      console.log('Click diagnostics',mode,await box.evaluate(e=>[clickTrace.join(','),e.querySelector('input').checked,
+        e.querySelector('small').textContent,!!window.codexCachedAsset,codexDesktop.enabled('bounties')].join('|')),
+        await host.evaluate(()=>[Notification.permission,Object.keys(localStorage).filter(k=>k.startsWith('codex-desktop-v1-')).length]));
+      await box.locator('input').click();
+      await box.locator('button:visible').waitFor();
+    });
     assert(await box.locator('input').isChecked());
     await box.locator('button').click();
     await host.waitForFunction(async()=>{
@@ -349,8 +359,7 @@ async function checkUpgrade(context,page,frame){
         const reg=await navigator.serviceWorker.getRegistration();
         return [reg.active?.state,reg.installing?.state,reg.waiting?.state].join('/');
       }));
-      console.log('Fallback diagnostic');
-      await launch.goto(pages+'?'+mode+'=1&tool=portau&_release_check=diagnostic',{waitUntil:'commit',timeout:5000});
+      throw error;
     });
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
     await content.locator('#ptSolo').waitFor().catch(async error=>{

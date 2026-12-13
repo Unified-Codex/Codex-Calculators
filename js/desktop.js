@@ -36,6 +36,8 @@
     const label=document.createElement('label'),input=document.createElement('input');
     const caption=document.createElement('span'),test=document.createElement('button'),hint=document.createElement('small');
     input.type='checkbox';test.type='button';hint.setAttribute('role','status');
+    input.id='desktop-toggle-'+scope;
+    label.htmlFor=input.id;
     label.append(input,caption);box.append(label,test,hint);
     function render(){
       const w=words(lang()),on=enabled(scope);
@@ -43,7 +45,8 @@
       input.checked=on||waiting;
       input.setAttribute('aria-busy',String(waiting));
       test.hidden=!on;test.disabled=!on;
-      caption.textContent=w[0];test.textContent=w[1];
+      if(caption.textContent!==w[0])caption.textContent=w[0];
+      if(test.textContent!==w[1])test.textContent=w[1];
       hint.id='desktop-status-'+scope;
       input.setAttribute('aria-describedby',hint.id);
       hint.textContent=waiting?w[8]:state.error===scope?w[10]:unsupported?w[3]:
