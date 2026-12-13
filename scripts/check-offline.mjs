@@ -52,8 +52,10 @@ network=(url,opts)=>{
 for(let tab=0;tab<2;tab++)assert.equal(await (await navigate(home)).text(),'known good');
 assert.equal(await (await navigate(scope+'?account=1')).text(),'known good');
 assert.equal(await (await navigate(scope+'?tool=weekly','default','iframe')).text(),'known good');
-assert.equal(checks,1,'repeat visits, sign-in and sandbox reuse one public shell');
-assert.equal(launches,2,'only top-level launches need a lightweight version check after validation');
+assert.equal(checks,0,'repeat visits, sign-in and sandbox reuse one public shell');
+assert.equal(launches,3,'only top-level launches need a lightweight version check');
+assert.equal(await (await navigate(scope+'?tool=weekly&_codex_update=7.0','reload')).text(),'known good');
+assert.equal(checks+launches,3,'accepting an installed version must not hit the network');
 release='9.0';
 assert.equal(await (await navigate(scope+'?guest=1&tool=weekly')).text(),markup('9.0','same-version replacement'));
 assert.equal(await (await navigate(scope+'?account=1')).text(),markup('9.0','same-version replacement'));
@@ -170,6 +172,12 @@ for(const tab of ['first','second']){
 const fixed=[];
 activeWorker.fetch=async req=>{fixed.push(req.url||req);return priorFetch(req)};
 const core=stores.get(active);
+const marker=scope+'__revisions__';
+assert(Number(core.get(marker).headers.get('X-Codex-Audited'))>0);
+await vm.runInContext("repairShell()",activeWorker);
+assert.equal(fixed.length,0);
+await vm.runInContext("lastAudit=0",activeWorker);
+core.set(marker,new Response(await core.get(marker).clone().text()));
 core.set(scope+'shared.js',new Response('corrupt'));
 core.delete(scope+'data/bounty-rewards.js?v=7.1');
 await vm.runInContext("Promise.all([repairShell(),repairShell()])",activeWorker);
@@ -178,6 +186,18 @@ assert.equal(await core.get(scope+'shared.js').clone().text(),'stable');
 core.set(home,html(markup('7.1','truncated')));
 assert.equal(await vm.runInContext("servePage(new Request(APP_INDEX)).then(r=>r.text())",activeWorker),markup('7.1','initial'));
 assert.equal(fixed.length,3);
+async function readAsset(path,version='7.1'){
+  let result;
+  activeWorker.port={postMessage:bytes=>result=bytes,close(){}};
+  activeWorker.lookup={path,version};
+  await vm.runInContext('publicAsset(lookup,port)',activeWorker);
+  return result;
+}
+assert.equal(new TextDecoder().decode(await readAsset('data/bounty-rewards.js')),'initial');
+for(const path of ['../data/bounty-rewards.js','https://example.test/secret.js','api/load','index.html','accounts/account.js','data/bounty-rewards.js?other.js'])
+  assert.equal(await readAsset(path),null);
+assert.equal(await readAsset('data/bounty-rewards.js','7.2'),null);
+assert.equal(fixed.length,3,'public bridge reads must be cache-only');
 core.delete(scope+'shared.js');
 activeWorker.fetch=async()=>new Response('stale release');
 assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js').then(r=>r.ok)",activeWorker),false);

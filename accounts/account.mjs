@@ -212,6 +212,15 @@ function mount(route=target,retry=false) {
       ()=>active&&!signingOut&&source===port);
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
+      if(data.asset&&ports.length===1){
+        // Forward only a public manifest lookup. The worker has no access to
+        // the profile channel and cannot use the input to make requests.
+        const worker=navigator.serviceWorker?.controller;
+        if(worker&&typeof data.asset==='string'&&data.asset.length<160){
+          try{worker.postMessage({type:'PUBLIC_ASSET',path:data.asset,version},[ports[0]]);return}catch{}
+        }
+        ports[0].postMessage(null);ports[0].close();return;
+      }
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
       if(tools.has(data.view)){
         // Only a known tool ID may enter the public URL. Preserve the tab's game ID.
@@ -240,7 +249,7 @@ function mount(route=target,retry=false) {
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
       schedule();
     };
-    port.postMessage({...prefs,desktop:desktop.snapshot()});
+    port.postMessage({...prefs,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller});
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);

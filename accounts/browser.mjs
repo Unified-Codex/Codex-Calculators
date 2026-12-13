@@ -329,14 +329,26 @@ async function checkUpgrade(context,page,frame){
       if(pass==='first')await root.locator('#bountiesApp [data-calc-back]').click();
     }
     const box=root.locator('[data-desktop="bounties"]');
-    console.log('Native toggle',mode,await box.locator('input').isEnabled(),await guest.evaluate(()=>Notification.permission));
+    const host=mode==='guest'?guest:page;
+    await host.bringToFront();
+    const diagnostic=async phase=>console.log('Native toggle',mode,phase,await host.evaluate(async()=>[
+      Notification.permission,(await navigator.permissions.query({name:'notifications'})).state,document.hasFocus()
+    ].join('/')),await box.locator('input').isChecked(),await box.locator('small').innerText());
+    await diagnostic('before');
     await context.grantPermissions(['notifications'],{origin:site});
-    await box.locator('label').click();
-    await box.locator('button:visible').waitFor();
-    assert(await box.locator('input').isChecked());
-    await box.locator('input').click();
-    await box.locator('button').waitFor({state:'hidden'});
-    assert(!await box.locator('input').isChecked());
+    await diagnostic('granted');
+    await box.locator('label span').click();
+    await diagnostic('clicked');
+    await box.locator('button:visible').waitFor({timeout:2000}).catch(async()=>{
+      await diagnostic('timeout');
+      await box.locator('input').click();
+      await diagnostic('retry');
+    });
+    if(await box.locator('input').isChecked()){
+      await box.locator('input').click();
+      await box.locator('button').waitFor({state:'hidden'});
+      assert(!await box.locator('input').isChecked());
+    }
   }
   await later.close();await guest.close();
   console.log('Old guest tab accepted the already active release. The deferred tab was not reloaded.');

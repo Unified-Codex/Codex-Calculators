@@ -9,14 +9,21 @@ function loadLanguage(lang){
  if(pending.has(lang))return pending.get(lang);
  const job=new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.src='./i18n/generated-'+lang+'.js?v='+self.CODEX_VERSION;
+  const path='i18n/generated-'+lang+'.js';
   script.onerror=()=>{pending.delete(lang);script.remove();reject(Error('Language '+lang))};
   script.onload=()=>{
    if(!maps[lang])return script.onerror();
    for(const key of Object.keys(maps[lang]))keySet.add(key);
    pending.delete(lang);resolve();
   };
-  document.head.append(script);
+  function insert(code){
+   if(code)script.text=code;
+   else script.src='./'+path+'?v='+self.CODEX_VERSION;
+   document.head.append(script);
+   if(code)script.onload();
+  }
+  if(window.codexCachedAsset)window.codexCachedAsset(path).then(insert);
+  else insert();
  });
  pending.set(lang,job);return job;
 }

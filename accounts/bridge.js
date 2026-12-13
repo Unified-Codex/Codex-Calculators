@@ -14,7 +14,30 @@ import {keys,valid} from './preferences.mjs';
   parent.postMessage({nonce,version},new URL(location.href).origin,[port2]);
   port1.onmessage=async event=>{
     port1.onmessage=null;
-    const {desktop,...settings}=event.data;
+    const {desktop,cachedAssets,...settings}=event.data;
+    const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
+    if(cachedAssets&&policy.includes("'sha256-")){
+      // No access to origin storage, credentials, or arbitrary URLs. A missed
+      // cache lookup falls back to the normal external script or stylesheet.
+      window.codexCachedAsset=async path=>{
+        try{
+          const bytes=await new Promise(resolve=>{
+            const channel=new MessageChannel();
+            function finish(value){clearTimeout(timer);channel.port1.close();resolve(value)}
+            const timer=setTimeout(()=>finish(null),1200);
+            channel.port1.onmessage=e=>finish(e.data);
+            port1.postMessage({asset:path},[channel.port2]);
+          });
+          if(!(bytes instanceof ArrayBuffer))return;
+          if(path.endsWith('.js')){
+            const hash=await crypto.subtle.digest('SHA-256',bytes);
+            const pin="'sha256-"+btoa(String.fromCharCode(...new Uint8Array(hash)))+"'";
+            if(!policy.includes(pin))return;
+          }
+          return new TextDecoder().decode(bytes);
+        }catch{}
+      };
+    }
     const data=new Map(Object.entries(settings));
     window.codexDesktop.connect(request=>port1.postMessage({desktop:request}),desktop||{});
     function write(key,value) {

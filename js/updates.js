@@ -123,7 +123,14 @@ window.codexOffline=async function(prepare){
         await activate(waiting);
         if(prepare&&!await prepare()){blocked=true;return}
       }
-      if(navigator.onLine)location.reload();
+      if(!navigator.onLine)return;
+      // An installed worker has already checked the exact document. A warm
+      // navigation avoids a second reload of every iframe resource as well.
+      if(navigator.serviceWorker?.controller&&offered){
+        const url=new URL(location.href);
+        url.searchParams.set('_codex_update',offered);
+        location.replace(url);
+      }else location.reload();
     }finally{now.disabled=later.disabled=false;display()}
   };
   later.onclick=()=>{deferUntil=Date.now()+30*minute;blocked=false;display()};

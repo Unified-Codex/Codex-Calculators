@@ -1,6 +1,7 @@
 // Pages artifact. Keep editable source files and stable public paths.
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {transformSync} from 'esbuild';
 import {shell} from './shell.mjs';
@@ -23,12 +24,31 @@ function checkPublic(file,data){
   ];
   if(privateData.some(rule=>rule.test(source)))throw Error('Potential credential in Pages artifact: '+file);
 }
+// The opaque signed-in frame cannot use Cache Storage. Permit it to execute
+// only the exact public scripts in this build when received from the worker.
+// Never allow arbitrary inline code, blob scripts or evaluation.
+function pinScripts(){
+  const file='dist/index.html',html=fs.readFileSync(file,'utf8');
+  const hashes=[];
+  for(const ref of files){
+    const name=ref.split('?')[0].slice(2);
+    if(!name.endsWith('.js')||['version.js','js/generated-profile.js','js/generated-bridge.js','js/generated-launch.js'].includes(name))continue;
+    const source=fs.readFileSync(path.join('dist',name),'utf8');
+    hashes.push("'sha256-"+createHash('sha256').update(source).digest('base64')+"'");
+  }
+  const pinned=html.replace("script-src 'self'","script-src 'self' "+hashes.join(' '));
+  if(pinned===html)throw Error('Missing script policy');
+  checkPublic(file,pinned);
+  fs.writeFileSync(file,pinned);
+  after+=Buffer.byteLength(pinned)-Buffer.byteLength(html);
+}
 // The signed-in Portau transport is online-only and served by Pages.
 for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js']){
   if(path.isAbsolute(file)||file.includes('..'))throw Error(file);
   const output=path.join('dist',file);
   fs.mkdirSync(path.dirname(output),{recursive:true});
   let data=fs.readFileSync(file);before+=data.length;
+  if(file==='sw.js')pinScripts();
   if(file==='sw.js')data=shell(fs.readFileSync('templates/sw.js','utf8'),files,p=>fs.readFileSync(path.join('dist',p)));
   if(file==='data/drops.json')data=Buffer.from(JSON.stringify(packDrops(JSON.parse(data))));
   const loader=path.extname(file).slice(1);

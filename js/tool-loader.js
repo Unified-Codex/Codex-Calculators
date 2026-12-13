@@ -24,11 +24,12 @@
     hints.set(path, hint);
     document.head.append(hint);
   }
-  function script(path) {
+  function script(path,source) {
     if (loaded.has(path)) return loaded.get(path);
     const promise = new Promise((resolve, reject) => {
       const el = document.createElement('script');
-      el.src = url(path);
+      if(source)el.text=source;
+      else el.src = url(path);
       const onError = event => {
         if (event.filename !== el.src && document.currentScript !== el) return;
         const error = new Error('Unable to start ' + path);
@@ -44,12 +45,22 @@
         reject(new Error('Unable to load ' + path));
       };
       document.head.append(el);
+      if(source)el.onload();
     });
     loaded.set(path, promise);
     return promise;
   }
-  function stylesheet(path){
+  async function stylesheet(path){
     if(loaded.has(path))return loaded.get(path);
+    const source=await window.codexCachedAsset?.(path);
+    if(source){
+      const style=document.createElement('style');
+      // Inline CSS resolves asset paths relative to the document, not css/.
+      style.textContent=source.replaceAll('../assets/','./assets/');
+      document.head.append(style);
+      loaded.set(path,Promise.resolve());
+      return;
+    }
     const job=new Promise((resolve,reject)=>{
       const link=document.createElement('link');
       link.rel='stylesheet';link.href=url(path);
@@ -65,7 +76,8 @@
     if(version.disabled)return;
     version.disabled=true;
     try{
-      await script('js/generated-notes.js');
+      const path='js/generated-notes.js';
+      await script(path,await window.codexCachedAsset?.(path));
       version.removeEventListener('click',showNotes);
       versionPopup.hidden=false;
       document.getElementById('versionClose').focus();
@@ -80,17 +92,20 @@
     if (!paths.length || ready.has(id) || view.hasAttribute('aria-busy')) return;
     view.querySelector('[data-tool-retry]')?.remove();
     view.setAttribute('aria-busy', 'true');
-    paths.slice(1).forEach(preload);
+    const sources=paths.map(path=>loaded.has(path)?null:window.codexCachedAsset?.(path));
+    if(!window.codexCachedAsset)paths.slice(1).forEach(preload);
     const progress = document.createElement('progress');
     progress.setAttribute('aria-label', window.codexTools[id].pageTitle);
-    view.prepend(progress);
+    // Most warm loads finish in a frame or two. Avoid a flash and layout shift.
+    const delay=setTimeout(()=>view.prepend(progress),180);
     try {
       await Promise.all([
         ...(window.codexTools[id].styles||[]).map(stylesheet),
-        (async()=>{for(const path of paths)await script(path)})()
+        (async()=>{
+          for(const [i,path] of paths.entries())await script(path,await sources[i]);
+        })()
       ]);
       ready.add(id);
-      progress.remove();
       if (document.documentElement.dataset.calculatorView === id)
         document.dispatchEvent(new CustomEvent('calculator-view-change', {detail: {view: id}}));
     } catch (error) {
@@ -104,8 +119,10 @@
         if (window.codexRemount) return window.codexRemount(id);
         location.reload();
       };
-      progress.replaceWith(retry);
+      view.prepend(retry);
     } finally {
+      clearTimeout(delay);
+      progress.remove();
       for (const path of paths) { hints.get(path)?.remove(); hints.delete(path); }
       view.removeAttribute('aria-busy');
     }

@@ -10,23 +10,41 @@
       headers:refresh?{'X-Codex-Refresh':'1'}:{},cache:refresh?'reload':'default'});
   };
   const params=new URLSearchParams(location.search);
+  if(parent===window&&params.has('_codex_update')){
+    const url=new URL(location.href);
+    url.searchParams.delete('_codex_update');params.delete('_codex_update');
+    history.replaceState(history.state,'',url);
+  }
   const sandbox=parent!==window&&/^#[a-f0-9-]{36}$/.test(location.hash);
   const controls=document.getElementById('accountControls');
   const account=document.getElementById('accountScripts').content;
   const programs=[...document.getElementById('calculatorScripts').content.querySelectorAll('script')];
-  function load(source) {
+  function load(source,code) {
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
       if(!source.hasAttribute('async'))script.async=false;
-      for(const a of source.attributes)script.setAttribute(a.name,a.value);
+      for(const a of source.attributes)if(!code||a.name!=='src')script.setAttribute(a.name,a.value);
+      if(code)script.text=code;
       script.onload=resolve;script.onerror=reject;
       document.head.append(script);
+      if(code)resolve();
     });
   }
   function visible(){document.body.hidden=false}
   window.codexPrograms=async()=>{
     // Set force-async to false explicitly, including scripts read from inert templates.
     // The registry must be available before route selection.
+    if(window.codexCachedAsset){
+      // Start independent reads together. Preserve classic-script dependencies
+      // even if a single damaged or evicted file needs an external load.
+      const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard'&&s.id!=='goatcounterConfig');
+      const jobs=frameScripts.map(s=>window.codexCachedAsset(s.getAttribute('src').split('?')[0].slice(2)));
+      for(const [i,source] of frameScripts.entries()){
+        if(source.getAttribute('src').startsWith('./js/generated-home.js'))visible();
+        await load(source,await jobs[i]);
+      }
+      return;
+    }
     const pending=[];
     for(const source of programs){
       if(sandbox&&(source.id==='rivenShareVisitGuard'||source.id==='goatcounterConfig'||source.hasAttribute('async')))continue;
