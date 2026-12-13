@@ -21,7 +21,7 @@ try {
     '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
-let nextUser,production=false,upgrade='';
+let nextUser,production=false,upgrade='',pauseSave=false;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
 function asset(file){
@@ -66,6 +66,10 @@ const server=createServer(tls,async(req,res)=>{
   for await(const chunk of req)chunks.push(chunk);
   const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
     body:chunks.length?Buffer.concat(chunks):undefined});
+  if(pauseSave&&req.method==='POST'&&req.url==='/api/save'){
+    res.writeHead(503,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true','Content-Type':'application/json'});
+    res.end('{}');return;
+  }
   const output=await handle(input,env);
   const headers=Object.fromEntries(output.headers);
   // Playwright routing only intercepts the first navigation in a redirect chain.
@@ -91,8 +95,10 @@ const browser=await chromium.launch({args});
 const issues=[];
 async function setup(size,existing) {
   const context=existing||await browser.newContext({viewport:size});
-  await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
-  await installLobbies(context,site);
+  if(!production){
+    await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
+    await installLobbies(context,site);
+  }
   context.on('page',page=>{
     page.setDefaultTimeout(9000);
     page.on('pageerror',err=>issues.push(err.name+' '+err.message.slice(0,90)+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
@@ -303,8 +309,7 @@ async function checkUpgrade(context,page,frame){
   assert(await later.locator('#pwaUpdateNotice').isHidden());
   console.log('New release prompted signed-in mobile and guest desktop and mobile tabs. Later affected only its tab.');
   const saveURL=origin+'/api/save';
-  const fail=route=>route.fulfill({status:503,headers:{'access-control-allow-origin':site,'access-control-allow-credentials':'true'},json:{}});
-  await page.route(saveURL,fail);
+  pauseSave=true;
   await frame.locator('body').evaluate(()=>window.codexMemory.setItem('codex-timezone-preference-v1','Europe/Paris'));
   await page.locator('#status').filter({hasText:/Saving|Sync paused/}).waitFor();
   await page.locator('#pwaUpdateNow').click();
@@ -364,7 +369,7 @@ async function checkUpgrade(context,page,frame){
   for(const tab of launches)await tab.close();
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');
   const signed=measure('signed-in refresh with sync');
-  await page.unroute(saveURL,fail);
+  pauseSave=false;
   await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok()),page.locator('#pwaUpdateNow').click()]);
   await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
   await frame.locator('#loadoutApp:not([aria-busy])').waitFor();
@@ -583,7 +588,10 @@ try {
   // reports denied even after its Permissions API returns granted.
   const viewport={width:393,height:870};
   const cached=await setup(viewport,await chromium.launchPersistentContext('',{
-    args,viewport,channel:'chromium',ignoreDefaultArgs:['--disable-notifications']
+    // Keep production traffic on loopback without CDP interception across
+    // worker replacement. The HTTPS fixture counts real network transfers.
+    args:[...args,'--host-resolver-rules=MAP localhost 127.0.0.1, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND','--no-proxy-server'],
+    viewport,channel:'chromium',ignoreDefaultArgs:['--disable-notifications']
   }));
 
   transfers.clear();
