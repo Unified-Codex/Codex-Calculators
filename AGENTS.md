@@ -4,7 +4,7 @@ Read this first, including when using the GitHub connector without a checkout. T
 
 ## Verify both modes of the original site on every change
 
-GitHub Pages serves the only calculator UI. Guests and signed-in players load the same shell and tools. The account Worker serves the API, OAuth redirects and policies only. Never fork the calculator to add a feature. Verify guest and signed-in behavior on desktop and mobile, including affected tools, the Pages base path and existing preferences. Run guest source and production tests, the account checks in accounts/README.md and both workflows on a codex/accounts* branch. After an authorized deployment, check both modes live and report any gaps.
+GitHub Pages serves the only calculator UI. Guests and signed-in players load the same shell and tools. The account Worker serves the API, OAuth redirects and legacy install metadata. All public links and policy pages belong on Pages. Never fork the calculator to add a feature. Verify guest and signed-in behavior on desktop and mobile, including affected tools, the Pages base path and existing preferences. Run guest source and production tests, the account checks in accounts/README.md and both workflows on a codex/accounts* branch. After an authorized deployment, check both modes live and report any gaps.
 
 Preserve the opaque signed-in frame. Only validated settings and fixed public catalogs cross its private channel. Keep account credentials, raw storage, feedback, custom audio and live snapshots out of cloud preferences. Test overlapping edits, stale tabs, duplicate alerts and sign-out. Portau opens in the current view. Its multiplayer channel uses portau-link.html. Share static caches across modes. Never cache account responses or add idle account polling.
 

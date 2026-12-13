@@ -1,7 +1,6 @@
 import {publicRotations} from './rotations.mjs';
 import {random,digest,lifetime,exchange,totalAccounts} from './identity.mjs';
 import {valid,tools} from './preferences.mjs';
-import {languages} from './words.mjs';
 const sessionCookie='__Host-codex',flowCookie='__Host-pkce';
 const pages=env=>env.PAGES||'https://unified-codex.github.io/Codex-Calculators/';
 const pagesCookie='__Host-codex-pages';
@@ -34,31 +33,6 @@ const redirect=(url,cookies=[])=>{
   return new Response(null,{status:303,headers:h});
 };
 const bad=()=>json(403);
-const closedMessage={
-  en:'Sign-in isn’t open yet. You can still use all the tools as a guest.',
-  es:'El inicio de sesión aún no está disponible. Puedes usar todas las herramientas como invitado.',
-  pt:'O login ainda não está disponível. Todas as ferramentas continuam disponíveis como visitante.',
-  fr:'La connexion n’est pas encore disponible. Vous pouvez utiliser tous les outils en tant qu’invité.',
-  de:'Die Anmeldung ist noch nicht verfügbar. Als Gast kannst du alle Tools nutzen.',
-  it:'L’accesso non è ancora disponibile. Puoi usare tutti gli strumenti come ospite.',
-  pl:'Logowanie jest jeszcze niedostępne. Możesz korzystać ze wszystkich narzędzi jako gość.',
-  ru:'Вход пока недоступен. Все инструменты доступны без авторизации.',
-  zh:'暂未开放登录。你仍可作为访客使用所有工具。',
-  ja:'ログインはまだご利用いただけません。ゲストでもすべてのツールを利用できます。',
-  ar:'تسجيل الدخول غير متاح بعد. يمكنك استخدام جميع الأدوات كضيف.'
-};
-function closed(req){
-  const language=(req.headers.get('Accept-Language')||'').slice(0,2).toLowerCase();
-  const lang=Object.hasOwn(closedMessage,language)?language:'en';
-  const [title,,guest]=languages[lang];
-  return new Response(`<!doctype html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Codex Calcs</title><link rel="stylesheet" href="/account.css">
-<main id="entry"><section class="panel"><header>Codex Calcs</header>
-<h1>${title}</h1><p>${closedMessage[lang]}</p>
-<a href="https://unified-codex.github.io/Codex-Calculators/?guest=1">${guest}</a></section></main></html>`,
-  {status:503,headers:{...headers(),'Content-Type':'text/html; charset=utf-8','Vary':'Accept-Language'}});
-}
 const config=env=>['google','discord'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
 const object=async(env,prefix,id)=>env.VAULT.getByName(prefix+':'+await digest(id));
 async function authorize(env,provider,tool,challenge) {
@@ -123,14 +97,22 @@ async function route(req,env) {
   const url=new URL(req.url),path=url.pathname;
   // Fail closed, including all preview hosts. Never allow an admin key as the API key.
   if(url.protocol!=='https:' || env.ORIGIN!==url.origin) return json(503);
-  const legal=['/privacy.html','/terms.html'].includes(path);
+  // Old links remain useful even while sign-in is disabled. The API host
+  // never renders pages or forwards arbitrary query strings.
+  if(req.method==='GET'){
+    if(['/privacy.html','/terms.html'].includes(path))return redirect(pages(env)+path.slice(1));
+    if(['/', '/index.html','/tools.html','/account.html'].includes(path)){
+      const tool=url.searchParams.get('tool');
+      if(url.searchParams.has('error'))return redirect(returnTo(env,tool)+'&error=signin');
+      return redirect(tools.has(tool)?returnTo(env,tool):pages(env));
+    }
+  }
   if(env.ENABLED!=='yes' ||
      !/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(env.SUPABASE_URL) ||
      !/^sb_publishable_[A-Za-z0-9_-]{20,}$/.test(env.SUPABASE_PUBLISHABLE_KEY) ||
      !env.LOGIN || !env.TRAFFIC ||
      !env.VAULT || !config(env).length) {
-    if(req.method==='GET' && path==='/') return closed(req);
-    if(req.method!=='GET' || (!legal && path!=='/account.css')) return json(503);
+    return json(503);
   }
   const ip=req.headers.get('CF-Connecting-IP')||'local';
   if(path==='/api/rotations' && req.method==='GET' && !url.search){
@@ -166,11 +148,7 @@ async function route(req,env) {
   }
   if(!path.startsWith('/api/')) {
     if(req.method!=='GET')return json(404);
-    if(path==='/'||path==='/tools.html') {
-      const dest=returnTo(env,url.searchParams.get('tool'));
-      return redirect(dest+(url.searchParams.has('error')?'&error=signin':''));
-    }
-    if(!legal&&!['/account.css','/account-manifest.json','/icon-192.png','/icon-512.png','/apple-touch-icon.png'].includes(path))return json(404);
+    if(!['/account-manifest.json','/icon-192.png','/icon-512.png','/apple-touch-icon.png'].includes(path))return json(404);
     const res=await env.ASSETS.fetch(new Request(url.origin+path));
     if(res.status!==200)return json(404);
     const h=headers();

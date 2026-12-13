@@ -244,6 +244,7 @@ try {
     assert(await account.isVisible());
     assert.equal(await account.innerText(),'Account');
     assert.equal(await account.getAttribute('href'),'?account=1');
+    assert.deepEqual(await $('.codex-policies a').evaluateAll(links=>links.map(a=>a.href)),[url+'privacy.html',url+'terms.html']);
     assert(await account.evaluate(a=>{
       const r=a.getBoundingClientRect(),icon=a.querySelector('svg').getBoundingClientRect();
       return r.width>=44 && r.height>=44 && icon.width>=16 && r.right<=innerWidth &&

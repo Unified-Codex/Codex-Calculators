@@ -13,7 +13,6 @@ function write(file,body) {
   fs.mkdirSync(path.dirname(name),{recursive:true});
   fs.writeFileSync(name,body);
 }
-for(const name of ['privacy.html','terms.html','account-manifest.json','account.css'])
-  write(name,read('accounts/'+name));
+write('account-manifest.json',read('accounts/account-manifest.json'));
 for(const icon of ['apple-touch-icon.png','icon-192.png','icon-512.png'])write(icon,fs.readFileSync(icon));
-console.log('Built account API policy pages and legacy install icons.');
+console.log('Built legacy install metadata only. All HTML is served by Pages.');

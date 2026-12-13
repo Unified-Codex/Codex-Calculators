@@ -1,6 +1,6 @@
 # Optional Google and Discord accounts
 
-The original GitHub Pages site serves one application. The codex-accounts Worker handles authentication, sync, public fallback data, policy pages and redirects for existing links. The same Supabase project and verified users keep their previous settings. Existing users may need to sign in again with the same provider. No data reset or migration is needed.
+The original GitHub Pages site serves one application. The codex-accounts Worker handles authentication, sync, public fallback data and redirects for existing links. All pages, including the account controls, Privacy Policy and Terms of Service, live on GitHub Pages. The same Supabase project and verified users keep their previous settings. Existing users may need to sign in again with the same provider. No data reset or migration is needed.
 
 ## Security boundary
 

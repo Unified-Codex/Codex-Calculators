@@ -3,6 +3,8 @@ dist/
 test-results/
 playwright-report/
 /index.html
+/privacy.html
+/terms.html
 /js/registry.js
 /i18n/generated-*.js
 /sw.js

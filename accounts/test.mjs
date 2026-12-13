@@ -12,23 +12,22 @@ const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
 test('fail closed on missing settings, incorrect host, insecure requests and elevated keys',async()=>{
   const {env,origin}=fake();
   for(const invalid of [{ENABLED:undefined},{SUPABASE_PUBLISHABLE_KEY:random()},{PROVIDERS:'email'},{LOGIN:null},{ORIGIN:origin+'.invalid'}])
-    assert.equal((await handle(new Request(origin),{...env,...invalid})).status,503);
+    assert.equal((await handle(new Request(origin+'/api/options'),{...env,...invalid})).status,503);
   assert.equal((await handle(new Request(origin.replace('https','http')) ,env)).status,503);
 });
-test('closed sign-in only offers the guest site and never starts a session',async()=>{
+test('old site links only redirect to Pages, even when sign-in is disabled',async()=>{
   const {env,origin,api}=fake();
-  delete env.ENABLED;
-  for(const [lang,words] of Object.entries(languages)){
-    const r=await handle(new Request(origin,{headers:{'Accept-Language':lang+'-US,en'}}),env);
-    assert.equal(r.status,503);
+  const home='https://unified-codex.github.io/Codex-Calculators/';
+  for(const ENABLED of ['yes','no'])for(const path of ['/','/index.html','/account.html','/tools.html']){
+    const r=await handle(new Request(origin+path+'?next=wrong&tool=unknown'),{...env,ENABLED});
+    assert.equal(r.status,303);
+    assert.equal(r.headers.get('Location'),home);
     assert.match(r.headers.get('Cache-Control'),/no-store/);
     assert.equal(r.headers.get('Set-Cookie'),null);
-    const html=await r.text();
-    assert(html.includes('lang="'+lang+'"'));
-    assert(html.includes('href="https://unified-codex.github.io/Codex-Calculators/?guest=1">'+words[2]));
-    assert.doesNotMatch(html,/<script|<button|<form|undefined/);
+    assert.equal(await r.text(),'');
   }
-  for(const path of ['/account.html','/tools.html','/account.mjs','/callback','/api/options','/api/load']){
+  delete env.ENABLED;
+  for(const path of ['/account.mjs','/callback','/api/options','/api/load']){
     const r=await handle(new Request(origin+path),env);
     assert.equal(r.status,503);
     assert.deepEqual(await r.json(),{});
@@ -161,6 +160,11 @@ test('account artifacts contain no server credentials or guest service worker',(
   }
   const manifest=JSON.parse(fs.readFileSync(new URL('../build-assets.json',import.meta.url),'utf8'));
   assert.ok(manifest.assets.every(p=>!p.startsWith('accounts/')));
+  for(const file of ['privacy.html','terms.html'])assert(manifest.assets.includes(file));
+  assert(!fs.readdirSync(new URL('./public',import.meta.url)).some(name=>/\.(html|js|css)$/.test(name)));
+  for(const path of ['../index.html','../js/accountLink.js']){
+    assert.doesNotMatch(fs.readFileSync(new URL(path,import.meta.url),'utf8'),/href=["']https:\/\/codex-accounts\./);
+  }
 });
 test('one Pages app, one-use sign-in, cookie isolation, existing saves and logout',async()=>{
   const {digest,random}=await import('./identity.mjs');
@@ -296,9 +300,12 @@ test('privacy and terms are public with the sign-in gate open or closed',async()
   const {env,origin}=fake();
   for(const path of ['/privacy.html','/terms.html'])for(const ENABLED of ['yes','no']){
     const r=await handle(new Request(origin+path),{...env,ENABLED});
-    assert.equal(r.status,200);
+    assert.equal(r.status,303);
+    assert.equal(r.headers.get('Location'),'https://unified-codex.github.io/Codex-Calculators'+path);
     assert.equal(r.headers.has('set-cookie'),false);
-    assert.doesNotMatch(await r.text(),/<script|\[support email\]/);
+    const html=fs.readFileSync(new URL('..'+path,import.meta.url),'utf8');
+    assert.doesNotMatch(html,/<script|\[support email\]|workers\.dev/);
+    assert.match(html,/href="\.\/css\/generated-profile\.css\?v=/);
   }
   const r=await handle(new Request(origin+'/account-manifest.json'),env);
   assert.equal((await r.json()).start_url,'/');
@@ -312,7 +319,7 @@ function policyMarkdown(html) {
   return main.trim().split('\n').map(line=>line
     .replace('<h1>','# Codex Calcs · ').replace('<h2>','## ')
     .replace(/<\/?strong>/g,'**').replace(/<\/?p>|<\/h[12]>/g,'')
-    .replace('<a href="/privacy.html">Privacy Policy</a>','[Privacy Policy](privacy.md)')
+    .replace('<a href="./privacy.html">Privacy Policy</a>','[Privacy Policy](privacy.md)')
   ).join('\n\n');
 }
 test('GitHub policy copies match the published account pages',()=>{

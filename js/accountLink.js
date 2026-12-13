@@ -16,10 +16,9 @@
 };
   const row=document.querySelector('#calculatorHome .calc-topline');
   if(!row)return;
-  const base='https://codex-accounts.unified-codex.workers.dev/';
   function anchor(href){
     const a=document.createElement('a');
-    a.href=href?base+href:'?account=1';
+    a.href=href?'./'+href:'?account=1';
     a.rel='noreferrer noopener';
     a.dataset.localized='';
     return a;

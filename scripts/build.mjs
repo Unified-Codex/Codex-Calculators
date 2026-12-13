@@ -81,6 +81,9 @@ function controller(name,files) {
 controller('profile',['account.mjs']);
 controller('bridge',['portau-connection.js','bridge.js']);
 output('css/generated-profile.css',read('accounts/account.css'));
+for(const name of ['privacy.html','terms.html']){
+  output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
+}
 let html = fill(template('shell'),{version,account:read('accounts/account.html'),'view:home':fill(template('home'),{cards}),views});
 // Preserve cascade order and relative image paths. All local styles live in css/.
 const styles=[];

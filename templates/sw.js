@@ -263,6 +263,10 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(url.searchParams.has('_release_check'))return;
-  if(req.mode==='navigate'){if(isApp(url))event.respondWith(servePage(req));}
+  if(req.mode==='navigate'){
+    if(isApp(url))event.respondWith(servePage(req));
+    else if(['privacy.html','terms.html'].some(file=>url.href===new URL(file,self.registration.scope).href))
+      event.respondWith(serveShellAsset(req,event.clientId));
+  }
   else event.respondWith(serveShellAsset(req,event.clientId));
 });
