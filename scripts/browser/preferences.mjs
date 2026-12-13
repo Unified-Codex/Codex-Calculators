@@ -175,7 +175,10 @@ export default async function preferences(browser,url){
       duviriCycle:{state:phase,expiry:mission('').expiry},zarimanCycle:{state:faction,expiry:mission('').expiry}}}):r.abort());
     await a.route(fissures,r=>standalone?r.fulfill({json:standalone}):r.abort());
     await open(a,'dashboard');
-    if(await a.locator('#dashGotIt').isVisible())await a.locator('#dashGotIt').click();
+    // This is the first Dashboard visit in the fresh browser context.
+    // Its modal opens on the next render, after the loader clears aria-busy.
+    await a.locator('#dashIntro[open] #dashGotIt').click();
+    await a.locator('#dashIntro').waitFor({state:'hidden'});
     const cycle=a.locator('[data-panel=cycles]'),dash=a.locator('[data-panel=fissures]');
     await dash.filter({hasText:'Dashboard node'}).waitFor();
     phase='unrecognized';faction='grineer';
