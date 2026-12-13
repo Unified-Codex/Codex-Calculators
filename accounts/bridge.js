@@ -14,7 +14,9 @@ import {keys,valid} from './preferences.mjs';
   parent.postMessage({nonce,version},new URL(location.href).origin,[port2]);
   port1.onmessage=async event=>{
     port1.onmessage=null;
-    const data=new Map(Object.entries(event.data));
+    const {desktop,...settings}=event.data;
+    const data=new Map(Object.entries(settings));
+    window.codexDesktop.connect(request=>port1.postMessage({desktop:request}),desktop||{});
     function write(key,value) {
       const previous=data.get(key)??null;
       if(previous===value)return;
@@ -60,6 +62,7 @@ import {keys,valid} from './preferences.mjs';
       port1.postMessage({claim,scope,events});
     };
     port1.onmessage=({data:message})=>{
+      if(message.desktop){window.codexDesktop.receive(message.desktop);return}
       if(message.claim){
         const play=pending.get(message.claim);
         pending.delete(message.claim);

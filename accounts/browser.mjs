@@ -265,6 +265,20 @@ async function checkUpgrade(context,page,frame){
   await page.locator('#pwaUpdateMessage').filter({hasText:/Finish syncing/}).waitFor();
   assert.equal(await version(page),original);
   assert(await page.evaluate(async()=>!!(await navigator.serviceWorker.ready).waiting));
+  // A new launch should open the published release without a second click.
+  // The older tabs, including the one with unsynced work, remain in place.
+  for(const mode of ['guest','account']){
+    const launch=await context.newPage();
+    await launch.goto(pages+'?'+mode+'=1&tool=portau');
+    const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
+    await content.locator('#ptSolo').waitFor();
+    assert.equal(await version(launch),upgrade);
+    assert(await launch.locator('#pwaUpdateNotice').isHidden());
+    assert.equal(await version(page),original);
+    assert.equal(await version(later),original);
+    await launch.close();
+  }
+  console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');
   await page.unroute(saveURL,fail);
   await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok()),page.locator('#pwaUpdateNow').click()]);
   await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
@@ -528,6 +542,21 @@ try {
   }));
   await offline.close();
   await cached.setOffline(false);
+  // Corrupt one script in the disposable browser only. A verified repair must
+  // not transfer healthy resources again or discard signed-in work.
+  const file='js/generated-notes.js',prior=transfers.get(file)||0;
+  const repaired=await page.evaluate(async ({file,v})=>{
+    const url=new URL('./'+file+'?v='+v,location.href).href;
+    const name=(await caches.keys()).find(k=>k.startsWith('riven-calculator-shell-v'+v+'-'));
+    const cache=await caches.open(name),original=await (await cache.match(url)).text();
+    await cache.put(url,new Response('corrupt'));
+    const first=await (await fetch(url)).text(),second=await (await fetch(url)).text();
+    return first===original&&second===original&&original!=='corrupt';
+  },{file,v:original});
+  assert(repaired);
+  assert.equal(transfers.get(file),prior+1);
+  assert.equal(await frame.locator('body').evaluate(()=>JSON.parse(codexMemory.getItem('riven-calculator-saved-setups-v1'))[0].name),privateName);
+  console.log('Damaged script repaired in one download, saved setup preserved.');
   await checkUpgrade(cached,page,frame);
   assert.deepEqual(counts(),[1,1]);
   await page.click('#logout');

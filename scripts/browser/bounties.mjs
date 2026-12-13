@@ -188,6 +188,8 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   assert(!/Rupture|Vitoplast|Exolizer|Argozene|Void Angel/.test(await $('#btTask').innerText()));
   await $('#btTask').selectOption('ZarimanExterminateFastCompleteChallenge');
   await $('#btSave').click();
+  // The cross-tab preference lock can complete after the click handler returns.
+  await wait(()=>document.querySelector('#btBoards .bt-match'));
   assert.equal(await $('#btBoards .bt-match').count(),1);
   await $('#btTier').selectOption('2');
   assert.equal(await cards.count(),0);

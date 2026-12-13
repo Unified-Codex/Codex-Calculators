@@ -1,7 +1,7 @@
 window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   const storageKey='codex-fissure-favorites-v1',historyKey='codex-fissure-heard-v1';
   const search=get('Search'),saved=get('Saved'),suggestions=get('Suggestions');
-  const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(()=>armed()),clips=window.fissureClips;
+  const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(()=>audible()),clips=window.fissureClips;
   const read=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key));return value&&typeof value==='object'&&!Array.isArray(value)?value:fallback}catch{return fallback}};
   const prefs=read(storageKey,{}),favorites=new Map(),history=read(historyKey,{});
   const {key,fold:normalize}=window.codexFissureModel;
@@ -39,9 +39,12 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
       }
     });
   }
-  const armed=()=>!!(cue&&favorites.size);
+  const desktop=window.codexDesktop;
+  const audible=()=>!!(cue&&favorites.size);
+  const armed=()=>audible()||!!(favorites.size&&desktop.enabled('fissures'));
+  desktop.bind('fissures',visibility);
   function summary(){
-    get('Summary').textContent=labels[2]+' · '+labels[3+ids.indexOf(cue)]+(armed()&&!player.ready()?' · '+labels[17]:'');
+    get('Summary').textContent=labels[2]+' · '+labels[3+ids.indexOf(cue)]+(desktop.enabled('fissures')?' · '+document.querySelector('[data-desktop=fissures] span').textContent:'')+(audible()&&!player.ready()?' · '+labels[17]:'');
     get('Preview').disabled=!cue;
     get('Delete').hidden=!custom;
     saved.textContent='★ '+labels[1]+' · '+favorites.size;
@@ -57,14 +60,17 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     setTimeout(()=>{if(!player.ready())feedback(17);summary()},250);
   }
   let pendingAudio=false;
-  function check(current){
-    pendingAudio=armed()&&(!player.ready()||clipLoading);
-    if(!armed()||pendingAudio)return;
+  function check(current,words){
+    if(desktop.enabled('fissures'))for(const m of current){
+      if(watched(m))desktop.notify('fissures',m.id,m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '));
+    }
+    pendingAudio=audible()&&(!player.ready()||clipLoading);
+    if(!audible()||pendingAudio)return;
     const now=Date.now();
     if(!current.some(m=>watched(m)&&!(history[m.id]>now)))return;
     const eligible=current.filter(m=>watched(m)&&!(history[m.id]>now));
     window.codexAlerts.once('fissures',eligible.map(m=>[m.id,m.end]),()=>{
-      if(!armed()||!player.ready()||clipLoading)return;
+      if(!audible()||!player.ready()||clipLoading)return;
       const heard=read(historyKey,{});
       let fresh=false;
       for(const m of eligible){
@@ -195,6 +201,6 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     }catch{if(request===clipRequest&&cue==='custom'){cue='void';feedback(18)}}
     finally{if(request===clipRequest){clipLoading=false;options()}}
   }
-  return {translate,restore,armed,awaitingAudio:()=>pendingAudio&&armed()&&player.ready()&&!clipLoading,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
+  return {translate,restore,armed,awaitingAudio:()=>pendingAudio&&audible()&&player.ready()&&!clipLoading,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
     star:m=>star({mode:group(m),node:m.node,missionType:m.missionType,nodeKey:isTau(m)?m.nodeKey:undefined})};
 };

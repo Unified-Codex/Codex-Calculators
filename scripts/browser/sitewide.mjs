@@ -77,6 +77,20 @@ async function checkLobbyCopy(page,root){
 export default async function sitewide(ctx,url,account=false){
   const label=account?'account':'guest';
   ctx.setDefaultTimeout(10000);
+  // Emulate OS delivery at the browser boundary. No real user permission prompts.
+  await ctx.addInitScript(()=>{
+    window.delivered=[];window.requests=0;
+    if(parent!==window)return;
+    window.Notification=class {
+      static get permission(){return localStorage.getItem('fixture-permission')||'default'}
+      static async requestPermission(){
+        if(!navigator.userActivation.isActive)throw Error('No user activation');
+        window.requests++;
+        localStorage.setItem('fixture-permission','granted');return 'granted';
+      }
+      constructor(title,options){window.delivered.push({title,...options})}
+    };
+  });
   await installFeeds(ctx);
   if(!account)await installLobbies(ctx,new URL(url).origin);
   const root=page=>account?page.frameLocator('iframe[title="Codex Calcs"]'):page;
@@ -160,6 +174,29 @@ export default async function sitewide(ctx,url,account=false){
   await at(b,'#btMission').selectOption({label:'Legacyte Harvest'});
   assert.equal(await at(b,'#btBoards article').count(),2);
   await at(b,'#btReset').click();
+  const tabs=[f,b,home];
+  const notices=async()=> (await Promise.all(tabs.map(p=>p.evaluate(()=>delivered)))).flat();
+  async function desktops(p,id){
+    const box=at(p,'[data-desktop="'+id+'"]');
+    assert(!await box.locator('input').isChecked());
+    await box.locator('input').click();
+    await box.locator('button:visible').waitFor();
+    assert(await box.locator('input').isChecked());
+    await wait(async()=>(await Promise.all(tabs.map(t=>at(t,'body').evaluate((_,k)=>codexDesktop.enabled(k),id)))).every(Boolean),'desktop settings did not reach all tabs');
+  }
+  assert.equal((await Promise.all(tabs.map(p=>p.evaluate(()=>requests)))).join(','),'0,0,0');
+  await b.evaluate(()=>localStorage.setItem('fixture-permission','denied'));
+  const btDesktop=at(b,'[data-desktop="bounties"]');
+  await btDesktop.locator('input').click();
+  await btDesktop.locator('small').filter({hasText:'Allow notifications'}).waitFor();
+  assert(!await btDesktop.locator('input').isChecked());
+  await b.evaluate(()=>localStorage.removeItem('fixture-permission'));
+  await desktops(b,'bounties');
+  assert.equal(await b.evaluate(()=>requests),1);
+  await btDesktop.locator('button').click();
+  await wait(async()=> (await notices()).some(n=>n.title.includes('Test notification')),'test popup');
+  if(!await at(f,'#fxAlerts').evaluate(el=>el.open))await at(f,'#fxSummary').click();
+  await desktops(f,'fissures');
   await at(b,'#btSound').selectOption('orokin');
   await at(b,'#btPreview').click();
   await at(f,'#fxRows .fx-star').first().waitFor();
@@ -180,7 +217,6 @@ export default async function sitewide(ctx,url,account=false){
     await at(p,'[data-open-calculator="relic"]').click();
     await at(p,'#relicApp').waitFor();
   }
-  const tabs=[f,b,home];
   await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>{
     window.notesPlayed=0;
     const original=OscillatorNode.prototype.start;
@@ -188,6 +224,8 @@ export default async function sitewide(ctx,url,account=false){
   })));
   const total=async()=>(await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>window.notesPlayed)))).reduce((a,b)=>a+b,0);
   const poll=async()=>Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>window.dispatchEvent(new Event('online')))));
+  await wait(async()=> (await notices()).some(n=>n.body.includes('Hepit')),'initial fissure desktop alert');
+  await Promise.all(tabs.map(p=>p.evaluate(()=>{delivered.length=0})));
   mission='new-fissure';expiry+=5400000;
   await poll();
   await wait(async()=>await total()>=13,'expected one five-note fissure and one eight-note bounty cue');
@@ -197,10 +235,23 @@ export default async function sitewide(ctx,url,account=false){
   assert(await at(home,'#calculatorHome').isVisible());
   assert(await at(f,'#relicApp').isVisible());
   console.log(label+' alerts sounded once per event across three open tabs.');
+  await wait(async()=> (await notices()).length>=2,'missing desktop notifications');
+  const alerts=await notices();
+  assert.deepEqual(alerts.map(n=>n.data.tool).sort(),['bounties','fissures']);
+  assert(alerts.some(n=>n.body.includes('Hepit')&&n.body.includes('Lith')));
+  assert(alerts.some(n=>n.body.includes('Spy Catcher')));
+  assert(alerts.every(n=>n.silent&&n.icon.endsWith('/icon-192.png')&&n.data.guest===!account));
+  console.log(label+' permission denial, test popup and one desktop alert per fissure and bounty passed.');
   // Queue a per-node override while the general arbitration sound is silent.
   await at(home,'[data-open-calculator="arbitrations"]').click();
   await at(home,'#arbNow [data-slot$="-SolNode25"]').waitFor();
   assert.equal(await at(home,'#arbAudio').inputValue(),'');
+  await desktops(home,'arbitrations');
+  const before=await total();
+  await at(home,'#arbNow .ar-star').click();
+  await wait(async()=> (await notices()).some(n=>n.data.tool==='arbitrations'),'silent desktop arbitration');
+  assert.equal(await total(),before,'desktop only played a tone');
+  await at(home,'#arbNow .ar-star').click();
   await at(home,'#arbFavorite').fill('Terrorem');
   await at(home,'#arbFavorite').press('Enter');
   await at(home,'#arbNext .ar-tone select').selectOption('surge');
@@ -212,7 +263,9 @@ export default async function sitewide(ctx,url,account=false){
   await wait(async()=>await total()>=start+5,'missed hourly arbitration from another tool');
   await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))));
   assert.equal(await total(),start+5,'duplicate arbitration cue');
-  console.log(label+' hourly arbitration alerted outside the tracker.');
+  await wait(async()=> (await notices()).some(n=>n.body.includes('Terrorem')),'arbitration desktop alert');
+  assert.equal((await notices()).filter(n=>n.data.tool==='arbitrations').length,2);
+  console.log(label+' hourly arbitration alerted outside the tracker. Desktop only and both channels passed.');
   if(account)await wait(async()=> (await Promise.all(tabs.map(p=>p.locator('#status').innerText()))).every(v=>v==='Synced'),'final account save');
   await Promise.all(tabs.map(p=>p.close()));
   const fresh=await ctx.newPage();
@@ -251,6 +304,7 @@ export default async function sitewide(ctx,url,account=false){
     const guest=await ctx.newPage();
     await guest.goto(url+'?guest=1&tool=home');
     await guest.locator('#calculatorHome').waitFor();
+    assert(!await guest.evaluate(()=>codexDesktop.enabled('fissures')));
     for(const id of ['shareWelcomeClose','accountTipClose']){
       const close=guest.locator('#'+id);
       if(await close.isVisible())await close.click();

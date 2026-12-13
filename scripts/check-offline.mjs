@@ -9,12 +9,16 @@ const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',ur
 const db=new Map([[home,new Response('known good')]]),listeners={};
 const cache={put:async(k,v)=>db.set(k,v),match:async k=>db.get(k)?.clone()};
 let network=()=>new Response('{"oops":1}',{headers:{'Content-Type':'application/json'}});
+const hashBytes=body=>createHash('sha256').update(body).digest('hex').slice(0,24);
 const sandbox=vm.createContext({
+  crypto:webcrypto,
   self:{registration:{scope},CODEX_VERSION:'7.0',addEventListener:(s,f)=>listeners[s]=f},
   caches:{open:async()=>cache,delete:async()=>true},importScripts(){},
   AbortController,URL,Response,Headers,Request,TextDecoder,setTimeout,clearTimeout,fetch:(...args)=>network(...args)
 });
-for(const file of ['js/catalog-validation.js','templates/sw.js'])vm.runInContext(read(file),sandbox);
+for(const file of ['js/catalog-validation.js','templates/sw.js']){
+  vm.runInContext(read(file).replace("/*INDEX_HASH*/'dev'",JSON.stringify(hashBytes('known good'))),sandbox);
+}
 listeners.fetch({request:new Request(scope+'data/visits.json'),respondWith(){assert.fail('Visit snapshots must bypass cache-first handling')}});
 assert.equal(parseTotal('123,456'),123456);
 assert.equal(parseTotal('123 456'),123456);
@@ -36,19 +40,32 @@ for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
   network=()=>html(body);
   assert.equal(await (await navigate(scope+'?tool=weekly')).text(),'known good');
 }
-let checks=0;
-network=()=>{checks++;return html(markup('7.0','same-version replacement'))};
+let checks=0,launches=0,release='7.0';
+network=(url,opts)=>{
+  if(url.includes('version.js?_release_check=')){
+    launches++;
+    assert.equal(opts.credentials,'omit');
+    return new Response('self.CODEX_VERSION = "'+release+'";');
+  }
+  checks++;return html(markup(release,'same-version replacement'));
+};
 for(let tab=0;tab<2;tab++)assert.equal(await (await navigate(home)).text(),'known good');
 assert.equal(await (await navigate(scope+'?account=1')).text(),'known good');
 assert.equal(await (await navigate(scope+'?tool=weekly','default','iframe')).text(),'known good');
 assert.equal(checks,1,'repeat visits, sign-in and sandbox reuse one public shell');
+assert.equal(launches,2,'only top-level launches need a lightweight version check after validation');
+release='9.0';
+assert.equal(await (await navigate(scope+'?guest=1&tool=weekly')).text(),markup('9.0','same-version replacement'));
+assert.equal(await (await navigate(scope+'?account=1')).text(),markup('9.0','same-version replacement'));
+assert.equal(await (await navigate(scope+'?tool=weekly','default','iframe')).text(),'known good');
+assert.equal(await db.get(home).clone().text(),'known good');
 network=()=>html(markup('9.0'));
 assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const packed=packDrops(JSON.parse(read('data/drops.json')));
 sandbox.codexCatalog.drops(packed);
-const fresh=new Response('fresh',{headers:{'X-Codex-Cached-At':String(Date.now())}});
+const fresh=new Response('fresh',{headers:{'X-Codex-Cached-At':String(Date.now()),'X-Codex-Hash':hashBytes('fresh')}});
 db.set(url,fresh);
 let catalogFetches=0;
 network=()=>{catalogFetches++;return new Response(JSON.stringify(packed))};
@@ -61,8 +78,13 @@ assert.equal(await (await requestCatalog({})).text(),'fresh');
 assert.equal(catalogFetches,0);
 assert.equal((await requestCatalog({'X-Codex-Refresh':'1'})).ok,true);
 assert.equal(catalogFetches,1);
+db.set(url,new Response('truncated',{headers:{'X-Codex-Cached-At':String(Date.now()),'X-Codex-Hash':hashBytes('fresh')}}));
+assert.deepEqual(await (await requestCatalog({})).json(),JSON.parse(JSON.stringify(packed)));
+assert.equal(catalogFetches,2,'a damaged catalog needs exactly one replacement');
+assert.equal((await requestCatalog({})).ok,true);
+assert.equal(catalogFetches,2,'reuse the replacement');
 packed.columns[3].pop();
-const old=new Response('cached',{headers:{'X-Codex-Cached-At':'1000'}});
+const old=new Response('cached',{headers:{'X-Codex-Cached-At':'1000','X-Codex-Hash':hashBytes('cached')}});
 db.set(url,old);
 network=()=>new Response(JSON.stringify(packed));
 const result=await vm.runInContext("catalogResponse(catalogs[0],true)",sandbox);
@@ -126,7 +148,23 @@ for(const tab of ['first','second']){
   assert.equal(page,markup('7.1','initial'));
   assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js','"+tab+"').then(r=>r.text())",activeWorker),'stable');
 }
+const fixed=[];
+activeWorker.fetch=async req=>{fixed.push(req.url||req);return priorFetch(req)};
+const core=stores.get(active);
+core.set(scope+'shared.js',new Response('corrupt'));
+core.delete(scope+'data/bounty-rewards.js?v=7.1');
+await vm.runInContext("Promise.all([repairShell(),repairShell()])",activeWorker);
+assert.deepEqual(fixed.sort(),[scope+'data/bounty-rewards.js?v=7.1',scope+'shared.js']);
+assert.equal(await core.get(scope+'shared.js').clone().text(),'stable');
+core.set(home,html(markup('7.1','truncated')));
+assert.equal(await vm.runInContext("servePage(new Request(APP_INDEX)).then(r=>r.text())",activeWorker),markup('7.1','initial'));
+assert.equal(fixed.length,3);
+core.delete(scope+'shared.js');
+activeWorker.fetch=async()=>new Response('stale release');
+assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js').then(r=>r.ok)",activeWorker),false);
+assert(!core.has(scope+'shared.js'));
 activeWorker.fetch=priorFetch;
+assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js').then(r=>r.text())",activeWorker),'stable');
 assert.deepEqual(await install('broken',true),['bounty-rewards.js','index.html']);
 await install('bad-page','html');
 await install('stale-response','stale');

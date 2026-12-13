@@ -19,6 +19,7 @@ let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=fal
 let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=false;
 let peers,sessionName='',reading=0,refreshAfterSave=false,peerWarning;
 const challenge=crypto.randomUUID(),stale=new Set();
+let desktop;
 const holds=new Map(),heard=new Map();
 // Only the outer shell can coordinate tabs. No credentials, saved builds or audio
 // files go through the channel. Scope ephemeral claims to this login.
@@ -100,6 +101,7 @@ async function request(op,body={}) {
   } catch {return {error:503}}
 }
 function reset() {
+  desktop?.stop();desktop=null;
   active=false;clearTimeout(timer);port?.close();port=null;
   peers?.close();peers=null;reading++;stale.clear();
   conflict=false;rejected=false;refreshAfterSave=false;
@@ -108,7 +110,7 @@ function reset() {
   $('surface').replaceChildren();
   binding=null;base={};prefs={};revision=null;owner=null;
 }
-function exit() {expired=null;reset();location.replace('./?account=1')}
+function exit() {desktop?.stop(true);expired=null;reset();location.replace('./?account=1')}
 function expire(){
   if(!dirty()||!owner){exit();return}
   // Keep unsent settings only in this tab's shell. Remove all visible personal
@@ -183,6 +185,7 @@ async function publicCatalog(name,force,reply){
   finally{reply.close()}
 }
 function mount(route=target,retry=false) {
+  desktop?.stop();desktop=null;
   port?.close();port=null;stale.clear();
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Codex Calcs';
@@ -204,6 +207,9 @@ function mount(route=target,retry=false) {
       return;
     }
     port=event.ports[0];
+    const source=port;
+    desktop=window.codexDesktopHost(sessionName,state=>source.postMessage({desktop:state}),
+      ()=>active&&!signingOut&&source===port);
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
@@ -216,6 +222,7 @@ function mount(route=target,retry=false) {
       if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
       if(data.rejected){rejected=true;status(11,true);return}
       if(data.error){status(10,true);return}
+      if(data.desktop){void desktop.handle(data.desktop);return}
       if(data.claim){claimAlert(data,port);return}
       if(data.portau===true&&ports.length===1){attachPortau(ports[0]);return}
       const {key,value,previous}=data;
@@ -233,7 +240,7 @@ function mount(route=target,retry=false) {
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
       schedule();
     };
-    port.postMessage(prefs);
+    port.postMessage({...prefs,desktop:desktop.snapshot()});
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);

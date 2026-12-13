@@ -1,5 +1,5 @@
 // Only new feed occurrences can alert. Filtering, starring and language changes never trigger audio.
-window.createBountyAlerts=function($,read,write,key,view){
+window.createBountyAlerts=function($,read,write,key,view,describe){
   const player=window.createFissureAudio(()=>!!cue),ids=['','void','sonar','orokin','surge'];
   const sound=$('Sound'),volume=$('Volume'),preview=$('Preview'),prefs=read('-audio',{})||{};
   let cue=ids.includes(prefs.sound)?prefs.sound:'',note='',unlock='';
@@ -7,7 +7,9 @@ window.createBountyAlerts=function($,read,write,key,view){
   const seen=new Map(),pending=new Map();
   const save=()=>write('-audio',{sound:cue,volume:Number(volume.value)});
   const armed=()=>!!cue&&player.ready();
-  const enabled=()=>!!cue;
+  const desktop=window.codexDesktop;
+  const enabled=()=>!!cue||desktop?.enabled('bounties');
+  desktop?.bind('bounties',view);
   function status(){
     if(!cue)pending.clear();
     preview.disabled=volume.disabled=!cue;
@@ -66,9 +68,12 @@ window.createBountyAlerts=function($,read,write,key,view){
       const key=[r.board,r.tier,r.mission,r.taskKey,Math.round(r.end/60000)].join('|');
       // Track each location, but ordinary mission favorites still share a single alert.
       const location=r.site?key+'|'+r.site:key;
-      if(cue&&notify&&!seen.has(location)&&matches(r)){
+      if(enabled()&&notify&&!seen.has(location)&&matches(r)){
         const id=shared(r)?key:location;
-        if(!seen.has(id))pending.set(id,{row:r,matches});
+        if(!seen.has(id)){
+          if(desktop?.enabled('bounties'))desktop.notify('bounties',id,r.end,describe(r));
+          if(cue)pending.set(id,{row:r,matches});
+        }
       }
       batch.set(location,r.end);
       batch.set(key,r.end);

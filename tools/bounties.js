@@ -20,7 +20,8 @@
   const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));
   const create=(tag,s)=>{const e=document.createElement(tag);if(s!=null)e.textContent=s;return e};
   const click=(s,label,fn)=>{const b=create('button',s);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b};
-  const alerts=window.createBountyAlerts($,read,write,key,view);
+  const alerts=window.createBountyAlerts($,read,write,key,view,
+    r=>[boardName(r.board),tierName(r.tier),r.name,r.objective].filter(Boolean).join(' · '));
   const visible=()=>document.documentElement.dataset.calculatorView==='bounties'&&!document.hidden;
   const active=()=>visible()||(alerts.enabled()&&saved.some(f=>f.mission&&f.tier&&!hidden.has(f.board)));
   const expanded=new Set(),openRewards=new Map();

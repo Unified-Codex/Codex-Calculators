@@ -13,6 +13,7 @@ const MARKER=new URL('./__revisions__',self.registration.scope).href;
 
 const INDEX_HASH=/*INDEX_HASH*/'dev';
 const CORE=/*ASSETS*/[];
+const shellFiles=new Map(CORE.map(path=>[new URL(path,self.registration.scope).href,path.split('?')[0].slice(2)]));
 function isApp(url){
   return url.origin===APP_ORIGIN&&[self.registration.scope,APP_INDEX].includes(url.origin+url.pathname);
 }
@@ -41,13 +42,14 @@ async function precacheCore(){
   for(const name of older){
     const candidate=await caches.open(name),marker=await candidate.match(MARKER);
     if(!marker)continue;
-    revisions=await marker.json();prior=candidate;priorName=name;break;
+    try{revisions=await marker.json();if(!revisions||typeof revisions!=='object')continue}catch{continue}
+    prior=candidate;priorName=name;break;
   }
   const results=await Promise.allSettled(CORE.map(async path=>{
     const key=path.split('?')[0].slice(2),url=new URL(path,self.registration.scope).href;
-    const saved=prior&&revisions[key]===REVISIONS[key]?await prior.match(url,{ignoreSearch:true}):null;
+    const saved=prior&&revisions[key]===REVISIONS[key]?await prior.match(url,{ignoreSearch:true}).catch(()=>null):null;
     let asset=saved;
-    if(!asset||!await matchesRevision(asset,key)){
+    if(!asset||!await matchesRevision(asset,key).catch(()=>false)){
       asset=await fetch(url,{cache:'no-cache'});
       if(!await matchesRevision(asset,key))throw Error('Missing or invalid shell asset '+key);
     }
@@ -135,7 +137,7 @@ self.addEventListener('activate',event=>{
 });
 self.addEventListener('message',event=>{
   if(event.data?.type==='CACHE_CATALOGS'){
-    event.waitUntil(Promise.allSettled([cleanShells(),...catalogs.map(url=>catalogResponse(url,false,true))]));
+    event.waitUntil(Promise.allSettled([cleanShells(),repairShell(),...catalogs.map(url=>catalogResponse(url,false,true))]));
   }
   if(event.data?.type==='SKIP_WAITING')self.skipWaiting();
   if(event.data?.type==='GET_VERSION')event.ports?.[0]?.postMessage({type:'RIVEN_SW_VERSION',version:CACHE_VERSION});
@@ -147,20 +149,105 @@ self.addEventListener('message',event=>{
   }
 });
 
+// Only allow click-through to a built-in tracker in this Pages application.
+self.addEventListener('notificationclick',event=>{
+  const {tool,guest}=event.notification.data||{};
+  if(!['fissures','bounties','arbitrations'].includes(tool)||typeof guest!=='boolean')return;
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of windows){
+      if(client.frameType==='nested')continue;
+      const url=new URL(client.url);
+      if(isApp(url)&&url.searchParams.get('tool')===tool&&url.searchParams.has('guest')===guest){
+        try{await client.focus();return}catch{}
+      }
+    }
+    const url=new URL(self.registration.scope);
+    url.searchParams.set(guest?'guest':'account','1');
+    url.searchParams.set('tool',tool);
+    await self.clients.openWindow(url.href);
+  })());
+});
+
+// A new top-level navigation may pick up a newer page before any tools or
+// account edits exist. Never replace a running document or its nested frame.
+let launchCheck;
+function newerRelease(){
+  if(!launchCheck)launchCheck=(async()=>{
+    const url=new URL('./version.js',self.registration.scope);
+    url.searchParams.set('_release_check',Math.floor(Date.now()/300000));
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1400);
+    try{
+      const res=await fetch(url.href,{cache:'no-cache',credentials:'omit',redirect:'error',
+        referrerPolicy:'no-referrer',signal:controller.signal});
+      if(!res.ok)return false;
+      const v=/\bCODEX_VERSION\s*=\s*"(\d+(?:\.\d+)+)"/.exec(await res.text())?.[1];
+      return !!v&&v.localeCompare(self.CODEX_VERSION,'en',{numeric:true})>0;
+    }catch{return false}
+    finally{clearTimeout(timer)}
+  })().finally(()=>{launchCheck=null});
+  return launchCheck;
+}
+// Verify cache hits before use. All repairs are constrained to the build manifest.
+// Never replace an older tab's script with a different release served at the same path.
+const repairs=new Map();
+async function verified(cache,url,key,hash=REVISIONS[key]){
+  try{
+    const hit=await cache.match(url);
+    if(hit&&await matchesRevision(hit,key,hash))return hit;
+  }catch{}
+}
+async function coreAsset(cache,url,key){
+  const saved=await verified(cache,url,key);
+  if(saved)return saved;
+  if(!repairs.has(url)){
+    const job=(async()=>{
+      const res=await fetch(url,{cache:'reload',credentials:'omit',redirect:'error'});
+      if(!await matchesRevision(res,key))throw Error('Invalid shell asset');
+      try{await cache.put(url,res.clone())}catch{}
+      return res;
+    })().finally(()=>repairs.delete(url));
+    repairs.set(url,job);
+  }
+  return (await repairs.get(url)).clone();
+}
+let audit,lastAudit=0;
+function repairShell(){
+  if(audit)return audit;
+  if(Date.now()-lastAudit<6*3600000)return;
+  audit=(async()=>{
+    const cache=await caches.open(SHELL_CACHE),files=[...shellFiles];
+    let complete=true;
+    // Idle coverage for lazy tools. Bound memory usage on phones.
+    async function scan(){
+      while(files.length){
+        const [url,key]=files.pop();
+        try{await coreAsset(cache,url,key)}catch{complete=false}
+      }
+    }
+    await Promise.all([scan(),scan(),scan()]);
+    if(complete){
+      lastAudit=Date.now();
+      if(await verified(cache,APP_INDEX,null,INDEX_HASH))await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
+    }
+  })().finally(()=>{audit=null});
+  return audit;
+}
 // Serve repeat visits and the nested calculator from one validated public shell.
 // An explicit reload always checks Pages. A newer response never replaces the
 // active cache until its matching worker finishes installation.
 let checkedShell=0;
 async function servePage(request){
   const cache=await caches.open(SHELL_CACHE);
-  const active=await cache.match(APP_INDEX);
+  const active=await verified(cache,APP_INDEX,null,INDEX_HASH);
   const age=Date.now()-Math.max(checkedShell,Date.parse(active?.headers.get('Date'))||0);
   if(active&&request.cache!=='reload'&&request.cache!=='no-cache'&&
-     (request.destination==='iframe'||(age>=0&&age<1800000)))return active;
+     (request.destination==='iframe'||(age>=0&&age<1800000&&!await newerRelease())))return active;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
-    const result=await fetch(request,{cache:'no-cache',signal:controller.signal});
+    const result=await fetch(APP_INDEX,{cache:'no-cache',credentials:'omit',redirect:'error',signal:controller.signal});
     // A valid newer page can load while its worker waits for activation.
     const version=await shellVersion(result);
     if(!version)throw new Error('Navigation unavailable');
@@ -168,6 +255,8 @@ async function servePage(request){
       // Unversioned catalog refreshes can republish HTML under the same URL.
       checkedShell=Date.now();
       if(active)return active;
+      if(version!==self.CODEX_VERSION||!await matchesRevision(result,null,INDEX_HASH))throw Error('Invalid cached release');
+      try{await cache.put(APP_INDEX,result.clone())}catch{}
     }
     return result;
   }catch(error){
@@ -181,23 +270,27 @@ async function serveRewards(){
   return ready||serveShellAsset(new Request(rewardURL));
 }
 async function serveShellAsset(request,clientId){
-  const cached=await (await caches.open(SHELL_CACHE)).match(request)||
-    await retiredAsset(request,clientId);
+  const url=request.url||request,cache=await caches.open(SHELL_CACHE);
+  if(shellFiles.has(url)){
+    try{return await coreAsset(cache,url,shellFiles.get(url))}catch{return Response.error()}
+  }
+  const cached=await retiredAsset(request,clientId);
   if(cached)return cached;
-  try{
-    const response=await fetch(request);
-    if(response.ok){
-      try{const cache=await caches.open(SHELL_CACHE);await cache.put(request,response.clone());}catch(e){}
-    }
-    return response;
-  }catch(error){return Response.error();}
+  // Unlisted query strings may belong to a newer release. Never pin them here.
+  try{return await fetch(request)}catch{return Response.error()}
 }
 // One shared transfer per catalog, whether requested by a tool or idle warm-up.
 const catalogs=['drops','loadouts'].map(name=>new URL('./data/'+name+'.json',self.registration.scope).href);
 const catalogRequests=new Map();
 async function catalogResponse(url,force=false,background=false){
   const cache=await caches.open(CATALOG_CACHE).catch(()=>null);
-  const saved=await cache?.match(url).catch(()=>null);
+  let saved=await cache?.match(url).catch(()=>null);
+  if(saved)try{
+    const digest=saved.headers.get('X-Codex-Hash');
+    if(digest){
+      if(!await matchesRevision(saved,null,digest))saved=null;
+    }else validateCatalog(url,await saved.clone().json());
+  }catch{saved=null}
   const age=Date.now()-Number(saved?.headers.get('X-Codex-Cached-At'));
   if(!force&&saved&&age>=0&&age<86400000)return saved;
   if(!catalogRequests.has(url)){
@@ -212,6 +305,10 @@ async function catalogResponse(url,force=false,background=false){
     return new Response(saved.body,{headers});
   }
 }
+function validateCatalog(url,data){
+  if(url.endsWith('/drops.json'))globalThis.codexCatalog.drops(data);
+  else globalThis.codexCatalog.loadouts(data);
+}
 async function updateCatalog(url,cache,background){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),15000);
@@ -220,9 +317,10 @@ async function updateCatalog(url,cache,background){
     if(!response.ok)throw Error('Catalog unavailable');
     const bytes=await response.arrayBuffer();
     const data=JSON.parse(new TextDecoder().decode(bytes));
-    if(url.endsWith('/drops.json'))globalThis.codexCatalog.drops(data);
-    else globalThis.codexCatalog.loadouts(data);
-    const result=new Response(bytes,{headers:{'Content-Type':'application/json','X-Codex-Cached-At':String(Date.now())}});
+    validateCatalog(url,data);
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const hash=Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('');
+    const result=new Response(bytes,{headers:{'Content-Type':'application/json','X-Codex-Cached-At':String(Date.now()),'X-Codex-Hash':hash}});
     if(cache)try{
       await cache.put(url,result.clone());
       if(url.endsWith('/drops.json'))await caches.delete('codex-drop-database-v2');

@@ -20,8 +20,10 @@ const overrides=Object.fromEntries(Object.entries(prefs.grades||{}).filter(([,g]
 const tones=new Map(pairs(prefs.tones,isTone));
 const toneFor=id=>tones.get(id)??sound;
 const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
-const armed=()=>[...favorites].some(toneFor);
-const audio=window.createFissureAudio(armed);
+const desktop=window.codexDesktop;
+const audible=()=>[...favorites].some(toneFor);
+const armed=()=>audible()||!!(favorites.size&&desktop.enabled('arbitrations'));
+const audio=window.createFissureAudio(audible);
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
 const configKey=key+'-configs';
 const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);
@@ -290,7 +292,12 @@ function schedule(t){
   $('PlanAll').disabled=!visible.length;$('Copy').disabled=$('Clear').disabled=!scheduledPlan.length;
 }
 function notify(current){
-  if(!current||lastAlert===current.key||!toneFor(current.id)||!favorites.has(current.id)||!audio.ready())return;
+  if(!current||!favorites.has(current.id))return;
+  if(desktop.enabled('arbitrations')){
+    const n=items[current.index];
+    if(n)desktop.notify('arbitrations',current.key,(current.epoch+3600)*1000,[n.node,n.planet,n.type,n.faction].join(' · '));
+  }
+  if(lastAlert===current.key||!toneFor(current.id)||!audio.ready())return;
   if(heard()===current.key){lastAlert=current.key;return}
   const end=(current.epoch+3600)*1000;
   window.codexAlerts.once('arbitrations',[[current.key,end]],()=>{
@@ -376,7 +383,7 @@ function visibility(){
     const next=Math.floor(now()/3600);
     if(next!==hour){hour=next;if(visible())render();void sync()}
     else if(visible())countdown();
-    if(armed()&&audio.ready())checkCurrent();
+    if(armed()&&(desktop.enabled('arbitrations')||audio.ready()))checkCurrent();
   },1000);
 }
 function discord(r){
@@ -457,6 +464,7 @@ window.codexPreferences.watch(configKey,()=>{
   }
   configOptions();render();
 });
+desktop.bind('arbitrations',visibility);
 configure(false);
 if(armed())visibility();
 })();

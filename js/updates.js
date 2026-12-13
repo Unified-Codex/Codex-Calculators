@@ -59,6 +59,11 @@ window.codexOffline=async function(prepare){
     if(!reg)return;
     const waiting=reg.waiting,active=reg.active;
     const [next,current]=await Promise.all([workerVersion(waiting),workerVersion(active)]);
+    // A fresh navigation may have already loaded the new HTML. Activate its
+    // verified worker for offline use without reloading any older clients.
+    if(waiting&&waiting===reg.waiting&&next===currentVersion&&current&&compareVersions(next,current)>0){
+      try{waiting.postMessage({type:'SKIP_WAITING'})}catch{}
+    }
     if(waiting===reg.waiting)offer(next);
     if(active===reg.active)offer(current);
   }

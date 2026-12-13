@@ -109,3 +109,10 @@ html[lang="ar"] .grade-table .grade-number{text-align:left}
 .cl li:hover .ic,.cl li.act .ic{background:var(--accfg)}
 
 #storageWarning{position:fixed;inset:auto 1rem max(1rem,env(safe-area-inset-bottom));margin:auto;max-width:32rem;z-index:100000;background:#321c20;color:#fff;border:1px solid #ed945f;padding:.8rem 1rem;border-radius:.6rem;text-align:center;pointer-events:none}
+
+.desktop-alert{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin:.7rem 0}
+.desktop-alert label{display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.desktop-alert input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px;flex:none;margin:0}
+.desktop-alert button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.desktop-alert small{color:var(--muted);overflow-wrap:anywhere}
+.desktop-alert [hidden]{display:none!important}

@@ -33,7 +33,7 @@
   let boundary=Infinity,received=new Set();
   function checkAlerts(current){
     if(!pending&&Date.now()<nextCheck&&active()&&favorites.armed()&&received.size){
-      favorites.check(current.filter(m=>received.has(m.id)));
+      favorites.check(current.filter(m=>received.has(m.id)),words);
     }
   }
   function render(){

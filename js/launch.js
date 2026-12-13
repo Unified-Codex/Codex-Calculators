@@ -53,6 +53,7 @@
       document.querySelector('#entry a[data-t="2"]').textContent='Continue as guest';
     });
   }else{
+    if(parent===window)window.codexGuestDesktop();
     void window.codexPrograms().catch(visible);
   }
 })();
