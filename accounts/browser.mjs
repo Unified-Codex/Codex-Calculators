@@ -241,6 +241,28 @@ function measure(label){
     return paths;
   };
 }
+async function checkNative(context,mode,root,host){
+    const box=root.locator('[data-desktop="bounties"]');
+    await host.bringToFront();
+    const diagnostic=async phase=>console.log('Native toggle',mode,phase,await host.evaluate(async()=>[
+      Notification.permission,(await navigator.permissions.query({name:'notifications'})).state,document.hasFocus()
+    ].join('/')),await box.locator('input').isChecked(),await box.locator('small').innerText());
+    await diagnostic('before');
+    await context.grantPermissions(['notifications'],{origin:site});
+    await diagnostic('granted');
+    await box.locator('label span').click();
+    await diagnostic('clicked');
+    await box.locator('button:visible').waitFor({timeout:2000}).catch(async()=>{
+      await diagnostic('timeout');
+      await box.locator('input').click();
+      await diagnostic('retry');
+    });
+    if(await box.locator('input').isChecked()){
+      await box.locator('input').click();
+      await box.locator('button').waitFor({state:'hidden'});
+      assert(!await box.locator('input').isChecked());
+    }
+}
 async function checkUpgrade(context,page,frame){
   const guest=await context.newPage(),later=await context.newPage();
   await guest.setViewportSize({width:1440,height:900});
@@ -252,6 +274,15 @@ async function checkUpgrade(context,page,frame){
   const version=tab=>tab.locator('meta[name="riven-version"]').getAttribute('content');
   assert(await page.locator('#pwaUpdateNotice').isHidden());
   assert(await frame.locator('#pwaUpdateNotice').isHidden());
+  const probe=await context.newPage();
+  await probe.goto(pages+'?guest=1&tool=bounties',{waitUntil:'commit'});
+  await probe.locator('#bountiesApp:not([aria-busy])').waitFor();
+  for(const id of ['shareWelcomeClose','accountTipClose']){
+    const close=probe.locator('#'+id);
+    if(await close.isVisible())await close.click();
+  }
+  await checkNative(context,'guest-probe',probe,probe);
+  await probe.close();
   const oldURL=page.url();
   const parts=original.split('.');
   parts[2]=String(Number(parts[2])+1);
@@ -285,9 +316,14 @@ async function checkUpgrade(context,page,frame){
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
     const inflight=new Set();
+    launch.on('domcontentloaded',()=>console.log('Launch DOM ready',mode));
+    launch.on('load',()=>console.log('Launch loaded',mode));
+    launch.on('framenavigated',frame=>console.log('Launch navigating',mode,frame===launch.mainFrame()?'shell':'helper',
+      new URL(frame.url()).pathname.split('/').pop()));
+    launch.on('console',m=>{if(m.type()==='error')console.log('Launch console',m.type(),m.text().split(':')[0].slice(0,38))});
     launch.on('request',r=>inflight.add(r));
     for(const name of ['requestfailed','requestfinished'])launch.on(name,r=>inflight.delete(r));
-    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'}).catch(async error=>{
+    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit'}).catch(async error=>{
       console.log('Navigation delay',mode,[...inflight].map(r=>new URL(r.url()).pathname.split('/').pop()||r.resourceType()).join(','));
       console.log('Worker state',await guest.evaluate(async()=>{
         const reg=await navigator.serviceWorker.getRegistration();
@@ -297,7 +333,9 @@ async function checkUpgrade(context,page,frame){
     });
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
     await content.locator('#ptSolo').waitFor().catch(async error=>{
-      console.log('Launch did not reach Portau',mode,await version(launch),launch.frames().length,
+      console.log('Launch did not reach Portau',mode,launch.frames().length,[...inflight].map(r=>r.resourceType()).join(','));
+      console.log('App state',await launch.evaluate(()=>[document.readyState,window.CODEX_VERSION,!!document.querySelector('#desk'),document.querySelector('#status')?.textContent,document.body.hidden]));
+      console.log('Frame diagnostics',
         await content.locator('body').evaluate(()=>[self.CODEX_VERSION,!!window.codexCachedAsset,!!window.codexTools,
           document.querySelectorAll('[data-tool-retry]').length]));
       throw error;
@@ -347,27 +385,7 @@ async function checkUpgrade(context,page,frame){
       done();
       if(pass==='first')await root.locator('#bountiesApp [data-calc-back]').click();
     }
-    const box=root.locator('[data-desktop="bounties"]');
-    const host=mode==='guest'?guest:page;
-    await host.bringToFront();
-    const diagnostic=async phase=>console.log('Native toggle',mode,phase,await host.evaluate(async()=>[
-      Notification.permission,(await navigator.permissions.query({name:'notifications'})).state,document.hasFocus()
-    ].join('/')),await box.locator('input').isChecked(),await box.locator('small').innerText());
-    await diagnostic('before');
-    await context.grantPermissions(['notifications'],{origin:site});
-    await diagnostic('granted');
-    await box.locator('label span').click();
-    await diagnostic('clicked');
-    await box.locator('button:visible').waitFor({timeout:2000}).catch(async()=>{
-      await diagnostic('timeout');
-      await box.locator('input').click();
-      await diagnostic('retry');
-    });
-    if(await box.locator('input').isChecked()){
-      await box.locator('input').click();
-      await box.locator('button').waitFor({state:'hidden'});
-      assert(!await box.locator('input').isChecked());
-    }
+    await checkNative(context,mode,root,mode==='guest'?guest:page);
   }
   await later.close();await guest.close();
   console.log('Old guest tab accepted the already active release. The deferred tab was not reloaded.');
