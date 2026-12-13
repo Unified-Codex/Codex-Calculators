@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {random} from './identity.mjs';
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:https';
+import {X509Certificate,createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -17,7 +18,7 @@ const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
 try {
   execFileSync('openssl',['req','-new','-newkey','rsa:2048','-nodes','-x509','-days','1',
-    '-subj','/CN=localhost','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
+    '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
 let nextUser,production=false;
@@ -44,7 +45,10 @@ const server=createServer(tls,async(req,res)=>{
         if(!production){res.writeHead(404);res.end();return}
         body=shell(readFileSync('templates/sw.js','utf8'),JSON.parse(readFileSync('build-assets.json')).files,asset);
       }else body=asset(file);
-    }catch{res.writeHead(404);res.end();return}
+    }catch(error){
+      if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
+      res.writeHead(404);res.end();return;
+    }
     transfers.set(file,(transfers.get(file)||0)+1);
     res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream',
       'Access-Control-Allow-Origin':'*'});
@@ -72,10 +76,13 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=env.ORIGIN='https://127.0.0.1:'+server.address().port;
 const pages=env.PAGES='https://localhost:'+server.address().port+'/Codex-Calculators/';
 const site=new URL(pages).origin;
-const browser=await chromium.launch();
+// Trust this ephemeral loopback key for service worker requests as well as pages.
+const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'});
+const pin=createHash('sha256').update(spki).digest('base64');
+const browser=await chromium.launch({args:['--ignore-certificate-errors-spki-list='+pin]});
 const issues=[];
 async function setup(size) {
-  const context=await browser.newContext({viewport:size,ignoreHTTPSErrors:true});
+  const context=await browser.newContext({viewport:size});
   await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
   const host='codex-portau.unified-codex.workers.dev';
   const cors={'access-control-allow-origin':site,
@@ -372,7 +379,16 @@ try {
   const counts=()=>files.map(f=>transfers.get(f)||0);
   // Wait for actual committed cache entries, not the creation of the
   // asynchronous lookup. The worker warms both catalogs during idle time.
-  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:30000});
+  try{await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:15000})}
+  catch(error){
+    console.log('Worker installation',transfers.get('sw.js'),transfers.size,await page.evaluate(async()=>{
+      try{
+        const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+        return [reg.active?.state,reg.installing?.state,await caches.keys()];
+      }catch(e){return e.message}
+    }));
+    throw error;
+  }
   const end=Date.now()+25000;
   let ready=false;
   do{
