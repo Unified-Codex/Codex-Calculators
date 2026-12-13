@@ -164,7 +164,7 @@ test('account artifacts contain no server credentials or guest service worker',(
 });
 test('one Pages app, one-use sign-in, cookie isolation, existing saves and logout',async()=>{
   const {digest,random}=await import('./identity.mjs');
-  const {api,env,sign,authorize,callback,origin}=fake();
+  const {api,env,sign,authorize,callback,origin,users,issued,refresh}=fake();
   const site='https://unified-codex.github.io',pages=site+'/Codex-Calculators/';
   const headers={Origin:site,'Sec-Fetch-Site':'cross-site'};
   const get=path=>handle(new Request(origin+path),env);
@@ -199,7 +199,20 @@ test('one Pages app, one-use sign-in, cookie isolation, existing saves and logou
   const session=cookie(response);
   assert.equal((await api('claim',proof,'',headers)).status,403);
   assert.equal((await api('load',{},session,{Origin:'null'})).status,403);
-  const data=await (await api('load',{},session,headers)).json();
+  assert.deepEqual(await response.json(),{});
+  const untrusted=await api('load',{},session,{Origin:site+'.invalid'});
+  assert.equal(untrusted.status,403);
+  assert(!untrusted.headers.has('access-control-allow-origin'));
+  const read=await api('load',{challenge:crypto.randomUUID()},session,headers);
+  assert.equal(read.headers.get('cache-control'),'private, no-store');
+  assert.equal(read.headers.get('access-control-allow-origin'),site);
+  const data=await read.json();
+  assert.deepEqual(Object.keys(data).sort(),['binding','owner','prefs','revision']);
+  const user=users.get(id);
+  for(const secret of [env.SUPABASE_PUBLISHABLE_KEY,user.email,user.id,proof.ticket,proof.verifier,
+    ...issued.keys(),...refresh.keys()]){
+    assert(!JSON.stringify(data).includes(secret)&&!session.includes(secret),'Private field returned to Pages');
+  }
   assert.equal(data.prefs['rc-pal'],'red');
   const out=await api('logout',{binding:data.binding},session,headers);
   assert.equal(out.status,200);

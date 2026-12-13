@@ -402,6 +402,8 @@ try {
   console.log('Catalog requests after warm-up',counts());
   assert(ready,'both validated catalogs must be stored');
   assert.deepEqual(counts(),[1,1]);
+  assert(await page.evaluate(()=>!location.hash&&[...document.scripts].every(s=>!s.src||new URL(s.src).origin===location.origin)));
+  assert(await frame.locator('body').evaluate(()=>[...document.scripts].every(s=>!s.src||new URL(s.src).origin===location.origin)));
   const loads=transfers.get('/api/load');
   await frame.locator('[data-open-calculator="drops"]').click();
   await frame.locator('#ddSearch').fill('Calda Toroid');
@@ -411,6 +413,11 @@ try {
   await frame.locator('#lrRefresh:enabled').waitFor();
   assert.equal(transfers.get('/api/load'),loads);
   assert.deepEqual(counts(),[1,1]);
+  const privateName=random();
+  const saved=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&r.request().postData()?.includes(privateName));
+  await frame.locator('body').evaluate((_,name)=>window.codexMemory.setItem(
+    'riven-calculator-saved-setups-v1',JSON.stringify([{name}])),privateName);
+  await saved;
   // A warm application must also work entirely offline as a guest.
   await page.locator('#status').filter({hasText:'Synced'}).waitFor();
   await cached.setOffline(true);
@@ -429,6 +436,25 @@ try {
     }
     return true;
   }));
+  await offline.close();
+  await cached.setOffline(false);
+  await page.click('#logout');
+  await page.waitForSelector('#google');
+  assert(!(await cached.cookies()).some(c=>c.name==='__Host-codex-pages'));
+  assert(await page.evaluate(async name=>{
+    if(localStorage.getItem('codex-account-enabled-v1')||sessionStorage.getItem('codex-sign-in-proof'))return false;
+    if(JSON.stringify([localStorage,sessionStorage,history.state,location.href]).includes(name))return false;
+    for(const key of await caches.keys()){
+      const cache=await caches.open(key);
+      for(const req of await cache.keys()){
+        if(req.url.includes(name)||req.url.includes('/api/'))return false;
+        const res=await cache.match(req);
+        if((await res.text()).includes(name))return false;
+      }
+    }
+    return true;
+  },privateName),'Signed-in data persisted after sign-out');
+  console.log('Sign-out cleared the private session. No account save remained in storage or the public caches.');
   console.log('Production signed-in and offline guest searches shared a single download of each catalog.');
   await cached.close();
   assert.deepEqual(issues,[]);

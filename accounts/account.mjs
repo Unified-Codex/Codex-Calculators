@@ -383,6 +383,9 @@ async function boot(){
   const ticket=location.hash.match(/^#finish=([\w-]{43})$/)?.[1];
   let failed=new URLSearchParams(location.search).has('error')||!!location.hash&&!ticket;
   if(failed||ticket)history.replaceState(null,'','./?account=1'+(target?'&tool='+tool:''));
+  if(failed&&!ticket){
+    try{sessionStorage.removeItem('codex-sign-in-proof')}catch{}
+  }
   if(ticket){
     let verifier;
     try{
