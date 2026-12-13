@@ -6,7 +6,9 @@ export const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 const buffer = value => new TextEncoder().encode(value);
 export const digest = async value => encode(await crypto.subtle.digest('SHA-256',buffer(value)));
 const minute = 60000;
-export const lifetime = 7*24*60*60;
+const day = 24*60*60;
+export const lifetime = 7*day; // Legacy same-origin sessions.
+export const deviceLifetime = 400*day;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const failed = {status:401};
 const unavailable = {status:503};
@@ -48,7 +50,8 @@ export async function exchange(env,code,{provider,verifier}) {
     await revoke(env,tokens.access_token);
     return failed;
   }
-  return {status:200,record:{uid:user.id,provider,binding:random(),until:Date.now()+lifetime*1000,
+  const signedAt=Date.now();
+  return {status:200,record:{uid:user.id,provider,binding:random(),signedAt,until:signedAt+lifetime*1000,
     token:tokens.access_token,refresh:tokens.refresh_token,expires:Date.now()+tokens.expires_in*1000}};
 }
 
@@ -95,10 +98,12 @@ async function preferences(env,record,op,body) {
 }
 
 // Called serially per opaque session to avoid a refresh-token race.
-export async function session(store,env,op,body) {
+export async function session(store,env,op,body,fromPages=false) {
   const record=await store.get('session');
   if(!record || record.until<=Date.now()) {await store.deleteAll();return failed}
   if(op!=='load' && record.binding!==body.binding) return failed;
+  // Migrate an existing seven-day session without making an old login look recent.
+  record.signedAt??=record.until-lifetime*1000;
   if(op==='logout') {
     await store.deleteAll();
     await revoke(env,record.token);
@@ -126,12 +131,21 @@ export async function session(store,env,op,body) {
   }
   if(op==='delete') {
     if(body.confirmation!=='DELETE')return {status:400};
-    if(Date.now()>=record.until-lifetime*1000+10*minute)return {status:412};
+    if(!Number.isFinite(record.signedAt)||Date.now()>=record.signedAt+10*minute)return {status:412};
     const r=await api(env,'rest/v1/rpc/delete_my_calculator_account','POST',{confirmation:body.confirmation},record.token);
     if(r.value===false)return {status:412};
     if(r.value!==true)return r.status===401?failed:unavailable;
     await store.deleteAll();
     return {status:200};
   }
-  return preferences(env,record,op,body);
+  const result=await preferences(env,record,op,body);
+  // Renew only on an authenticated load or save, at most once per day.
+  const until=Date.now()+deviceLifetime*1000;
+  if(fromPages&&result.status===200&&until-record.until>=day*1000){
+    record.until=until;
+    await store.setAlarm(until);
+    await store.put('session',record);
+    result.renew=true;
+  }
+  return result;
 }

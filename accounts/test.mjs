@@ -5,7 +5,7 @@ import {rotations} from './rotations.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,merge,audioKey} from './preferences.mjs';
-import {random} from './identity.mjs';
+import {random,deviceLifetime} from './identity.mjs';
 import {languages,storageLabels} from './words.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
 
@@ -168,7 +168,7 @@ test('account artifacts contain no server credentials or guest service worker',(
 });
 test('one Pages app, one-use sign-in, cookie isolation, existing saves and logout',async()=>{
   const {digest,random}=await import('./identity.mjs');
-  const {api,env,sign,authorize,callback,origin,users,issued,refresh}=fake();
+  const {api,env,sign,authorize,callback,origin,users,issued,refresh,stores}=fake();
   const site='https://unified-codex.github.io',pages=site+'/Codex-Calculators/';
   const headers={Origin:site,'Sec-Fetch-Site':'cross-site'};
   const get=path=>handle(new Request(origin+path),env);
@@ -200,6 +200,7 @@ test('one Pages app, one-use sign-in, cookie isolation, existing saves and logou
   const response=await api('claim',proof,'',headers);
   assert.equal(response.status,200);
   assert.match(response.headers.get('set-cookie'),/^__Host-codex-pages=[\w-]{43}; Secure; HttpOnly; SameSite=None; Partitioned; Path=\//);
+  assert.ok(response.headers.get('set-cookie').endsWith('Max-Age='+deviceLifetime));
   const session=cookie(response);
   assert.equal((await api('claim',proof,'',headers)).status,403);
   assert.equal((await api('load',{},session,{Origin:'null'})).status,403);
@@ -218,7 +219,34 @@ test('one Pages app, one-use sign-in, cookie isolation, existing saves and logou
     assert(!JSON.stringify(data).includes(secret)&&!session.includes(secret),'Private field returned to Pages');
   }
   assert.equal(data.prefs['rc-pal'],'red');
+  const vault=[...stores.values()].find(s=>s.get('session')?.binding===data.binding);
+  const record=vault.get('session'),day=86400000;
+  assert.equal(read.headers.has('set-cookie'),false);
+  assert.equal(record.until,vault.get('alarm'));
+  assert.ok(record.until>Date.now()+399*day);
+  // Upgrade an unexpired v9.2 session, retaining the old authentication time.
+  delete record.signedAt;
+  record.until=Date.now()+day;
+  record.expires=0;
+  const upgraded=await api('load',{},session,headers);
+  assert.equal(upgraded.status,200);
+  assert.ok(upgraded.headers.get('set-cookie')?.startsWith(session+';'));
+  assert.ok(upgraded.headers.get('set-cookie')?.endsWith('Max-Age='+deviceLifetime));
+  assert.ok(record.until>Date.now()+399*day);
+  assert.equal(record.until,vault.get('alarm'));
+  const signedAt=record.signedAt;
+  assert.ok(signedAt<Date.now()-5*day);
+  assert.equal((await api('delete',{binding:data.binding,confirmation:'DELETE'},session,headers)).status,412);
+  assert.equal((await api('load',{},session,headers)).headers.has('set-cookie'),false);
+  record.until-=35*day;
+  const renewed=await api('save',{binding:data.binding,revision:data.revision,prefs:data.prefs},session,headers);
+  assert.equal(renewed.status,200);
+  assert.ok(renewed.headers.get('set-cookie')?.endsWith('Max-Age='+deviceLifetime));
+  assert.equal(record.signedAt,signedAt);
+  assert.equal(record.until,vault.get('alarm'));
   const out=await api('logout',{binding:data.binding},session,headers);
+  assert.match(out.headers.get('set-cookie'),/Max-Age=0$/);
+  assert.equal(vault.get('session'),undefined);
   assert.equal(out.status,200);
   assert(!out.headers.has('clear-site-data'));
   assert.equal((await api('load',{},session,headers)).status,401);
@@ -283,9 +311,9 @@ test('self deletion requires a recent bound session and does not reduce the publ
   assert.equal((await api('delete',{...payload,uid:random()},a)).status,400);
   assert.equal((await api('delete',{...payload,confirmation:'delete'},a)).status,400);
   const record=[...stores.values()].map(s=>s.get('session')).find(s=>s?.binding===payload.binding);
-  record.until-=601000;
+  record.signedAt-=601000;
   assert.equal((await api('delete',payload,a)).status,412);
-  record.until+=601000;
+  record.signedAt+=601000;
   assert.equal(rows.size,1);
   const r=await api('delete',payload,a);
   assert.equal(r.status,200);

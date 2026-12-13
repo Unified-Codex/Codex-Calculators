@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 
 function memory(){
   const data=new Map();
-  return {get:k=>data.get(k),put:(k,v)=>data.set(k,v),deleteAll:()=>data.clear()};
+  return {get:k=>data.get(k),put:(k,v)=>data.set(k,v),deleteAll:()=>data.clear(),
+    setAlarm:time=>data.set('alarm',time)};
 }
 export function fake(){
   const origin='https://accounts.invalid';
@@ -21,8 +22,8 @@ export function fake(){
     VAULT:{getByName(name){
       if(!stores.has(name))stores.set(name,memory());
       const store=stores.get(name);
-      return {save:(k,v)=>store.put(k,v),consume:()=>{const flow=store.get('flow');store.deleteAll();return flow?.until>Date.now()?flow:null},
-        run:(op,body)=>session(store,env,op,body)};
+      return {save:(k,v,time)=>{store.setAlarm(time);store.put(k,v)},consume:()=>{const flow=store.get('flow');store.deleteAll();return flow?.until>Date.now()?flow:null},
+        run:(op,body,fromPages)=>session(store,env,op,body,fromPages)};
     }},
     ASSETS:{fetch:req=>{
       const path=new URL(req.url).pathname;

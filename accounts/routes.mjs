@@ -1,5 +1,5 @@
 import {publicRotations} from './rotations.mjs';
-import {random,digest,lifetime,exchange,totalAccounts} from './identity.mjs';
+import {random,digest,lifetime,deviceLifetime,exchange,totalAccounts} from './identity.mjs';
 import {valid,tools} from './preferences.mjs';
 const sessionCookie='__Host-codex',flowCookie='__Host-pkce';
 const pages=env=>env.PAGES||'https://unified-codex.github.io/Codex-Calculators/';
@@ -49,10 +49,14 @@ async function authorize(env,provider,tool,challenge) {
 async function create(env,result,tool,pagesMode=false) {
   const id=random();
   const target=await object(env,'session',id);
+  if(pagesMode){
+    result.record.signedAt??=result.record.until-lifetime*1000;
+    result.record.until=Date.now()+deviceLifetime*1000;
+  }
   await target.save('session',result.record,result.record.until);
   if(pagesMode) {
     const response=json(200);
-    response.headers.set('Set-Cookie',partition(id,lifetime));
+    response.headers.set('Set-Cookie',partition(id,deviceLifetime));
     return response;
   }
   const cookie=set(sessionCookie,id,lifetime);
@@ -174,7 +178,7 @@ async function route(req,env) {
     if(op==='delete' && (body.confirmation!=='DELETE'||typeof body.binding!=='string'||Object.keys(body).length!==2)) return json(400);
     if(op==='save' && !valid(body.prefs)) return json(400);
     const target=await object(env,'session',id);
-    const result=await target.run(op,body);
+    const result=await target.run(op,body,fromPages);
     if(result.status!==200) return json(result.status);
     if(op==='logout'||op==='delete') {
       if(fromPages) {
@@ -192,7 +196,9 @@ async function route(req,env) {
     }
     if(!valid(result.prefs)) return json(422);
     const {prefs,revision,binding,owner}=result;
-    return json(200,{prefs,revision,binding,owner});
+    const response=json(200,{prefs,revision,binding,owner});
+    if(fromPages&&result.renew)response.headers.set('Set-Cookie',partition(id,deviceLifetime));
+    return response;
   }
   if(!(await env.LOGIN.limit({key:ip})).success) return json(429);
   if(op==='claim') {

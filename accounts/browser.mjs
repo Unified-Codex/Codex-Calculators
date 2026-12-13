@@ -238,7 +238,9 @@ async function checkRestart(){
     const first=await open(ctx,random(),'google','/?tool=home');
     await first.frame.locator('#calculatorHome').waitFor();
     const cookie=(await ctx.cookies()).find(c=>c.name==='__Host-codex-pages');
-    assert(cookie?.secure&&cookie.httpOnly&&cookie.expires>Date.now()/1000+6*86400);
+    assert(cookie?.secure&&cookie.httpOnly);
+    const remaining=cookie.expires-Date.now()/1000;
+    assert(remaining>399*86400&&remaining<=400*86400+1,'Expected a 400-day remembered sign-in');
     await restart();
     const resumed=await open(ctx,null,'google','/?tool=portau');
     await resumed.frame.locator('#ptSolo').waitFor();

@@ -17,9 +17,17 @@ export class AccountVault extends DurableObject {
       return flow && flow.until>Date.now()?flow:null;
     });
   }
-  run(op,body) {
-    return this.ctx.blockConcurrencyWhile(()=>session(this.ctx.storage,this.env,op,body));
+  run(op,body,fromPages) {
+    return this.ctx.blockConcurrencyWhile(()=>session(this.ctx.storage,this.env,op,body,fromPages));
   }
-  async alarm() { await this.ctx.storage.deleteAll(); }
+  alarm() {
+    return this.ctx.blockConcurrencyWhile(async()=>{
+      // An alarm queued before a successful renewal may still be delivered.
+      const store=this.ctx.storage;
+      const record=await store.get('session')||await store.get('flow');
+      if(record?.until>Date.now())await store.setAlarm(record.until);
+      else await store.deleteAll();
+    });
+  }
 }
 export default {fetch:handle};

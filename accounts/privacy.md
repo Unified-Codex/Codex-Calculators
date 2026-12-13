@@ -28,7 +28,7 @@ When your browser connects to a service, that service may process network inform
 
 ## 6. Cookies and device storage
 
-The account service uses a short-lived sign-in cookie and a secure, HTTP-only session cookie lasting up to seven days. The site keeps a temporary sign-in verifier in the tab and a flag on this device to resume signed-in mode. Blocking cross-site cookies can prevent sign-in. Public tool files and reference data may be cached for offline use. Account responses are not cached. We use no advertising cookies. On a shared device, sign out when you finish.
+The account service uses a short-lived sign-in cookie and a secure, HTTP-only session cookie to remember your sign-in in this browser. It lasts up to 400 days and renews during use. Signing out ends the session. Clearing browser data or losing access to a session may require signing in again. The site keeps a temporary sign-in verifier in the tab and a flag on this device to resume signed-in mode. Blocking cross-site cookies can prevent sign-in. Public tool files and reference data may be cached for offline use. Account responses are not cached. We use no advertising cookies. On a shared device, sign out when you finish.
 
 ## 7. Feedback and multiplayer
 
