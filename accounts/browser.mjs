@@ -48,11 +48,6 @@ const server=createServer(tls,async(req,res)=>{
         const files=JSON.parse(readFileSync('build-assets.json')).files;
         body=shell(readFileSync('templates/sw.js','utf8'),
           upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
-        body=`self.navLog='';
-          self.addEventListener('activate',()=>self.navLog+=' activating');
-          self.addEventListener('fetch',e=>{self.navLog+=' '+e.request.destination});
-        `+body.replace('await self.clients.claim();',"self.navLog+=' claim';await self.clients.claim();self.navLog+=' claimed';")
-          .replace('event.respondWith(servePage(req))',"event.respondWith(servePage(req).then(r=>{self.navLog+=' reply:'+r.status;return r}))");
       }else body=asset(file);
     }catch(error){
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
@@ -257,18 +252,10 @@ async function checkNative(context,mode,root,host){
     await host.bringToFront();
     await context.grantPermissions(['notifications'],{origin:site});
     assert.equal(await host.evaluate(()=>Notification.permission),'granted');
-    await box.evaluate(el=>{
-      window.clickTrace=[];
-      for(const kind of ['mousedown','click','input','change'])el.addEventListener(kind,e=>clickTrace.push([kind,e.target.tagName,e.target.checked].join('/')),true);
-    });
+    // Scroll the control fully into view within the signed-in mobile frame.
+    await box.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     await box.locator('label span').click();
-    await box.locator('button:visible').waitFor({timeout:2000}).catch(async()=>{
-      console.log('Click diagnostics',mode,await box.evaluate(e=>[clickTrace.join(','),e.querySelector('input').checked,
-        e.querySelector('small').textContent,!!window.codexCachedAsset,codexDesktop.enabled('bounties')].join('|')),
-        await host.evaluate(()=>[Notification.permission,Object.keys(localStorage).filter(k=>k.startsWith('codex-desktop-v1-')).length]));
-      await box.locator('input').click();
-      await box.locator('button:visible').waitFor();
-    });
+    await box.locator('button:visible').waitFor();
     assert(await box.locator('input').isChecked());
     await box.locator('button').click();
     await host.waitForFunction(async()=>{
@@ -333,43 +320,10 @@ async function checkUpgrade(context,page,frame){
   const launches=[];
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
-    const inflight=new Set();
     const timing=measure('fresh launch '+mode);
-    if(mode==='account'){
-      const active=await guest.evaluate(async()=>{
-        const reg=await navigator.serviceWorker.getRegistration();
-        return [reg?.active?.state,!!navigator.serviceWorker.controller,await caches.keys()].slice(0,2);
-      });
-      console.log('Pre-navigation',active,context.serviceWorkers().length);
-    }
-    launch.on('domcontentloaded',()=>console.log('Launch DOM ready',mode));
-    launch.on('load',()=>console.log('Launch loaded',mode));
-    launch.on('framenavigated',frame=>console.log('Launch navigating',mode,frame===launch.mainFrame()?'shell':'helper',
-      new URL(frame.url()).pathname.split('/').pop()));
-    launch.on('console',m=>{if(m.type()==='error')console.log('Launch console',m.type(),m.text().split(':')[0].slice(0,38))});
-    launch.on('request',r=>inflight.add(r));
-    for(const name of ['requestfailed','requestfinished'])launch.on(name,r=>inflight.delete(r));
-    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit',timeout:10000}).catch(async error=>{
-      console.log('Navigation delay',mode,[...inflight].map(r=>new URL(r.url()).pathname.split('/').pop()||r.resourceType()).join(','));
-      for(const worker of context.serviceWorkers()){
-        console.log('Worker timing',await Promise.race([worker.evaluate(()=>[self.CODEX_VERSION,self.navLog||'no event'].join('/')).catch(()=>'old'),new Promise(resolve=>setTimeout(()=>resolve('busy'),1500))]));
-      }
-      console.log('Storage state',await guest.evaluate(async()=>[await caches.keys(),navigator.serviceWorker.controller?.state]));
-      console.log('Worker state',await guest.evaluate(async()=>{
-        const reg=await navigator.serviceWorker.getRegistration();
-        return [reg.active?.state,reg.installing?.state,reg.waiting?.state].join('/');
-      }));
-      throw error;
-    });
+    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'});
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
-    await content.locator('#ptSolo').waitFor().catch(async error=>{
-      console.log('Launch did not reach Portau',mode,launch.frames().length,[...inflight].map(r=>r.resourceType()).join(','));
-      console.log('App state',await launch.evaluate(()=>[document.readyState,window.CODEX_VERSION,!!document.querySelector('#desk'),document.querySelector('#status')?.textContent,document.body.hidden]));
-      console.log('Frame diagnostics',
-        await content.locator('body').evaluate(()=>[self.CODEX_VERSION,!!window.codexCachedAsset,!!window.codexTools,
-          document.querySelectorAll('[data-tool-retry]').length]));
-      throw error;
-    });
+    await content.locator('#ptSolo').waitFor();
     assert.equal(await version(launch),upgrade);
     assert(await launch.locator('#pwaUpdateNotice').isHidden());
     assert.equal(await version(page),original);
@@ -389,7 +343,9 @@ async function checkUpgrade(context,page,frame){
         });
       },upgrade);
     }
-    timing();launches.push(launch);
+    const requested=timing();
+    if(mode==='guest')assert(!requested.some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
+    launches.push(launch);
   }
   for(const tab of launches)await tab.close();
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');
@@ -398,7 +354,7 @@ async function checkUpgrade(context,page,frame){
   await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok()),page.locator('#pwaUpdateNow').click()]);
   await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
   await frame.locator('#loadoutApp:not([aria-busy])').waitFor();
-  signed();
+  assert(!signed().some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
   assert.equal(page.url(),oldURL);
   assert.equal(await frame.locator('body').evaluate(()=>window.codexMemory.getItem('codex-timezone-preference-v1')),'Europe/Paris');
   assert(await page.locator('#pwaUpdateNotice').isHidden());
@@ -413,7 +369,7 @@ async function checkUpgrade(context,page,frame){
   assert(await guest.locator('#pwaUpdateNotice').isHidden());
   assert.equal(await guest.locator('#desk').count(),0);
   assert.equal(await version(later),original);
-  warm();
+  assert(!warm().some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
   for(const [mode,root,from] of [['guest',guest,'portau'],['signed-in',frame,'loadout']]){
     await root.locator('#'+from+'App [data-calc-back]').click();
     if(mode==='guest')for(const id of ['shareWelcomeClose','accountTipClose']){
@@ -424,7 +380,9 @@ async function checkUpgrade(context,page,frame){
       const done=measure(mode+' '+pass+' Bounties');
       await root.locator('[data-open-calculator="bounties"]').click();
       await root.locator('#bountiesApp:not([aria-busy])').waitFor();
-      done();
+      const fetched=done();
+      assert.deepEqual(fetched.filter(path=>path.endsWith('.js')||path.endsWith('.css')),[],
+        mode+' used the network to open a cached tool');
       if(pass==='first')await root.locator('#bountiesApp [data-calc-back]').click();
     }
     await checkNative(context,mode,root,mode==='guest'?guest:page);

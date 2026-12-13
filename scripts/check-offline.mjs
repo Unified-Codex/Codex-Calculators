@@ -201,6 +201,19 @@ assert.equal(activations,0,'The active tab must retain its current controller');
 stores.delete(active);
 await install('changed-shell');
 assert.equal(activations,0,'Changed HTML still requires an update');
+// During a fresh launch, a completed waiting worker may already have the
+// tool dependencies. Do not fetch the same versioned files from Pages twice.
+const pendingName='riven-calculator-shell-v7.2-test';
+const staged=await storage.open(pendingName),stagedURL=scope+'tools/relic.js?v=7.2';
+activeWorker.stagedRequest=new Request(stagedURL);
+await staged.put(stagedURL,new Response('new tool'));
+const stagedRead=()=>vm.runInContext('stagedAsset(stagedRequest)',activeWorker);
+assert.equal(await stagedRead(),undefined);
+await staged.put(scope+'__revisions__',new Response(JSON.stringify({'tools/relic.js':hashBytes('new tool')})));
+assert.equal(await (await stagedRead()).text(),'new tool');
+await staged.put(stagedURL,new Response('broken'));
+assert.equal(await stagedRead(),undefined);
+stores.delete(pendingName);
 // Former clients can still load versioned scripts and their old CSS artwork.
 const legacyName='riven-calculator-shell-v7.0-abc',lazy=scope+'tools/relic.js?v=7.0';
 const legacy=await storage.open(legacyName);
