@@ -48,6 +48,8 @@ const server=createServer(tls,async(req,res)=>{
         const files=JSON.parse(readFileSync('build-assets.json')).files;
         body=shell(readFileSync('templates/sw.js','utf8'),
           upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
+        body=body.replace('async function servePage(request){',"async function servePage(request){console.log('Worker timing nav',self.CODEX_VERSION,request.destination);")
+          .replace('const accepted=new URL(request.url)',"console.log('Worker timing verified',!!active);const accepted=new URL(request.url)");
       }else body=asset(file);
     }catch(error){
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
@@ -316,6 +318,13 @@ async function checkUpgrade(context,page,frame){
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
     const inflight=new Set();
+    if(mode==='account'){
+      const active=await guest.evaluate(async()=>{
+        const reg=await navigator.serviceWorker.getRegistration();
+        return [reg?.active?.state,!!navigator.serviceWorker.controller,await caches.keys()].slice(0,2);
+      });
+      console.log('Pre-navigation',active,context.serviceWorkers().length);
+    }
     launch.on('domcontentloaded',()=>console.log('Launch DOM ready',mode));
     launch.on('load',()=>console.log('Launch loaded',mode));
     launch.on('framenavigated',frame=>console.log('Launch navigating',mode,frame===launch.mainFrame()?'shell':'helper',
@@ -567,7 +576,13 @@ try {
   await checkRestart();
   production=true;
   execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
-  const cached=await setup({width:393,height:870});
+  // Use full Chromium for the web notification API. The headless shell
+  // reports denied even after its Permissions API returns granted.
+  const viewport={width:393,height:870};
+  const cached=await setup(viewport,await chromium.launchPersistentContext('',{
+    args,viewport,channel:'chromium',ignoreDefaultArgs:['--disable-notifications']
+  }));
+  cached.on('console',msg=>{if(msg.text().startsWith('Worker timing'))console.log(msg.text())});
   transfers.clear();
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
   const files=['data/drops.json','data/loadouts.json'];
