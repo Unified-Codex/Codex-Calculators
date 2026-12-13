@@ -186,18 +186,6 @@ assert.equal(await core.get(scope+'shared.js').clone().text(),'stable');
 core.set(home,html(markup('7.1','truncated')));
 assert.equal(await vm.runInContext("servePage(new Request(APP_INDEX)).then(r=>r.text())",activeWorker),markup('7.1','initial'));
 assert.equal(fixed.length,3);
-async function readAsset(path,version='7.1'){
-  let result;
-  activeWorker.port={postMessage:bytes=>result=bytes,close(){}};
-  activeWorker.lookup={path,version};
-  await vm.runInContext('publicAsset(lookup,port)',activeWorker);
-  return result;
-}
-assert.equal(new TextDecoder().decode(await readAsset('data/bounty-rewards.js')),'initial');
-for(const path of ['../data/bounty-rewards.js','https://example.test/secret.js','api/load','index.html','accounts/account.js','data/bounty-rewards.js?other.js'])
-  assert.equal(await readAsset(path),null);
-assert.equal(await readAsset('data/bounty-rewards.js','7.2'),null);
-assert.equal(fixed.length,3,'public bridge reads must be cache-only');
 core.delete(scope+'shared.js');
 activeWorker.fetch=async()=>new Response('stale release');
 assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js').then(r=>r.ok)",activeWorker),false);

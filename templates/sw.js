@@ -144,10 +144,6 @@ self.addEventListener('activate',event=>{
   })());
 });
 self.addEventListener('message',event=>{
-  if(event.data?.type==='PUBLIC_ASSET'&&event.ports?.[0]){
-    event.waitUntil(publicAsset(event.data,event.ports[0]));
-    return;
-  }
   if(event.data?.type==='CACHE_CATALOGS'){
     event.waitUntil(Promise.allSettled([cleanShells(),repairShell(),...catalogs.map(url=>catalogResponse(url,false,true))]));
   }
@@ -223,22 +219,6 @@ async function coreAsset(cache,url,key){
     repairs.set(url,job);
   }
   return (await repairs.get(url)).clone();
-}
-// The frame supplies a name, never a network target. Only read verified,
-// versioned public JS/CSS already present in this worker's immutable shell.
-async function publicAsset({path,version},port){
-  let sent=false;
-  try{
-    if(version!==self.CODEX_VERSION||typeof path!=='string'||!/^[-\w./]+\.(js|css)$/.test(path))return;
-    const url=new URL('./'+path+'?v='+version,self.registration.scope).href;
-    if(shellFiles.get(url)!==path)return;
-    const response=await verified(await caches.open(SHELL_CACHE),url,path);
-    if(!response)return;
-    const bytes=await response.arrayBuffer();
-    port.postMessage(bytes,[bytes]);
-    sent=true;
-  }catch{}
-  finally{if(!sent)port.postMessage(null);port.close()}
 }
 let audit,lastAudit=0;
 function repairShell(){

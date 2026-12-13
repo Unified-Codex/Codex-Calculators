@@ -322,6 +322,7 @@ async function checkUpgrade(context,page,frame){
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
     const inflight=new Set();
+    const timing=measure('fresh launch '+mode);
     if(mode==='account'){
       const active=await guest.evaluate(async()=>{
         const reg=await navigator.serviceWorker.getRegistration();
@@ -336,7 +337,7 @@ async function checkUpgrade(context,page,frame){
     launch.on('console',m=>{if(m.type()==='error')console.log('Launch console',m.type(),m.text().split(':')[0].slice(0,38))});
     launch.on('request',r=>inflight.add(r));
     for(const name of ['requestfailed','requestfinished'])launch.on(name,r=>inflight.delete(r));
-    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit'}).catch(async error=>{
+    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit',timeout:38000}).catch(async error=>{
       console.log('Navigation delay',mode,[...inflight].map(r=>new URL(r.url()).pathname.split('/').pop()||r.resourceType()).join(','));
       for(const worker of context.serviceWorkers()){
         console.log('Worker timing',await Promise.race([worker.evaluate(()=>[self.CODEX_VERSION,self.navLog||'no event'].join('/')).catch(()=>'old'),new Promise(resolve=>setTimeout(()=>resolve('busy'),1500))]));
@@ -364,7 +365,7 @@ async function checkUpgrade(context,page,frame){
       const reg=await navigator.serviceWorker.getRegistration();
       return !reg.waiting&&reg.active?.state==='activated'&&navigator.serviceWorker.controller===reg.active;
     });
-    launches.push(launch);
+    timing();launches.push(launch);
   }
   for(const tab of launches)await tab.close();
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');

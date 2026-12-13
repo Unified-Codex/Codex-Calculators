@@ -193,6 +193,33 @@ function mount(route=target,retry=false) {
   frame.setAttribute('allow',"clipboard-write 'src'");
   frame.setAttribute('aria-busy','true');
   const version=document.querySelector('meta[name="riven-version"]').content;
+  // Opaque frames can't open Cache Storage. Only read exact public JS/CSS
+  // entries in this release's completed manifest. Never fetch a supplied URL.
+  let shell;
+  async function findShell(){
+    const prefix='riven-calculator-shell-v'+version+'-';
+    for(const name of (await caches.keys()).reverse()){
+      if(!name.startsWith(prefix))continue;
+      const cache=await caches.open(name);
+      const marker=await cache.match('./__revisions__');
+      if(marker)return {cache,hashes:await marker.json()};
+    }
+  }
+  async function asset(path,reply){
+    let bytes=null;
+    try{
+      if(typeof path!=='string'||path.length>160||!/^[-\w./]+\.(js|css)$/.test(path)||path.includes('..'))return;
+      const snapshot=await (shell??=findShell());
+      if(!snapshot||!Object.hasOwn(snapshot.hashes,path))return;
+      const response=await snapshot.cache.match('./'+path+'?v='+version);
+      if(!response?.ok)return;
+      const buffer=await response.arrayBuffer();
+      const digest=await crypto.subtle.digest('SHA-256',buffer);
+      const hash=Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('');
+      if(hash===snapshot.hashes[path])bytes=buffer;
+    }catch{}
+    finally{reply.postMessage(bytes,bytes?[bytes]:[]);reply.close()}
+  }
   const refresh=retry?(route?'&':'?')+'_release_check='+encodeURIComponent(version):'';
   frame.src='./'+route+refresh+'#'+nonce;
   function connected(event) {
@@ -212,15 +239,7 @@ function mount(route=target,retry=false) {
       ()=>active&&!signingOut&&source===port);
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
-      if(data.asset&&ports.length===1){
-        // Forward only a public manifest lookup. The worker has no access to
-        // the profile channel and cannot use the input to make requests.
-        const worker=navigator.serviceWorker?.controller;
-        if(worker&&typeof data.asset==='string'&&data.asset.length<160){
-          try{worker.postMessage({type:'PUBLIC_ASSET',path:data.asset,version},[ports[0]]);return}catch{}
-        }
-        ports[0].postMessage(null);ports[0].close();return;
-      }
+      if(data.asset&&ports.length===1){void asset(data.asset,ports[0]);return}
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
       if(tools.has(data.view)){
         // Only a known tool ID may enter the public URL. Preserve the tab's game ID.
