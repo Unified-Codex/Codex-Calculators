@@ -284,7 +284,17 @@ async function checkUpgrade(context,page,frame){
   // The older tabs, including the one with unsynced work, remain in place.
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
-    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'});
+    const inflight=new Set();
+    launch.on('request',r=>inflight.add(r));
+    for(const name of ['requestfailed','requestfinished'])launch.on(name,r=>inflight.delete(r));
+    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'}).catch(async error=>{
+      console.log('Navigation delay',mode,[...inflight].map(r=>new URL(r.url()).pathname.split('/').pop()||r.resourceType()).join(','));
+      console.log('Worker state',await guest.evaluate(async()=>{
+        const reg=await navigator.serviceWorker.getRegistration();
+        return [reg.active?.state,reg.installing?.state,reg.waiting?.state].join('/');
+      }));
+      throw error;
+    });
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
     await content.locator('#ptSolo').waitFor().catch(async error=>{
       console.log('Launch did not reach Portau',mode,await version(launch),launch.frames().length,
@@ -296,6 +306,10 @@ async function checkUpgrade(context,page,frame){
     assert(await launch.locator('#pwaUpdateNotice').isHidden());
     assert.equal(await version(page),original);
     assert.equal(await version(later),original);
+    if(mode==='guest')await launch.waitForFunction(async()=>{
+      const reg=await navigator.serviceWorker.getRegistration();
+      return !reg.waiting&&reg.active?.state==='activated'&&navigator.serviceWorker.controller===reg.active;
+    });
     await launch.close();
   }
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');

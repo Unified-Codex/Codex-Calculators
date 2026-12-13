@@ -132,16 +132,16 @@ async function retiredAsset(request,clientId){
     if(hit)return hit;
   }
 }
+let activatedAt=0;
 self.addEventListener('activate',event=>{
-  event.waitUntil((async()=>{
-    await cleanShells(true).catch(()=>{});
+  activatedAt=Date.now();
+  event.waitUntil(Promise.all([self.clients.claim(),cleanShells(true).catch(()=>{}),(async()=>{
     // When all tabs have closed, the new shell owns the current table.
     const catalogs=await caches.open(CATALOG_CACHE);
     for(const req of await catalogs.keys()){
       if(new URL(req.url).pathname===new URL(rewardURL).pathname)await catalogs.delete(req);
     }
-    await self.clients.claim();
-  })());
+  })()]));
 });
 self.addEventListener('message',event=>{
   if(event.data?.type==='PUBLIC_ASSET'&&event.ports?.[0]){
@@ -274,7 +274,12 @@ async function servePage(request){
   const active=await verified(cache,APP_INDEX,null,INDEX_HASH);
   const accepted=new URL(request.url).searchParams.get('_codex_update');
   if(active&&(accepted===self.CODEX_VERSION||request.destination==='iframe'))return active;
-  if(active&&!accepted&&request.cache!=='reload'&&request.cache!=='no-cache'&&!await newerRelease())return active;
+  if(active&&!accepted&&request.cache!=='reload'&&request.cache!=='no-cache'){
+    // The worker just activated on a fresh launch. A second tab should not
+    // wait on another network check for that same release.
+    if(!self.registration.waiting&&Date.now()-activatedAt<10000)return active;
+    if(!await newerRelease())return active;
+  }
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
