@@ -228,6 +228,19 @@ async function checkActions(context,width){
   console.log(width,'provider return route, prediction, configuration, colors and saved build survived checks.');
 }
 // Serve another complete, hash-validated release on the same HTTPS origin.
+// Count actual HTTPS origin hits, including traffic from the isolated frame.
+function measure(label){
+  const before=new Map(transfers),start=performance.now();
+  return ()=>{
+    const paths=[];
+    for(const [file,count] of transfers){
+      if(!/\.(?:js|css|html|woff2|svg|png)$/.test(file)||file==='sw.js'||file==='version.js')continue;
+      for(let n=before.get(file)||0;n<count;n++)paths.push(file);
+    }
+    console.log('Upgrade measure',label,Math.round(performance.now()-start)+'ms',paths.length,'static transfers',paths.slice(0,6).join(', '));
+    return paths;
+  };
+}
 async function checkUpgrade(context,page,frame){
   const guest=await context.newPage(),later=await context.newPage();
   await guest.setViewportSize({width:1440,height:900});
@@ -242,6 +255,7 @@ async function checkUpgrade(context,page,frame){
   const oldURL=page.url();
   const parts=original.split('.');
   parts[2]=String(Number(parts[2])+1);
+  const install=measure('install');
   upgrade=parts.join('.');
   const visible=tab=>tab.locator('#pwaUpdateNotice').filter({hasText:upgrade}).waitFor({timeout:30000});
   const check=guest.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
@@ -253,6 +267,7 @@ async function checkUpgrade(context,page,frame){
       return rect.width>0&&rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight;
     }));
   }
+  install();
   await later.locator('#pwaUpdateLater').click();
   assert(await later.locator('#pwaUpdateNotice').isHidden());
   console.log('New release prompted signed-in mobile and guest desktop and mobile tabs. Later affected only its tab.');
@@ -279,10 +294,12 @@ async function checkUpgrade(context,page,frame){
     await launch.close();
   }
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');
+  const signed=measure('signed-in refresh with sync');
   await page.unroute(saveURL,fail);
   await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok()),page.locator('#pwaUpdateNow').click()]);
   await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
   await frame.locator('#loadoutApp:not([aria-busy])').waitFor();
+  signed();
   assert.equal(page.url(),oldURL);
   assert.equal(await frame.locator('body').evaluate(()=>window.codexMemory.getItem('codex-timezone-preference-v1')),'Europe/Paris');
   assert(await page.locator('#pwaUpdateNotice').isHidden());
@@ -290,12 +307,33 @@ async function checkUpgrade(context,page,frame){
   assert.equal(await version(guest),original);
   assert(await guest.locator('#pwaUpdateNotice').isVisible());
   assert(await later.locator('#pwaUpdateNotice').isHidden());
+  const warm=measure('guest refresh');
   await guest.locator('#pwaUpdateNow').click();
   await guest.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
   await guest.locator('#ptSolo').waitFor();
   assert(await guest.locator('#pwaUpdateNotice').isHidden());
   assert.equal(await guest.locator('#desk').count(),0);
   assert.equal(await version(later),original);
+  warm();
+  for(const [mode,root,from] of [['guest',guest,'portau'],['signed-in',frame,'loadout']]){
+    await root.locator('#'+from+'App [data-calc-back]').click();
+    for(const pass of ['first','repeat']){
+      const done=measure(mode+' '+pass+' Bounties');
+      await root.locator('[data-open-calculator="bounties"]').click();
+      await root.locator('#bountiesApp:not([aria-busy])').waitFor();
+      done();
+      if(pass==='first')await root.locator('#bountiesApp [data-calc-back]').click();
+    }
+    const box=root.locator('[data-desktop="bounties"]');
+    console.log('Native toggle',mode,await box.locator('input').isEnabled(),await guest.evaluate(()=>Notification.permission));
+    await context.grantPermissions(['notifications'],{origin:site});
+    await box.locator('label').click();
+    await box.locator('button:visible').waitFor();
+    assert(await box.locator('input').isChecked());
+    await box.locator('input').click();
+    await box.locator('button').waitFor({state:'hidden'});
+    assert(!await box.locator('input').isChecked());
+  }
   await later.close();await guest.close();
   console.log('Old guest tab accepted the already active release. The deferred tab was not reloaded.');
 }
