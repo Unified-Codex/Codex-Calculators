@@ -173,7 +173,19 @@ function attachPortau(link) {
 async function publicCatalog(name,force,reply){
   try{
     if(!['drops','loadouts'].includes(name))throw Error();
-    const r=await fetch('./data/'+name+'.json',{credentials:'omit',redirect:'error',
+    const url=new URL('./data/'+name+'.json',location.href);
+    let r;
+    // A sandbox or an HTTP-cache bypass can otherwise trigger another copy
+    // of a catalog already validated by the Pages worker. Read only its cache.
+    if(!force){
+      try{
+        const cache=await caches.open('codex-calcs-catalogs-v3');
+        const cached=await cache.match(url);
+        const age=Date.now()-Number(cached?.headers.get('X-Codex-Cached-At'));
+        if(cached?.ok&&age>=0&&age<86400000)r=cached;
+      }catch{/* Private browsing can disable storage. */}
+    }
+    if(!r)r=await fetch(url,{credentials:'omit',redirect:'error',
       cache:force?'reload':'default',signal:AbortSignal.timeout(18000)});
     if(!r.ok)throw Error();
     const bytes=await r.arrayBuffer();
