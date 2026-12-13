@@ -284,9 +284,14 @@ async function checkUpgrade(context,page,frame){
   // The older tabs, including the one with unsynced work, remain in place.
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
-    await launch.goto(pages+'?'+mode+'=1&tool=portau');
+    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'});
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
-    await content.locator('#ptSolo').waitFor();
+    await content.locator('#ptSolo').waitFor().catch(async error=>{
+      console.log('Launch did not reach Portau',mode,await version(launch),launch.frames().length,
+        await content.locator('body').evaluate(()=>[self.CODEX_VERSION,!!window.codexCachedAsset,!!window.codexTools,
+          document.querySelectorAll('[data-tool-retry]').length]));
+      throw error;
+    });
     assert.equal(await version(launch),upgrade);
     assert(await launch.locator('#pwaUpdateNotice').isHidden());
     assert.equal(await version(page),original);

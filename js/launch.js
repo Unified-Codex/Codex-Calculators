@@ -31,21 +31,39 @@
     });
   }
   function visible(){document.body.hidden=false}
+  async function calculatorStyles(){
+    const link=document.getElementById('calculatorStyles').content.querySelector('link');
+    const css=await window.codexCachedAsset?.('css/bundle.css');
+    if(css){
+      const style=document.createElement('style');
+      style.textContent=css.replaceAll('../assets/','./assets/');
+      document.head.append(style);
+      return;
+    }
+    return new Promise(resolve=>{
+      link.onload=link.onerror=resolve;
+      document.head.append(link);
+    });
+  }
   window.codexPrograms=async()=>{
-    // Set force-async to false explicitly, including scripts read from inert templates.
-    // The registry must be available before route selection.
+    // Don't let a remote font block startup. Keep the main styles ready
+    // before showing either calculator and skip them in the account wrapper.
+    const font=document.getElementById('codexWebFont');
+    if(font.sheet)font.media='all';
+    else font.onload=()=>{font.media='all'};
+    const styles=calculatorStyles();
     if(window.codexCachedAsset){
       // Start independent reads together. Preserve classic-script dependencies
       // even if a single damaged or evicted file needs an external load.
       const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard'&&s.id!=='goatcounterConfig');
       const jobs=frameScripts.map(s=>window.codexCachedAsset(s.getAttribute('src').split('?')[0].slice(2)));
       for(const [i,source] of frameScripts.entries()){
-        if(source.getAttribute('src').startsWith('./js/generated-home.js'))visible();
+        if(source.getAttribute('src').startsWith('./js/generated-home.js')){await styles;visible()}
         await load(source,await jobs[i]);
       }
       return;
     }
-    const pending=[];
+    const pending=[styles];
     for(const source of programs){
       if(sandbox&&(source.id==='rivenShareVisitGuard'||source.id==='goatcounterConfig'||source.hasAttribute('async')))continue;
       if(source.hasAttribute('async'))void load(source).catch(()=>{});

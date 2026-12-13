@@ -91,7 +91,7 @@ const styles=[];
 html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{
   if(separate.has(file.slice(2)))return '';
   styles.push(file);
-  return styles.length===1?'<link rel="stylesheet" href="./css/bundle.css">':'';
+  return styles.length===1?'<template id="calculatorStyles"><link rel="stylesheet" href="./css/bundle.css"></template>':'';
 });
 assert(styles.length);
 const visibility=ids.map(id=>'html:not([data-calculator-view="'+id+'"]) #'+id+'App{display:none!important}').join('\n');
