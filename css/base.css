@@ -82,16 +82,12 @@ html[lang="ar"] .grade-table .grade-number{text-align:left}
 .explain .fm{background:var(--panel2);border-left:4px solid var(--acc);border-radius:8px;padding:10px 14px;margin:8px 0;font-weight:600;overflow-wrap:anywhere}
 .explain .tw{overflow:visible;margin:8px 0}
 .mobile-offline-install{display:none;margin:0 0 10px}
-.mobile-offline-install[hidden],#pwaUpdateNotice[hidden]{display:none!important}
+.mobile-offline-install[hidden]{display:none!important}
 .mobile-offline-install button{width:100%;min-height:44px;background:var(--panel2);color:var(--text);border:1px solid var(--acc);border-radius:9px;padding:10px 12px;font:inherit;font-weight:700;font-size:.94rem;cursor:pointer;display:flex;gap:9px;align-items:center;justify-content:center}
 .mobile-offline-install button:hover,.mobile-offline-install button:focus-visible{background:var(--acc);color:#14102a}
 .mobile-offline-install svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .offline-install-guide{margin:0 0 18px;padding-left:22px}
 .offline-install-guide li{margin:8px 0}
-#pwaUpdateNotice{position:fixed;z-index:1100;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(390px,calc(100vw - 24px));border:1px solid var(--acc);border-radius:12px;background:var(--panel);box-shadow:0 8px 30px rgba(0,0,0,.55);padding:12px 14px;color:var(--text);font-size:.9rem}
-#pwaUpdateNotice .pwa-update-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:10px}
-#pwaUpdateNotice button{font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);padding:7px 11px;min-height:36px;cursor:pointer}
-#pwaUpdateNotice #pwaUpdateNow{background:var(--acc);color:#14102a;border-color:var(--acc);font-weight:700}
 .explain table{border-collapse:collapse;width:100%;min-width:0;table-layout:fixed;font-size:clamp(.58rem,1.2vw,.78rem)}
 .explain th,.explain td{border:1px solid var(--line);padding:5px 4px;text-align:left;overflow-wrap:anywhere;word-break:normal}
 .explain th{background:var(--panel2);font-weight:600}

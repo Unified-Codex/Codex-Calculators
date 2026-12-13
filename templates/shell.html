@@ -25,6 +25,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/base.css">
+<link rel="stylesheet" href="./css/updates.css">
 <link rel="stylesheet" href="./css/damage-icons.css">
 <link rel="stylesheet" href="./css/combined-icons.css">
 <link rel="stylesheet" href="./css/themes.css">
@@ -92,9 +93,9 @@
     <button type="button" class="version-close" id="offlineInstallClose">Close</button>
   </div>
 </div>
-<div id="pwaUpdateNotice" role="status" aria-live="polite" hidden>
-  <div><strong>A calculator update is ready.</strong> Refresh to use the latest version; your locally saved setups will stay on this device.</div>
-  <div class="pwa-update-actions"><button type="button" id="pwaUpdateLater">Later</button><button type="button" id="pwaUpdateNow">Update Now</button></div>
+<div id="pwaUpdateNotice" role="status" aria-live="polite" data-localized hidden>
+  <strong id="pwaUpdateMessage"></strong>
+  <div class="pwa-update-actions"><button type="button" id="pwaUpdateLater"></button><button type="button" id="pwaUpdateNow"></button></div>
 </div>
 <div class="version-overlay" id="versionPopup" role="dialog" aria-modal="true" aria-labelledby="versionTitle" hidden>
   <div class="version-dialog">
@@ -167,6 +168,6 @@
 <script src="./js/generated-profile.js"></script>
 <script src="./js/generated-bridge.js"></script>
 </template>
-<script src="./js/launch.js"></script>
+<script src="./js/generated-launch.js"></script>
 </body>
 </html>

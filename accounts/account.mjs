@@ -10,6 +10,7 @@ function language(lang) {
   words=languages[key];
   document.documentElement.lang=key;
   document.documentElement.dir=key==='ar'?'rtl':'ltr';
+  document.dispatchEvent(new Event('codex-language-changed'));
   for(const el of document.querySelectorAll('[data-t]')) el.textContent=words[el.dataset.t];
 }
 language(guestLanguage);
@@ -425,7 +426,10 @@ async function boot(){
   if(failed||ticket)$('notice').textContent=words[16];
 }
 // Only public, release-versioned assets and validated catalogs use this cache.
-if('serviceWorker' in navigator&&window.isSecureContext){
-  window.codexOffline().catch(()=>{});
-}
+window.codexOffline(async()=>{
+  if(expired||recovering||busy||signingOut||conflict||rejected)return false;
+  if(!active)return !$('oauth').hidden;
+  if(pending||dirty())await sync();
+  return active&&!signingOut&&!expired&&!pending&&!dirty()&&!conflict&&!rejected;
+});
 boot();

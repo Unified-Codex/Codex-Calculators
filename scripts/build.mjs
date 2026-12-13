@@ -42,6 +42,7 @@ const back = label => '<button type="button" class="calc-back" data-calc-back>â†
 const views = ids.map(id=>fill(template(id),{back:back('<span>Back to calculator selection</span>'),shortBack:back('Back to Tools')})).join('\n');
 const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts,styles:tools[id].styles}]));
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
+bundle('launch',['js/updates.js','js/launch.js']);
 bundle('home',home);
 bundle('notes',notes);
 // Ship the scheduled Public Export update with the tool, including for offline users.
@@ -80,7 +81,7 @@ function controller(name,files) {
 }
 controller('profile',['account.mjs']);
 controller('bridge',['portau-connection.js','bridge.js']);
-output('css/generated-profile.css',read('accounts/account.css'));
+output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('css/updates.css'));
 for(const name of ['privacy.html','terms.html']){
   output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
 }

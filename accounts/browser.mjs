@@ -21,11 +21,13 @@ try {
     '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
-let nextUser,production=false;
+let nextUser,production=false,upgrade='';
+const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
 function asset(file){
-  const body=readFileSync(production?join('dist',file):file);
-  if(file==='index.html'||file==='js/launch.js')
+  let body=readFileSync(production?join('dist',file):file);
+  if(upgrade&&(file==='version.js'||file==='index.html'))body=body.toString().replaceAll(original,upgrade);
+  if(file==='index.html'||file==='js/generated-launch.js')
     return body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin);
   return body;
 }
@@ -43,7 +45,9 @@ const server=createServer(tls,async(req,res)=>{
         // The source tests inject script failures. The production pass below
         // uses the real worker with hashes matching the local HTTPS origins.
         if(!production){res.writeHead(404);res.end();return}
-        body=shell(readFileSync('templates/sw.js','utf8'),JSON.parse(readFileSync('build-assets.json')).files,asset);
+        const files=JSON.parse(readFileSync('build-assets.json')).files;
+        body=shell(readFileSync('templates/sw.js','utf8'),
+          upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
       }else body=asset(file);
     }catch(error){
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
@@ -222,6 +226,64 @@ async function checkActions(context,width){
   await again.page.close();await page.close();
   console.log(width,'remount, deferred save validation and session recovery passed.');
   console.log(width,'provider return route, prediction, configuration, colors and saved build survived checks.');
+}
+// Serve another complete, hash-validated release on the same HTTPS origin.
+async function checkUpgrade(context,page,frame){
+  const guest=await context.newPage(),later=await context.newPage();
+  await guest.setViewportSize({width:1440,height:900});
+  for(const tab of [guest,later]){
+    await tab.goto(pages+'?guest=1&tool=portau');
+    await tab.locator('#ptSolo').waitFor();
+    assert(await tab.locator('#pwaUpdateNotice').isHidden());
+  }
+  const version=tab=>tab.locator('meta[name="riven-version"]').getAttribute('content');
+  assert(await page.locator('#pwaUpdateNotice').isHidden());
+  assert(await frame.locator('#pwaUpdateNotice').isHidden());
+  const oldURL=page.url();
+  const parts=original.split('.');
+  parts[2]=String(Number(parts[2])+1);
+  upgrade=parts.join('.');
+  const visible=tab=>tab.locator('#pwaUpdateNotice').filter({hasText:upgrade}).waitFor({timeout:30000});
+  const check=guest.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+  await Promise.all([check,...[page,guest,later].map(visible)]);
+  for(const tab of [page,guest,later]){
+    assert.equal(await version(tab),original);
+    assert(await tab.locator('#pwaUpdateNotice').evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      return rect.width>0&&rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight;
+    }));
+  }
+  await later.locator('#pwaUpdateLater').click();
+  assert(await later.locator('#pwaUpdateNotice').isHidden());
+  console.log('New release prompted signed-in mobile and guest desktop and mobile tabs. Later affected only its tab.');
+  const saveURL=origin+'/api/save';
+  const fail=route=>route.fulfill({status:503,headers:{'access-control-allow-origin':site,'access-control-allow-credentials':'true'},json:{}});
+  await page.route(saveURL,fail);
+  await frame.locator('body').evaluate(()=>window.codexMemory.setItem('codex-timezone-preference-v1','Europe/Paris'));
+  await page.locator('#status').filter({hasText:/Saving|Sync paused/}).waitFor();
+  await page.locator('#pwaUpdateNow').click();
+  await page.locator('#pwaUpdateMessage').filter({hasText:/Finish syncing/}).waitFor();
+  assert.equal(await version(page),original);
+  assert(await page.evaluate(async()=>!!(await navigator.serviceWorker.ready).waiting));
+  await page.unroute(saveURL,fail);
+  await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok()),page.locator('#pwaUpdateNow').click()]);
+  await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
+  await frame.locator('#loadoutApp:not([aria-busy])').waitFor();
+  assert.equal(page.url(),oldURL);
+  assert.equal(await frame.locator('body').evaluate(()=>window.codexMemory.getItem('codex-timezone-preference-v1')),'Europe/Paris');
+  assert(await page.locator('#pwaUpdateNotice').isHidden());
+  console.log('Refresh paused on a failed save and reopened the same signed-in tool with synced edits after retry.');
+  assert.equal(await version(guest),original);
+  assert(await guest.locator('#pwaUpdateNotice').isVisible());
+  assert(await later.locator('#pwaUpdateNotice').isHidden());
+  await guest.locator('#pwaUpdateNow').click();
+  await guest.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
+  await guest.locator('#ptSolo').waitFor();
+  assert(await guest.locator('#pwaUpdateNotice').isHidden());
+  assert.equal(await guest.locator('#desk').count(),0);
+  assert.equal(await version(later),original);
+  await later.close();await guest.close();
+  console.log('Old guest tab accepted the already active release. The deferred tab was not reloaded.');
 }
 // Use a real temporary browser profile. Closing a tab alone doesn't exercise cookie persistence.
 async function checkRestart(){
@@ -466,6 +528,8 @@ try {
   }));
   await offline.close();
   await cached.setOffline(false);
+  await checkUpgrade(cached,page,frame);
+  assert.deepEqual(counts(),[1,1]);
   await page.click('#logout');
   await page.waitForSelector('#google');
   assert(!(await cached.cookies()).some(c=>c.name==='__Host-codex-pages'));

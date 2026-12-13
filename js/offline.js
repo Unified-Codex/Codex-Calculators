@@ -6,13 +6,9 @@
   const guide=$('offlineInstallOverlay');
   const guideClose=$('offlineInstallClose');
   const guideSteps=$('offlineInstallSteps');
-  const updateNotice=$('pwaUpdateNotice');
+  window.codexOffline();
   let deferredInstallPrompt=null;
   let installedInThisSession=false;
-  let serviceWorkerRegistration=null;
-  let refreshingForUpdate=false;
-  let requestedUpdate=false;
-  let lastUpdateCheck=0;
   const modeQuery=window.matchMedia('(display-mode: standalone)');
   const isRunningInstalled=()=>modeQuery.matches||
     window.matchMedia('(display-mode: fullscreen)').matches||
@@ -80,102 +76,4 @@
     }catch(e){openGuide();}
   });
 
-  // Only notify when the waiting worker belongs to a genuinely newer release.
-  // The old implementation prompted on ANY waiting worker, including stale ones.
-  const currentVersion=document.querySelector('meta[name="riven-version"]')?.content||'0';
-  const versionNumbers=value=>String(value||'').replace(/^v\.?/i,'').split('.').map(part=>Number(part)||0);
-  function compareVersions(a,b){
-    const aa=versionNumbers(a),bb=versionNumbers(b);
-    for(let i=0;i<Math.max(aa.length,bb.length);i++){
-      if((aa[i]||0)!==(bb[i]||0))return (aa[i]||0)>(bb[i]||0)?1:-1;
-    }
-    return 0;
-  }
-  let updateCheckGeneration=0;
-  function hideUpdateNotice(){updateNotice.hidden=true;}
-  async function getPublishedVersion(){
-    // Cache-busting avoids both the service worker's shell-asset cache and HTTP cache.
-    const url=new URL('./version.js',location.href);
-    url.searchParams.set('_release_check',String(Date.now()));
-    const response=await fetch(url.href,{cache:'no-store',redirect:'follow'});
-    if(!response.ok)throw Error('Release check unavailable');
-    const html=await response.text();
-    return /CODEX_VERSION\s*=\s*"([0-9.]+)"/.exec(html)?.[1]||null;
-  }
-  function workerVersion(worker){
-    return new Promise(resolve=>{
-      if(!worker){resolve(null);return;}
-      const channel=new MessageChannel();
-      const timeout=setTimeout(()=>{channel.port1.close();resolve(null);},1200);
-      channel.port1.onmessage=e=>{
-        clearTimeout(timeout);channel.port1.close();
-        resolve(e.data?.type==='RIVEN_SW_VERSION'?e.data.version:null);
-      };
-      try{worker.postMessage({type:'GET_VERSION'},[channel.port2]);}
-      catch(_){clearTimeout(timeout);resolve(null);}
-    });
-  }
-  async function showUpdateReady(){
-    const generation=++updateCheckGeneration;
-    const waiting=serviceWorkerRegistration?.waiting;
-    if(!waiting||!navigator.serviceWorker.controller){hideUpdateNotice();return;}
-    const workerRelease=await workerVersion(waiting);
-    if(generation!==updateCheckGeneration||waiting!==serviceWorkerRegistration?.waiting)return;
-    // Never show a prompt unless we can verify a version newer than the page.
-    // On older workers without GET_VERSION, use a fresh published-page check.
-    let candidate=workerRelease;
-    if(!candidate){
-      try{candidate=await getPublishedVersion();}catch(_){hideUpdateNotice();return;}
-    }
-    if(generation!==updateCheckGeneration||waiting!==serviceWorkerRegistration?.waiting)return;
-    updateNotice.hidden=!(candidate&&compareVersions(candidate,currentVersion)>0);
-  }
-  function watchNewWorker(worker){
-    if(!worker)return;
-    worker.addEventListener('statechange',()=>{
-      if(worker.state==='installed'||worker.state==='activated')void showUpdateReady();
-    });
-  }
-  function watchRegistration(reg){
-    serviceWorkerRegistration=reg;
-    void showUpdateReady();
-    watchNewWorker(reg.installing);
-    reg.addEventListener('updatefound',()=>watchNewWorker(reg.installing));
-  }
-  async function checkForUpdates(force=false){
-    if(!serviceWorkerRegistration||!navigator.onLine)return;
-    const now=Date.now();
-    if(!force&&now-lastUpdateCheck<1800000)return;
-    lastUpdateCheck=now;
-    // Browser registration checks the worker on navigation. On a long-lived
-    // page, check at most twice per hour, without polling version.js as well.
-    try{await serviceWorkerRegistration.update();await showUpdateReady();}
-    catch(_){/* Try again on reconnect/focus. */}
-  }
-  updateNotice.querySelector('#pwaUpdateNow').addEventListener('click',async()=>{
-    const waiting=serviceWorkerRegistration?.waiting;
-    if(!waiting){hideUpdateNotice();return;}
-    const workerRelease=await workerVersion(waiting);
-    if(workerRelease&&compareVersions(workerRelease,currentVersion)<=0){hideUpdateNotice();return;}
-    requestedUpdate=true;
-    hideUpdateNotice();
-    waiting.postMessage({type:'SKIP_WAITING'});
-  });
-  updateNotice.querySelector('#pwaUpdateLater').addEventListener('click',hideUpdateNotice);
-  if('serviceWorker' in navigator&&window.isSecureContext){
-    navigator.serviceWorker.addEventListener('controllerchange',()=>{
-      hideUpdateNotice();
-      if(requestedUpdate&&!refreshingForUpdate){
-        refreshingForUpdate=true;
-        window.location.reload();
-      }else{void showUpdateReady();}
-    });
-    window.codexOffline()
-      .then(reg=>{watchRegistration(reg);lastUpdateCheck=Date.now();})
-      .catch(()=>{/* Browser settings may block offline use; online calculator still works. */});
-    window.addEventListener('online',()=>void checkForUpdates(true));
-    window.addEventListener('focus',()=>void checkForUpdates());
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkForUpdates();});
-    setInterval(()=>{if(!document.hidden)void checkForUpdates();},30*60*1000);
-  }
 })();

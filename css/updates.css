@@ -1,0 +1,13 @@
+#pwaUpdateNotice[hidden]{display:none!important}
+#pwaUpdateNotice{
+  box-sizing:border-box;position:fixed;z-index:1100;
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+  width:min(390px,calc(100vw - 24px));max-height:85dvh;overflow:auto;
+  border:1px solid var(--acc,var(--accent));border-radius:12px;padding:14px;
+  background:var(--panel,#19212c);color:var(--text,#eef4ff);box-shadow:0 8px 30px #0009;
+  font-size:.95rem;line-height:1.45;overflow-wrap:anywhere
+}
+#pwaUpdateNotice .pwa-update-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:10px}
+#pwaUpdateNotice button{font:inherit;border:1px solid var(--line,#465465);border-radius:8px;background:var(--panel2,#242f3d);color:inherit;padding:7px 12px;min-height:44px;cursor:pointer}
+#pwaUpdateNotice #pwaUpdateNow{background:var(--acc,var(--accent));color:#14102a;border-color:transparent;font-weight:700}
+#pwaUpdateNotice button:disabled{opacity:.7;cursor:wait}

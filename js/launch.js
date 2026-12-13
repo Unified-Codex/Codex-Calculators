@@ -9,21 +9,6 @@
     return fetch('./data/'+name+'.json',{signal,credentials:'omit',redirect:'error',
       headers:refresh?{'X-Codex-Refresh':'1'}:{},cache:refresh?'reload':'default'});
   };
-  window.codexOffline=()=>{
-    const registration=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
-    function scheduleCatalogs(){
-      if(!navigator.onLine)return;
-      registration.then(()=>navigator.serviceWorker.ready).then(reg=>{
-        const warm=()=>{if(navigator.onLine)reg.active?.postMessage({type:'CACHE_CATALOGS'})};
-        if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:5000});
-        else setTimeout(warm,1500);
-      }).catch(()=>{});
-    }
-    if(document.readyState==='complete')scheduleCatalogs();
-    else window.addEventListener('load',scheduleCatalogs,{once:true});
-    window.addEventListener('online',scheduleCatalogs);
-    return registration;
-  };
   const params=new URLSearchParams(location.search);
   const sandbox=parent!==window&&/^#[a-f0-9-]{36}$/.test(location.hash);
   const controls=document.getElementById('accountControls');
@@ -62,7 +47,7 @@
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
     for(const sheet of document.querySelectorAll('link[rel="stylesheet"]'))sheet.remove();
     document.head.append(account.querySelector('link'));
-    document.body.replaceChildren(controls.content);
+    document.body.replaceChildren(controls.content,document.getElementById('pwaUpdateNotice'));
     visible();
     void load(account.querySelector('script[src*="profile"]')).catch(()=>{
       document.querySelector('#entry a[data-t="2"]').textContent='Continue as guest';
