@@ -276,11 +276,30 @@ async function serveRewards(){
   const ready=await (await caches.open(CATALOG_CACHE)).match(rewardURL);
   return ready||serveShellAsset(new Request(rewardURL));
 }
+// A new launch can already be using the published HTML while existing tabs
+// still own the old worker. The installer writes its manifest last. Read only
+// exact verified entries from that completed release, never a partial install.
+async function stagedAsset(request){
+  const url=new URL(request.url);
+  const version=url.searchParams.get('v');
+  if(!version||!/^\d+(?:\.\d+)+$/.test(version)||version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})<=0)return;
+  const path=url.href.slice(self.registration.scope.length).split('?')[0];
+  const prefix='riven-calculator-shell-v'+version+'-';
+  for(const name of (await caches.keys()).reverse()){
+    if(!name.startsWith(prefix))continue;
+    const cache=await caches.open(name),marker=await cache.match(MARKER);
+    if(!marker||await cache.match(RETIRED))continue;
+    const revisions=await marker.json();
+    if(revisions&&Object.hasOwn(revisions,path))return verified(cache,url.href,path,revisions[path]);
+  }
+}
 async function serveShellAsset(request,clientId){
   const url=request.url||request,cache=await caches.open(SHELL_CACHE);
   if(shellFiles.has(url)){
     try{return await coreAsset(cache,url,shellFiles.get(url))}catch{return Response.error()}
   }
+  const staged=await stagedAsset(request).catch(()=>null);
+  if(staged)return staged;
   const cached=await retiredAsset(request,clientId);
   if(cached)return cached;
   // Unlisted query strings may belong to a newer release. Never pin them here.

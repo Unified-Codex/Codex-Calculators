@@ -147,7 +147,11 @@ window.codexOffline=async function(prepare){
   setInterval(()=>void check(),minute);
   try{
     if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
-    reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    const existing=await navigator.serviceWorker.getRegistration('./');
+    // Don't race registration against activation of an already downloaded
+    // update when a tab opens in the middle of a rollout.
+    reg=existing?.waiting||existing?.installing?existing:
+      await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
     navigator.serviceWorker.addEventListener('controllerchange',()=>void inspect());
     reg.addEventListener('updatefound',()=>watch(reg.installing));
     watch(reg.installing);

@@ -374,10 +374,21 @@ async function checkUpgrade(context,page,frame){
     assert(await launch.locator('#pwaUpdateNotice').isHidden());
     assert.equal(await version(page),original);
     assert.equal(await version(later),original);
-    if(mode==='guest')await launch.waitForFunction(async()=>{
-      const reg=await navigator.serviceWorker.getRegistration();
-      return !reg.waiting&&reg.active?.state==='activated'&&navigator.serviceWorker.controller===reg.active;
-    });
+    if(mode==='guest'){
+      // Wait for the new controller itself to answer. During skipWaiting
+      // registration.active can still point to the previous activated worker.
+      await launch.waitForFunction(async version=>{
+        const worker=navigator.serviceWorker.controller;
+        if(worker?.state!=='activated')return false;
+        const channel=new MessageChannel();
+        return new Promise(resolve=>{
+          const timer=setTimeout(()=>finish(false),500);
+          function finish(ok){clearTimeout(timer);channel.port1.close();resolve(ok)}
+          channel.port1.onmessage=e=>finish(e.data?.version==='v'+version);
+          worker.postMessage({type:'GET_VERSION'},[channel.port2]);
+        });
+      },upgrade);
+    }
     timing();launches.push(launch);
   }
   for(const tab of launches)await tab.close();
