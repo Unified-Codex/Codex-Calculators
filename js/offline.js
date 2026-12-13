@@ -163,18 +163,6 @@
   });
   updateNotice.querySelector('#pwaUpdateLater').addEventListener('click',hideUpdateNotice);
   if('serviceWorker' in navigator&&window.isSecureContext){
-    // Give the first view and its scripts priority over optional offline data.
-    function scheduleCatalogs(){
-      if(!navigator.onLine)return;
-      navigator.serviceWorker.ready.then(reg=>{
-        const warm=()=>{if(navigator.onLine)reg.active?.postMessage({type:'CACHE_CATALOGS'})};
-        if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:5000});
-        else setTimeout(warm,1500);
-      }).catch(()=>{});
-    }
-    if(document.readyState==='complete')scheduleCatalogs();
-    else window.addEventListener('load',scheduleCatalogs,{once:true});
-    window.addEventListener('online',scheduleCatalogs);
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
       hideUpdateNotice();
       if(requestedUpdate&&!refreshingForUpdate){
@@ -182,7 +170,7 @@
         window.location.reload();
       }else{void showUpdateReady();}
     });
-    navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+    window.codexOffline()
       .then(reg=>{watchRegistration(reg);lastUpdateCheck=Date.now();})
       .catch(()=>{/* Browser settings may block offline use; online calculator still works. */});
     window.addEventListener('online',()=>void checkForUpdates(true));

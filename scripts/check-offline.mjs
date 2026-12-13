@@ -48,6 +48,19 @@ network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const packed=packDrops(JSON.parse(read('data/drops.json')));
 sandbox.codexCatalog.drops(packed);
+const fresh=new Response('fresh',{headers:{'X-Codex-Cached-At':String(Date.now())}});
+db.set(url,fresh);
+let catalogFetches=0;
+network=()=>{catalogFetches++;return new Response(JSON.stringify(packed))};
+function requestCatalog(headers){
+  let reply;
+  listeners.fetch({request:new Request(url,{cache:'reload',headers}),respondWith:x=>reply=x});
+  return reply;
+}
+assert.equal(await (await requestCatalog({})).text(),'fresh');
+assert.equal(catalogFetches,0);
+assert.equal((await requestCatalog({'X-Codex-Refresh':'1'})).ok,true);
+assert.equal(catalogFetches,1);
 packed.columns[3].pop();
 const old=new Response('cached',{headers:{'X-Codex-Cached-At':'1000'}});
 db.set(url,old);

@@ -2,7 +2,6 @@
 (()=>{'use strict';
 const app=document.getElementById('dropsApp');if(!app)return;
 const $=id=>document.getElementById(id);
-const LOCAL='./data/drops.json';
 const language=()=>window.codexResolvedLanguage?.()||'en';
 const labels=()=> (window.codexDropLabels[language()]||window.codexDropLabels.en).split('|');
 const corrections=()=> (window.codexDropHotfixLabels[language()]||window.codexDropHotfixLabels.en).split('|');
@@ -146,11 +145,18 @@ for(const id of ['ddScope','ddSort','ddMinimum'])$(id).addEventListener('change'
 $('ddClear').addEventListener('click',()=>{$('ddSearch').value='';search();$('ddSearch').focus();});
 $('ddMore').addEventListener('click',()=>{limit+=50;paint(limit-50);});
 $('ddRefresh').addEventListener('click',()=>refresh(true));
-async function getJSON(url,manual){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=window.codexPublicCatalog?await window.codexPublicCatalog('drops',manual,controller.signal):await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});if(!r.ok)throw Error('HTTP '+r.status);return {data:await r.json(),fallback:r.headers.get('X-Codex-Stale')==='1',checked:Number(r.headers.get('X-Codex-Cached-At'))||Date.now()};}finally{clearTimeout(timer);}}
+async function getJSON(manual){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ try{
+  const r=await window.codexPublicCatalog('drops',manual,controller.signal);
+  if(!r.ok)throw Error('HTTP '+r.status);
+  return {data:await r.json(),fallback:r.headers.get('X-Codex-Stale')==='1',checked:Number(r.headers.get('X-Codex-Cached-At'))||Date.now()};
+ }finally{clearTimeout(timer)}
+}
 async function refresh(manual=false){
  if(busy||(!manual&&!stale&&catalog&&Date.now()-lastCheck<86400000))return;
  busy=true;$('ddRefresh').disabled=true;setStatus(words[2]);
- try{const {data,fallback,checked}=await getJSON(LOCAL,manual);
+ try{const {data,fallback,checked}=await getJSON(manual);
   stale=fallback;
   if(!fallback||!catalog)display(window.decodeCodexDrops(data));else summary();
   if(!fallback)lastCheck=checked;}

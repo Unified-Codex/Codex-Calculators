@@ -172,21 +172,7 @@ function attachPortau(link) {
 // top-level Pages service worker so both modes share its validated 24h cache.
 async function publicCatalog(name,force,reply){
   try{
-    if(!['drops','loadouts'].includes(name))throw Error();
-    const url=new URL('./data/'+name+'.json',location.href);
-    let r;
-    // A sandbox or an HTTP-cache bypass can otherwise trigger another copy
-    // of a catalog already validated by the Pages worker. Read only its cache.
-    if(!force){
-      try{
-        const cache=await caches.open('codex-calcs-catalogs-v3');
-        const cached=await cache.match(url);
-        const age=Date.now()-Number(cached?.headers.get('X-Codex-Cached-At'));
-        if(cached?.ok&&age>=0&&age<86400000)r=cached;
-      }catch{/* Private browsing can disable storage. */}
-    }
-    if(!r)r=await fetch(url,{credentials:'omit',redirect:'error',
-      cache:force?'reload':'default',signal:AbortSignal.timeout(18000)});
+    const r=await window.codexPublicCatalog(name,force,AbortSignal.timeout(18000));
     if(!r.ok)throw Error();
     const bytes=await r.arrayBuffer();
     const headers={};
@@ -421,10 +407,6 @@ async function boot(){
 }
 // Only public, release-versioned assets and validated catalogs use this cache.
 if('serviceWorker' in navigator&&window.isSecureContext){
-  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
-    .then(()=>navigator.serviceWorker.ready).then(reg=>{
-      const warm=()=>{if(navigator.onLine)reg.active?.postMessage({type:'CACHE_CATALOGS'})};
-      if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:5000});else setTimeout(warm,1500);
-    }).catch(()=>{});
+  window.codexOffline().catch(()=>{});
 }
 boot();

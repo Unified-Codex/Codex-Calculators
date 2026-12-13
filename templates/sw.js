@@ -256,7 +256,12 @@ self.addEventListener('fetch',event=>{
   if(url.href===rewardURL||url.href.startsWith(rewardURL+'&catalog=')){
     event.respondWith(serveRewards());return;
   }
-  if(catalogs.includes(url.href)){event.respondWith(catalogResponse(url.href,req.cache==='reload'));return;}
+  if(catalogs.includes(url.href)){
+    // Browsers can set reload on their own. Only the tool's Check for updates
+    // action opts out of the validated daily cache.
+    event.respondWith(catalogResponse(url.href,req.headers?.get('X-Codex-Refresh')==='1'));
+    return;
+  }
   if(url.searchParams.has('_release_check'))return;
   if(req.mode==='navigate'){if(isApp(url))event.respondWith(servePage(req));}
   else event.respondWith(serveShellAsset(req,event.clientId));

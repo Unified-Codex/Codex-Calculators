@@ -2,6 +2,28 @@
 (()=>{
   'use strict';
   window.codexApiOrigin='https://codex-accounts.unified-codex.workers.dev';
+  // Both storage modes use this same public request path and Pages cache.
+  // Only an explicit refresh should bypass a fresh, validated catalog.
+  window.codexPublicCatalog=(name,refresh,signal)=>{
+    if(!['drops','loadouts'].includes(name))throw Error('Unknown catalog');
+    return fetch('./data/'+name+'.json',{signal,credentials:'omit',redirect:'error',
+      headers:refresh?{'X-Codex-Refresh':'1'}:{},cache:refresh?'reload':'default'});
+  };
+  window.codexOffline=()=>{
+    const registration=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    function scheduleCatalogs(){
+      if(!navigator.onLine)return;
+      registration.then(()=>navigator.serviceWorker.ready).then(reg=>{
+        const warm=()=>{if(navigator.onLine)reg.active?.postMessage({type:'CACHE_CATALOGS'})};
+        if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:5000});
+        else setTimeout(warm,1500);
+      }).catch(()=>{});
+    }
+    if(document.readyState==='complete')scheduleCatalogs();
+    else window.addEventListener('load',scheduleCatalogs,{once:true});
+    window.addEventListener('online',scheduleCatalogs);
+    return registration;
+  };
   const params=new URLSearchParams(location.search);
   const sandbox=parent!==window&&/^#[a-f0-9-]{36}$/.test(location.hash);
   const controls=document.getElementById('accountControls');
