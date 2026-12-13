@@ -368,11 +368,23 @@ try {
   const cached=await setup({width:393,height:870});
   transfers.clear();
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
-  await page.waitForFunction(async()=>navigator.serviceWorker.controller&&
-    (await Promise.all(['drops','loadouts'].map(name=>caches.match('./data/'+name+'.json')))).every(Boolean),
-    null,{timeout:30000});
   const files=['data/drops.json','data/loadouts.json'];
   const counts=()=>files.map(f=>transfers.get(f)||0);
+  // Wait for actual committed cache entries, not the creation of the
+  // asynchronous lookup. The worker warms both catalogs during idle time.
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:30000});
+  const end=Date.now()+25000;
+  let ready=false;
+  do{
+    ready=await page.evaluate(async files=>{
+      const cache=await caches.open('codex-calcs-catalogs-v3');
+      const entries=await Promise.all(files.map(file=>cache.match(new URL(file,location.href))));
+      return entries.every(res=>res?.ok&&Number(res.headers.get('X-Codex-Cached-At'))>0);
+    },files);
+    if(!ready)await new Promise(resolve=>setTimeout(resolve,100));
+  }while(!ready&&Date.now()<end);
+  console.log('Catalog requests after warm-up',counts());
+  assert(ready,'both validated catalogs must be stored');
   assert.deepEqual(counts(),[1,1]);
   const loads=transfers.get('/api/load');
   await frame.locator('[data-open-calculator="drops"]').click();
@@ -388,6 +400,7 @@ try {
   await cached.setOffline(true);
   const offline=await cached.newPage();
   await offline.goto(pages+'?tool=drops');
+  assert.equal(await offline.evaluate(()=>navigator.onLine),false);
   await offline.locator('#ddSearch').fill('Calda Toroid');
   await offline.locator('#ddResults').filter({hasText:'Calda Toroid'}).waitFor();
   assert.equal(await offline.locator('#desk').count(),0);
