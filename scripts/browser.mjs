@@ -82,7 +82,8 @@ try {
     await ctx.route('https://**',route=>route.abort());
     await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/total-accounts',route=>
       route.fulfill({json:{count:42},headers:{'Access-Control-Allow-Origin':'*'}}));
-    const feeds=await installFeeds(ctx);
+    let arbitrationTime;
+    const feeds=await installFeeds(ctx,()=>arbitrationTime??Date.now());
     stage = 'homepage';
     // Start directly on the tool grid to keep feed request counts isolated.
     await page.goto(url+'?tool=home');
@@ -325,9 +326,15 @@ try {
         localStorage.setItem('codex-circuit-wishlist-v1',JSON.stringify({steel:['Braton'],normal:['Trinity']}));
         localStorage.setItem('codex-circuit-mode-v1','normal');
       });
-      if(id==='arbitrations')await page.evaluate(()=>{
+      // Keep the live clock from rolling the fixture into its next mission
+      // halfway through assertions. Sitewide tests exercise the hour boundary.
+      if(id==='arbitrations')arbitrationTime=await page.evaluate(()=>{
+        const timestamp=Date.now();
+        window.restoreArbitrationTime=Date.now;
+        Date.now=()=>timestamp;
         localStorage.setItem('codex-arbitrations-v1',JSON.stringify({tones:{},hidden:3,plan:false}));
         localStorage.setItem('codex-arbitrations-v1-configs','{"entries":[null]}');
+        return timestamp;
       });
       if(id==='portau'&&!process.env.PORTAU_TEST_ORIGIN){
         // A service-worker-controlled page can bypass Playwright's external route interception.
@@ -337,6 +344,9 @@ try {
       const {default:exercise}=await import('./browser/'+id+'.mjs');
       await exercise({$,page,wait,welcome,overflow,width,ctx,checkOffsets,dropRequests:()=>dropRequests,
         requests:feeds.arbitrations,advanceExpiry:feeds.advanceExpiry});
+      if(id==='arbitrations')await page.evaluate(()=>{
+        Date.now=window.restoreArbitrationTime;delete window.restoreArbitrationTime;
+      });
       await $('#'+id+'App [data-calc-back]').click();await $('#calculatorHome').waitFor({state:'visible'});
     }
     if (!values.tool) {

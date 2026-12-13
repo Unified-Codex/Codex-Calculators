@@ -317,6 +317,10 @@ async function checkUpgrade(context,page,frame){
   warm();
   for(const [mode,root,from] of [['guest',guest,'portau'],['signed-in',frame,'loadout']]){
     await root.locator('#'+from+'App [data-calc-back]').click();
+    if(mode==='guest')for(const id of ['shareWelcomeClose','accountTipClose']){
+      const close=guest.locator('#'+id);
+      if(await close.isVisible())await close.click();
+    }
     for(const pass of ['first','repeat']){
       const done=measure(mode+' '+pass+' Bounties');
       await root.locator('[data-open-calculator="bounties"]').click();

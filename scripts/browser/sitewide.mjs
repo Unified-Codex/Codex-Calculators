@@ -85,6 +85,7 @@ export default async function sitewide(ctx,url,account=false){
       static get permission(){return localStorage.getItem('fixture-permission')||'default'}
       static async requestPermission(){
         if(!navigator.userActivation.isActive)throw Error('No user activation');
+        if(window.holdPrompt)return new Promise(resolve=>window.dismissPrompt=()=>resolve('default'));
         window.requests++;
         localStorage.setItem('fixture-permission','granted');return 'granted';
       }
@@ -191,6 +192,15 @@ export default async function sitewide(ctx,url,account=false){
   await btDesktop.locator('small').filter({hasText:'Allow notifications'}).waitFor();
   assert(!await btDesktop.locator('input').isChecked());
   await b.evaluate(()=>localStorage.removeItem('fixture-permission'));
+  await b.evaluate(()=>window.holdPrompt=true);
+  await btDesktop.locator('label').click();
+  await btDesktop.locator('small').filter({hasText:'Choose Allow'}).waitFor();
+  assert(await btDesktop.locator('input').isChecked());
+  assert(!await at(b,'body').evaluate(()=>codexDesktop.enabled('bounties')));
+  await b.evaluate(()=>{window.holdPrompt=false;window.dismissPrompt()});
+  await btDesktop.locator('small').filter({hasText:'Notifications are off'}).waitFor();
+  await b.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  assert(!await btDesktop.locator('input').isChecked());
   await desktops(b,'bounties');
   assert.equal(await b.evaluate(()=>requests),1);
   await btDesktop.locator('button').click();
