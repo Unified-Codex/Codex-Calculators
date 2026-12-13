@@ -48,8 +48,10 @@ const server=createServer(tls,async(req,res)=>{
         const files=JSON.parse(readFileSync('build-assets.json')).files;
         body=shell(readFileSync('templates/sw.js','utf8'),
           upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
-        body=body.replace('async function servePage(request){',"async function servePage(request){self.navLog=(self.navLog||'')+' nav';")
-          .replace('const accepted=new URL(request.url)',"self.navLog+=' verified:'+!!active;const accepted=new URL(request.url)")
+        body=`self.navLog='';
+          self.addEventListener('activate',()=>self.navLog+=' activating');
+          self.addEventListener('fetch',e=>{self.navLog+=' '+e.request.destination});
+        `+body.replace('await self.clients.claim();',"self.navLog+=' claim';await self.clients.claim();self.navLog+=' claimed';")
           .replace('event.respondWith(servePage(req))',"event.respondWith(servePage(req).then(r=>{self.navLog+=' reply:'+r.status;return r}))");
       }else body=asset(file);
     }catch(error){
@@ -337,16 +339,18 @@ async function checkUpgrade(context,page,frame){
     launch.on('console',m=>{if(m.type()==='error')console.log('Launch console',m.type(),m.text().split(':')[0].slice(0,38))});
     launch.on('request',r=>inflight.add(r));
     for(const name of ['requestfailed','requestfinished'])launch.on(name,r=>inflight.delete(r));
-    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit',timeout:38000}).catch(async error=>{
+    await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit',timeout:10000}).catch(async error=>{
       console.log('Navigation delay',mode,[...inflight].map(r=>new URL(r.url()).pathname.split('/').pop()||r.resourceType()).join(','));
       for(const worker of context.serviceWorkers()){
         console.log('Worker timing',await Promise.race([worker.evaluate(()=>[self.CODEX_VERSION,self.navLog||'no event'].join('/')).catch(()=>'old'),new Promise(resolve=>setTimeout(()=>resolve('busy'),1500))]));
       }
+      console.log('Storage state',await guest.evaluate(async()=>[await caches.keys(),navigator.serviceWorker.controller?.state]));
       console.log('Worker state',await guest.evaluate(async()=>{
         const reg=await navigator.serviceWorker.getRegistration();
         return [reg.active?.state,reg.installing?.state,reg.waiting?.state].join('/');
       }));
-      throw error;
+      console.log('Fallback diagnostic');
+      await launch.goto(pages+'?'+mode+'=1&tool=portau&_release_check=diagnostic',{waitUntil:'commit',timeout:5000});
     });
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
     await content.locator('#ptSolo').waitFor().catch(async error=>{

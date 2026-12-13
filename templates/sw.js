@@ -30,14 +30,6 @@ async function matchesRevision(response,key,expected=REVISIONS[key]){
   const digest=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
   return Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('')===expected;
 }
-// On a reward-only deployment the pinned digest in the document changes too.
-// Compare all other markup before sharing a replacement table.
-function comparablePage(html){
-  return html.replace(/(script-src 'self') (?:'sha256-[A-Za-z0-9+/=]+' )+/,"$1 ");
-}
-function audited(){
-  return new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Audited':String(Date.now())}});
-}
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
   // A complete build is immutable. Never write into an active shell during install.
@@ -65,7 +57,7 @@ async function precacheCore(){
   }));
   const failed=results.find(r=>r.status==='rejected');
   if(failed)throw failed.reason;
-  await cache.put(MARKER,audited());
+  await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
   // Share only an isolated reward refresh. Leave the running worker in control.
   const reward=REWARD_FILE;
   if(priorName?.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&
@@ -73,7 +65,7 @@ async function precacheCore(){
     Object.keys(REVISIONS).length===Object.keys(revisions).length&&
     Object.keys(REVISIONS).every(k=>k===reward||REVISIONS[k]===revisions[k])){
     const before=await prior.match(APP_INDEX),after=await cache.match(APP_INDEX);
-    if(before&&after&&comparablePage(await before.text())===comparablePage(await after.text())){
+    if(before&&after&&await before.text()===await after.text()){
       // A busy controller can delay activation. Publish the complete table to
       // the current release separately, without modifying its immutable shell.
       const updated=await cache.match(rewardURL);
@@ -226,11 +218,6 @@ function repairShell(){
   if(Date.now()-lastAudit<6*3600000)return;
   audit=(async()=>{
     const cache=await caches.open(SHELL_CACHE),files=[...shellFiles];
-    // The installation already verified every file. Worker idle shutdowns
-    // shouldn't restart a full scan. On-demand verification still runs.
-    const marker=await cache.match(MARKER);
-    const time=Number(marker?.headers.get('X-Codex-Audited'));
-    if(time>0&&time<=Date.now()&&Date.now()-time<6*3600000){lastAudit=time;return}
     let complete=true;
     // Idle coverage for lazy tools. Bound memory usage on phones.
     async function scan(){
@@ -242,21 +229,23 @@ function repairShell(){
     await Promise.all([scan(),scan(),scan()]);
     if(complete){
       lastAudit=Date.now();
-      if(await verified(cache,APP_INDEX,null,INDEX_HASH))await cache.put(MARKER,audited());
+      if(await verified(cache,APP_INDEX,null,INDEX_HASH))await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
     }
   })().finally(()=>{audit=null});
   return audit;
 }
-// Keep installed releases local on acceptance. Manual reloads and a requested
-// release newer than this worker can still go directly to Pages.
+// Serve repeat visits and the nested calculator from one validated public shell.
+// An explicit reload always checks Pages. A newer response never replaces the
+// active cache until its matching worker finishes installation.
+let checkedShell=0;
 async function servePage(request){
   const cache=await caches.open(SHELL_CACHE);
   const active=await verified(cache,APP_INDEX,null,INDEX_HASH);
   const accepted=new URL(request.url).searchParams.get('_codex_update');
-  if(active&&(accepted===self.CODEX_VERSION||request.destination==='iframe'))return active;
-  if(active&&!accepted&&request.cache!=='reload'&&request.cache!=='no-cache'){
-    if(!await newerRelease())return active;
-  }
+  if(active&&(request.destination==='iframe'||accepted===self.CODEX_VERSION))return active;
+  const age=Date.now()-Math.max(checkedShell,Date.parse(active?.headers.get('Date'))||0);
+  if(active&&!accepted&&request.cache!=='reload'&&request.cache!=='no-cache'&&
+     (request.destination==='iframe'||(age>=0&&age<1800000&&!await newerRelease())))return active;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
@@ -266,6 +255,7 @@ async function servePage(request){
     if(!version)throw new Error('Navigation unavailable');
     if(version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})<=0){
       // Unversioned catalog refreshes can republish HTML under the same URL.
+      checkedShell=Date.now();
       if(active)return active;
       if(version!==self.CODEX_VERSION||!await matchesRevision(result,null,INDEX_HASH))throw Error('Invalid cached release');
       try{await cache.put(APP_INDEX,result.clone())}catch{}
