@@ -63,6 +63,25 @@ network=()=>html(markup('9.0'));
 assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
+// A notification can only route to the three tracker tools. Reuse a matching
+// window without navigating away from other tools with work in progress.
+const windows=[],opened=[];
+sandbox.self.clients={matchAll:async()=>windows,openWindow:async url=>opened.push(url)};
+async function clickAlert(data){
+  let task,closed=false;
+  listeners.notificationclick({notification:{data,close(){closed=true}},waitUntil:p=>task=p});
+  await task;return closed;
+}
+for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [true,false]){
+  assert(await clickAlert({tool,guest}));
+  assert.equal(opened.pop(),scope+'?'+(guest?'guest':'account')+'=1&tool='+tool);
+}
+let focuses=0;
+windows.push({url:scope+'?guest=1&tool=bounties',focus:async()=>focuses++});
+assert(await clickAlert({tool:'bounties',guest:true}));
+assert.equal(focuses,1);
+assert(!await clickAlert({tool:'home',guest:true}));
+assert.equal(opened.length,0);
 const packed=packDrops(JSON.parse(read('data/drops.json')));
 sandbox.codexCatalog.drops(packed);
 const fresh=new Response('fresh',{headers:{'X-Codex-Cached-At':String(Date.now()),'X-Codex-Hash':hashBytes('fresh')}});

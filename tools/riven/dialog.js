@@ -112,6 +112,7 @@ document.addEventListener('calculator-view-change',e=>{
 });
 $('saveSetupBtn').addEventListener('click',()=>openSaveDialog());
 $('loadSetupBtn').addEventListener('click',openLoadDialog);
+$('saveSetupBtn').disabled=$('loadSetupBtn').disabled=false;
 setupOverlay.addEventListener('click',e=>{if(e.target===setupOverlay)closeSetupDialog()});
 document.addEventListener('keydown',e=>{
   if(setupOverlay.hidden)return;
