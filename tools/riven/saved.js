@@ -44,4 +44,4 @@ function getSaved(){
   }catch(e){return []}
 }
 function setStatus(msg){$('toolStatus').textContent=msg;}
-function copyText(text){const legacyCopy=()=>{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';ta.style.pointerEvents='none';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();return ok?Promise.resolve():Promise.reject(new Error('Clipboard unavailable'));};if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text).catch(()=>legacyCopy());return legacyCopy();}
+function copyText(text){return window.codexCopyText(text)}

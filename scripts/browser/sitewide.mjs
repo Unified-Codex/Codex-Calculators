@@ -1,11 +1,83 @@
 import assert from 'node:assert/strict';
 import {installFeeds} from './feeds.mjs';
 
+export async function installLobbies(context,site){
+  const host='codex-portau.unified-codex.workers.dev';
+  const cors={'access-control-allow-origin':site,
+    'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'Authorization'};
+  await context.route('https://'+host+'/health',r=>r.fulfill({headers:cors,json:{service:'portau'}}));
+  const state={game:null,ready:[false,false],seat:0,round:0,revision:0,closed:false};
+  await context.route('https://'+host+'/rooms/*/{create,join,resume}',r=>{
+    const req=r.request();
+    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+    assert.equal(req.headers().origin,site);
+    assert.match(req.headers().authorization,/^Bearer [a-f0-9]{32}$/);
+    assert(!req.headers().cookie);
+    if(req.url().endsWith('/join')){
+      assert(req.url().endsWith('/rooms/ABCD2345/join'));
+      return r.fulfill({status:404,headers:cors,json:{error:'missing'}});
+    }
+    return r.fulfill({headers:cors,json:{state,now:Date.now()}});
+  });
+  await context.routeWebSocket('wss://'+host+'/rooms/*/connect',ws=>{
+    ws.onMessage(raw=>{
+      assert.equal(JSON.parse(raw).type,'leave');
+      ws.send(JSON.stringify({state:{...state,closed:true,revision:1}}));
+    });
+    ws.send(JSON.stringify({state}));
+  });
+}
+
+// Check the real clipboard in a disposable browser. The site only needs write access.
+async function checkLobbyCopy(page,root){
+  await page.bringToFront();
+  const ctx=page.context();
+  const at=id=>root.locator('#pt'+id);
+  await at('Create').click();
+  await at('Status').filter({hasText:/waiting/i}).waitFor();
+  const code=(await at('RoomName').innerText()).slice(-8);
+  assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/);
+  const copy=at('Copy'),field=at('ManualCode');
+  await ctx.grantPermissions(['clipboard-write','clipboard-read']);
+  const check=async()=>{
+    await page.evaluate(()=>navigator.clipboard.writeText('before'));
+    await copy.click();
+    await copy.filter({hasText:/copied/i}).waitFor();
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),code);
+    assert.match(await at('Status').innerText(),/waiting/i);
+    assert(await field.isHidden());
+  };
+  try{
+    await check();
+    await copy.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,
+      value:{writeText:async()=>{throw Error('Clipboard blocked')}}}));
+    await check();
+    await copy.evaluate(()=>{
+      delete navigator.clipboard;
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined});
+      document.execCommand=()=>false;
+    });
+    await copy.click();
+    await field.waitFor();
+    assert.equal(await field.inputValue(),code);
+    assert(await field.evaluate(el=>el.readOnly&&el===document.activeElement&&el.selectionStart===0&&el.selectionEnd===8));
+    assert.match(await at('Status').innerText(),/waiting/i);
+  }finally{
+    await copy.evaluate(()=>{delete navigator.clipboard;delete document.execCommand});
+    await ctx.clearPermissions();
+  }
+  await at('Leave').click();
+  await at('Menu').waitFor();
+  assert.equal(await field.inputValue(),'');
+  console.log('Portau copied only the join code, recovered from blocked writes and offered manual copy.');
+}
+
 // Shared coverage for the real guest shell and the opaque signed-in frame.
 export default async function sitewide(ctx,url,account=false){
   const label=account?'account':'guest';
   ctx.setDefaultTimeout(10000);
   await installFeeds(ctx);
+  if(!account)await installLobbies(ctx,new URL(url).origin);
   const root=page=>account?page.frameLocator('iframe[title="Codex Calcs"]'):page;
   const at=(page,css)=>root(page).locator(css);
   const wait=async(test,why)=>{
@@ -56,6 +128,7 @@ export default async function sitewide(ctx,url,account=false){
   const count=ctx.pages().length;
   await portau.click();
   await at(home,'#ptSolo').waitFor();
+  await home.waitForURL(u=>u.searchParams.get('tool')==='portau');
   if(account)await at(home,'#ptCreate').waitFor();
   await at(home,'#ptSolo').click();
   await at(home,'#ptTable').waitFor();
@@ -64,6 +137,7 @@ export default async function sitewide(ctx,url,account=false){
   await portau.press('Enter');
   await at(home,'#ptTable').waitFor();
   await at(home,'#ptLeave').click();
+  if(ctx.browser().browserType().name()==='chromium')await checkLobbyCopy(home,root(home));
   await back.click();
   await portau.waitFor();
   assert.equal(ctx.pages().length,count,'Portau should stay in this tab');
@@ -171,4 +245,20 @@ export default async function sitewide(ctx,url,account=false){
     console.log(label+' simultaneous stars and pins survived delayed storage events.');
   }
   await fresh.close();
+  if(account){
+    // An explicitly guest tab must stay local even with a remembered session.
+    const guest=await ctx.newPage();
+    await guest.goto(url+'?guest=1&tool=home');
+    await guest.locator('#calculatorHome').waitFor();
+    for(const id of ['shareWelcomeClose','accountTipClose']){
+      const close=guest.locator('#'+id);
+      if(await close.isVisible())await close.click();
+    }
+    const [child]=await Promise.all([ctx.waitForEvent('page'),
+      guest.locator('[data-open-calculator="portau"]').click({button:'middle'})]);
+    await child.locator('#ptSolo').waitFor();
+    assert.equal(new URL(child.url()).searchParams.get('guest'),'1');
+    assert.equal(await child.locator('#desk').count(),0);
+    await child.close();await guest.close();
+  }
 }

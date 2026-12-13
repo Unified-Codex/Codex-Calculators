@@ -76,6 +76,13 @@ import {keys,valid} from './preferences.mjs';
       }
       for(const update of updates)window.dispatchEvent(Object.assign(new Event('storage'),update));
     };
+    // Keep the parent location in step with the frame's own history, including Back.
+    let current;
+    document.addEventListener('calculator-view-change',({detail})=>{
+      if(current===detail.view)return;
+      current=detail.view;
+      port1.postMessage({view:current});
+    });
     // Open outside the sandbox without an opener or an inherited frame URL.
     function openTool(event){
       if(event.button!==1&&!(event.button===0&&(event.ctrlKey||event.metaKey||event.shiftKey)))return;
@@ -83,7 +90,7 @@ import {keys,valid} from './preferences.mjs';
       const id=link?.dataset.openCalculator||link?.dataset.dashboardTool;
       if(!id||!Object.hasOwn(window.codexTools||{},id))return;
       event.preventDefault();event.stopImmediatePropagation();
-      window.open('./?account=1&tool='+encodeURIComponent(id),'_blank','noopener,noreferrer');
+      window.open(window.codexToolURL(id),'_blank','noopener,noreferrer');
     }
     document.addEventListener('click',openTool,true);
     document.addEventListener('auxclick',openTool,true);

@@ -386,7 +386,8 @@ function discord(r){
 async function copyText(text,target){
   const label=target.textContent;
   try{
-    await navigator.clipboard.writeText(text);
+    await window.codexCopyText(text);
+    $('Manual').hidden=true;$('Manual').value='';
     target.textContent=words[32];target.disabled=true;
     setTimeout(()=>{target.textContent=label;target.disabled=target===$('Copy')&&!scheduledPlan.length},1600);
   }catch{

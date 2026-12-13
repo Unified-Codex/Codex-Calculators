@@ -24,7 +24,8 @@
       <button type="button" id="ptRetry" data-pt="retry" hidden></button>
     </section>
     <div id="ptRoom" hidden>
-      <div class="pt-heading"><span id="ptRoomName"></span><div class="pt-row"><button type="button" id="ptCopy" data-pt="copy"></button><button type="button" id="ptLeave" data-pt="leave"></button></div></div>
+      <div class="pt-heading"><span id="ptRoomName"></span><div class="pt-row"><button type="button" id="ptCopy" data-pt="copy" aria-live="polite"></button><button type="button" id="ptLeave" data-pt="leave"></button></div></div>
+      <label id="ptManual" class="pt-row" hidden><span data-pt="manual"></span><input id="ptManualCode" readonly dir="ltr" size="10" autocomplete="off"></label>
       <section id="ptTable" class="pt-panel" hidden>
         <div class="pt-heading"><h2 id="ptOpponent"></h2><strong id="ptOtherScore"></strong></div>
         <div id="ptOtherHand" class="pt-hand"></div>

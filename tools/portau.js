@@ -22,11 +22,12 @@
       if(leaving&&state.closed){reset();render();return}
     }
     if(change.now)clockOffset=change.now-Date.now();
-    if(change.code)roomCode=change.code;
+    if(change.code&&change.code!==roomCode){clearCopy();roomCode=change.code}
     online=change.online;notice=change.status;
     render();
   });
   function reset(){
+    clearCopy();
     clearTimeout(botTimer);conn.clear();solo=null;state=null;online=false;
     pending=false;leaving=false;roomCode='';chosen=null;notice='';
     if(availability==='checking'&&!probe)queueMicrotask(checkLobbies);
@@ -174,9 +175,31 @@
     if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){notice='badCode';render();$('Code').focus();return}
     conn.connect('join',code);
   };
+  let copyTimer,copyAttempt=0;
+  function clearCopy(){
+    copyAttempt++;
+    clearTimeout(copyTimer);
+    $('Manual').hidden=true;
+    $('ManualCode').value='';
+    if(words)$('Copy').textContent=words.copy;
+  }
+  $('ManualCode').onclick=()=> $('ManualCode').select();
   $('Copy').onclick=async()=>{
-    try{await navigator.clipboard.writeText(roomCode);notice='copied';render()}
-    catch{const range=document.createRange();range.selectNodeContents($('RoomName'));const selection=getSelection();selection.removeAllRanges();selection.addRange(range)}
+    if(!roomCode||solo)return;
+    clearCopy();
+    const attempt=copyAttempt;
+    try{
+      await window.codexCopyText(roomCode);
+      if(attempt!==copyAttempt)return;
+      $('Copy').textContent=words.copied;
+      copyTimer=setTimeout(clearCopy,2000);
+    }catch{
+      if(attempt!==copyAttempt)return;
+      $('Manual').hidden=false;
+      const field=$('ManualCode');
+      field.value=roomCode;
+      field.focus();field.select();
+    }
   };
   function leave(){
     if(!solo&&state&&!state.closed&&online){

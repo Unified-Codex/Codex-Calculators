@@ -37,7 +37,7 @@
   }
   function link(tool,text,cls,key){
     const a=el('a',cls,text);
-    a.href=(window.codexMemory?(tool==='portau'?'https://unified-codex.github.io/Codex-Calculators/':'/'):'')+'?tool='+tool;
+    a.href=window.codexToolURL(tool);
     a.dataset.dashboardTool=tool;a.dataset.focus=key;
     return a;
   }

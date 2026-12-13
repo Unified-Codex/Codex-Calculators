@@ -186,6 +186,7 @@ function mount(route=target) {
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Codex Calcs';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
+  frame.setAttribute('allow',"clipboard-write 'src'");
   frame.setAttribute('aria-busy','true');
   frame.src='./'+route+'#'+nonce;
   function connected(event) {
@@ -195,6 +196,11 @@ function mount(route=target) {
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
+      if(tools.has(data.view)){
+        // Only a known tool ID may enter the public URL. Preserve the tab's game ID.
+        history.replaceState(history.state,'','./?tool='+data.view);
+        return;
+      }
       if(data.ready){frame.removeAttribute('aria-busy');return}
       if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
       if(data.rejected){rejected=true;status(11,true);return}

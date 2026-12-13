@@ -1,4 +1,4 @@
-import sitewide from '../scripts/browser/sitewide.mjs';
+import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {chromium} from 'playwright';
 import {fake} from './fixture.mjs';
 import {shell} from '../scripts/shell.mjs';
@@ -84,30 +84,7 @@ const issues=[];
 async function setup(size) {
   const context=await browser.newContext({viewport:size});
   await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
-  const host='codex-portau.unified-codex.workers.dev';
-  const cors={'access-control-allow-origin':site,
-    'access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'Authorization'};
-  await context.route('https://'+host+'/health',r=>r.fulfill({headers:cors,json:{service:'portau'}}));
-  const state={game:null,ready:[false,false],seat:0,round:0,revision:0,closed:false};
-  await context.route('https://'+host+'/rooms/*/{create,join,resume}',r=>{
-    const req=r.request();
-    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
-    assert.equal(req.headers().origin,site);
-    assert.match(req.headers().authorization,/^Bearer [a-f0-9]{32}$/);
-    assert(!req.headers().cookie);
-    if(req.url().endsWith('/join')){
-      assert(req.url().endsWith('/rooms/ABCD2345/join'));
-      return r.fulfill({status:404,headers:cors,json:{error:'missing'}});
-    }
-    return r.fulfill({headers:cors,json:{state,now:Date.now()}});
-  });
-  await context.routeWebSocket('wss://'+host+'/rooms/*/connect',ws=>{
-    ws.onMessage(raw=>{
-      assert.equal(JSON.parse(raw).type,'leave');
-      ws.send(JSON.stringify({state:{...state,closed:true,revision:1}}));
-    });
-    ws.send(JSON.stringify({state}));
-  });
+  await installLobbies(context,site);
   context.on('page',page=>{
     page.setDefaultTimeout(9000);
     page.on('pageerror',err=>issues.push(err.name+' '+err.message.slice(0,90)+' '+(err.stack||'').split('\n')[1]?.split('?')[0].slice(0,120)));
@@ -197,8 +174,9 @@ async function checkActions(context,width){
     r.request().postDataJSON().prefs['riven-calculator-saved-setups-v1']?.includes('Crit > Damage')),
     at('#setupNameInput').press('Enter')]);
   await synced();
+  await page.waitForURL(u=>u.searchParams.get('tool')==='riven');
   await page.reload();
-  await at('#invigorationsApp:not([aria-busy])').waitFor();
+  await at('#rivenApp:not([aria-busy])').waitFor();
   const stored=await at('body').evaluate(()=>Object.fromEntries(['codex-arbitrations-v1-palette','codex-arbitrations-v1',
     'codex-arbitrations-v1-configs','riven-calculator-saved-setups-v1'].map(k=>[k,JSON.parse(window.codexMemory.getItem(k))])));
   assert.equal(stored['codex-arbitrations-v1-palette'].mode,'row');
@@ -211,7 +189,7 @@ async function checkActions(context,width){
   // Force a startup exception without throwing an unrelated uncaught browser error.
   await page.route('**/tools/duplicate.js*',route=>route.fulfill({contentType:'text/javascript',
     body:"window.dispatchEvent(new ErrorEvent('error',{filename:document.currentScript.src}))"}),{times:1});
-  await at('#invigorationsApp [data-calc-back]').click();
+  await at('#rivenApp [data-calc-back]').click();
   await at('[data-open-calculator="duplicate"]').click();
   await at('[data-tool-retry="duplicate"]').click();
   await at('#duplicateApp:not([aria-busy]) #duplicateOptimalCC').filter({hasText:'%'}).waitFor();

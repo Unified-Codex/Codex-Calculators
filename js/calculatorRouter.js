@@ -24,6 +24,9 @@
   }
   // Each tool visit is a real browser history entry. Preserve unrelated URL
   // parameters and shared-Riven hash data instead of rewriting the whole URL.
+  // Native links must also work from the context menu or a long press.
+  const explicitGuest=new URLSearchParams(location.search).has('guest');
+  window.codexToolURL=id=>(window.codexMemory?'?account=1&':explicitGuest?'?guest=1&':'?')+'tool='+encodeURIComponent(id);
   function routeParams(){
     return window.codexMemory?new URLSearchParams(location.hash.slice(1)):new URL(window.location.href).searchParams;
   }
@@ -55,6 +58,7 @@
   });
   // Native links preserve middle-click, Ctrl/Cmd-click, context menus and long presses.
   document.querySelectorAll('[data-open-calculator]').forEach(link=>{
+    link.href=window.codexToolURL(link.dataset.openCalculator);
     link.addEventListener('click',event=>{
       if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button)return;
       event.preventDefault();navigate(link.dataset.openCalculator);

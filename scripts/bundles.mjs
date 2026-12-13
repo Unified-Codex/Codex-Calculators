@@ -1,6 +1,7 @@
 // Preserve classic-script globals and source order in each generated file.
 export const home=[
   "js/preferences.js",
+  "js/clipboard.js",
   "js/rotations.js",
   "js/version-display.js",
   "js/codexTimezoneController.js",

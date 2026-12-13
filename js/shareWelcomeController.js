@@ -37,12 +37,7 @@
   copy.addEventListener('click',async()=>{
     const url='https://unified-codex.github.io/Codex-Calculators/';
     try{
-      if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(url);
-      else{
-        const field=document.createElement('textarea');field.value=url;field.style.position='fixed';field.style.opacity='0';
-        document.body.appendChild(field);field.select();
-        const ok=document.execCommand('copy');field.remove();if(!ok)throw new Error('Copy failed');
-      }
+      await window.codexCopyText(url);
       status.textContent=rivenUi('Link copied!');
     }catch(e){status.textContent=rivenUi('Unable to copy. Please copy the address from your browser.');}
   });
