@@ -48,8 +48,9 @@ const server=createServer(tls,async(req,res)=>{
         const files=JSON.parse(readFileSync('build-assets.json')).files;
         body=shell(readFileSync('templates/sw.js','utf8'),
           upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
-        body=body.replace('async function servePage(request){',"async function servePage(request){console.log('Worker timing nav',self.CODEX_VERSION,request.destination);")
-          .replace('const accepted=new URL(request.url)',"console.log('Worker timing verified',!!active);const accepted=new URL(request.url)");
+        body=body.replace('async function servePage(request){',"async function servePage(request){self.navLog=(self.navLog||'')+' nav';")
+          .replace('const accepted=new URL(request.url)',"self.navLog+=' verified:'+!!active;const accepted=new URL(request.url)")
+          .replace('event.respondWith(servePage(req))',"event.respondWith(servePage(req).then(r=>{self.navLog+=' reply:'+r.status;return r}))");
       }else body=asset(file);
     }catch(error){
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
@@ -246,24 +247,21 @@ function measure(label){
 async function checkNative(context,mode,root,host){
     const box=root.locator('[data-desktop="bounties"]');
     await host.bringToFront();
-    const diagnostic=async phase=>console.log('Native toggle',mode,phase,await host.evaluate(async()=>[
-      Notification.permission,(await navigator.permissions.query({name:'notifications'})).state,document.hasFocus()
-    ].join('/')),await box.locator('input').isChecked(),await box.locator('small').innerText());
-    await diagnostic('before');
     await context.grantPermissions(['notifications'],{origin:site});
-    await diagnostic('granted');
+    assert.equal(await host.evaluate(()=>Notification.permission),'granted');
     await box.locator('label span').click();
-    await diagnostic('clicked');
-    await box.locator('button:visible').waitFor({timeout:2000}).catch(async()=>{
-      await diagnostic('timeout');
-      await box.locator('input').click();
-      await diagnostic('retry');
+    await box.locator('button:visible').waitFor();
+    assert(await box.locator('input').isChecked());
+    await box.locator('button').click();
+    await host.waitForFunction(async()=>{
+      const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
+      if(!alerts.length)return false;
+      alerts.forEach(a=>a.close());return true;
     });
-    if(await box.locator('input').isChecked()){
-      await box.locator('input').click();
-      await box.locator('button').waitFor({state:'hidden'});
-      assert(!await box.locator('input').isChecked());
-    }
+    await box.locator('input').click();
+    await box.locator('button').waitFor({state:'hidden'});
+    assert(!await box.locator('input').isChecked());
+    console.log('Native toggle and service worker notification passed',mode);
 }
 async function checkUpgrade(context,page,frame){
   const guest=await context.newPage(),later=await context.newPage();
@@ -315,6 +313,7 @@ async function checkUpgrade(context,page,frame){
   assert(await page.evaluate(async()=>!!(await navigator.serviceWorker.ready).waiting));
   // A new launch should open the published release without a second click.
   // The older tabs, including the one with unsynced work, remain in place.
+  const launches=[];
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
     const inflight=new Set();
@@ -334,6 +333,9 @@ async function checkUpgrade(context,page,frame){
     for(const name of ['requestfailed','requestfinished'])launch.on(name,r=>inflight.delete(r));
     await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'commit'}).catch(async error=>{
       console.log('Navigation delay',mode,[...inflight].map(r=>new URL(r.url()).pathname.split('/').pop()||r.resourceType()).join(','));
+      for(const worker of context.serviceWorkers()){
+        console.log('Worker timing',await Promise.race([worker.evaluate(()=>[self.CODEX_VERSION,self.navLog||'no event'].join('/')).catch(()=>'old'),new Promise(resolve=>setTimeout(()=>resolve('busy'),1500))]));
+      }
       console.log('Worker state',await guest.evaluate(async()=>{
         const reg=await navigator.serviceWorker.getRegistration();
         return [reg.active?.state,reg.installing?.state,reg.waiting?.state].join('/');
@@ -357,8 +359,9 @@ async function checkUpgrade(context,page,frame){
       const reg=await navigator.serviceWorker.getRegistration();
       return !reg.waiting&&reg.active?.state==='activated'&&navigator.serviceWorker.controller===reg.active;
     });
-    await launch.close();
+    launches.push(launch);
   }
+  for(const tab of launches)await tab.close();
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');
   const signed=measure('signed-in refresh with sync');
   await page.unroute(saveURL,fail);
@@ -582,7 +585,7 @@ try {
   const cached=await setup(viewport,await chromium.launchPersistentContext('',{
     args,viewport,channel:'chromium',ignoreDefaultArgs:['--disable-notifications']
   }));
-  cached.on('console',msg=>{if(msg.text().startsWith('Worker timing'))console.log(msg.text())});
+
   transfers.clear();
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
   const files=['data/drops.json','data/loadouts.json'];
