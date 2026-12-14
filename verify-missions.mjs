@@ -12,8 +12,15 @@ globalThis.fetch=async(url,options)=>{
  assert.equal(options.method||'GET','GET');
  const response=await actualFetch(url,options);
  console.log('Public input',new URL(url).hostname,new URL(url).pathname,response.status);
+ if(response.ok && !url.endsWith('.txt')){
+  const b=await response.clone().json().catch(()=>null);
+  const clock=Date.now();
+  const stat=(a)=>Array.isArray(a)?{items:a.length,unexpired:a.filter(x=>Date.parse(x?.expiry)>clock).length,latest:new Date(Math.max(0,...a.map(x=>Date.parse(x?.expiry)||0))).toISOString()}:null;
+  console.log('Data',JSON.stringify({at:new Date(clock).toISOString(),server:response.headers.get('date'),age:response.headers.get('age'),stamp:b?.timestamp||b?.time,expiry:b?.expiry,isDay:b?.isDay,rows:stat(b),world:stat(b?.syndicateMissions),fissures:stat(b?.fissures),boards:(Array.isArray(b)?b:b?.syndicateMissions)?.filter(x=>/Cetus|Solaris|Entrati|TauFornax/.test(x?.id)).map(x=>[x.id,x.expiry,x.jobs?.length])}));
+ }
  return response;
 };
+await fetch('https://api.warframestat.us/pc',{redirect:'manual',signal:AbortSignal.timeout(12000)}).catch(()=>{});
 const handlers={},shown=[],scope='https://unified-tools.com/';
 const sandbox=vm.createContext({self:{registration:{scope,showNotification:async(title,options)=>shown.push({title,options})},clients:{matchAll:async()=>[]},addEventListener:(k,fn)=>handlers[k]=fn,CODEX_VERSION:'10.1.2'},caches:{},crypto:webcrypto,importScripts(){},AbortController,URL,Response,Headers,Request,TextDecoder,setTimeout,clearTimeout});
 vm.runInContext(readFileSync('js/catalog-validation.js','utf8'),sandbox);
