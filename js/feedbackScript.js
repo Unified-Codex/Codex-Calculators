@@ -1,13 +1,14 @@
 
-(()=>{'use strict';
-  if(window.codexMemory)return;
+function codexFeedbackDialog(onClose,verification){
+  'use strict';
+  const lifetime=new AbortController();
   const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
   const open=document.getElementById('feedbackOpen'),dialog=document.getElementById('feedbackDialog');
   const close=document.getElementById('feedbackClose'),form=document.getElementById('feedbackForm');
   const message=document.getElementById('feedbackMessage'),category=document.getElementById('feedbackCategory');
   const send=document.getElementById('feedbackSend'),status=document.getElementById('feedbackStatus');
   const count=document.getElementById('feedbackCount'),website=document.getElementById('feedbackWebsite');
-  if(!open||!dialog)return;
+  if(!dialog||(!open&&!onClose))return;
   const labels={
     en:['Submit Feedback','Suggestions, bugs, or general feedback.','Category','Message','Write your feedback here...','Send Feedback','Sending...','Thank you! Feedback sent.','Could not send feedback. Try again.','Please enter 5–1500 characters.','Please wait before sending another message.','General Feedback','Bug Report','Feature Suggestion'],
     es:['Enviar comentarios','Sugerencias, errores o comentarios.','Categoría','Mensaje','Escribe tus comentarios aquí...','Enviar','Enviando...','¡Gracias! Enviado.','No se pudo enviar. Inténtalo de nuevo.','Escribe entre 5 y 1500 caracteres.','Espera antes de enviar otro mensaje.','Comentarios generales','Informar de un error','Sugerir función'],
@@ -39,7 +40,7 @@
     if(sec>0){send.textContent=`${language()[10]} (${fmt(sec)})`;return;}
     send.textContent=configured()?language()[5]:'Verification setup required';
   }
-  function localize(){const L=language();open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();}
+  function localize(){const L=language();if(open)open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();}
   function feedback(text,ok=false){status.textContent=text;status.className=ok?'feedback-success':'feedback-error';}
   const retryText={
     en:['Could not load spam verification.','Retry'],es:['No se pudo cargar la verificación.','Reintentar'],
@@ -50,7 +51,7 @@
   };
   function retryChallenge(keepStatus=false){
     challengeToken='';
-    const [error,label]=retryText[window.codexResolvedLanguage?.()]||retryText.en;
+    const [error,label]=retryText[window.codexResolvedLanguage?.()||document.documentElement.lang]||retryText.en;
     if(!keepStatus)feedback(error);
     const retry=document.createElement('button');
     retry.id='feedbackRetry';retry.type='button';retry.textContent=label;
@@ -63,7 +64,7 @@
     if(widgetId!==null)return;
     document.getElementById('feedbackRetry')?.remove();
     const render=()=>{
-      if(widgetId!==null||!window.turnstile)return;
+      if(lifetime.signal.aborted||widgetId!==null||!window.turnstile)return;
       const attempt=++challengeAttempt;
       try{widgetId=window.turnstile.render(verifySlot,{
         sitekey:TURNSTILE_SITE_KEY,theme:'auto',
@@ -90,6 +91,10 @@
       el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
       const fail=()=>{clearTimeout(timer);el.onload=el.onerror=null;el.remove();retryChallenge()};
       const timer=setTimeout(fail,10000);
+      lifetime.signal.addEventListener('abort',()=>{
+        clearTimeout(timer);
+        if(!window.turnstile){el.onload=el.onerror=null;el.remove()}
+      },{once:true});
       el.async=true;
       el.onload=()=>{clearTimeout(timer);if(!window.turnstile)return fail();render()};
       el.onerror=fail;
@@ -102,25 +107,33 @@
     clearInterval(countdown);
     countdown=setInterval(()=>{if(expiry)updateButton()},1000);
   }
-  function hide(){clearInterval(countdown);activeRequest?.abort();dialog.hidden=true;lastFocus?.focus?.();}
-  open.addEventListener('click',show);close.addEventListener('click',hide);
+  function hide(){
+    clearInterval(countdown);activeRequest?.abort();dialog.hidden=true;
+    if(onClose)onClose();else lastFocus?.focus?.();
+  }
+  open?.addEventListener('click',show);close.addEventListener('click',hide);
   dialog.addEventListener('click',event=>{if(event.target===dialog)hide();});
-  document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
+  document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}},{signal:lifetime.signal});
   message.addEventListener('input',()=>{count.textContent=`${message.value.length} / 1500`;feedback('');});
   document.getElementById('rivenLanguage')?.addEventListener('change',localize);
-  window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}});
+  window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}},{signal:lifetime.signal});
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(sending)return;
     const L=language(),draft=message.value,selected=category.value,body=draft.trim();
     if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(L[9]);return;}
     if(timeLeft()>0){feedback(`${L[10]} (${fmt(timeLeft())})`);updateButton();return;}
-    if(!challengeToken){feedback(window.rivenLongTranslate('Complete spam verification before submitting.'));return;}
+    if(!challengeToken){
+      const prompt='Complete spam verification before submitting.';
+      feedback(window.rivenLongTranslate?.(prompt)||verification?.[document.documentElement.lang]||prompt);
+      return;
+    }
     sending=true;updateButton();feedback('');
     const ctrl=activeRequest=new AbortController();
     const timeout=setTimeout(()=>ctrl.abort(),15000);
     try{
       const result=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:selected,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
       const answer=await result.json().catch(()=>({}));
+      if(lifetime.signal.aborted)return;
       if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(`${L[10]} (${fmt(timeLeft())})`);return;}
       if(!result.ok||answer.success!==true)throw new Error('Submission failed');
       expiry=Date.now()+COOLDOWN_MS;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{}
@@ -139,4 +152,10 @@
     }
   });
   localize();
-})();
+  return {show,dispose(){
+    lifetime.abort();clearInterval(countdown);activeRequest?.abort();challengeAttempt++;
+    if(widgetId!==null)try{window.turnstile?.remove(widgetId)}catch{}
+    widgetId=null;challengeToken='';form.reset();dialog.remove();
+  }};
+}
+if(!window.codexMemory&&document.getElementById('feedbackOpen'))codexFeedbackDialog();

@@ -1332,6 +1332,100 @@ async function checkCached(viewport){
   console.log('Production signed-in and offline guest searches shared a single download of each catalog.');
   await cached.close();
 }
+// A fresh context keeps the local feedback cooldown out of other login tests.
+// Only the account shell can host the challenge. No real feedback is sent.
+async function checkSignedFeedback(size){
+  ({env,rows,authorize}=fake());
+  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
+  const ctx=await setup(size);
+  const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
+  const posts=[],challenges=[];
+  try{
+    await ctx.route('https://challenges.cloudflare.com/**',route=>{
+      challenges.push(route.request().frame());
+      return route.fulfill({contentType:'application/javascript',body:`
+        window.turnstile={
+          render(slot,options){
+            slot.dataset.fixture='ready';
+            window.verifyFeedback=()=>options.callback('fixture-token');
+            return 1;
+          },remove(){},reset(){}
+        };
+      `});
+    });
+    await ctx.route(endpoint,async route=>{
+      const req=route.request();
+      if(req.method()==='POST')posts.push({frame:req.frame(),data:req.postDataJSON(),headers:await req.allHeaders()});
+      return route.fulfill({json:{success:true},headers:{'Access-Control-Allow-Origin':site,
+        'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'content-type'}});
+    });
+    const {page,frame}=await open(ctx,random(),'google','/?tool=home');
+    await checkDisplay(page,size);
+    const openButton=frame.locator('#feedbackOpen'),dialog=page.locator('#feedbackDialog');
+    await openButton.waitFor();
+    await page.waitForURL(u=>u.searchParams.get('tool')==='home');
+    const before=page.url(),calculator=await openButton.evaluateHandle(el=>el.ownerDocument);
+    const session=(await ctx.cookies()).find(c=>c.name==='__Host-codex-pages');
+    assert(session);
+    const popups=[];
+    ctx.on('page',tab=>popups.push(tab));
+    assert.equal(challenges.length,0,'No verification scripts before the first click');
+    await page.evaluate(endpoint=>{
+      const request=window.fetch.bind(window);
+      window.fetch=(input,init)=>{
+        const url=typeof input==='string'?input:input.url;
+        if(url===endpoint)window.feedbackCredentials=new Request(input,init).credentials;
+        return request(input,init);
+      };
+    },endpoint);
+    const assertOpen=async()=>{
+      await dialog.waitFor();
+      await page.locator('#feedbackMessage:focus').waitFor();
+      await page.locator('#feedbackTurnstile[data-fixture="ready"]').waitFor({state:'attached'});
+      assert(await frame.locator('#feedbackDialog').isHidden());
+      assert.equal(page.url(),before);assert.equal(popups.length,0);
+    };
+    await openButton.click();
+    await assertOpen();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    await frame.locator('#feedbackOpen:focus').waitFor();
+    await openButton.press('Enter');
+    await assertOpen();
+    assert(challenges.length>0&&challenges.every(frame=>frame===page.mainFrame()));
+    await page.locator('#feedbackCategory').selectOption('bug');
+    await page.locator('#feedbackMessage').fill('Disposable feedback fixture');
+    await page.locator('#feedbackSend').click();
+    await page.locator('#feedbackStatus.feedback-error').waitFor();
+    assert.equal(posts.length,0,'No message before completing the challenge');
+    await page.evaluate(()=>window.verifyFeedback());
+    await page.locator('#feedbackSend').click();
+    await page.locator('#feedbackStatus.feedback-success').waitFor();
+    assert.equal(posts.length,1);
+    const [{frame:sender,data,headers}]=posts;
+    assert(sender===page.mainFrame());
+    assert.equal(await page.evaluate(()=>window.feedbackCredentials),'omit');
+    assert.equal(headers.origin,site);
+    for(const key of ['authorization','cookie','x-codex','referer'])assert(!headers[key],key);
+    assert.deepEqual(data,{category:'bug',message:'Disposable feedback fixture',website:'',turnstileToken:'fixture-token'});
+    await page.locator('#feedbackClose').click();
+    await dialog.waitFor({state:'hidden'});
+    assert.equal(page.url(),before);assert.equal(popups.length,0);
+    assert(await calculator.evaluate(doc=>doc===document&&self.origin==='null'&&!!window.codexMemory));
+    assert((await ctx.cookies()).some(c=>c.name===session.name&&c.value===session.value));
+    assert(await page.locator('#logout').isVisible());
+    const policies=frame.locator('#calculatorHome .codex-policies a');
+    for(const [lang,labels] of [['en',['Privacy Policy','Terms of Service']],['es',['Política de privacidad','Términos de servicio']]]){
+      if(lang==='es')await frame.locator('#rivenLanguage').selectOption(lang);
+      await policies.first().filter({hasText:labels[0]}).waitFor();
+      assert.deepEqual(await policies.allTextContents(),labels);
+      assert.deepEqual(await policies.evaluateAll(links=>links.map(a=>a.href)),[pages+'privacy.html',pages+'terms.html']);
+      assert(await policies.evaluateAll(links=>links.every(a=>a.getClientRects().length&&a.target==='_blank'&&
+        a.relList.contains('noopener')&&a.relList.contains('noreferrer'))));
+    }
+    console.log('Signed-in feedback stayed in the shell, verified locally and retained the calculator and policy links',size);
+  }finally{await ctx.close()}
+}
 async function checkSignedRewards(size){
   ({env,rows,authorize}=fake());
   Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
@@ -1543,6 +1637,7 @@ async function checkMove(size){
   }finally{pauseSave=false;await ctx.close()}
 }
 try {
+  for(const size of functionalViewports)await checkSignedFeedback(size);
   for(const size of functionalViewports)await checkSignedRewards(size);
   for(const size of functionalViewports)await checkMove(size);
   for(const size of [desktopSize,uhd])await checkProfiles(size);

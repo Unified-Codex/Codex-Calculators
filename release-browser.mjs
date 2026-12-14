@@ -23,7 +23,7 @@ for(const host of [root,pages]){
  for(let i=0;i<20&&!match;i++){
    const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID+'-'+i,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
    console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
-   match=version.includes('CODEX_VERSION = "10.1.0"');
+   match=version.includes('CODEX_VERSION = "10.1.1"');
    if(!match)await new Promise(r=>setTimeout(r,7500));
  }
  assert(match,'version at '+host);
@@ -109,10 +109,10 @@ async function focusFire(page,app,viewport){
 async function site(page,base,viewport){
   await go(page,base+'?tool=home');
 
-  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.0');
+  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.1');
   await welcome(page);
-  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.0');
-  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.0');
+  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.1');
+  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.1');
   assert.equal(await page.locator('[data-open-calculator]').count(),17);
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height]),
     [viewport.width,viewport.height,viewport.width,viewport.height]);
@@ -154,6 +154,41 @@ async function site(page,base,viewport){
   await page.locator('#calculatorHome').waitFor();
   assert.equal(page.url(),base+'?from=guide');
 }
+async function signedInFeedback(p,f,viewport){
+    const ctx=p.context(),initial=p.url();
+    const button=f.locator('#feedbackOpen');
+    const links=f.locator('#calculatorHome .codex-policies a');
+    await links.first().waitFor();
+    assert.deepEqual(await links.allTextContents(),['Privacy Policy','Terms of Service']);
+    for(const [i,path] of [[0,'privacy.html'],[1,'terms.html']]){
+      const [policy]=await Promise.all([ctx.waitForEvent('page'),links.nth(i).click()]);
+      await policy.waitForLoadState('domcontentloaded');
+      assert.equal(policy.url(),root+path);
+      assert(await policy.evaluate(()=>!window.opener&&!document.referrer));
+      assert((await policy.innerText('body')).length>380);
+      await policy.close();
+    }
+    assert.equal(ctx.pages().length,1);
+    const captures=[];
+    await ctx.route('https://challenges.cloudflare.com/**',r=>r.fulfill({contentType:'application/javascript',body:"window.turnstile={render(el,opts){el.dataset.test='mounted';window.testVerify=()=>opts.callback('simulated');return 1},reset(){},remove(){}}"}));
+    await ctx.route('https://codex-tools-feedback.unified-codex.workers.dev/**',r=>{captures.push(r.request().method());return r.abort()});
+    await button.click();
+    await p.locator('#feedbackMessage:focus').waitFor();
+    await p.locator('#feedbackTurnstile[data-test="mounted"]').waitFor({state:'attached'});
+    assert.equal(ctx.pages().length,1);
+    assert.equal(p.url(),initial);
+    await p.keyboard.press('Escape');
+    await f.locator('#feedbackOpen:focus').waitFor();
+    await button.press('Enter');
+    await p.locator('#feedbackMessage:focus').waitFor();
+    await p.locator('#feedbackClose').click();
+    await f.locator('#feedbackOpen:focus').waitFor();
+    assert.equal(ctx.pages().length,1);
+    assert.equal(p.url(),initial);
+    assert.deepEqual(captures,[]);
+    assert(await p.locator('#logout').isVisible());
+    console.log('PASS',viewport.width,'policy pages opened, signed-in feedback opened in place with click and keyboard, mock verification, no submissions');
+}
 async function icons(viewport,base){
   const ctx=await profile(viewport);
   try{
@@ -164,6 +199,7 @@ async function icons(viewport,base){
     assert.equal(await f.locator('html').evaluate(()=>self.origin),'null');
     if(base===root)assert.equal(await p.title(),'Unified Tools');
     await checkToolIcons(p,f);
+    await signedInFeedback(p,f,viewport);
     await f.locator('[data-open-calculator="drops"]').click();
     await focusFire(p,f,viewport);
     await f.locator('#dropsApp [data-calc-back]').click();
