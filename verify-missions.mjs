@@ -1,5 +1,5 @@
 const stamp=Date.now();
-for(const url of ['https://api.warframe.com/cdn/worldState.php','https://api.tenno.tools/worldstate/pc/bounties','https://api.tenno.tools/worldstate/pc/fissures','https://api.warframestat.us/pc','https://codex-accounts.unified-codex.workers.dev/api/rotations']){
+for(const url of ['https://oracle.browse.wf/worldState.min.json','https://oracle.browse.wf/min']){
  try{
  const result=await fetch(url,{headers:{'User-Agent':'Unified-Tools (+https://unified-tools.com/)'},redirect:'manual',signal:AbortSignal.timeout(10000)});
  console.log('SOURCE',url,result.status,result.headers.get('access-control-allow-origin'),result.headers.get('content-length'));
@@ -7,11 +7,11 @@ for(const url of ['https://api.warframe.com/cdn/worldState.php','https://api.ten
  const data=await result.json();
  const print=(name,x,len=1100)=>console.log('SAMPLE',name,JSON.stringify(x)?.slice(0,len));
  print('stamp',[stamp,data.timestamp||data.time||data.Time]);
- if(data.SyndicateMissions){
+ print('top',Object.keys(data),1900);if(data.SyndicateMissions){
  print('keys',Object.keys(data).filter(k=>/issure|torm|ight|ndicate|ycle|et[u]|ime|issions/.test(k)));
  for(const b of data.SyndicateMissions)if(/Solaris|Cetus|Entrati|Fornax/.test(b.Tag)){
  print('board',[b.Tag,b.Activation,b.Expiry,b.Jobs?.map(j=>[j.JobType?.split('/').pop(),j.MinEnemyLevel,j.MaxEnemyLevel,j.Rewards?.split('/').pop()])],1850);
- if(b.Jobs?.length)print('job',b.Jobs[0]);
+ if(b.Jobs?.length)print('job',[b.Jobs[0],b.Jobs.at(-1)],1250);
  }
  print('rift',data.ActiveMissions?.[0]);print('storm',data.VoidStorms?.[0])
  }
