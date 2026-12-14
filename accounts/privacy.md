@@ -1,12 +1,18 @@
 # Codex Calcs · Privacy Policy
 
-Last updated December 12, 2026
+Last updated December 13, 2026
 
 Codex Calcs is a free collection of Warframe tools maintained by Unified Codex.
 
 ## 1. Using the tools as a guest
 
-Every tool is available without an account. Guest preferences and saved work stay in this browser. Clearing site data can erase them. Signing in on the same site keeps your account settings separate and does not upload your guest settings.
+Every tool is available without an account. Guest saves stay in this browser. Optional background alerts send the limited settings described below. Clearing site data can erase them. Signing in on the same site keeps your account settings separate and does not upload your guest settings.
+
+## Optional mission alerts
+
+When you enable alerts while closed, Cloudflare stores a private browser push subscription, a device token hash, selected mission filters (including saved bounty search terms and hidden boards), language, local time zone, quiet hours and whether a tap should open guest or account mode. This record is separate from your account. It contains no login, email, custom sound or other saves. Your browser’s push service delivers encrypted notifications. Anyone who can see your lock screen may see the mission.
+
+Enable separately on each device. New favorites sync to alerts when this device opens the site and receives them. To remove a subscription, use Stop all push alerts on that device. Signing out also requests removal of that session’s alerts on this device. Other devices are independent. Offline requests may need a reconnect. Inactive registrations expire after 90 days without renewal. Clearing site data or deleting an account may leave an independent registration until it expires.
 
 ## 2. Signing in
 

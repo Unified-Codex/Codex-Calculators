@@ -42,7 +42,7 @@ const back = label => '<button type="button" class="calc-back" data-calc-back>â†
 const views = ids.map(id=>fill(template(id),{back:back('<span>Back to calculator selection</span>'),shortBack:back('Back to Tools')})).join('\n');
 const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts,styles:tools[id].styles}]));
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
-bundle('launch',['js/updates.js','js/desktop.js','js/launch.js']);
+bundle('launch',['js/updates.js','js/alert-words.js','js/push.js','js/push-controls.js','js/desktop.js','js/launch.js']);
 bundle('home',home);
 bundle('notes',notes);
 // Ship the scheduled Public Export update with the tool, including for offline users.

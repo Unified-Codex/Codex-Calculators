@@ -118,3 +118,10 @@ html[lang="ar"] .grade-table .grade-number{text-align:left}
 .desktop-alert button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .desktop-alert small{color:var(--muted);overflow-wrap:anywhere}
 .desktop-alert [hidden]{display:none!important}
+
+details.mission-push{display:block;max-width:100%;min-width:0;margin:.25rem 0 .75rem;font-size:.93rem}
+.mission-push summary{cursor:pointer;overflow-wrap:anywhere;padding:.4rem 0;color:var(--acc)}
+.mission-push small{display:block;line-height:1.45;margin:.35rem 0;max-width:60ch}
+.mission-push>div{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.6rem 0}
+.mission-push input[type=time]{width:auto;max-width:100%;min-width:0;color:inherit;background:transparent;padding:.45rem}
+.mission-push button{min-height:40px;white-space:normal}

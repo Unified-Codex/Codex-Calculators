@@ -12,7 +12,7 @@ export const shared={
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
   translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
   release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','.github/workflows/verify-translations.yml'],
-  offline:['templates/sw.js','scripts/shell.mjs','js/updates.js','js/desktop.js','js/launch.js','js/offline.js','css/updates.css','js/catalog-validation.js','scripts/check-offline.mjs'],
+  offline:['templates/sw.js','scripts/shell.mjs','js/updates.js','js/desktop.js','js/alert-words.js','js/push.js','js/push-controls.js','js/launch.js','js/offline.js','css/updates.css','js/catalog-validation.js','scripts/check-offline.mjs'],
   hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/homeToolPersonalizationStyles.css'],
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
 };
@@ -39,7 +39,7 @@ export const focus={
     rotation:['tools/bounty-boards.js#function oracle','tools/bounty-boards.js#function combine','scripts/browser/feeds.mjs#const jobs=','scripts/browser/bounties.mjs#const world='],
     tau:['data/fornax.js','tools/fornax.js','i18n/tools/fornax.js','tools/bounty-boards.js#TauFornaxSyndicate','scripts/browser/bounties.mjs#const tau='],
     rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards','scripts/browser/bounties.mjs#const rewards'],
-    alerts:['js/desktop.js','js/alerts.js','tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle(','scripts/check.mjs#const tentA='],
+    alerts:['js/desktop.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/bounty-alerts.js#function observe','tools/bounty-boards.js#function alertMatch','tools/bounties.js#function toggle(','scripts/check.mjs#const tentA='],
     groups:['tools/bounties.js#function container','tools/bounties.js#function disclosure','css/bounties.css#.bt-subgroup']
   },
   loadout:{
@@ -54,10 +54,10 @@ export const focus={
   },
   circuit:{wishlist:['tools/weekly-rotations.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
-  arbitrations:{alerts:['js/desktop.js','js/alerts.js','tools/arbitrations.js#function notify('],schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
+  arbitrations:{alerts:['js/desktop.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/arbitrations.js#function notify('],schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
   fissures:{
     tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissure-model.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
-    alerts:['js/desktop.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
+    alerts:['js/desktop.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
   relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},

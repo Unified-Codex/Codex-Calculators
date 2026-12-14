@@ -42,7 +42,7 @@ const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.
 const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
-const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}))}catch{window.codexPreferences.warn()}};
+const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}));window.codexPushControls.changed()}catch{window.codexPreferences.warn()}};
 const filters=()=>({hidden:[...hidden],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
 const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;

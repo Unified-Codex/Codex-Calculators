@@ -3,19 +3,7 @@
 (()=>{
   'use strict';
   const scopes=['fissures','bounties','arbitrations'];
-  const labels={
-    en:"Desktop notifications|Test notification|Allow notifications for this site using the icon beside the address bar, then try again.|Open this site in a browser that supports notifications. On iPhone or iPad, open it from the Home Screen.|Favorite fissure|Favorite bounty|Favorite arbitration|Keep Codex Calcs open for alerts.|Choose Allow in the browser prompt. If it’s hidden, check the icon beside the address bar.|Notifications are off. Try again and choose Allow.|Couldn’t save or send a notification. Check site permissions and storage.",
-    es:"Notificaciones de escritorio|Probar notificación|Permite las notificaciones de este sitio con el icono junto a la dirección y vuelve a intentarlo.|Notificaciones no disponibles aquí.|Fisura favorita|Contrato favorito|Arbitraje favorito|Mantén Codex Calcs abierto para recibir avisos.|Elige Permitir en el aviso o en el icono junto a la dirección.|Notificaciones desactivadas. Vuelve a intentarlo y elige Permitir.|Notificaciones no disponibles aquí.",
-    pt:"Notificações na área de trabalho|Testar notificação|Permita notificações pelo ícone ao lado do endereço e tente novamente.|Notificações indisponíveis aqui.|Fissura favorita|Recompensa favorita|Arbitragem favorita|Mantenha o Codex Calcs aberto para receber alertas.|Escolha Permitir no aviso ou no ícone ao lado do endereço.|Notificações desativadas. Tente novamente e escolha Permitir.|Notificações indisponíveis aqui.",
-    fr:"Notifications de bureau|Tester la notification|Autorisez les notifications via l’icône à côté de l’adresse et réessayez.|Notifications indisponibles ici.|Fissure favorite|Mise à prix favorite|Arbitrage favori|Gardez Codex Calcs ouvert pour recevoir les alertes.|Choisissez Autoriser dans la demande ou via l’icône à côté de l’adresse.|Notifications désactivées. Réessayez et choisissez Autoriser.|Notifications indisponibles ici.",
-    ru:"Уведомления на рабочем столе|Проверить уведомление|Разрешите уведомления через значок рядом с адресом сайта и попробуйте снова.|Здесь уведомления недоступны.|Избранный разрыв|Избранный заказ|Избранный арбитраж|Оставьте Codex Calcs открытым для оповещений.|Выберите «Разрешить» в запросе или нажмите значок рядом с адресом.|Уведомления отключены. Попробуйте снова и выберите «Разрешить».|Здесь уведомления недоступны.",
-    de:"Desktop-Benachrichtigungen|Benachrichtigung testen|Erlaube Benachrichtigungen über das Symbol neben der Adresse und versuche es erneut.|Benachrichtigungen sind hier nicht verfügbar.|Favorisierter Riss|Favorisierter Auftrag|Favorisierte Schiedsgericht-Mission|Lass Codex Calcs für Benachrichtigungen geöffnet.|Wähle im Browser oder über das Symbol neben der Adresse „Zulassen“.|Benachrichtigungen sind aus. Versuche es erneut und wähle „Zulassen“.|Benachrichtigungen sind hier nicht verfügbar.",
-    it:"Notifiche desktop|Prova notifica|Consenti le notifiche dall’icona accanto all’indirizzo e riprova.|Notifiche non disponibili qui.|Frattura preferita|Taglia preferita|Arbitrato preferito|Tieni aperto Codex Calcs per ricevere gli avvisi.|Scegli Consenti nell’avviso o dall’icona accanto all’indirizzo.|Notifiche disattivate. Riprova e scegli Consenti.|Notifiche non disponibili qui.",
-    pl:"Powiadomienia na pulpicie|Testuj powiadomienie|Zezwól na powiadomienia za pomocą ikony obok adresu i spróbuj ponownie.|Powiadomienia są tu niedostępne.|Ulubiona szczelina|Ulubione zlecenie|Ulubiony arbitraż|Pozostaw Codex Calcs otwarte, aby otrzymywać powiadomienia.|Wybierz „Zezwól” w monicie lub za pomocą ikony obok adresu.|Powiadomienia są wyłączone. Spróbuj ponownie i wybierz „Zezwól”.|Powiadomienia są tu niedostępne.",
-    zh:"桌面通知|测试通知|点击地址栏旁的图标，允许此网站发送通知，然后重试。|此处无法使用桌面通知。|收藏的裂缝|收藏的赏金任务|收藏的仲裁|请保持 Codex Calcs 打开以接收通知。|在浏览器提示中选择“允许”，或点击地址栏旁的图标。|通知已关闭。请重试并选择“允许”。|此处无法使用桌面通知。",
-    ja:"デスクトップ通知|通知をテスト|アドレスバー横のアイコンで通知を許可し、もう一度お試しください。|ここでは通知を利用できません。|お気に入りの亀裂|お気に入りの依頼|お気に入りの仲裁|通知を受け取るには Codex Calcs を開いたままにしてください。|ブラウザーの確認画面かアドレスバー横のアイコンで「許可」を選択してください。|通知はオフです。もう一度試して「許可」を選択してください。|ここでは通知を利用できません。",
-    ar:"إشعارات سطح المكتب|اختبار الإشعار|اسمح بالإشعارات عبر الرمز بجوار العنوان ثم حاول مجددًا.|الإشعارات غير متاحة هنا.|شق مفضل|مكافأة مفضلة|تحكيم مفضل|اترك Codex Calcs مفتوحًا لتلقي التنبيهات.|اختر السماح في رسالة المتصفح أو عبر الرمز بجوار العنوان.|الإشعارات معطلة. حاول مجددًا واختر السماح.|الإشعارات غير متاحة هنا."
-  };
+  const labels=window.codexAlertWords;
   const words=lang=>(Object.hasOwn(labels,lang)?labels[lang]:labels.en).split('|');
   const lang=()=>window.codexResolvedLanguage?.()||document.documentElement.lang;
   const controls=new Map(),sent=new Map();
@@ -23,6 +11,7 @@
   function receive(next){
     const prev=state;
     state=next;
+    window.codexPushControls.receive(next.push,send);
     for(const [scope,ui] of controls){
       ui.render();
       if(prev[scope]!==state[scope])ui.refresh();
@@ -39,6 +28,7 @@
     input.id='desktop-toggle-'+scope;
     label.htmlFor=input.id;
     label.append(input,caption);box.append(label,test,hint);
+    const renderPush=window.codexPushControls.bind(box,scope);
     function render(){
       const w=words(lang()),on=enabled(scope);
       const waiting=state.waiting===scope,unsupported=state.permission==='unsupported';
@@ -52,6 +42,7 @@
       hint.textContent=waiting?w[8]:state.error===scope?w[10]:unsupported?w[3]:
         state.permission==='denied'?w[2]:state.blocked===scope?w[9]:on?w[7]:'';
       hint.hidden=!hint.textContent;
+      renderPush(lang(),w);
     }
     // Keep the native click (including Space and label clicks) in the gesture
     // that opens the permission prompt. Don't undo the check while it is open.
@@ -79,7 +70,7 @@
       catch{return 'unsupported'}
     }
     function snapshot(){
-      const permissionState=permission(),result={permission:permissionState};
+      const permissionState=permission(),result={permission:permissionState,push:push.snapshot()};
       for(const scope of scopes){
         try{result[scope]=permissionState==='granted'&&localStorage.getItem(prefix+scope)==='1'}catch{result[scope]=false}
       }
@@ -92,7 +83,8 @@
       if(next.permission==='granted')blocked=undefined;
       reply({...next,waiting:waiting?.scope,blocked,...extra});
     };
-    const storage=e=>{if(!e.key||e.key.startsWith(prefix))update()};
+    const push=window.codexPush.host(login,update,alive);
+    const storage=e=>{if(!e.key||e.key===push.storageKey||e.key.startsWith(prefix))update()};
     const focus=()=>update();
     // Picking Allow from browser site controls can happen after a quiet prompt.
     navigator.permissions?.query({name:'notifications'}).then(status=>{
@@ -104,7 +96,7 @@
     window.addEventListener('focus',focus);
     window.addEventListener('pageshow',focus);
     function stop(clear=false){
-      stopped=true;waiting=undefined;
+      stopped=true;waiting=undefined;push.stop();
       permissionStatus?.removeEventListener('change',focus);
       window.removeEventListener('storage',storage);
       window.removeEventListener('focus',focus);
@@ -130,6 +122,7 @@
       const {scope,action,id,end,body,on}=request;
       if(!alive()||!scopes.includes(scope))return;
       try{
+        if(action==='push'){await push.handle(request);return}
         if(action==='set'&&typeof on==='boolean'){
           blocked=undefined;
           if(!on&&waiting?.scope===scope)waiting=undefined;
@@ -152,6 +145,8 @@
           if(navigator.userActivation?.isActive!==false)await display(request,true,'codex-test-'+scope);
           return;
         }
+        // When enrolled, the push service owns banners (and quiet hours). Local audio remains independent.
+        if(push.snapshot().enabled.includes(scope))return;
         if(action!=='notify'||typeof id!=='string'||!id||id.length>600||typeof body!=='string'||body.length>200||
           !Number.isSafeInteger(end)||end<=Date.now()||end>Date.now()+26*3600000)return;
         // Only opaque, expiring occurrence hashes are shared across guest and account tabs.

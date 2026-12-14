@@ -30,4 +30,5 @@
   window.addEventListener('pageshow',start);
   // The signed-in frame is bootstrapped after its load event.
   queueMicrotask(start);
+  window.codexPushControls.changed();
 })();

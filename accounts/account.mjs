@@ -380,7 +380,7 @@ $('logout').onclick=async()=>{
   if(!active)return;
   if((!other&&!dirty())||confirm(words[other?29:12])) {
     const r=await request('logout',{binding});
-    if(!r.error||r.error===401){remember(false);channel?.postMessage('logout');exit();return}
+    if(!r.error||r.error===401){remember(false);channel?.postMessage('logout');await Promise.race([window.codexPush.logout(sessionName),new Promise(resolve=>setTimeout(resolve,1500))]);exit();return}
     status(13,true);
   }
   signingOut=false;$('logout').disabled=false;$('surface').inert=false;
@@ -406,7 +406,7 @@ $('remove').onclick=async()=>{
   await pending;
   if(!active)return;
   const result=await request('delete',{binding,confirmation:confirmField.value});
-  if(!result.error||result.error===401){remember(false);channel?.postMessage('logout');exit();return}
+  if(!result.error||result.error===401){remember(false);channel?.postMessage('logout');await Promise.race([window.codexPush.logout(sessionName),new Promise(resolve=>setTimeout(resolve,1500))]);exit();return}
   signingOut=confirmField.disabled=$('cancelDelete').disabled=false;
   confirmField.value='';
   $('deleteError').textContent=words[result.error===412?26:27];

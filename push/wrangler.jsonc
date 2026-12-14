@@ -1,0 +1,13 @@
+{
+  "name": "codex-alerts",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "keep_vars": true,
+  "build": { "command": "node build.mjs" },
+  "durable_objects": { "bindings": [{ "name": "PUSH", "class_name": "MissionPush" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MissionPush"] }],
+  "ratelimits": [{ "name":"ENROLL", "namespace_id":"91381", "simple":{"limit":20,"period":60} }]
+}

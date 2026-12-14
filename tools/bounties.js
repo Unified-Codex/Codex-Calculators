@@ -14,7 +14,7 @@
     try{return JSON.parse(localStorage.getItem(key+suffix))??fallback}catch{return fallback}
   };
   const write=(suffix,value)=>{
-    try{localStorage.setItem(key+suffix,JSON.stringify(value))}catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20]}
+    try{localStorage.setItem(key+suffix,JSON.stringify(value));if(!suffix||suffix==='-hidden')window.codexPushControls.changed()}catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20]}
   };
   const hiddenIds=read('-hidden',[]);
   const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));

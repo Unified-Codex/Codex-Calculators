@@ -1,0 +1,130 @@
+import model from './generated.mjs';
+const {arbitrationData:arb,codexFissureModel:fx,bountyBoards:bt,codexAlertWords:labels}=model;
+const scopes=['fissures','bounties','arbitrations'];
+const feeds={
+  fissures:'https://api.warframestat.us/pc/fissures',
+  world:'https://api.warframestat.us/pc/syndicateMissions',
+  field:'https://oracle.browse.wf/location-bounties',
+  oracle:'https://oracle.browse.wf/bounty-cycle',
+  cetus:'https://api.warframestat.us/pc/cetusCycle',
+  arbitrations:'https://browse.wf/arbys.txt'
+};
+const ids=new Map(arb.nodes.map((n,i)=>[n[0],i]));
+const langData=new Map();
+function bounty(lang){
+  if(!langData.has(lang))langData.set(lang,model.codexBountyLabels(lang));
+  return langData.get(lang);
+}
+const topic=(tier,mission,task)=>JSON.stringify([tier,mission,task||'']);
+export function preferences(input){
+  const {lang,zone,quiet,guest,filters}=input;
+  if(!Object.hasOwn(labels,lang)||typeof zone!=='string'||zone.length>64||typeof guest!=='boolean'||
+    !Array.isArray(quiet)||quiet.length!==2||!quiet.every(x=>Number.isInteger(x)&&x>=0&&x<1440))throw Error('settings');
+  new Intl.DateTimeFormat('en',{timeZone:zone});
+  const topics=new Map(),saved={};
+  for(const scope of scopes){
+    const list=filters[scope];
+    if(!list)continue;
+    if(!Array.isArray(list)||list.length>256)throw Error('favorites');
+    saved[scope]=list;
+    for(const item of list){
+      if(scope==='arbitrations'){
+        if(!ids.has(item))throw Error('node');
+        topics.set(item,scope);
+      }else if(scope==='fissures'){
+        if(![0,1,2].includes(item.mode)||typeof item.node!=='string'||!item.node||item.node.length>150)throw Error('fissure');
+        topics.set(fx.key(item.mode,model.codexTauFissures.get(item.node)?.[0]||item.node),scope);
+      }else{
+        if(!item.tier||!item.mission||!bt.preferences([item]).length||
+          Object.entries(item).some(([k,v])=>!['board','tier','task','mission','path','search'].includes(k)||v.length>160))throw Error('rule');
+        const feed=item.tier==='hunt'?'cetus':item.tier==='field'?'field':
+          /^(SolNode\d+|type:)/.test(item.mission)?'oracle':'world';
+        topics.set(topic(item.tier,item.mission,item.task),feed);
+      }
+    }
+  }
+  if(topics.size>320)throw Error('too many');
+  const hidden=Array.isArray(input.hidden)?bt.order.filter(x=>input.hidden.includes(x)):[];
+  return {prefs:{lang,zone,quiet,guest,hidden,filters:saved},topics};
+}
+export function muted({zone,quiet:[start,end]},now){
+  if(start===end)return false;
+  const [h,m]=new Intl.DateTimeFormat('en-GB',{hourCycle:'h23',timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(now).split(':');
+  const t=h*60+Number(m);
+  return start<end?t>=start&&t<end:t>=start||t<end;
+}
+export function parse(feed,raw,now){
+  if(feed==='fissures'){
+    const rows=fx.normalize(raw).rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000);
+    return {next:now+60000,events:rows.map(r=>({scope:'fissures',id:r.id,end:r.end,
+      topics:[fx.key(fx.group(r),r.node)],row:{node:r.node,tier:r.tier,type:r.missionType,path:fx.group(r)}}))};
+  }
+  if(feed==='arbitrations'){
+    const hour=Math.floor(now/3600000)*3600;
+    const index=raw?.[hour]??(arb.rotation.charCodeAt((hour-arb.start)/3600)-35);
+    if(!arb.nodes[index])throw Error('schedule');
+    const node=arb.nodes[index][0],end=(hour+3600)*1000;
+    return {next:end+500,events:[{scope:feed,id:hour+'-'+node,topics:[node],end,row:{index}}]};
+  }
+  const rows=bt[feed](raw,now);
+  if(!rows.length)throw Error('empty board');
+  const ends=rows.map(r=>r.end);
+  const extra=rows.filter(r=>r.tier?.startsWith('V')).map(r=>({...r,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
+  const events=[...rows,...extra].filter(r=>r.mission).map(row=>{
+    const {mission,kind,tier,taskKey,board,end}=bounty('en').decorate(row);
+    const topics=[topic(tier,mission,taskKey)];
+    if(kind)topics.push(topic(tier,kind,taskKey));
+    return {scope:'bounties',id:[board,tier,mission,taskKey,Math.round(end/60000)].join('|'),end,topics,row};
+  });
+  return {events,next:Math.max(now+30000,Math.min(...ends)+3000)};
+}
+async function fetchFeed(url){
+  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(7000),
+    headers:{'User-Agent':'CodexCalcs/9.4 (+https://unified-codex.github.io/Codex-Calculators/)'}});
+  if(!response.ok)throw Error('feed');
+  return response;
+}
+export async function poll(feed,now,schedule){
+  if(feed==='arbitrations'){
+    if(!schedule||now>=schedule.next){
+      const hour=Math.floor(now/3600000)*3600;
+      try{
+        const lines=(await (await fetchFeed(feeds[feed])).text()).split('\n');
+        const slots={};
+        for(const line of lines){
+          const [t,id]=line.trim().split(','),sec=Number(t);
+          if(sec>=hour&&sec<hour+86400&&sec%3600===0&&ids.has(id))slots[sec]=ids.get(id);
+        }
+        if(Object.keys(slots).length!==24)throw Error('partial');
+        schedule={slots,next:(hour+86400)*1000};
+      }catch{schedule={next:(hour+3600)*1000}}
+    }
+    return {...parse(feed,schedule.slots,now),schedule};
+  }
+  try{return parse(feed,await (await fetchFeed(feeds[feed])).json(),now)}
+  catch(e){
+    if(feed!=='world'&&feed!=='fissures')throw e;
+    const backup=await (await fetchFeed('https://codex-accounts.unified-codex.workers.dev/api/rotations')).json();
+    return parse(feed,feed==='world'?backup.syndicateMissions:backup.fissures,now);
+  }
+}
+export function describe(event,prefs){
+  const {lang,guest,filters}=prefs,{scope,row:r,end}=event;
+  let parts;
+  if(scope==='fissures'){
+    const i=model.codexMissionTerms.en.split('|').indexOf(r.type==='Exterminate'?'Extermination':r.type);
+    parts=[r.node,r.tier,model.codexMissionTerms[lang].split('|')[i]||r.type,model.codexFissures[lang][2+r.path]];
+  }else if(scope==='arbitrations'){
+    const [,node,planet,type]=arb.nodes[r.index],names=arb.labels[lang]||arb.labels.en;
+    parts=[names[node],names[planet],names[type]];
+  }else{
+    const b=bounty(lang);
+    const rows=r.sites?r.sites.map(site=>b.decorate({...r,site})):[b.decorate(r)];
+    const matches=rows.filter(item=>filters.bounties?.some(rule=>!prefs.hidden.includes(r.board)&&bt.alertMatch(item,rule)));
+    if(!matches.length)return null;
+    parts=[b.boardName(r.board),b.tierName(r.tier),matches[0].name,matches[0].objective,matches.map(m=>m.location).filter(Boolean).join(', ')];
+  }
+  return {title:'Codex Calcs · '+labels[lang].split('|')[4+scopes.indexOf(scope)],
+    body:parts.filter(Boolean).join(' · ').replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,200),
+    end,tool:scope,guest};
+}

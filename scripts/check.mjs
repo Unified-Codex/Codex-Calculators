@@ -236,6 +236,7 @@ const value=expr=>vm.runInNewContext(expr,context);
 assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'151.9% to 185.6%');
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
+execFileSync(process.execPath,['--test','push/test.mjs'],{stdio:'inherit'});
 for(const suite of ['kuva','riven','offline','dashboard','portau'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});

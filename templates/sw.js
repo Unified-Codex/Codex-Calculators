@@ -154,6 +154,20 @@ self.addEventListener('message',event=>{
   }
 });
 
+// Encrypted pushes contain display text and a built-in route, never an external URL.
+self.addEventListener('push',event=>{
+  let data;
+  try{data=event.data?.json()}catch{return}
+  if(!data||!['arbitrations','bounties','fissures'].includes(data.tool)||
+     typeof data.guest!=='boolean'||typeof data.title!=='string'||typeof data.body!=='string'||
+     !/^((codex-[a-zA-Z0-9_-]{43})|(push-test-\d+))$/.test(data.tag)||
+     !Number.isSafeInteger(data.end)||data.end<=Date.now())return;
+  const {tool,guest,tag}=data;
+  event.waitUntil(self.registration.showNotification(data.title.slice(0,100),{
+    body:data.body.slice(0,240),tag,data:{tool,guest},icon:new URL('icon-192.png',self.registration.scope).href
+  }));
+});
+
 // Only allow click-through to a built-in tracker in this Pages application.
 self.addEventListener('notificationclick',event=>{
   const {tool,guest}=event.notification.data||{};

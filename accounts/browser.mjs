@@ -266,7 +266,50 @@ async function checkNative(context,mode,root,host){
     await box.locator('input').click();
     await box.locator('button').waitFor({state:'hidden'});
     assert(!await box.locator('input').isChecked());
+    if(mode!=='guest-probe')await checkPush(mode,root,host);
     console.log('Native toggle and service worker notification passed',mode);
+}
+async function checkPush(mode,root,host){
+  // Chrome's OS permission and service worker are real. No external push provider is contacted.
+  const api='https://codex-alerts.unified-codex.workers.dev/v1';
+  const actions=[];
+  await host.route(api,route=>{
+    const req=route.request(),op=req.method()==='POST'?req.postDataJSON():{op:'key'};
+    actions.push(op);
+    return route.fulfill({headers:{'access-control-allow-origin':site,'access-control-allow-headers':'content-type'},
+      json:op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true}});
+  });
+  await host.evaluate(()=>{
+    let sub;
+    Object.defineProperty(window,'PushManager',{value:class{},configurable:true});
+    Object.defineProperty(ServiceWorkerRegistration.prototype,'pushManager',{configurable:true,value:{
+      getSubscription:async()=>sub||null,
+      subscribe:async()=>sub={endpoint:'https://web.push.apple.com/synthetic-only',
+        toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}}),unsubscribe:async()=>{sub=null;return true}}
+    }});
+  });
+  const panel=root.locator('[data-push="bounties"]');
+  const click=async locator=>{
+    await locator.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await locator.click();
+  };
+  await click(panel.locator('summary'));
+  await click(panel.getByRole('button',{name:'Enable on this device'}));
+  await panel.getByText('Disable for this tracker').waitFor();
+  const save=actions.find(a=>a.op==='save');
+  assert.equal(save.guest,mode==='guest');
+  assert.deepEqual(Object.keys(save.filters),['bounties']);
+  assert(!('owner' in save)&&!('credentials' in save));
+  assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
+  await click(panel.getByRole('button',{name:'Test notification'}));
+  await panel.getByText('Test sent.',{exact:false}).waitFor();
+  await click(panel.getByRole('button',{name:'Stop all push alerts'}));
+  await panel.getByText('Enable on this device').waitFor();
+  assert.equal(actions.filter(a=>a.op==='test').length,1);
+  assert.equal(actions.filter(a=>a.op==='off').length,1);
+  assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
+  await host.unroute(api);
+  console.log('Push opt-in, test and removal passed',mode);
 }
 async function checkUpgrade(context,page,frame){
   const guest=await context.newPage(),later=await context.newPage();
