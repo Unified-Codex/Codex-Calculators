@@ -1,6 +1,5 @@
 // Guest browsing never starts a session or sends preferences to the account site.
 (()=>{
-  if(window.codexMemory)return;
   const labels={
     "en": "Account|Privacy Policy|Terms of Service|Accounts are optional|Sign in only if you want to sync settings, favorites and saved builds across devices.|Got it",
     "es": "Cuenta|Política de privacidad|Términos de servicio|La cuenta es opcional|Inicia sesión solo si quieres sincronizar ajustes, favoritos y configuraciones guardadas entre dispositivos.|Entendido",
@@ -23,18 +22,34 @@
     a.dataset.localized='';
     return a;
   }
-  const link=anchor(''),privacy=anchor('privacy.html'),terms=anchor('terms.html');
+  const words=()=>(labels[window.codexResolvedLanguage?.()]||labels.en).split('|');
+  const privacy=anchor('privacy.html'),terms=anchor('terms.html');
+  const legal=document.createElement('nav');
+  legal.className='codex-policies';
+  legal.append(privacy,terms);
+  document.querySelector('#calculatorHome .ai-disclaimer-footer')?.after(legal);
+  function renderPolicies(){
+    const text=words();
+    privacy.textContent=text[1];
+    terms.textContent=text[2];
+  }
+  renderPolicies();
+  document.addEventListener('codex-language-changed',renderPolicies);
+  if(window.codexMemory){
+    // Keep the signed-in calculator open. The policy pages need no frame URL or opener.
+    for(const policy of [privacy,terms]){
+      policy.target='_blank';
+      policy.referrerPolicy='no-referrer';
+    }
+    return;
+  }
+  const link=anchor('');
   link.id='accountLink';
   link.className='codex-sign-in';
   link.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>';
   const name=document.createElement('span');
   link.append(name);
   row.querySelector('.tm').after(link);
-  const legal=document.createElement('nav');
-  legal.className='codex-policies';
-  legal.append(privacy,terms);
-  document.querySelector('#calculatorHome .ai-disclaimer-footer')?.after(legal);
-
   const key='codex-account-tip-v1';
   const tip=document.createElement('aside');
   tip.id='accountTip';
@@ -42,8 +57,9 @@
   tip.setAttribute('aria-labelledby','accountTipTitle');
   tip.innerHTML='<strong id="accountTipTitle"></strong><p></p><button type="button" id="accountTipClose"></button>';
   function render(){
-    const words=(labels[window.codexResolvedLanguage?.()]||labels.en).split('|');
-    [name,privacy,terms,...tip.children].forEach((el,i)=>{el.textContent=words[i]});
+    const text=words();
+    name.textContent=text[0];
+    [...tip.children].forEach((el,i)=>{el.textContent=text[i+3]});
     if(tip.isConnected)position();
   }
   render();

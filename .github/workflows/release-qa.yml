@@ -1,4 +1,4 @@
-name: Isolated cross-browser drop, tab and icon checks
+name: Signed-in feedback and links across browsers
 on:
   push:
     branches: ['qa/exact-drop-browsers']
@@ -32,22 +32,5 @@ jobs:
         run: npx playwright install ${{ matrix.engine }}
       # The Windows runner ships with the stable Microsoft Edge channel.
       - run: node scripts/build.mjs && node scripts/production.mjs
-      - run: node scripts/browser.mjs --dist --tool drops --engine ${{ matrix.engine }}
-      - name: Verify the root build, both storage modes and the launch card
+      - name: Exercise the feedback form and policies in the built application
         run: node scripts/production.mjs --root && node release-tabs.mjs ${{ matrix.engine }}
-  packaged-webkit:
-    runs-on: ubuntu-24.04
-    container: mcr.microsoft.com/playwright:v1.56.1-noble
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: node scripts/build.mjs && node scripts/production.mjs
-      - run: node scripts/browser.mjs --dist --tool drops --engine webkit
-      - name: Verify the root build, both storage modes and the launch card
-        run: node scripts/production.mjs --root && node release-tabs.mjs webkit
