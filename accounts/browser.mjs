@@ -539,6 +539,13 @@ async function checkUpgrade(context,page,frame){
   }
   await checkNative(context,'guest-probe',probe,probe);
   await probe.close();
+  // Finish startup update jobs before publishing new fixture bytes. Otherwise
+  // an old worker manifest can import the new version and fail installation.
+  await guest.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+  await guest.waitForFunction(async()=>{
+    const reg=await navigator.serviceWorker.getRegistration();
+    return reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting;
+  });
   const oldURL=page.url();
   const parts=original.split('.');
   parts[2]=String(Number(parts[2])+1);
