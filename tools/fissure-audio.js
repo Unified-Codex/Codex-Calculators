@@ -1,6 +1,7 @@
 // Original synthesized cues. No samples, external requests or microphone access.
 window.createFissureAudio=function(enabled=()=>false){
   let ctx,output,active,custom,resuming,primed=false,serial=0;
+  const touch=navigator.maxTouchPoints>0;
   async function decode(file){
     if(!unlock())throw Error();
     const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
@@ -16,7 +17,7 @@ window.createFissureAudio=function(enabled=()=>false){
         primed=false;resuming=null;
       }
       // WebKit can require a source to start synchronously during a real tap.
-      if(gesture&&!primed){
+      if(touch&&gesture&&!primed){
         try{
           const source=ctx.createBufferSource();
           source.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
@@ -31,17 +32,19 @@ window.createFissureAudio=function(enabled=()=>false){
   }
   // An interaction anywhere on the calculator can unlock an enabled cue.
   function enable(event){
-    if(event.isTrusted&&enabled()&&(!primed||ctx?.state!=='running'))unlock(true);
+    if(event.isTrusted&&enabled()&&((touch&&!primed)||ctx?.state!=='running'))unlock(true);
   }
-  for(const event of ['click','keydown','pointerup','touchend'])document.addEventListener(event,enable,true);
+  for(const event of touch?['click','keydown','pointerup','touchend']:['click','keydown','touchend'])document.addEventListener(event,enable,true);
   if(navigator.userActivation?.hasBeenActive)queueMicrotask(()=>{if(enabled())unlock()});
   // Recover previously enabled audio on return, without polling or starting new contexts.
   function recover(){
     if(!document.hidden&&ctx&&ctx.state!=='running'&&enabled())unlock(false);
   }
-  document.addEventListener('visibilitychange',recover);
-  window.addEventListener('pageshow',recover);
-  window.addEventListener('focus',recover);
+  if(touch){
+    document.addEventListener('visibilitychange',recover);
+    window.addEventListener('pageshow',recover);
+    window.addEventListener('focus',recover);
+  }
   function stop(){
     serial++;
     if(active){active.disconnect();active=null}
@@ -52,7 +55,7 @@ window.createFissureAudio=function(enabled=()=>false){
   function play(id,value){
     if(!id||!unlock())return false;
     stop();
-    if(ctx.state==='running')return startCue(id,value);
+    if(!touch||ctx.state==='running')return startCue(id,value);
     // Wait for the actual resume rather than scheduling sound into a blocked context.
     // Discard stale previews and any cue superseded by another selection or stop.
     const context=ctx,request=serial,deadline=Date.now()+2500;
