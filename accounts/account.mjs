@@ -220,8 +220,9 @@ function mount(route=target,retry=false) {
     }catch{}
     finally{reply.postMessage(bytes,bytes?[bytes]:[]);reply.close()}
   }
-  const refresh=retry?(route?'&':'?')+'_release_check='+encodeURIComponent(version):'';
-  frame.src='./'+route+refresh+'#'+nonce;
+  const release=(route?'&':'?')+'_codex_frame='+encodeURIComponent(version);
+  const refresh=retry?'&_release_check='+encodeURIComponent(version):'';
+  frame.src='./'+route+release+refresh+'#'+nonce;
   function connected(event) {
     if(!active||event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
