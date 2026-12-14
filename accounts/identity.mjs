@@ -10,6 +10,9 @@ const day = 24*60*60;
 export const lifetime = 7*day; // Legacy same-origin sessions.
 export const deviceLifetime = 400*day;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+// One move, one comparison. The proof cannot be exchanged for a session.
+export const moveOwner=async(record,challenge)=>typeof challenge==='string'&&uuid.test(challenge)?
+  digest(record.uid+':move:'+record.provider+':'+challenge):null;
 const failed = {status:401};
 const unavailable = {status:503};
 
@@ -100,13 +103,17 @@ async function preferences(env,record,op,body) {
   // Compare re-authentication with a fresh per-tab challenge. Never send a user ID.
   const owner=op==='load'&&typeof body.challenge==='string'&&uuid.test(body.challenge)?
     await digest(record.uid+':'+body.challenge):undefined;
-  return {status:200,prefs:row?unpack(row.preferences):{},revision:row?row.revision:null,binding:record.binding,owner};
+  const move=owner&&body.moving===true?
+    {provider:record.provider,identity:await moveOwner(record,body.moveChallenge??body.challenge)}:undefined;
+  return {status:200,prefs:row?unpack(row.preferences):{},revision:row?row.revision:null,binding:record.binding,owner,move};
 }
 
 // Called serially per opaque session to avoid a refresh-token race.
 export async function session(store,env,op,body,fromPages=false) {
   const record=await store.get('session');
   if(!record || record.until<=Date.now()) {await store.deleteAll();return failed}
+  // Legacy records predate the second client. They must never establish a root login.
+  if(record.client?record.client!==fromPages:fromPages==='root')return failed;
   if(op!=='load' && record.binding!==body.binding) return failed;
   // Migrate an existing seven-day session without making an old login look recent.
   record.signedAt??=record.until-lifetime*1000;

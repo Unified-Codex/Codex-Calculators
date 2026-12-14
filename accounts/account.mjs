@@ -1,24 +1,42 @@
 import {keys,valid,validSnapshot,merge,tools,audioKey} from './preferences.mjs';
 import {languages} from './words.mjs';
+import {moveText} from './move-text.mjs';
 const $=id=>document.getElementById(id);
+const oldSite=new URL(document.documentElement.dataset.oldSite||'https://unified-codex.github.io/Codex-Calculators/');
+const newSite=new URL(document.documentElement.dataset.newSite||'https://unified-tools.com/');
+const localSite=new URL('./',location.href).href;
+const onOld=localSite===oldSite.href&&oldSite.origin!==newSite.origin;
+const onNew=localSite===newSite.href&&oldSite.origin!==newSite.origin;
+const moveFlag=onNew&&new URLSearchParams(location.search).get('move');
 const guestLanguage=(navigator.languages?.[0]||navigator.language).split('-')[0];
 const tool=new URLSearchParams(location.search).get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
-let words;
+let words,moveLabels;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:'en';
   words=languages[key];
+  moveLabels=moveText(key);
   document.documentElement.lang=key;
   document.documentElement.dir=key==='ar'?'rtl':'ltr';
   document.dispatchEvent(new Event('codex-language-changed'));
   for(const el of document.querySelectorAll('[data-t]')) el.textContent=words[el.dataset.t];
+  for(const el of document.querySelectorAll('[data-move]'))el.textContent=moveLabels[el.dataset.move];
+  $('moveGuest').textContent=onOld?moveLabels.guest:moveLabels.restore;
 }
 language(guestLanguage);
+$('moveAccount').hidden=!onOld;
+$('moveGuest').hidden=!(onOld||onNew)||!!moveFlag;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
 let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=null;
 let unconfirmed=new Set();
-let peers,sessionName='',reading=0,refreshAfterSave=false,peerWarning;
+let collisions=new Set(),manualRetry=false;
+function collide(...names){
+  for(const key of names)collisions.add(key);
+  conflict=collisions.size>0;
+}
+let peers,sessionName='',reading=0,refreshAfterSave=false;
+const peerChecks=new Set();
 const challenge=crypto.randomUUID(),stale=new Set();
 let desktop,lastFrameInset,discardFrame=()=>{};
 // Only a bounded CSS-pixel measurement crosses the private frame channel.
@@ -53,14 +71,15 @@ async function connectTabs(id){
     }
     if(data.type==='heard')heard.set(data.id,data.end);
     if(data.type==='leaving'&&(dirty()||pending||conflict))peers.postMessage({type:'unsaved'});
-    if(data.type==='unsaved')peerWarning?.(true);
+    if(data.type==='unsaved')for(const warn of peerChecks)warn(true);
   };
 }
 function otherEdits(){
   if(!peers)return false;
   return new Promise(resolve=>{
-    const timeout=setTimeout(()=>peerWarning(false),350);
-    peerWarning=value=>{clearTimeout(timeout);peerWarning=null;resolve(value)};
+    const timeout=setTimeout(()=>finish(false),350);
+    function finish(value){clearTimeout(timeout);peerChecks.delete(finish);resolve(value)}
+    peerChecks.add(finish);
     peers.postMessage({type:'leaving'});
   });
 }
@@ -99,6 +118,7 @@ function status(index,risk=false) {
   if(index===3||index===10){
     if(conflict){index=9;risk=true}
     else if(rejected){index=11;risk=true}
+    else if(manualRetry&&dirty()){index=6;risk=true}
     else if(dirty())index=5;
     else if(stale.size)index=10;
   }
@@ -108,6 +128,7 @@ function status(index,risk=false) {
   if(index===13)return;
   $('retry').hidden=index!==6;
   $('latest').hidden=![9,10].includes(index);
+  $('reviewEdits').hidden=!conflict;
 }
 async function request(op,body={}) {
   let res;
@@ -122,6 +143,11 @@ async function request(op,body={}) {
   } catch {return {error:503}}
 }
 function reset() {
+  cancelMove();
+  closeReview();
+  for(const cancel of peerChecks)cancel(true);
+  collisions=new Set();
+  manualRetry=false;
   cancelReturnRead();
   lastAlertRead=-Infinity;
   discardFrame();
@@ -150,10 +176,11 @@ function expire(retire=false){
   if(retire)desktop?.stop(true);
   // Keep unsent settings only in this tab's shell. Remove all visible personal
   // data before offering a separate sign-in, and never hand the draft to a new user.
-  expired={base,prefs,owner,unconfirmed};
+  expired={base,prefs,owner,unconfirmed,collisions,manualRetry};
   reset();signingOut=false;
   if($('accountDialog').open)$('accountDialog').close();
   $('desk').hidden=true;$('entry').hidden=false;$('oauth').hidden=true;
+  $('moveGuest').hidden=true;
   $('notice').textContent=words[28];$('recovery').hidden=false;
 }
 async function recover(){
@@ -165,10 +192,15 @@ async function recover(){
   recovering=null;
   if(expired!==draft||data.error||draft.owner!==data.owner)return;
   const combined=merge(draft.base,draft.prefs,data.prefs,draft.unconfirmed);
+  for(const key of draft.collisions)if(draft.prefs[key]!==data.prefs[key]){
+    combined.conflicts.push(key);
+    if(draft.prefs[key]===undefined)delete combined.prefs[key];else combined.prefs[key]=draft.prefs[key];
+  }
   expired=null;
   $('recovery').hidden=true;$('notice').textContent='';
   $('logout').disabled=false;$('surface').inert=false;
   $('confirmDelete').disabled=$('cancelDelete').disabled=false;
+  manualRetry=draft.manualRetry;
   start(data,combined);
 }
 $('resume').onclick=recover;
@@ -192,6 +224,8 @@ window.addEventListener('beforeunload',e=>{
 });
 function schedule(delay=1200) {
   clearTimeout(timer);
+  if(manualRetry&&dirty()){status(6,true);return}
+  manualRetry=false;
   if(!conflict&&!signingOut){status(5);timer=setTimeout(sync,delay)}
 }
 // Portau accepts connections from Pages. Only this fixed Pages helper
@@ -301,7 +335,16 @@ function mount(route=target,retry=false,preparing=false) {
         history.replaceState(history.state,'','./?tool='+data.view);
         return;
       }
-      if(data.ready){frame.removeAttribute('aria-busy');window.codexLaunchComplete();return}
+      if(data.ready){
+        frame.removeAttribute('aria-busy');window.codexLaunchComplete();
+        if(restored){
+          $('moveSummary').textContent=moveLabels.done.replace('{n}',String(restored.count));
+          $('moveStop').textContent=moveLabels.close;
+          $('moveDialog').showModal();
+          restored=null;
+        }
+        return;
+      }
       if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
       if(data.rejected){rejected=true;status(11,true);return}
       if(data.error){status(10,true);return}
@@ -317,7 +360,7 @@ function mount(route=target,retry=false,preparing=false) {
         port.postMessage({patch:[{key,previous:value,value:prefs[key]??null}]});
         rejected=true;status(11,true);return;
       }
-      if((prefs[key]??null)!==previous)conflict=true;
+      if((prefs[key]??null)!==previous)collide(key);
       prefs=next;rejected=false;
       if(key==='rc-pal')window.codexChromePalette?.(value);
       if(conflict){clearTimeout(timer);status(9,true);return}
@@ -345,11 +388,12 @@ function entryReady(){
 }
 function start(data,recovered,releaseFrame) {
   entryReady();
+  $('moveHelp').hidden=$('moveRetry').hidden=true;
   remember(true);
   history.replaceState(history.state,'','./'+target);
   owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
   prefs=recovered?.prefs||{...base};
-  conflict=!!recovered?.conflicts.length;
+  collide(...(recovered?.conflicts||[]));
   const lang=prefs['riven-language-preference'];
   if(lang && lang!=='auto')language(lang);
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
@@ -362,7 +406,7 @@ function start(data,recovered,releaseFrame) {
 function check(data) {
   if(!active)return false;
   if(data.error===401 || (!data.error && data.binding!==binding)){expire(true);return false}
-  if(data.error){status(6,true);return false}
+  if(data.error){status(conflict?9:6,true);return false}
   return true;
 }
 // Only push keys whose open views can consume a change. Other settings
@@ -377,7 +421,7 @@ function adopt(r,snapshot=base){
   for(const key of keys){
     if(snapshot[key]===r.prefs[key])continue;
     if(prefs[key]!==snapshot[key]){
-      if(prefs[key]!==r.prefs[key])conflict=true;
+      if(prefs[key]!==r.prefs[key])collide(key);
       continue;
     }
     const value=r.prefs[key]??null;
@@ -405,7 +449,7 @@ async function save() {
     const cloud=await request('load');
     if(session!==binding||!check(cloud))return;
     const combined=merge(base,prefs,cloud.prefs,unconfirmed);
-    if(combined.conflicts.length){conflict=true;status(9,true);return}
+    if(combined.conflicts.length){collide(...combined.conflicts);status(9,true);return}
     // Reconcile only after the conditional save succeeds. Never acknowledge
     // a newer edit that arrived while the request was in flight.
     snapshot=capture();
@@ -419,9 +463,9 @@ async function save() {
 }
 async function sync() {
   clearTimeout(timer);
-  if(!active||conflict)return;
+  if(!active||conflict||manualRetry)return;
   if(pending)await pending;
-  if(!active||conflict)return;
+  if(!active||conflict||manualRetry)return;
   if(!dirty()){status(3);return}
   if(pending)return;
   status(5);
@@ -471,8 +515,91 @@ function onReturn(event){
 document.addEventListener('visibilitychange',onReturn);
 window.addEventListener('focus',onReturn);
 window.addEventListener('online',()=>void refresh());
-$('retry').onclick=refresh;
+$('retry').onclick=()=>{manualRetry=false;void refresh()};
 $('latest').onclick=()=>{if(!dirty()||confirm(words[12]))exit()};
+// Review both versions in this tab's private shell. A conditional write
+// replaces only the conflicts shown. Another edit invalidates that review.
+let review;
+function closeReview(){
+  review=null;
+  if($('editDialog').open)$('editDialog').close();
+  $('editRows').replaceChildren();
+  $('keepEdits').disabled=true;
+  $('cancelEdit').disabled=false;
+}
+function reviewFailed(){
+  $('editStatus').textContent=moveLabels.again;
+  $('cancelEdit').disabled=false;
+  $('keepEdits').disabled=true;
+}
+function reviewRow(key,local,remote){
+  const section=document.createElement('section'),title=document.createElement('h2');
+  title.textContent=key.replace(/^(?:codex-|riven-)(?:calcs-|calculator-)?/,'').replace(/-v\d+/,'').replaceAll('-',' ');
+  section.append(title);
+  for(const [label,value] of [[moveLabels.mine,local],[moveLabels.remote,remote]]){
+    const side=document.createElement('div'),text=document.createElement('pre');
+    text.tabIndex=0;
+    text.textContent=value===undefined?moveLabels.absent:value;
+    side.append(label,text);
+    section.append(side);
+  }
+  $('editRows').append(section);
+}
+$('reviewEdits').onclick=async()=>{
+  if(!active||signingOut||!conflict||review)return;
+  const attempt=review={session:binding};
+  $('editStatus').textContent=moveLabels.checking;
+  $('editDialog').showModal();
+  await pending;
+  if(review!==attempt||!active||binding!==attempt.session)return;
+  const cloud=await request('load',{challenge});
+  if(review!==attempt||!active||binding!==attempt.session)return;
+  if(!check(cloud)||cloud.owner!==owner||!cloud.revision)return reviewFailed();
+  const local={...prefs};
+  collide(...merge(base,local,cloud.prefs,unconfirmed).conflicts);
+  const replace=[...collisions].filter(k=>local[k]!==cloud.prefs[k]);
+  attempt.cloud=cloud;attempt.local=local;attempt.replace=replace;
+  for(const key of replace)reviewRow(key,local[key],cloud.prefs[key]);
+  $('editStatus').textContent=replace.length?moveLabels.reviewHint:moveLabels.sameData;
+  $('keepEdits').disabled=false;
+};
+$('cancelEdit').onclick=closeReview;
+$('editDialog').oncancel=e=>{e.preventDefault();if(!$('cancelEdit').disabled)closeReview()};
+$('keepEdits').onclick=async()=>{
+  const attempt=review;
+  if(!attempt?.cloud||!active||binding!==attempt.session||!conflict||pending||signingOut)return;
+  const {cloud,local,replace}=attempt;
+  if(keys.some(k=>prefs[k]!==local[k]))return reviewFailed();
+  if(replace.length&&!confirm(moveLabels.confirm))return;
+  $('keepEdits').disabled=$('cancelEdit').disabled=true;
+  const next={...cloud.prefs};
+  for(const k of replace)if(local[k]===undefined)delete next[k];else next[k]=local[k];
+  if(!valid(next))return reviewFailed();
+  // Do not retry a stale write or adopt the freshly read cloud as our base
+  // until confirmation. A lost response requires another explicit review.
+  const writing=replace.length?request('save',{binding,revision:cloud.revision,prefs:next}):request('load',{challenge});
+  pending=writing;
+  const result=await writing;
+  if(pending===writing)pending=null;
+  if(review!==attempt||!active||binding!==attempt.session)return;
+  if(!check(result)||(!replace.length&&result.revision!==cloud.revision))return reviewFailed();
+  reading++;
+  const prior={...base};
+  for(const k of collisions){
+    if(result.prefs[k]===undefined)delete prior[k];else prior[k]=result.prefs[k];
+    unconfirmed.delete(k);
+  }
+  collisions.clear();conflict=false;
+  // Intervening edits never become part of the confirmed selection.
+  for(const k of keys){
+    if(prefs[k]===result.prefs[k])unconfirmed.delete(k);
+    else if(prefs[k]!==local[k])collide(k);
+  }
+  closeReview();
+  adopt(result,prior);
+  if(dirty()&&!conflict){manualRetry=true;status(6,true)}
+  if(replace.length)peers?.postMessage({type:'saved'});
+};
 async function endSession(session,reason){
   // A stale cookie can belong to a new account. Retire only this session's
   // alerts and keep the replacement login's marker and other devices intact.
@@ -537,6 +664,143 @@ $('remove').onclick=async()=>{
   if(dirty())schedule();
 };
 const allowed=['google','discord'];
+// The two sites share a cloud row, never a login. Compare only a per-attempt
+// account proof and a digest of the verified revision + all syncable values.
+// The tab's existing recovery challenge, binding and actual values stay here.
+const moveKey='codex-account-move-v1';
+let outgoing,incoming,restored;
+const validDigest=x=>typeof x==='string'&&/^[\w-]{43}$/.test(x);
+function validMove(m){
+  return m&&typeof m.challenge==='string'&&/^[a-f0-9-]{36}$/.test(m.challenge)&&
+    validDigest(m.identity)&&validDigest(m.save)&&allowed.includes(m.provider)&&
+    Number.isSafeInteger(m.until)&&m.until>Date.now()&&m.until<=Date.now()+600000;
+}
+async function saveDigest(id,data){
+  const ordered=JSON.stringify([id,data.revision,...keys.map(k=>data.prefs[k]??null)]);
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ordered));
+  return btoa(String.fromCharCode(...new Uint8Array(hash))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+}
+function stopAttempt(){
+  clearTimeout(outgoing?.timeout);
+  outgoing=null;
+}
+function cancelMove(){
+  stopAttempt();
+  if($('moveDialog').open)$('moveDialog').close();
+}
+$('moveDialog').addEventListener('cancel',stopAttempt);
+$('moveStop').onclick=cancelMove;
+function cleanSource(attempt){
+  return active&&attempt===outgoing&&$('moveDialog').open&&binding===attempt.session&&
+    !signingOut&&!dirty()&&!pending&&!conflict&&!rejected&&!stale.size;
+}
+function moveStopped(message){
+  stopAttempt();
+  $('moveReady').hidden=true;
+  $('moveTry').hidden=false;
+  $('moveSummary').textContent=message;
+}
+async function prepareMove(){
+  if(!onOld||!active||signingOut||outgoing)return;
+  const attempt=outgoing={session:binding};
+  if(!$('moveDialog').open)$('moveDialog').showModal();
+  $('moveTry').hidden=$('moveReady').hidden=true;
+  $('moveSummary').textContent=moveLabels.checking;
+  try{
+    await sync();
+    if(outgoing!==attempt)return;
+    if(!cleanSource(attempt)||await otherEdits())throw Error();
+    if(outgoing!==attempt)return;
+    const id=crypto.randomUUID();
+    const cloud=await request('load',{challenge:id,moving:true});
+    if(outgoing!==attempt)return;
+    if(!check(cloud)||!cleanSource(attempt))throw Error();
+    if(cloud.revision!==revision||keys.some(k=>cloud.prefs[k]!==prefs[k])){
+      status(10,true);throw Error();
+    }
+    attempt.revision=revision;
+    const save=await saveDigest(id,cloud);
+    if(outgoing!==attempt)return;
+    attempt.message={challenge:id,identity:cloud.move?.identity,provider:cloud.move?.provider,save,until:Date.now()+600000};
+    if(!validMove(attempt.message)||!cleanSource(attempt)||revision!==attempt.revision)throw Error();
+    $('moveSummary').textContent=moveLabels.intro.replace('{provider}',providerLabel(attempt.message));
+    $('moveReady').hidden=false;
+  }catch{if(outgoing===attempt)moveStopped(moveLabels.unsynced)}
+}
+const providerLabel=m=>m.provider==='google'?'Google':'Discord';
+$('moveAccount').onclick=$('moveTry').onclick=prepareMove;
+$('moveReady').onclick=()=>{
+  const attempt=outgoing;
+  if(!attempt||!cleanSource(attempt)||!validMove(attempt.message)||attempt.revision!==revision)return moveStopped(moveLabels.unsynced);
+  $('moveReady').hidden=true;
+  // A second deliberate click keeps this navigation within user activation.
+  attempt.popup=window.open(newSite.href+'?account=1&move=start','_blank');
+  if(!attempt.popup)return moveStopped(moveLabels.blocked);
+  attempt.timeout=setTimeout(()=>moveStopped(moveLabels.blocked),20000);
+};
+window.addEventListener('message',e=>{
+  const attempt=outgoing;
+  if(!onOld||!attempt?.popup||e.source!==attempt.popup||e.origin!==newSite.origin||e.data!=='codex-account-move-ready')return;
+  if(!cleanSource(attempt)||!validMove(attempt.message)||attempt.revision!==revision)return moveStopped(moveLabels.unsynced);
+  e.source.postMessage({type:'codex-account-move',...attempt.message},newSite.origin);
+  cancelMove();
+});
+function receiveMove(){
+  return new Promise(resolve=>{
+    const parentTab=window.opener;
+    if(!parentTab||parentTab===window)return resolve(null);
+    function finish(data){
+      clearTimeout(timeout);
+      window.removeEventListener('message',receive);
+      window.opener=null;
+      resolve(data);
+    }
+    function receive(e){
+      if(e.source!==parentTab||e.origin!==oldSite.origin||e.data?.type!=='codex-account-move'||!validMove(e.data))return;
+      const {identity,challenge,save,provider,until}=e.data;
+      finish({identity,challenge,save,provider,until});
+    }
+    const timeout=setTimeout(()=>finish(null),20000);
+    window.addEventListener('message',receive);
+    parentTab.postMessage('codex-account-move-ready',oldSite.origin);
+  });
+}
+function moveError(message,retry=false){
+  discardFrame();entryReady();window.codexLaunchComplete();
+  $('oauth').hidden=true;
+  $('notice').textContent=message;
+  $('moveRetry').hidden=!retry;
+  $('moveReviewLogin').hidden=message!==moveLabels.wrong;
+}
+$('moveRetry').onclick=()=>location.reload();
+async function beginMove(){
+  $('moveHelp').hidden=false;
+  $('moveHelp').textContent=moveLabels.checking;
+  if(moveFlag==='start'){
+    sessionStorage.removeItem(moveKey);
+    incoming=await receiveMove();
+    if(incoming)sessionStorage.setItem(moveKey,JSON.stringify(incoming));
+  }else if(moveFlag==='1')incoming=JSON.parse(sessionStorage.getItem(moveKey));
+  if(!validMove(incoming))return false;
+  history.replaceState(null,'','./?account=1&move=1');
+  $('moveHelp').textContent=moveLabels.same.replace('{provider}',providerLabel(incoming));
+  return true;
+}
+async function verifyMove(data,serial){
+  if(data.move?.identity!==incoming.identity||data.move.provider!==incoming.provider)return moveError(moveLabels.wrong,true);
+  if(await saveDigest(incoming.challenge,data)!==incoming.save)return moveError(moveLabels.changed);
+  if(!validMove(incoming)||serial!==reading)return moveError(moveLabels.expired);
+  // Re-open against the partitioned cookie and read storage again. Never
+  // launch the tool frame or schedule a write until both reads agree.
+  if(!incoming.checked){
+    sessionStorage.setItem(moveKey,JSON.stringify({...incoming,checked:true}));
+    location.reload();return;
+  }
+  sessionStorage.removeItem(moveKey);
+  restored={count:Object.keys(data.prefs).length};
+  incoming=null;
+  start(data);
+}
 for(const provider of allowed)$(provider).onclick=async()=>{
   if(busy)return;
   busy=true;
@@ -548,6 +812,8 @@ for(const provider of allowed)$(provider).onclick=async()=>{
     const proof=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
     sessionStorage.setItem('codex-sign-in-proof',verifier);
     const params=new URLSearchParams({provider,challenge:proof});
+    if(onNew)params.set('site','root');
+    if(incoming)params.set('move','1');
     if(target)params.set('tool',tool);
     location.assign(window.codexApiOrigin+'/start?'+params);
   }catch{
@@ -558,39 +824,51 @@ for(const provider of allowed)$(provider).onclick=async()=>{
 async function boot(){
   const ticket=location.hash.match(/^#finish=([\w-]{43})$/)?.[1];
   let failed=new URLSearchParams(location.search).has('error')||!!location.hash&&!ticket;
-  if(failed||ticket)history.replaceState(null,'','./?account=1'+(target?'&tool='+tool:''));
+  if(failed||ticket)history.replaceState(null,'','./?account=1'+(target?'&tool='+tool:'')+(moveFlag?'&move=1':''));
+  if(moveFlag){
+    if(!await beginMove().catch(()=>false)){
+      $('moveHelp').hidden=true;
+      return moveError(moveLabels.expired);
+    }
+  }
   if(failed&&!ticket){
     try{sessionStorage.removeItem('codex-sign-in-proof')}catch{}
   }
   let remembered=!!ticket;
   try{remembered||=localStorage.getItem(marker)==='1'}catch{}
-  const releaseFrame=!failed&&remembered?mount(target,false,true):null;
+  const releaseFrame=!incoming&&!failed&&remembered?mount(target,false,true):null;
+  let wrong=false;
   if(ticket){
     let verifier;
     try{
       verifier=sessionStorage.getItem('codex-sign-in-proof');
       sessionStorage.removeItem('codex-sign-in-proof');
     }catch{}
-    failed=!verifier||!!(await request('claim',{ticket,verifier})).error;
+    const claim=verifier?await request('claim',{ticket,verifier,...(incoming?{identity:incoming.identity,challenge:incoming.challenge}:{})}):{error:403};
+    failed=!!claim.error;wrong=claim.error===409;
   }
   const serial=++reading;
-  const data=failed?{error:401}:await request('load',{challenge});
+  const data=failed?{error:401}:await request('load',incoming?{challenge,moving:true,moveChallenge:incoming.challenge}:{challenge});
   // Another tab may switch accounts or sign out after the server read and
   // before this tab receives the reply. Never mount that old account.
-  if(serial!==reading){exit();return}
+  if(serial!==reading){if(incoming)return moveError(moveLabels.changed);exit();return}
   if(!data.error){
     if(ticket)channel?.postMessage('login');
+    if(incoming){
+      // Recovery on this tab must subsequently use its own fresh challenge.
+      return verifyMove(data,serial).catch(()=>moveError(moveLabels.expired));
+    }
     start(data,undefined,releaseFrame);return;
   }
   discardFrame();entryReady();window.codexLaunchComplete();
-  if(data.error!==401){$('notice').textContent=words[14];return}
+  if(data.error!==401){if(incoming)return moveError(words[14],true);$('notice').textContent=words[14];return}
   if(!failed)remember(false);
   const options=await request('options');
-  const providers=allowed.filter(p=>options.providers?.includes(p));
+  const providers=allowed.filter(p=>options.providers?.includes(p)&&(!incoming||p===incoming.provider));
   if(!providers.length){$('notice').textContent=words[14];return}
   for(const p of providers)$(p).hidden=false;
   $('oauth').hidden=false;
-  if(failed||ticket)$('notice').textContent=words[16];
+  if(failed||ticket)$('notice').textContent=wrong?moveLabels.wrong:words[16];
 }
 // Only public, release-versioned assets and validated catalogs use this cache.
 window.codexOffline(async()=>{

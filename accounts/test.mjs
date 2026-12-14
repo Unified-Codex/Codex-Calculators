@@ -5,9 +5,102 @@ import {rotations} from './rotations.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,validSnapshot,merge,audioKey} from './preferences.mjs';
-import {random,deviceLifetime} from './identity.mjs';
+import {digest,random,deviceLifetime} from './identity.mjs';
 import {languages,storageLabels} from './words.mjs';
+import {moveText} from './move-text.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
+
+test('account move actions and proof notices cover every language',()=>{
+  const en=moveText('en');
+  for(const lang of Object.keys(languages)){
+    const labels=moveText(lang);
+    assert.equal(labels.move===en.move,lang==='en',lang);
+    for(const [k,value] of Object.entries(labels)){
+      assert(value?.trim(),lang+' '+k);
+      assert.deepEqual(value.match(/\{\w+\}/g),en[k].match(/\{\w+\}/g),lang+' '+k);
+    }
+  }
+});
+test('dual-host OAuth is closed to other clients, binds tickets and cancels on the initiating site',async()=>{
+  const {api,env,origin,authorize,callback}=fake();
+  const root='https://unified-tools.com',pages='https://unified-codex.github.io';
+  const get=path=>handle(new Request(origin+path),env);
+  for(const Origin of [root,pages,root+'.invalid','https://www.unified-tools.com','http://unified-tools.com',
+    'https://preview.workers.dev','null',root+':8080']){
+    const trusted=[root,pages].includes(Origin);
+    const r=await handle(new Request(origin+'/api/load',{method:'OPTIONS',headers:{Origin}}),env);
+    assert.equal(r.status,trusted?204:403);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'),trusted?Origin:null);
+    assert.equal((await api('options',{},'',{Origin})).status,trusted?200:403);
+  }
+  const base='/start?provider=discord&challenge='+await digest(random());
+  for(const suffix of ['&site=www','&site=https://other.invalid','&site=root&site=pages','&move=1',
+    '&site=root&redirect=other','&site=root&move=true','&site=root&tool=bad']){
+    assert.equal((await get(base+suffix)).status,403);
+  }
+  const start=await get(base+'&site=root&move=1&tool=weekly');
+  const stopped=await callback(origin+'/callback?error=denied&extra=untrusted',cookie(start));
+  assert.equal(stopped.headers.get('Location'),root+'/?account=1&tool=weekly&move=1&error=signin');
+  for(const [site,other] of [['root',pages],['pages',root]]){
+    const verifier=random();
+    const started=await get('/start?provider=discord&site='+site+'&challenge='+await digest(verifier));
+    const r=await callback(authorize(started.headers.get('Location'),random()),cookie(started));
+    const dest=new URL(r.headers.get('Location'));
+    assert.equal(dest.origin,site==='root'?root:pages);
+    assert.equal(dest.search,'?account=1');
+    assert.equal((await api('claim',{ticket:dest.hash.slice(8),verifier},'',{Origin:other})).status,403);
+  }
+});
+test('same save, separate sessions, owner proof before a move, conditional updates and logout',async()=>{
+  const {api,env,origin,authorize,callback,users,rows}=fake();
+  const pages={Origin:'https://unified-codex.github.io'},root={Origin:'https://unified-tools.com'};
+  const id=random(),challenge=crypto.randomUUID();
+  async function login(headers,user,move,provider='google'){
+    const site=headers===root?'root':'pages';
+    const verifier=random(),proof=await digest(verifier);
+    const start=await handle(new Request(origin+'/start?site='+site+'&provider='+provider+'&challenge='+proof+(move?'&move=1':'')),env);
+    const r=await callback(authorize(start.headers.get('Location'),user),cookie(start));
+    const dest=new URL(r.headers.get('Location'));
+    assert.equal(dest.origin,headers.Origin);
+    assert.equal(dest.searchParams.has('move'),!!move);
+    return api('claim',{ticket:dest.hash.slice(8),verifier,...move},'',headers);
+  }
+  const original=cookie(await login(pages,id));
+  const old=(op,body)=>api(op,body,original,pages);
+  const {binding}=await (await old('load')).json();
+  const prefs={'rc-pal':'gold','codex-arbitrations-v1':'{"favorites":["Cerberus"]}'};
+  assert.equal((await old('save',{binding,revision:null,prefs})).status,200);
+  const before=await (await old('load',{challenge,moving:true})).json();
+  assert.equal(before.move.provider,'google');
+  assert.notEqual(before.move.identity,before.owner);
+  assert.notEqual(before.move.identity,(await (await old('load',{challenge:crypto.randomUUID(),moving:true})).json()).move.identity);
+  const proof={challenge,identity:before.move.identity};
+  users.get(id).identities.push({provider:'discord'});
+  for(const attempt of [await login(root,random(),proof),await login(root,id,proof,'discord'),
+    await login(root,id,{...proof,identity:random()}),await login(root,id,{})]){
+    assert.equal(attempt.status,409);
+    assert(!attempt.headers.has('Set-Cookie'));
+  }
+  const ok=await login(root,id,proof);
+  assert.equal(ok.status,200);
+  assert.match(ok.headers.get('Set-Cookie'),/^__Host-codex-root=[\w-]{43}; Secure; HttpOnly; SameSite=None; Partitioned;/);
+  const next=cookie(ok);
+  assert.equal((await api('load',{},original.replace('-pages=','-root='),root)).status,401);
+  assert.equal((await api('load',{},next.replace('-root=','-pages='),pages)).status,401);
+  const current=(op,body)=>api(op,body,next,root);
+  const after=await (await current('load',{challenge:crypto.randomUUID(),moving:true,moveChallenge:challenge})).json();
+  assert.deepEqual(after.move,before.move);
+  assert.deepEqual(after.prefs,prefs);
+  assert.notEqual(after.binding,binding);
+  assert.notEqual(after.owner,before.owner);
+  assert.equal(after.revision,before.revision);
+  assert.equal((await current('save',{binding:after.binding,revision:after.revision,prefs:{...prefs,'rc-pal':'red'}})).status,200);
+  assert.equal((await old('save',{binding,revision:before.revision,prefs})).status,409);
+  assert.equal((await current('logout',{binding:after.binding})).status,200);
+  assert.equal((await current('load')).status,401);
+  assert.equal((await (await old('load')).json()).prefs['rc-pal'],'red');
+  assert.equal(rows.size,1);
+});
 
 test('fail closed on missing settings, incorrect host, insecure requests and elevated keys',async()=>{
   const {env,origin}=fake();
@@ -406,6 +499,13 @@ test('require proof for bootstrap and recovery, and exact confirmation for saves
   assert(validSnapshot({...existing,owner:undefined},{prefs}));
 });
 test('field policy, merge and translations',()=>{
+  assert(valid({'riven-calculator-saved-setups-v1':'[{"name":"Crit>Damage"}]',
+    'codex-arbitrations-v1':'{"q":"S>A"}',
+    'codex-arbitrations-v1-configs':'{"active":"c:S>A","entries":[["c:S>A",[]]]}'}));
+  assert(!valid({'riven-calculator-saved-setups-v1':'[{"name":"<b>Crit</b>"}]'}));
+  assert(!valid({'codex-arbitrations-v1':'{"q":"<script>"}'}));
+  assert(!valid({'codex-arbitrations-v1-configs':'{"active":"c:<img>"}'}));
+  assert(!valid({'codex-dashboard-v1':'{"name":"S>A"}'}));
   for(const key of keys.filter(k=>k!==audioKey))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
   assert.ok(valid({'rc-pal':'','codex-calcs-weekly-tracker-v1':'{"counts":{"test":1}}'}));
   for(const key of ['email','login','private-audio','codex-portau','feedback','__proto__'])assert.ok(!valid({[key]:'x'}));

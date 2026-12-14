@@ -1,12 +1,20 @@
 import {publicRotations} from './rotations.mjs';
-import {random,digest,lifetime,deviceLifetime,exchange,totalAccounts} from './identity.mjs';
+import {random,digest,lifetime,deviceLifetime,exchange,totalAccounts,moveOwner} from './identity.mjs';
 import {valid,tools} from './preferences.mjs';
 const sessionCookie='__Host-codex',flowCookie='__Host-pkce';
 const pages=env=>env.PAGES||'https://unified-codex.github.io/Codex-Calculators/';
-const pagesCookie='__Host-codex-pages';
-const partition=(id,ttl)=>pagesCookie+'='+id+'; Secure; HttpOnly; SameSite=None; Partitioned; Path=/; Max-Age='+ttl;
+const root=env=>env.ROOT_SITE||'https://unified-tools.com/';
+function client(req,env){
+  const origin=req.headers.get('Origin');
+  if(origin===new URL(pages(env)).origin)return 'pages';
+  if(origin===new URL(root(env)).origin)return 'root';
+  return false;
+}
+const clientCookie=site=>site==='root'?'__Host-codex-root':'__Host-codex-pages';
+const partition=(site,id,ttl)=>clientCookie(site)+'='+id+'; Secure; HttpOnly; SameSite=None; Partitioned; Path=/; Max-Age='+ttl;
 const proof=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
-const returnTo=(env,tool)=>pages(env)+'?account=1'+(tools.has(tool)?'&tool='+tool:'');
+const returnTo=(env,tool,site,moving)=>(site==='root'?root(env):pages(env))+'?account=1'+
+  (tools.has(tool)?'&tool='+tool:'')+(moving?'&move=1':'');
 const set=(name,value,seconds)=>name+'='+value+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+seconds;
 function read(req,name) {
   const pair=(req.headers.get('Cookie')||'').split(/;\s*/).find(x=>x.startsWith(name+'='));
@@ -35,10 +43,10 @@ const redirect=(url,cookies=[])=>{
 const bad=()=>json(403);
 const config=env=>['google','discord'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
 const object=async(env,prefix,id)=>env.VAULT.getByName(prefix+':'+await digest(id));
-async function authorize(env,provider,tool,challenge) {
+async function authorize(env,provider,tool,challenge,site,moving) {
   const id=random(),verifier=random(),until=Date.now()+600000;
   const target=await object(env,'flow',id);
-  await target.save('flow',{until,verifier,provider,tool,challenge},until);
+  await target.save('flow',{until,verifier,provider,tool,challenge,site,moving},until);
   const params=new URLSearchParams({provider,redirect_to:env.ORIGIN+'/callback',
     code_challenge:await digest(verifier),code_challenge_method:'s256'});
   const url=env.SUPABASE_URL+'/auth/v1/authorize?'+params;
@@ -50,13 +58,14 @@ async function create(env,result,tool,pagesMode=false) {
   const id=random();
   const target=await object(env,'session',id);
   if(pagesMode){
+    result.record.client=pagesMode;
     result.record.signedAt??=result.record.until-lifetime*1000;
     result.record.until=Date.now()+deviceLifetime*1000;
   }
   await target.save('session',result.record,result.record.until);
   if(pagesMode) {
     const response=json(200);
-    response.headers.set('Set-Cookie',partition(id,deviceLifetime));
+    response.headers.set('Set-Cookie',partition(pagesMode,id,deviceLifetime));
     return response;
   }
   const cookie=set(sessionCookie,id,lifetime);
@@ -68,16 +77,17 @@ async function callback(env,req,url) {
   if(!id) return failure();
   const target=await object(env,'flow',id);
   const flow=await target.consume();
+  const failed=()=>flow?.challenge?redirect(returnTo(env,flow.tool,flow.site,flow.moving)+'&error=signin',[set(flowCookie,'',0)]):failure();
   if(!flow || !config(env).includes(flow.provider) || url.searchParams.has('error') ||
-     url.searchParams.getAll('code').length!==1 || !/^[\w-]{20,256}$/.test(code||'')) return failure();
-  const result=await exchange(env,code,flow);
-  if(!result.record) return failure();
+     url.searchParams.getAll('code').length!==1 || !/^[\w-]{20,256}$/.test(code||'')) return failed();
+  const result=await exchange(env,code,flow).catch(()=>null);
+  if(!result?.record) return failed();
   if(flow.challenge) {
     // Never expose a provider token or a reusable session handle to Pages.
     const ticket=random(),until=Date.now()+60000;
     const handoff=await object(env,'handoff',ticket);
-    await handoff.save('flow',{until,challenge:flow.challenge,record:result.record},until);
-    return redirect(returnTo(env,flow.tool)+'#finish='+ticket,[set(flowCookie,'',0)]);
+    await handoff.save('flow',{until,challenge:flow.challenge,record:result.record,site:flow.site,moving:flow.moving},until);
+    return redirect(returnTo(env,flow.tool,flow.site,flow.moving)+'#finish='+ticket,[set(flowCookie,'',0)]);
   }
   return create(env,result,flow.tool);
 }
@@ -147,8 +157,11 @@ async function route(req,env) {
     if(!(await env.LOGIN.limit({key:ip})).success)return json(429);
     const provider=url.searchParams.get('provider'),tool=url.searchParams.get('tool');
     const challenge=url.searchParams.get('challenge');
-    if(!proof(challenge)||!config(env).includes(provider)||(tool!==null&&!tools.has(tool)))return bad();
-    return authorize(env,provider,tool,challenge);
+    const site=url.searchParams.get('site')??'pages',moving=url.searchParams.has('move');
+    if(!['pages','root'].includes(site)||(moving&&(site!=='root'||url.searchParams.get('move')!=='1'))||
+       [...url.searchParams.keys()].some(k=>!['provider','tool','challenge','site','move'].includes(k)||url.searchParams.getAll(k).length!==1)||
+       !proof(challenge)||!config(env).includes(provider)||(tool!==null&&!tools.has(tool)))return bad();
+    return authorize(env,provider,tool,challenge,site,moving);
   }
   if(!path.startsWith('/api/')) {
     if(req.method!=='GET')return json(404);
@@ -160,7 +173,7 @@ async function route(req,env) {
     h['Cache-Control']='public, max-age=3600';
     return new Response(res.body,{headers:h});
   }
-  const fromPages=req.headers.get('Origin')===new URL(pages(env)).origin;
+  const fromPages=client(req,env);
   if(req.method!=='POST' || (!fromPages&&(req.headers.get('Origin')!==env.ORIGIN ||
      (req.headers.has('Sec-Fetch-Site') && req.headers.get('Sec-Fetch-Site')!=='same-origin'))) ||
      req.headers.get('X-Codex')!=='1' || req.headers.get('Content-Type')!=='application/json' || url.search) return bad();
@@ -173,7 +186,7 @@ async function route(req,env) {
   const providers=config(env);
   if(op==='options') return json(200,{providers});
   if(['load','save','logout','delete'].includes(op)) {
-    const id=read(req,fromPages?pagesCookie:sessionCookie);
+    const id=read(req,fromPages?clientCookie(fromPages):sessionCookie);
     if(!id) return json(401);
     if(op==='delete' && (body.confirmation!=='DELETE'||typeof body.binding!=='string'||Object.keys(body).length!==2)) return json(400);
     if(op==='save' && !valid(body.prefs)) return json(400);
@@ -183,7 +196,7 @@ async function route(req,env) {
     if(op==='logout'||op==='delete') {
       if(fromPages) {
         const out=json(200);
-        out.headers.set('Set-Cookie',partition('',0));
+        out.headers.set('Set-Cookie',partition(fromPages,'',0));
         return out;
       }
       const flow=read(req,flowCookie);
@@ -195,9 +208,9 @@ async function route(req,env) {
       return out;
     }
     if(!valid(result.prefs)) return json(422);
-    const {prefs,revision,binding,owner}=result;
-    const response=json(200,{prefs,revision,binding,owner});
-    if(fromPages&&result.renew)response.headers.set('Set-Cookie',partition(id,deviceLifetime));
+    const {prefs,revision,binding,owner,move}=result;
+    const response=json(200,{prefs,revision,binding,owner,move});
+    if(fromPages&&result.renew)response.headers.set('Set-Cookie',partition(fromPages,id,deviceLifetime));
     return response;
   }
   if(!(await env.LOGIN.limit({key:ip})).success) return json(429);
@@ -205,8 +218,9 @@ async function route(req,env) {
     if(!proof(body.ticket)||!proof(body.verifier))return bad();
     const handoff=await object(env,'handoff',body.ticket);
     const result=await handoff.consume();
-    if(!result||result.challenge!==await digest(body.verifier))return bad();
-    return create(env,result,null,true);
+    if(!result||(result.site||'pages')!==fromPages||result.challenge!==await digest(body.verifier))return bad();
+    if(result.moving&&(!proof(body.identity)||body.identity!==await moveOwner(result.record,body.challenge)))return json(409);
+    return create(env,result,null,fromPages);
   }
   if(op==='oauth') {
     const {provider,tool}=body;
@@ -218,8 +232,8 @@ async function route(req,env) {
 }
 export async function handle(req,env) {
   const url=new URL(req.url);
-  const origin=new URL(pages(env)).origin;
-  const trusted=req.headers.get('Origin')===origin&&url.origin===env.ORIGIN&&
+  const origin=req.headers.get('Origin');
+  const trusted=client(req,env)&&url.origin===env.ORIGIN&&url.protocol==='https:'&&
     /^\/api\/(?:options|claim|load|save|logout|delete)$/.test(url.pathname)&&!url.search;
   let response;
   try {

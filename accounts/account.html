@@ -8,12 +8,16 @@
       <button type="button" id="discord" data-t="18" hidden></button>
     </div>
     <p id="notice" role="status"></p>
+    <p id="moveHelp" hidden></p>
+    <button id="moveRetry" data-t="7" hidden></button>
+    <a id="moveReviewLogin" href="?account=1" target="_blank" rel="noopener noreferrer" data-t="19" hidden></a>
     <div id="recovery" hidden>
       <a href="?account=1" target="_blank" rel="noopener noreferrer" data-t="30"></a>
       <button type="button" id="resume" data-t="7"></button>
       <button type="button" id="discard" data-t="31"></button>
     </div>
     <a href="?guest=1" data-t="2"></a>
+    <a href="./move.html" id="moveGuest" hidden></a>
     <nav class="legal"><a href="./privacy.html" data-t="20">Privacy Policy</a><a href="./terms.html" data-t="21">Terms of Service</a></nav>
   </section>
 </main>
@@ -24,11 +28,32 @@
     <span id="status" role="status"></span>
     <button id="retry" data-t="7" hidden></button>
     <button id="latest" data-t="8" hidden></button>
+    <button id="reviewEdits" data-move="review" aria-haspopup="dialog" hidden></button>
+    <button id="moveAccount" data-move="move" aria-haspopup="dialog" hidden></button>
     <button id="manage" data-t="19" aria-haspopup="dialog"></button>
     <button id="logout" data-t="4"></button>
   </div>
   <div id="surface"></div>
 </section>
+<dialog id="moveDialog" class="panel" aria-labelledby="moveTitle" aria-describedby="moveSummary">
+  <h1 id="moveTitle" data-move="move"></h1>
+  <p id="moveSummary" role="status"></p>
+  <div class="actions">
+    <button id="moveStop" data-t="25" autofocus></button>
+    <button id="moveTry" data-t="7" hidden></button>
+    <button id="moveReady" data-move="move" hidden></button>
+  </div>
+</dialog>
+<dialog id="editDialog" class="panel" aria-labelledby="editTitle" aria-describedby="editStatus">
+  <h1 id="editTitle" data-move="review"></h1>
+  <p id="editStatus" role="status"></p>
+  <div id="editRows"></div>
+  <a id="compareCloud" href="?account=1" target="_blank" rel="noopener noreferrer" data-move="compare"></a>
+  <div class="actions">
+    <button id="cancelEdit" data-t="25" autofocus></button>
+    <button id="keepEdits" data-move="keep" disabled></button>
+  </div>
+</dialog>
 <dialog id="accountDialog" class="panel" aria-labelledby="accountTitle" aria-describedby="deleteDescription">
   <h1 id="accountTitle" data-t="19"></h1>
   <nav class="legal"><a href="./privacy.html" target="_blank" rel="noopener" data-t="20"></a><a href="./terms.html" target="_blank" rel="noopener" data-t="21"></a></nav>

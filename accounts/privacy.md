@@ -8,6 +8,12 @@ Codex Calcs is a free collection of Warframe tools maintained by Unified Codex.
 
 Every tool is available without an account. Guest saves stay in this browser. Optional background alerts send the limited settings described below. Clearing site data can erase them. Signing in on the same site keeps your account settings separate and does not upload your guest settings.
 
+## Moving between sites
+
+Guest saves stay separate on each site. If you choose to move them, your browser can copy selected data directly between the original GitHub Pages site and unified-tools.com or save a file for you to import. The destination keeps a local recovery copy. A file can include named builds, favorites and, if you opt in, your Invigoration name and inputs. Keep the file private. It is readable by anyone who has it. Custom audio files and notification permissions stay on the original device and site.
+
+Signed-in players use the same cloud save on both sites. The guided move shares a temporary check of the provider, account and saved settings between your tabs. It expires after ten minutes. Each site signs you in separately. The sites do not exchange sign-in credentials or session cookies. Changes to the shared save are visible on both sites. On shared devices, sign out on both sites. Enable and stop alerts separately on each site and device.
+
 ## Optional mission alerts
 
 When you enable alerts while closed, Cloudflare stores a private browser push subscription, a device token hash, selected mission filters (including saved bounty search terms and hidden boards), language and whether a tap should open guest or account mode. This record is separate from your account. It contains no login, email, custom sound or other saves. Your browser’s push service delivers encrypted notifications. Anyone who can see your lock screen may see the mission.
@@ -28,7 +34,7 @@ Account information lets us verify your sign-in, load and save your settings, pr
 
 ## 5. Services involved
 
-Google or Discord authenticates you. Supabase manages sign-in records and stores synced settings. GitHub Pages hosts the tools for everyone. Cloudflare handles sessions, feedback, abuse prevention and multiplayer connections. Guest mode uses GoatCounter for visit statistics. The site may load Google Fonts. Live tools request game data from services including browse.wf and WarframeStat.us.
+Google or Discord authenticates you. Supabase manages sign-in records and stores synced settings. GitHub Pages hosts the original tools. Cloudflare hosts Unified Tools and handles sessions, feedback, abuse prevention and multiplayer connections. Guest mode uses GoatCounter for visit statistics. The site may load Google Fonts. Live tools request game data from services including browse.wf and WarframeStat.us.
 
 When your browser connects to a service, that service may process network information such as your IP address, browser type and request time. Each provider also applies its own privacy practices.
 

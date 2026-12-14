@@ -87,7 +87,7 @@ function controller(name,files) {
     read('accounts/'+p).replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n;\n');
   output('js/generated-'+name+'.js',"(()=>{\n'use strict';\n"+code+"\n})();\n");
 }
-controller('profile',['account.mjs']);
+controller('profile',['move-text.mjs','account.mjs']);
 controller('bridge',['portau-connection.js','bridge.js']);
 output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('css/updates.css'));
 for(const name of ['privacy.html','terms.html']){
@@ -117,6 +117,7 @@ function asset(p) {
   core.add(p);
 }
 for(const m of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g))asset(m[1]);
+for(const p of ['./move.html','./js/move-store.js','./js/move.js','./css/move.css'])asset(p);
 asset(versioned('./js/generated-notes.js'));
 for(const {scripts,styles=[]} of Object.values(registry))for(const p of [...scripts,...styles])asset(versioned('./'+p));
 for(const p of [...core].filter(p=>p.includes('.css?'))){

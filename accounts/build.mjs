@@ -15,4 +15,4 @@ function write(file,body) {
 }
 write('account-manifest.json',read('accounts/account-manifest.json'));
 for(const icon of ['apple-touch-icon.png','icon-192.png','icon-512.png'])write(icon,fs.readFileSync(icon));
-console.log('Built legacy install metadata only. All HTML is served by Pages.');
+console.log('Built legacy install metadata only. The frontend serves all HTML.');

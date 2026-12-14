@@ -21,11 +21,15 @@ export const audioKey='codex-bounties-v1-audio';
 export const keys = [...Object.keys(options),...lists,...objects,audioKey];
 export const tools=new Set('home dashboard riven weekly fissures arbitrations bounties drops teshin circuit gunco nightwave loadout relic coin duplicate invigorations portau'.split(' '));
 const bytes = s => new TextEncoder().encode(s).length;
-function safe(item,depth=0,field='') {
+function safe(item,scope,depth=0,field='') {
   if(depth>10) return false;
   if(typeof item==='string') {
     // Comparisons in plain-text names and filters are ordinary user input.
-    const text=['name','q','search'].includes(field)?item.replace(/[<>](?=\s|\d|$)/g,''):item;
+    const compact=scope==='riven-calculator-saved-setups-v1'&&field==='name'||
+      scope==='codex-arbitrations-v1'&&field==='q'||
+      scope==='codex-arbitrations-v1-configs'&&['active','0'].includes(field)&&item.startsWith('c:');
+    const text=compact?item.replace(/>|<(?=\s|\d|$)/g,''):
+      ['name','q','search'].includes(field)?item.replace(/[<>](?=\s|\d|$)/g,''):item;
     return item.length<=512 && !/[<>\x00-\x08]/.test(text);
   }
   if(typeof item==='number') return Number.isFinite(item);
@@ -33,7 +37,7 @@ function safe(item,depth=0,field='') {
   return Object.entries(item).every(([k,v])=>
     k.length<=120 && !/[<>]/.test(k) && !['__proto__','prototype','constructor'].includes(k)
     && !/^(?:email|password|session|token|refresh_token|access_token|secret|cookie|authorization)$/i.test(k)
-    && safe(v,depth+1,k));
+    && safe(v,scope,depth+1,k));
 }
 export function valid(prefs) {
   try {
@@ -45,7 +49,7 @@ export function valid(prefs) {
       if(key===audioKey)return !!item&&Object.keys(item).length===2&&
         ['','void','sonar','orokin','surge'].includes(item.sound)&&
         Number.isFinite(item.volume)&&item.volume>=1&&item.volume<=100;
-      return item && typeof item==='object' && Array.isArray(item)===lists.includes(key) && safe(item);
+      return item && typeof item==='object' && Array.isArray(item)===lists.includes(key) && safe(item,key);
     });
   } catch { return false; }
 }

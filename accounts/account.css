@@ -22,6 +22,16 @@ button:disabled{opacity:.55;cursor:wait}
 a{display:block;text-align:center;font-size:.93rem;color:var(--accent);padding:.4rem}
 #notice:empty{display:none}
 #notice,#status[data-risk]{color:#ffcf85}
+#moveHelp{color:var(--accent)}
+#moveGuest{margin-block:.3rem}
+#moveAccount,#moveReady,#moveRetry{border-color:var(--accent);color:var(--accent)}
+#moveDialog h1,#moveDialog button,#bar #moveAccount,#bar #reviewEdits{max-width:100%;overflow-wrap:anywhere}
+#editDialog.panel{width:min(46rem,calc(100% - var(--safe-left) - var(--safe-right) - 16px));overflow-wrap:anywhere}
+#editRows section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:8px}
+#editRows h2{grid-column:1/-1;color:var(--accent);margin:.4rem 0}
+#editRows pre{margin:.3rem 0 1rem;white-space:pre-wrap;direction:ltr;background:#10151c;color:var(--muted);padding:.7rem;border-radius:6px;max-height:12rem;overflow:auto}
+#compareCloud{margin-block:1rem}
+#moveRetry{width:100%}
 /* The outer shell owns the top and side safe areas. The calculator paints to
    the bottom edge and reserves the home-indicator inset inside its scroll area. */
 html:has(#desk:not([hidden])),body:has(#desk:not([hidden])){overflow:hidden;overscroll-behavior:none}

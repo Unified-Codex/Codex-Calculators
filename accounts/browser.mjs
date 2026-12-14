@@ -22,7 +22,7 @@ const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
 try {
   execFileSync('openssl',['req','-new','-newkey','rsa:2048','-nodes','-x509','-days','1',
-    '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
+    '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,DNS:move.invalid,IP:127.0.0.1','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
 const pushActions=[];
@@ -34,14 +34,17 @@ function asset(file){
   if(upgrade&&(file==='version.js'||file==='index.html'))body=body.toString().replaceAll(original,upgrade);
   if(file==='index.html'||file==='js/generated-launch.js')
     return body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin)
+      .replace('data-old-site="https://unified-codex.github.io/Codex-Calculators/"','data-old-site="'+pages+'"')
+      .replace('data-new-site="https://unified-tools.com/"','data-new-site="'+destination+'"')
       .replaceAll('https://codex-alerts.unified-codex.workers.dev',origin);
   return body;
 }
 const server=createServer(tls,async(req,res)=>{
-  if(req.headers.host===new URL(pages).host){
-    const path=new URL(req.url,pages).pathname;
-    const file=path.slice('/Codex-Calculators/'.length)||'index.html';
-    if(!path.startsWith('/Codex-Calculators/')||!/^[\w./-]+$/.test(file)||file.includes('..')){
+  if(req.headers.host===new URL(pages).host||req.headers.host===new URL(destination).host){
+    const base=new URL(req.headers.host===new URL(pages).host?pages:destination);
+    const path=new URL(req.url,base).pathname;
+    const file=path.slice(base.pathname.length)||'index.html';
+    if(!path.startsWith(base.pathname)||!/^[\w./-]+$/.test(file)||file.includes('..')){
       res.writeHead(404);res.end();return;
     }
     if(file==='data/site-summary.json'){
@@ -79,7 +82,7 @@ const server=createServer(tls,async(req,res)=>{
   if(req.url==='/v1'){
     const op=req.method==='POST'?JSON.parse(Buffer.concat(chunks).toString()):{op:'key'};
     const failure=op.op==='test'&&pushFailure;
-    res.writeHead(failure?.status||200,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Headers':'content-type',
+    res.writeHead(failure?.status||200,{'Access-Control-Allow-Origin':req.headers.origin===newOrigin?newOrigin:site,'Access-Control-Allow-Headers':'content-type',
       'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Content-Type':'application/json'});
     if(req.method==='OPTIONS'){res.end();return}
     pushActions.push(op);
@@ -102,7 +105,7 @@ const server=createServer(tls,async(req,res)=>{
   // Stand in for the provider at this boundary while retaining the real cookies.
   if(headers.location?.startsWith(env.SUPABASE_URL+'/auth/v1/authorize?')){
     assert.equal(new URL(headers.location).searchParams.get('provider'),nextUser.provider);
-    headers.location=authorize(headers.location,nextUser.id);
+    headers.location=nextUser.cancel?origin+'/callback?error=denied':authorize(headers.location,nextUser.id);
     nextUser=null;
   }
   if(output.headers.has('set-cookie'))headers['set-cookie']=output.headers.getSetCookie();
@@ -113,16 +116,18 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='https://127.0.0.1:'+server.address().port;
 const pages='https://localhost:'+server.address().port+'/Codex-Calculators/';
 const site=new URL(pages).origin;
+const newOrigin='https://move.invalid:'+server.address().port;
+const destination=newOrigin+'/';
 // Trust this ephemeral loopback key for service worker requests as well as pages.
 const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'});
 const pin=createHash('sha256').update(spki).digest('base64');
-const args=['--ignore-certificate-errors-spki-list='+pin];
+const args=['--ignore-certificate-errors-spki-list='+pin,'--host-resolver-rules=MAP move.invalid 127.0.0.1'];
 const browser=await chromium.launch({args});
 const issues=[];
 async function setup(size,existing) {
   const context=existing||await browser.newContext({viewport:size,screen:size});
   if(!production){
-    await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
+    await context.route(url=>url.origin!==origin&&url.origin!==site&&url.origin!==newOrigin,route=>route.abort());
     await installLobbies(context,site);
   }
   context.on('page',page=>{
@@ -640,7 +645,21 @@ async function checkPush(mode,root,host){
   assert.equal(actions.filter(a=>a.op==='test').length,5);
   assert.equal(actions.filter(a=>a.op==='off').length,1);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
-  console.log('Push opt-in, test failures, recovery and removal passed',mode);
+  const desktop=root.locator('[data-desktop="bounties"]');
+  await click(desktop.locator('input'));
+  await desktop.locator('button:visible').waitFor();
+  await click(panel.getByRole('button',{name:'Enable on this device'}));
+  await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
+  await click(panel.getByText('Using both sites?',{exact:true}));
+  assert(await panel.getByText(/Both sites can notify you/).isVisible());
+  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  assert.equal(actions.filter(a=>a.op==='off').length,1,'Opening the guide must leave alerts enabled');
+  await click(panel.getByRole('button',{name:'Stop alerts here'}));
+  await panel.getByText('Desktop and push notifications stopped here.',{exact:true}).waitFor();
+  assert(!await desktop.locator('input').isChecked());
+  assert.equal(actions.filter(a=>a.op==='off').length,2);
+  assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')&&!localStorage.getItem('fixture-push-active')));
+  console.log('Push opt-in, test failures, recovery and site-specific removal passed',mode);
 }
 async function checkDeviceReturn(size){
   // Independent browser contexts share only the account. No cross-tab message
@@ -971,7 +990,7 @@ async function checkRestart(viewport){
 async function checkProfiles(size){
   // Each display starts with an empty account fixture, including the registration count.
   ({env,rows,authorize}=fake());
-  Object.assign(env,{ORIGIN:origin,PAGES:pages});
+  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
   const first=random();
   const desktop=await setup(size);
   const mobile=await setup({width:375,height:780});
@@ -1262,7 +1281,167 @@ async function checkCached(viewport){
   console.log('Production signed-in and offline guest searches shared a single download of each catalog.');
   await cached.close();
 }
+async function checkMove(size){
+  ({env,rows,authorize}=fake());
+  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
+  const id=random(),provider=size.width===393?'discord':'google',ctx=await setup(size);
+  const key='riven-calculator-saved-setups-v1',arbs='codex-arbitrations-v1';
+  const name='Crit>Damage '+random().slice(0,8);
+  const writes=()=>transfers.get('/api/save')||0;
+  const selector='iframe[title="Codex Calcs"]';
+  try{
+    await ctx.addInitScript(({newOrigin,key})=>{
+      if(window===parent&&location.origin===newOrigin){
+        localStorage.setItem(key,'[{"name":"Separate guest"}]');
+        localStorage.setItem('codex-guest-move-v1','{"phase":"writing"}');
+      }
+    },{newOrigin,key});
+    const {page,frame}=await open(ctx,id,provider,'/?tool=arbitrations');
+    const favorite=frame.locator('#arbFavorite');
+    await favorite.fill('Cerberus');await favorite.press('Enter');
+    if(!await frame.locator('#arbFilters').evaluate(el=>el.open))await frame.locator('#arbFiltersLabel').click();
+    await frame.locator('#arbConfig').selectOption('create');
+    await frame.locator('#arbConfigName').fill('S>A');await frame.locator('#arbConfigName').press('Enter');
+    await frame.locator('#arbMatrix input').first().check();
+    await frame.locator('#arbSaveConfig').click();
+    await frame.locator('#arbSearch').fill('S>A');
+    await frame.locator('#arbitrationsApp [data-calc-back]').click();
+    await frame.locator('[data-open-calculator="riven"]').click();
+    await frame.locator('#saveSetupBtn').click();
+    await frame.locator('#setupNameInput').fill(name);
+    pauseSave=true;
+    await frame.locator('#setupNameInput').press('Enter');
+    await page.locator('#moveAccount').click();
+    await page.locator('#moveTry').waitFor();
+    assert(await page.locator('#moveReady').isHidden());
+    pauseSave=false;
+    await page.locator('#moveTry').click();
+    await page.locator('#moveReady').waitFor();
+    assert.equal(rows.size,1);
+    const row=()=>[...rows.values()][0];
+    assert(row().preferences[key].includes(name)&&row().preferences[arbs].includes('SolNode43'));
+    await page.locator('#moveStop').click();
+    assert.equal(ctx.pages().length,1);
+    // Cancel in the peer-response window and immediately retry. Each check
+    // must retain its own timeout even when both run inside the same 350 ms.
+    await page.evaluate(async()=>{
+      document.getElementById('moveAccount').click();
+      await new Promise(resolve=>setTimeout(resolve,40));
+      document.getElementById('moveStop').click();
+    });
+    const openMove=async()=>{
+      await page.bringToFront();
+      await page.locator('#moveAccount').click();
+      const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#moveReady').click()]);
+      await checkDisplay(popup,size);
+      return popup;
+    };
+    const next=await openMove();
+    const button=next.locator('#'+provider);
+    await button.waitFor();
+    assert(await next.locator(provider==='google'?'#discord':'#google').isHidden());
+    assert.equal(next.url(),destination+'?account=1&move=1');
+    assert(await next.evaluate(()=>!opener&&document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(await next.locator(selector).count(),0);
+    const prior=writes();
+    for(const identity of [{provider,cancel:true},{provider,id:random()}]){
+      nextUser=identity;
+      await Promise.all([next.waitForEvent('domcontentloaded'),button.click()]);
+      await next.locator('#notice:not(:empty)').waitFor();
+      assert.equal(await next.locator(selector).count(),0);
+      assert(!(await ctx.cookies()).some(c=>c.name==='__Host-codex-root'));
+      assert.equal(writes(),prior);
+    }
+    const old=transfers.get('/api/load');
+    nextUser={id,provider};
+    await button.click();
+    await next.locator('#moveDialog[open]').waitFor();
+    assert.equal(transfers.get('/api/load')-old,2,'first load and independent read after reload');
+    assert.equal(writes(),prior);
+    assert(await next.evaluate(({key,name})=>performance.getEntriesByType('navigation')[0].type==='reload'&&
+      !sessionStorage.getItem('codex-account-move-v1')&&!location.hash&&!location.search.includes('move')&&
+      localStorage.getItem('codex-guest-move-v1')==='{"phase":"writing"}'&&
+      localStorage.getItem(key).includes('Separate guest')&&!JSON.stringify([history.state,localStorage,sessionStorage]).includes(name),
+      {key,name}));
+    await next.locator('#moveStop').click();
+    const restored=next.frameLocator(selector);
+    const proof=async f=>f.locator('body').evaluate((_,{key,name,arbs})=>
+      codexMemory.getItem(key).includes(name)&&codexMemory.getItem(arbs).includes('SolNode43')&&
+      JSON.parse(codexMemory.getItem(arbs)).q==='S>A'&&JSON.parse(codexMemory.getItem(arbs+'-configs')).active==='c:S>A',
+      {key,name,arbs});
+    assert(await proof(restored));
+    await next.reload();
+    await next.locator(selector+':not([aria-busy])').waitFor();
+    assert(await proof(restored));
+    assert(await next.locator('#moveDialog').isHidden());
+    // A subsequent remote change between the confirmed source read and
+    // destination read must stop the move without opening an editable frame.
+    await page.bringToFront();
+    await page.locator('#moveAccount').click();
+    await page.locator('#moveReady').waitFor();
+    await next.bringToFront();
+    const change=next.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+      r.request().postDataJSON().prefs['codex-timezone-preference-v1']==='Asia/Tokyo');
+    await restored.locator('body').evaluate(()=>codexMemory.setItem('codex-timezone-preference-v1','Asia/Tokyo'));
+    await change;
+    const snapshot=writes();
+    const [stale]=await Promise.all([page.waitForEvent('popup'),page.locator('#moveReady').click()]);
+    await stale.locator('#notice').filter({hasText:'save changed'}).waitFor();
+    assert.equal(await stale.locator(selector).count(),0);
+    assert.equal(writes(),snapshot);
+    await stale.close();
+    await page.bringToFront();
+    const zone='codex-timezone-preference-v1',circuit='codex-circuit-mode-v1';
+    await frame.locator('body').evaluate((_,{zone,circuit})=>{
+      codexMemory.setItem(zone,'Europe/Paris');codexMemory.setItem(circuit,'steel');
+    },{zone,circuit});
+    await page.locator('#reviewEdits').click();
+    await page.locator('#keepEdits:enabled').waitFor();
+    assert.deepEqual(await page.locator('#editRows pre').allTextContents(),['Europe/Paris','Asia/Tokyo']);
+    page.once('dialog',d=>d.dismiss());
+    await page.locator('#keepEdits').click();
+    assert.equal(row().preferences[zone],'Asia/Tokyo');
+    const elsewhere=next.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+      r.request().postDataJSON().prefs[zone]==='America/New_York');
+    await restored.locator('body').evaluate((_,zone)=>{
+      codexMemory.setItem(zone,'America/New_York');codexMemory.setItem('rc-pal','gold');
+    },zone);
+    await elsewhere;
+    page.once('dialog',d=>d.accept());
+    await page.locator('#keepEdits').click();
+    await page.locator('#editStatus').filter({hasText:'review again'}).waitFor();
+    assert.equal(row().preferences[zone],'America/New_York');
+    assert.equal(await frame.locator('body').evaluate((_,zone)=>codexMemory.getItem(zone),zone),'Europe/Paris');
+    await page.locator('#cancelEdit').click();
+    await page.locator('#reviewEdits').click();
+    await page.locator('#keepEdits:enabled').waitFor();
+    assert.deepEqual(await page.locator('#editRows pre').allTextContents(),['Europe/Paris','America/New_York']);
+    page.once('dialog',d=>d.accept());
+    await page.locator('#keepEdits').click();
+    await page.locator('#retry').waitFor();
+    assert.equal(row().preferences[zone],'Europe/Paris');
+    assert.equal(row().preferences['rc-pal'],'gold');
+    assert.notEqual(row().preferences[circuit],'steel');
+    const confirmed=writes();
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(1450);
+    assert.equal(writes(),confirmed,'Unrelated changes must wait for explicit retry');
+    await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+      r.request().postDataJSON().prefs[circuit]==='steel'),page.locator('#retry').click()]);
+    await next.locator('#logout').click();
+    await next.locator('#google').waitFor();
+    await page.reload();
+    await page.locator(selector+':not([aria-busy])').waitFor();
+    assert(await proof(frame));
+    assert.equal(await frame.locator('body').evaluate(()=>codexMemory.getItem('codex-timezone-preference-v1')),'Europe/Paris');
+    assert((await ctx.cookies()).some(c=>c.name==='__Host-codex-pages'));
+    assert(!(await ctx.cookies()).some(c=>c.name==='__Host-codex-root'));
+    assert.equal(rows.size,1);
+    console.log('Signed-in move retained Riven and Cerberus, isolated guest and cookies, rejected stale revision',size);
+  }finally{pauseSave=false;await ctx.close()}
+}
 try {
+  for(const size of functionalViewports)await checkMove(size);
   for(const size of [desktopSize,uhd])await checkProfiles(size);
   for(const size of functionalViewports){
     await checkDeviceReturn(size);
