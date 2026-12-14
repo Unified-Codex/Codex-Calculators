@@ -135,5 +135,7 @@ details.mission-push{display:block;max-width:100%;min-width:0;margin:.25rem 0 .7
 .mission-push small{display:block;line-height:1.45;margin:.35rem 0;max-width:60ch}
 .mission-push>div{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.6rem 0}
 .mission-push button{min-height:40px;white-space:normal}
+.mission-push button[aria-busy="true"]{color:var(--acc);border-color:currentColor;cursor:progress;opacity:1}
+.mission-push small[role="status"]:not([data-push-sync]){color:var(--acc);font-weight:600}
 .mobile-alert-guide ol{padding-inline-start:1.4rem;margin:.25rem 0 .7rem;line-height:1.5;max-width:60ch;overflow-wrap:anywhere}
 .mobile-alert-guide li+li{margin-block-start:.4rem}

@@ -28,7 +28,7 @@ const hash=data=>createHash('sha256').update(data).digest('hex');
 const files=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>join(f.parentPath,f.name).slice(5));
 const checks=['?tool=weekly',...files];
 for(let pass=1;pass<=2;pass++){
-  for(const path of ['/','/sw.js','/move.html','/manifest.json','/index.html','/data/drops.json']){
+  for(const path of ['/','/sw.js','/privacy.html','/manifest.json','/index.html','/data/drops.json']){
     const denied=await read(path,false);
     assert.equal(denied.status,404);
     assert(denied.headers.get('x-robots-tag')?.includes('noindex'));

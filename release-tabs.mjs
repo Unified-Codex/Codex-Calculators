@@ -57,7 +57,9 @@ try{
      await root.locator('#calculatorHome').waitFor();
      await title();
      await checkToolIcons(page,root);
+     assert.equal(await root.locator('#moveToUnified').count(),0);
      await root.locator('#versionBtn').click();
+     assert.doesNotMatch(await root.locator('#patchNotesList').textContent(),/guest saves|restore guest|guest transfer/i);
      const card=root.locator('#patchNotesList .launch.major').first();
      await card.waitFor();
      assert.equal(await card.locator('.patch-level').textContent(),'Major');
@@ -75,7 +77,7 @@ try{
      await root.locator('#calculatorHome').waitFor();
      console.log('PASS',engine,viewport.width,account?'signed-in fixture':'guest','17 rendered icons, Major badge, title on hub, tool and return');
    }
-   for(const file of ['move.html','privacy.html','terms.html']){
+   for(const file of ['privacy.html','terms.html']){
      await page.goto(origin+'/'+file);
      await title();
    }

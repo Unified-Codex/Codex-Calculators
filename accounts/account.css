@@ -23,7 +23,6 @@ a{display:block;text-align:center;font-size:.93rem;color:var(--accent);padding:.
 #notice:empty{display:none}
 #notice,#status[data-risk]{color:#ffcf85}
 #moveHelp{color:var(--accent)}
-#moveGuest{margin-block:.3rem}
 #moveAccount,#moveReady,#moveRetry{border-color:var(--accent);color:var(--accent)}
 #moveDialog h1,#moveDialog button,#bar #moveAccount,#bar #reviewEdits{max-width:100%;overflow-wrap:anywhere}
 #editDialog.panel{width:min(46rem,calc(100% - var(--safe-left) - var(--safe-right) - 16px));overflow-wrap:anywhere}

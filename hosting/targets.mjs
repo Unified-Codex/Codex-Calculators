@@ -7,8 +7,7 @@ export function targetBytes(target,name,bytes){
   if(!['root','preview'].includes(target))throw Error('Unknown site target');
   const host=target==='root'?site:preview;
   let text=bytes.toString();
-  // Set the tab before first paint. The hub and guest transfer scripts
-  // respect this marker on the new host, including in the installed app.
+  // Set the tab before first paint, including in the installed app.
   if(target==='root'&&name.endsWith('.html')){
     if(!/<title>[^<]*<\/title>/.test(text))throw Error('Missing page title: '+name);
     text=text.replace(/<title>[^<]*<\/title>/,'<title data-fixed>Unified Tools</title>');

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/redirect-dist/
 test-results/
 playwright-report/
 /index.html

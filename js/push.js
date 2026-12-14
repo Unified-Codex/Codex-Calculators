@@ -118,6 +118,7 @@
   }
   function host(login,update,alive){
     const owner=login||'guest';
+    let enabling='',asking=false;
     let prepared,working=false,notice='',noticeScope='',failure,failedOp='',stopped=false,checking=false,testTimer,syncResult;
     let noticeTestTag='',initiatedTag='',previewedTag='',inFlightTest;
     const supported=()=>!!(window.isSecureContext&&navigator.serviceWorker&&window.PushManager&&window.Notification);
@@ -133,8 +134,8 @@
     const snapshot=()=>{
       const s=read(),own=mine(s),test=testOf(s),showTest=test&&(!notice||noticeTestTag);
       return {supported:supported(),mobile:mobile(),ios,enabled:own?s.enabled:[],other:!!s&&!own&&!s.pending,
-        working,notice:showTest?test.state:notice,noticeScope:showTest?test.scope:noticeScope,
-        failure:showTest?test.failure:failure,pending:!!s?.pending,syncResult};
+        working,enabling,asking,notice:showTest?test.state:notice,noticeScope:showTest?test.scope:noticeScope,
+        failure:showTest?test.failure:failure,pending:!!s?.pending&&!(enabling&&s.enrolling),syncResult};
     };
     function saveTest(s,test){
       const current=read();
@@ -232,8 +233,18 @@
       }finally{checking=false;if(reschedule)scheduleTest()}
     }
     const visible=()=>{if(!document.hidden)scheduleTest();else clearTimeout(testTimer)};
+    // Bound individual browser calls. A late permission or subscription result
+    // cannot advance this attempt to a save. Never race the critical section.
+    async function nativeStep(promise,ms=20000){
+      let timer;
+      try{
+        return await Promise.race([promise,new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Object.assign(Error('No reply'),{name:'TimeoutError'})),ms);
+        })]);
+      }finally{clearTimeout(timer)}
+    }
     async function registration(){
-      const reg=await navigator.serviceWorker.getRegistration();
+      const reg=await nativeStep(navigator.serviceWorker.getRegistration());
       // An unavailable worker during startup or repair is not evidence that
       // the device lost its subscription. Leave it intact for the next sync.
       if(!reg?.active||!reg.pushManager)throw Error('worker');
@@ -260,24 +271,39 @@
       const rejected=()=>{if(syncId){syncResult={id:syncId,ok:false};update()}};
       if(op==='ready'){
         if(!supported()||!gesture())return;
-        noticeScope=scope;noticeTestTag='';failure=undefined;
-        try{await ready();notice=''}catch(e){failed(e)}
-        update();return;
+        // Opening a panel only warms the public key. A late response must
+        // never replace feedback from the actual opt-in.
+        await ready().catch(()=>{});return;
       }
-      if(working||op!=='sync'&&!gesture()){rejected();return}
+      const retry=()=>{notice='retry';noticeScope=scope;noticeTestTag='';failure=undefined;update()};
+      if(working||op!=='sync'&&!gesture()){
+        if(op==='enable'&&!enabling)retry();else rejected();
+        return;
+      }
       const initial=read();
-      if(op!=='allOff'&&initial&&!mine(initial)){rejected();return}
+      if(op!=='allOff'&&initial&&!mine(initial)){if(op==='enable')update();else rejected();return}
       if(!initial&&op!=='enable'){rejected();return}
       let syncOk=false,syncFailure;
       working=true;
+      if(op==='enable'){
+        enabling=scope;
+        asking=supported()&&Notification.permission==='default';
+      }
       // A foreground reconciliation must not erase the result of an explicit
       // test, particularly a limit or provider failure the user needs to read.
       if(op!=='sync'){notice='';noticeScope=scope;noticeTestTag='';failure=undefined;failedOp=''}
       update();
       try{
         // Ask for permission in the original tap, before awaiting a cross-tab lock.
-        if(op==='enable'&&Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){
-          notice='permission';return;
+        if(op==='enable'){
+          if(!supported()){notice='error';return}
+          if(Notification.permission==='denied'){notice='permission';return}
+          if(asking){
+            const decision=await nativeStep(Notification.requestPermission(),60000);
+            if(!alive()||stopped)return;
+            if(decision!=='granted'){notice=decision==='denied'?'permission':'dismissed';return}
+            asking=false;update();
+          }
         }
         await serial(async()=>{
           const s=read();
@@ -333,13 +359,14 @@
           const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(settings)));
           const signature=btoa(String.fromCharCode(...new Uint8Array(digest)));
           const reg=await registration();
-          let sub=await reg.pushManager.getSubscription();
+          let sub=await nativeStep(reg.pushManager.getSubscription());
           if(op==='sync'&&!sub){await turnOff(s);notice='expired';return}
           // Refresh legacy registrations once, even if their filter digest matches.
           if(op==='sync'&&!Object.hasOwn(s,'quiet')&&!s.unconfirmed&&s.signature===signature&&s.endpoint===sub.endpoint&&Date.now()-s.updated<7*86400000){syncOk=true;return}
           if(!sub){
             const p=await ready();
-            sub=await p.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:p.applicationServerKey});
+            if(stopped||!alive()||!same(read(),s))return;
+            sub=await nativeStep(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:p.applicationServerKey}));
           }
           const record={owner,token:s?.token||token(),endpoint:sub.endpoint,enabled:[...enabled],signature,updated:Date.now(),
             ...(testOf(s)&&s.endpoint===sub.endpoint?{test:s.test}:{})};
@@ -378,9 +405,16 @@
         // Filter acknowledgements are independent of explicit test outcomes.
         // Only fixed diagnostics cross to the calculator, never raw errors.
         if(op==='sync'&&syncId)syncFailure=publicFailure(e);
-        else{failedOp=op;noticeScope=scope;noticeTestTag='';failed(e)}
+        else{
+          failedOp=op;noticeScope=scope;noticeTestTag='';failed(e);
+          if(op==='enable'&&(e.name==='TimeoutError'||e.name==='NotAllowedError'&&Notification.permission==='granted'))notice='retry';
+        }
       }
       finally{
+        if(op==='enable'){
+          enabling='';asking=false;
+          if(!syncOk&&!notice)notice='retry';
+        }
         working=false;
         if(syncId)syncResult={id:syncId,ok:syncOk,...(syncFailure?{failure:syncFailure}:{})};
         if(op==='sync'&&syncOk&&failedOp==='sync'){notice='';failure=undefined;failedOp=''}

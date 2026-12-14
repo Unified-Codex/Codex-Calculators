@@ -21,11 +21,9 @@ function language(lang) {
   document.dispatchEvent(new Event('codex-language-changed'));
   for(const el of document.querySelectorAll('[data-t]')) el.textContent=words[el.dataset.t];
   for(const el of document.querySelectorAll('[data-move]'))el.textContent=moveLabels[el.dataset.move];
-  $('moveGuest').textContent=onOld?moveLabels.guest:moveLabels.restore;
 }
 language(guestLanguage);
 $('moveAccount').hidden=!onOld;
-$('moveGuest').hidden=!(onOld||onNew)||!!moveFlag;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
 let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=null;
@@ -191,7 +189,6 @@ function expire(retire=false){
   reset();signingOut=false;
   if($('accountDialog').open)$('accountDialog').close();
   $('desk').hidden=true;$('entry').hidden=false;$('oauth').hidden=true;
-  $('moveGuest').hidden=true;
   $('notice').textContent=words[28];$('recovery').hidden=false;
 }
 async function recover(){

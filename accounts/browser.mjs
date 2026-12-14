@@ -618,7 +618,19 @@ async function checkPush(mode,root,host){
     await click(panel.getByText('Mobile alert setup',{exact:true}));
     assert(await panel.getByText(/Android: use the browser menu/).isVisible());
   }
+  await host.evaluate(()=>{
+    const manager=ServiceWorkerRegistration.prototype.pushManager,subscribe=manager.subscribe;
+    const waiting=new Promise(resolve=>{window.finishPushSetup=resolve});
+    manager.subscribe=async()=>{await waiting;manager.subscribe=subscribe;return subscribe()};
+  });
   await click(panel.getByRole('button',{name:'Enable on this device'}));
+  const busy=panel.getByRole('button',{name:'Enabling…'});
+  await busy.waitFor();
+  assert(await busy.isDisabled());
+  assert.equal(await busy.getAttribute('aria-busy'),'true');
+  await panel.getByText('Registering this device…',{exact:true}).waitFor();
+  assert(!actions.some(a=>a.op==='save'));
+  await host.evaluate(()=>{window.finishPushSetup();delete window.finishPushSetup});
   try{await panel.getByText('Disable for this tracker').waitFor({timeout:10000})}
   catch(error){console.log('Push controls',await panel.innerText(),actions.map(a=>a.op));throw error}
   const save=actions.find(a=>a.op==='save');
@@ -687,16 +699,18 @@ async function checkPush(mode,root,host){
   await desktop.locator('button:visible').waitFor();
   await click(panel.getByRole('button',{name:'Enable on this device'}));
   await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
-  await click(panel.getByText('Using both sites?',{exact:true}));
-  assert(await panel.getByText(/Both sites can notify you/).isVisible());
+  assert.equal(await panel.locator('[data-retire-alerts]').count(),0);
+  assert.equal(await panel.getByText('Using both sites?',{exact:true}).count(),0);
   assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
-  assert.equal(actions.filter(a=>a.op==='off').length,1,'Opening the guide must leave alerts enabled');
-  await click(panel.getByRole('button',{name:'Stop alerts here'}));
-  await panel.getByText('Desktop and push notifications stopped here.',{exact:true}).waitFor();
+  await click(panel.getByRole('button',{name:'Disable for this tracker'}));
+  await panel.getByText('Enable on this device').waitFor();
+  assert(await desktop.locator('input').isChecked());
+  await click(desktop.locator('input'));
+  await desktop.locator('button').waitFor({state:'hidden'});
   assert(!await desktop.locator('input').isChecked());
   assert.equal(actions.filter(a=>a.op==='off').length,2);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')&&!localStorage.getItem('fixture-push-active')));
-  console.log('Push opt-in, test failures, recovery and site-specific removal passed',mode);
+  console.log('Push progress, test failures, recovery and independent opt-outs passed',mode);
 }
 async function checkDeviceReturn(size){
   // Independent browser contexts share only the account. No cross-tab message

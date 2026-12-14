@@ -31,7 +31,11 @@ assert.equal(parseTotal('123,456'),123456);
 assert.equal(parseTotal('123 456'),123456);
 for(const value of ['12,34','-1','',0,1.5,null,'9007199254740992'])assert.throws(()=>parseTotal(value));
 const savedVisits={count:321,time:1000};
-assert.deepEqual(await snapshot(async url=>url.endsWith('/TOTAL.json')?{count:'invalid'}:savedVisits),savedVisits);
+assert.deepEqual(await snapshot(async url=>{
+  if(url.endsWith('/TOTAL.json'))return {count:'invalid'};
+  assert.equal(url,'https://unified-tools.com/data/visits.json');
+  return savedVisits;
+}),savedVisits);
 assert.equal((await snapshot(async()=>({count:'12,345'}))).count,12345);
 const navigate=(url,cache='default',destination='document')=>{
   let reply;
@@ -39,6 +43,7 @@ const navigate=(url,cache='default',destination='document')=>{
   return reply;
 };
 assert.equal(navigate(scope+'manifest.json'),undefined);
+assert.equal(navigate(scope+'move.html'),undefined,'Retired guest transfer page must bypass the offline shell');
 const markup=(version,extra='')=>'<html><meta name="riven-version" content="'+version+'"><main id="calculatorHome"></main>'+
   '<script src="./js/generated-home.js?v='+version+'"></script>'+extra+'</html>';
 const html=body=>new Response(body,{headers:{'Content-Type':'text/html'}});

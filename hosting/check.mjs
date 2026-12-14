@@ -28,7 +28,7 @@ for(const [url,bearer,method,extra] of [
   assert.match(res.headers.get('X-Robots-Tag'),/noindex/);
 }
 assert.equal(calls,0);
-for(const path of ['/?tool=weekly','/manifest.json','/sw.js','/move.html','/data/drops.json','/js/generated-launch.js']){
+for(const path of ['/?tool=weekly','/manifest.json','/sw.js','/privacy.html','/data/drops.json','/js/generated-launch.js']){
   const res=await guarded.fetch(request(preview+path,auth),env);
   assert.equal(res.status,200);
   assert.equal(await res.text(),path.startsWith('/?')?'/index.html':path);
@@ -45,7 +45,7 @@ for(const [before,after] of [
   ['/Codex-Calculators/?tool=riven#setup=YWJj','/?tool=riven#setup=YWJj'],
   ['/#setup=YWI+%2F%3D','/#setup=YWI%2B%2F%3D'],
   ['/account.html?tool=arbitrations&code=x&state=y#finish=discard','/?account=1&tool=arbitrations'],
-  ['/terms.html?next=somewhere','/terms.html'],['/move.html','/move.html'],
+  ['/terms.html?next=somewhere','/terms.html'],['/move.html','/'],
   ['//example.org/?access_token=drop#finish=drop','/'],['/?account=1#setup=YWJj&session=x','/?account=1#setup=YWJj']
 ]){
   assert.equal(publicDestination(alias+before),site+after);
@@ -89,10 +89,8 @@ for(const name of files){
 if(process.argv.includes('--dist')){
   assert.deepEqual(readdirSync('dist',{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>
     (e.parentPath+'/'+e.name).replaceAll('\\','/').replace(/^dist\//,'')).sort(),files.sort());
-  for(const path of ['index.html','move.html']){
-    const body=read('dist/'+path);
-    assert(body.includes('data-new-site="'+preview+'/"'));
-    assert(!body.includes('data-goatcounter=')&&!body.includes('https://unified-tools.com/'));
-  }
+  const body=read('dist/index.html');
+  assert(body.includes('data-new-site="'+preview+'/"'));
+  assert(!body.includes('data-goatcounter=')&&!body.includes('https://unified-tools.com/'));
 }
 console.log('Static assets, preview access, both hosts, www routes and fragment filtering passed,',files.length,'public files');

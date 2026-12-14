@@ -2,15 +2,13 @@
 
 The top-level app owns enrollment. The separate Cloudflare Worker `codex-alerts` has no account API, identity database, login credentials or paid dependencies. Use the existing GitHub repository, the `push` directory as build root and `npx wrangler@4.173.1 deploy`. Wrangler runs the model builder before bundling. The SQLite Durable Object generates its Web Push signing key once. Never export the private key, device secrets or subscription URLs. Disable preview deployments and request logging.
 
-## Moving between sites
+## Device setup and old alerts
 
-The v10 candidate shares one existing `missions-v1` dispatcher, signing key, queue and quota across `https://unified-codex.github.io` and `https://unified-tools.com`. Keep the Worker in place. Deploy the tested origin changes only as part of an approved rollout. The API checks those exact browser origins on requests and preflights. Redirect `www` to the root site before running the app. Never add preview URLs. Each service worker builds click destinations and icon URLs from its own installation scope, either `/Codex-Calculators/` on Pages or `/` on the new domain.
+The existing `missions-v1` dispatcher owns the signing key, queue and quota. Keep the two exact origins in the Worker allowlist for Unified Tools and legacy subscription removal. Preview hosts have no access.
 
-1. Open the new site on the device, restore the right profile and check the favorites. On iPhone or iPad, add it to the Home Screen first and use the new icon for these steps. In each desired tracker, open **Alerts while closed**, choose **Enable on this device** and grant permission. Check a notification on the new installation. A test alone cannot establish that a future match will arrive.
-2. Both installations can notify independently while enabled. On the **old** site in the original profile, open any tracker's **Alerts while closed → Using both sites? → Stop alerts here**. This turns off desktop and push notifications for every tracker in that profile on this installation. Audio settings stay in place. Repeat on each device being moved. A pending removal requires reconnecting on the old site. A notification already submitted before removal may still arrive.
-3. Keep the old app and saves until recovery and new-site notifications are verified. To switch back, reverse the steps. The two sites never exchange enrollment data, infer that two devices are the same, or use an account-wide opt-out. Keeping both registrations enabled can produce two notifications.
-
-The local `push/test.mjs` migration case uses both origins and a second device against the same disposable SQLite dispatcher. It simulates delayed first scans for Cerberus, a Fissure and a Bounty, with a restart between jobs and a repeat poll. `scripts/check-offline.mjs` checks closed-app click routes in both modes. `accounts/browser.mjs` exercises profile-specific retirement with synthetic subscriptions. These checks cover scheduling and routing. Physical-device display and real provider delivery require separate evidence.
+1. Open [Unified Tools](https://unified-tools.com/) on the device and check favorites. On iPhone or iPad, install it on the Home Screen first. In each desired tracker, open **Alerts while closed**, choose **Enable on this device** and grant permission.
+2. If old notifications still arrive, open [Stop old alerts](https://unified-codex.github.io/Codex-Calculators/stop-alerts.html) on the affected browser or installation. The button disables desktop and push alerts for all old-site profiles there. It leaves other devices, audio settings and Unified Tools alerts intact. Reconnect and retry if removal is pending. A notification submitted before removal may still arrive.
+3. Run `hosting/browser-redirect.mjs` for the original worker handoff and opt-out checks. The local `push/test.mjs` cases exercise scheduling on disposable subscriptions. Physical delivery needs separate confirmation.
 
 ## Stop or undo
 

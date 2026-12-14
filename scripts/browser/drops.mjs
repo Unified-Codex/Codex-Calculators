@@ -57,31 +57,12 @@ async function odds({$,page}){
       return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&d.scrollWidth<=d.clientWidth+1;
     }),'Odds dialog overflows the viewport');
   };
-  // Record only element IDs from this synthetic odds fixture.
-  await page.evaluate(()=>{
-    window.focusTrace=[];
-    const label=el=>el?.id||el?.tagName||'-';
-    for(const name of ['close','focus','blur','cancel','codex-language-changed']){
-      window.addEventListener(name,e=>{
-        window.focusTrace.push([Math.round(performance.now()),name,label(e.target),label(document.activeElement),document.hasFocus(),document.documentElement.lang]);
-        if(window.focusTrace.length>20)window.focusTrace.shift();
-      },true);
-    }
-  });
   const close=async(item,method='Escape')=>{
     if(method==='button')await $('#ddChanceClose').click();
     else if(method==='outside')await page.mouse.click(1,1);
     else await page.keyboard.press(method);
     await modal.waitFor({state:'hidden'});
-    try { await $('#ddResults button.dd-rate:focus').waitFor(); }
-    catch(e){
-      console.log('Focus diagnostic',item,method,JSON.stringify(await page.evaluate(()=>({
-        active:document.activeElement?.id||document.activeElement?.tagName,
-        focused:document.hasFocus(),visibility:document.visibilityState,events:window.focusTrace,
-        count:document.querySelectorAll('#ddResults button.dd-rate').length
-      }))));
-      throw e;
-    }
+    await $('#ddResults button.dd-rate:focus').waitFor();
     assert(await trigger(item).evaluate(button=>button===document.activeElement),'Return focus to '+item);
   };
   const compare=async(rates,unit)=>{
@@ -97,6 +78,18 @@ async function odds({$,page}){
   await focus.waitFor();
   assert.equal(await entries.count(),examples.length);
   for(const [,,item,,,,rate] of examples)assert.equal(await trigger(item).locator('strong').textContent(),rate,item);
+  // Close two different results before the browser delivers either close event.
+  assert(await modal.evaluate(async dialog=>{
+    const [first,second]=document.querySelectorAll('#ddResults button.dd-rate');
+    for(const button of [first,second]){
+      button.focus();
+      button.click();
+      if(!dialog.open)return false;
+      dialog.close();
+    }
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    return document.activeElement===second;
+  }),'Rapid closes must return focus to the last rate button');
   const components=card('Focus Fire').locator('.dd-breakdown');
   assert.deepEqual((await components.innerText()).match(/[\d.]+%/g),['3.00%','0.54%']);
   await open('Focus Fire');
