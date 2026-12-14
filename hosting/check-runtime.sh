@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run only on the CI runner's loopback address. The ephemeral entry adapts
+# that address to the fixed origin expected by the production Worker.
+set -euo pipefail
+node --input-type=module <<'JS'
+import fs from 'node:fs';
+const cfg=JSON.parse(fs.readFileSync('hosting/site.jsonc'));
+cfg.main='loopback.mjs';
+fs.writeFileSync('hosting/loopback.jsonc',JSON.stringify(cfg));
+fs.writeFileSync('hosting/loopback.mjs',`
+  import site from './site.mjs';
+  export default {fetch(request,env){
+    const url=new URL(request.url);
+    url.protocol='https:';
+    url.hostname='unified-tools.com';
+    url.port='';
+    return site.fetch(new Request(url,request),env);
+  }};
+`);
+JS
+npx --yes wrangler@4.173.1 dev --config hosting/loopback.jsonc --local --ip 127.0.0.1 --port 8783 > "$RUNNER_TEMP/site.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true; rm -f hosting/loopback.jsonc hosting/loopback.mjs' EXIT
+for attempt in {1..60}; do
+  if curl -fsS 'http://127.0.0.1:8783/version.js' > /dev/null 2>&1; then break; fi
+  if ! kill -0 "$server" 2>/dev/null; then tail -40 "$RUNNER_TEMP/site.log"; exit 1; fi
+  sleep 1
+done
+node --input-type=module <<'JS'
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const url='http://127.0.0.1:8783/';
+const paths=JSON.parse(readFileSync('build-assets.json')).assets;
+for(const name of ['?tool=weekly','index.html?account=1','sw.js','portau-link.html','tools/portau-link.js',...paths]){
+  const file=name.split('?')[0]||'index.html';
+  const res=await fetch(url+name,{redirect:'manual'});
+  assert.equal(res.status,200,name);
+  assert(Buffer.from(await res.arrayBuffer()).equals(readFileSync('dist/'+file)),name);
+}
+assert.equal((await fetch(url+'missing.js')).status,404);
+console.log('Local workerd verified root, login, direct links, 404 and every static asset.');
+JS

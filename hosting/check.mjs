@@ -43,6 +43,7 @@ const alias='https://www.unified-tools.com';
 for(const [before,after] of [
   ['/?tool=weekly&guest=1','/?tool=weekly&guest=1'],
   ['/Codex-Calculators/?tool=riven#setup=YWJj','/?tool=riven#setup=YWJj'],
+  ['/#setup=YWI+%2F%3D','/#setup=YWI%2B%2F%3D'],
   ['/account.html?tool=arbitrations&code=x&state=y#finish=discard','/?account=1&tool=arbitrations'],
   ['/terms.html?next=somewhere','/terms.html'],['/move.html','/move.html'],
   ['//example.org/?access_token=drop#finish=drop','/'],['/?account=1#setup=YWJj&session=x','/?account=1#setup=YWJj']

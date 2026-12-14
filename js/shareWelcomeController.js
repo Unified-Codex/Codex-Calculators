@@ -35,7 +35,7 @@
     else if(!e.shiftKey && index===nodes.length-1){e.preventDefault();nodes[0].focus()}
   });
   copy.addEventListener('click',async()=>{
-    const url='https://unified-codex.github.io/Codex-Calculators/';
+    const url=new URL('./',location.href).href;
     try{
       await window.codexCopyText(url);
       status.textContent=rivenUi('Link copied!');

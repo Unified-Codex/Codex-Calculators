@@ -25,7 +25,8 @@ function fmt(x,u,neg){
   if(u==='s'||u==='m')return x.toFixed(2)+u;
   return x.toFixed(1);
 }
-const CALCULATOR_SITE_URL='https://unified-codex.github.io/Codex-Calculators/';
+const CALCULATOR_SITE_URL=typeof location==='object'&&/^https?:/.test(location.href)?
+  new URL('./',location.href).href:'https://unified-codex.github.io/Codex-Calculators/';
 const isBowFireRateStat=statName=>st.bow&&statName.startsWith('Fire Rate');
 const isHeavyCritSelection=(slotIndex,statName)=>st.w===4&&slotIndex>=0&&slotIndex<C[st.c].p&&statName==='Critical Chance';
 function getMatchedWeapon(name){

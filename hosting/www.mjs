@@ -8,7 +8,7 @@ export function publicDestination(input){
   const tool=from.searchParams.get('tool');
   if(/^[a-z][a-z0-9-]{0,48}$/.test(tool||''))to.searchParams.set('tool',tool);
   for(const key of ['account','guest'])if(from.searchParams.get(key)==='1')to.searchParams.set(key,'1');
-  const setup=new URLSearchParams(from.hash.slice(1)).get('setup');
+  const setup=new URLSearchParams(from.hash.slice(1).replaceAll('+','%2B')).get('setup');
   if(setup&&/^[A-Za-z0-9_+/=-]{1,12000}$/.test(setup))to.hash='setup='+encodeURIComponent(setup);
   return to.href;
 }
