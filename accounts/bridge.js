@@ -90,6 +90,16 @@ import {keys,valid} from './preferences.mjs';
       port1.postMessage({claim,scope,events});
     };
     port1.onmessage=({data:message})=>{
+      if(message.feedbackClosed===true){
+        // Firefox can still be restoring focus to the frame after it was inert.
+        // Don't override a new keyboard or pointer selection in the meantime.
+        const button=document.getElementById('feedbackOpen');
+        button?.focus({preventScroll:true});
+        requestAnimationFrame(()=>{
+          if(document.hasFocus()&&document.activeElement===document.body)button?.focus({preventScroll:true});
+        });
+        return;
+      }
       if(Object.hasOwn(message,'rewardBuild')){
         // A lazy tracker may open after the catalog update.
         window.codexRewardBuild=message.rewardBuild;
@@ -136,7 +146,8 @@ import {keys,valid} from './preferences.mjs';
     document.addEventListener('click',e=>{
       if(!e.target.closest('#feedbackOpen'))return;
       e.stopImmediatePropagation();e.preventDefault();
-      window.open('./?guest=1&tool=home','_blank','noopener,noreferrer');
+      // The outer document handles Turnstile. No draft or token enters this channel.
+      if(e.isTrusted||navigator.userActivation?.isActive)port1.postMessage({feedback:true});
     },true);
     // The tool gets a game-only channel, never the account port.
     window.codexPortauLink=()=>{
