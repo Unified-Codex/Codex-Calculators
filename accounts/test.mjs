@@ -603,6 +603,7 @@ test('fixed public rotation fallback strips credentials, rejects stale data and 
     calls++;
     assert.equal(options.redirect,'manual');assert.deepEqual(Object.keys(options.headers).sort(),['Accept','User-Agent']);
     if(url==='https://api.tenno.tools/worldstate/pc/fissures')return Response.json(mirror);
+    if(url==='https://warframe-nexus-zjm.onrender.com/api/worldstate?lang=en&region=global')return new Response(null,{status:503});
     assert.equal(url,'https://api.warframestat.us/pc');
     return Response.json(world);
   };
@@ -617,9 +618,57 @@ test('fixed public rotation fallback strips credentials, rejects stale data and 
   assert.deepEqual(body.fissures.map(m=>[m.node,m.tier,m.isHard,m.isStorm]),
     [['R-9 Cloud (Veil)','Axi',false,true],['Galatea (Neptune)','Meso',true,false]]);
   assert.equal(body.syndicateMissions[0].jobs[0].id,'CaptureBountyCapTwo123');
-  assert.equal(calls,2);
+  assert.equal(calls,3,'Missing ordinary boards and Cetus trigger one independent attempt');
   globalThis.fetch=async()=>new Response('upstream details',{status:503});
   const down=await get('');
   assert.equal(down.status,503);
   assert.deepEqual(await down.json(),{reason:'no-current-rotations'});
+});
+
+test('an independent, fresh global snapshot restores storms, active jobs and the Cetus phase',async t=>{
+  const {origin,env}=fake();
+  const now=Date.now(),date=delta=>new Date(now+delta).toISOString();
+  const live={activation:date(-300000),expiry:date(3600000)};
+  const meta={region:'global',lang:'en',upstream:'https://api.warframe.com/cdn/worldState.php',
+    fetchedAtMs:now,stale:false};
+  const regular={id:'SabotageBountySab'+(now+3600000),type:'Sabotage Bounty',enemyLevels:[5,15]};
+  const special={id:'AttritionBountyLib'+(now+3600000),type:'Narmer',enemyLevels:[50,70],timeBound:'day',expiry:date(600000)};
+  const data={timestamp:date(-30000),cetusCycle:{...live,state:'day',isDay:true,unexpected:'unused'},
+    fissures:[{...live,id:'storm',isStorm:true,node:'Brom Cluster (Neptune)',tier:'Neo',missionType:'Spy'}],
+    syndicateMissions:['Cetus','Solaris','Entrati'].map(tag=>({...live,id:'123'+tag+'Syndicate',
+      jobs:tag==='Cetus'?[regular,special]:[regular]}))};
+  const stale={...data,timestamp:date(-7200000)};
+  const output=rotations(stale,null,now,{meta,data});
+  assert.equal(output.fissures.length,1);
+  assert.equal(output.fissures[0].isStorm,true);
+  assert.equal(output.syndicateMissions.length,3);
+  assert.equal(output.syndicateMissions[0].jobs[1].timeBound,'day');
+  assert.equal(output.syndicateMissions[0].jobs[1].expiry,special.expiry);
+  assert.deepEqual(output.cetusCycle,{...live,isDay:true,state:'day'});
+  assert.equal(output.time,Date.parse(data.timestamp));
+  for(const change of [{stale:true},{region:'cn'},{upstream:'invalid'},{fetchedAtMs:now-900000},{lang:'zh'}])
+    assert.throws(()=>rotations(stale,null,now,{meta:{...meta,...change},data}));
+  assert.throws(()=>rotations(stale,null,now,{meta,data:stale}));
+  const expired={timestamp:date(0),cetusCycle:{...data.cetusCycle,expiry:date(0)},
+    syndicateMissions:data.syndicateMissions.map(b=>({...b,expiry:date(-1)}))};
+  assert.throws(()=>rotations(null,null,now,{meta,data:expired}));
+  const prior=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=prior});
+  let primary=stale;
+  const urls=[];
+  globalThis.fetch=async(url,options)=>{
+    urls.push(url);
+    assert.equal(options.redirect,'manual');
+    assert.deepEqual(Object.keys(options.headers).sort(),['Accept','User-Agent']);
+    if(url==='https://api.warframestat.us/pc')return Response.json(primary);
+    if(url==='https://api.tenno.tools/worldstate/pc/fissures')return new Response(null,{status:503});
+    assert.equal(url,'https://warframe-nexus-zjm.onrender.com/api/worldstate?lang=en&region=global');
+    return Response.json({meta,data});
+  };
+  const request=()=>handle(new Request(origin+'/api/rotations',{headers:{Cookie:'private=never-forward'}}),env);
+  assert.deepEqual(await (await request()).json(),output);
+  assert.equal(urls.length,3);
+  primary=data;
+  assert.deepEqual(await (await request()).json(),output);
+  assert.equal(urls.length,5,'A healthy complete feed does not call the alternate host');
 });

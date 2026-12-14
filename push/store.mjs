@@ -269,7 +269,7 @@ export class Dispatch {
   }
   testMessage(tool,{guest,lang},now,tag='push-test-'+now){
     const words=model.codexAlertWords[lang].split('|');
-    return {guest,tool,lang,end:now+60000,title:'Codex Calcs · '+words[1],
+    return {guest,tool,lang,end:now+60000,title:'Unified Tools · '+words[1],
       body:words[model.codexAlertTools[tool].title],tag};
   }
   async drainTests(now){
@@ -306,11 +306,11 @@ export class Dispatch {
       }));
     }
   }
-  async capture(feed,now){
+  async capture(feed,now,cycle){
     if(this.get('times')?.[feed]>now||!this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))return;
     let deadline,partial;
     try{
-      const {events,next,schedule,groups,incomplete}=await this.read(feed,now,feed==='arbitrations'?this.get('arb'):null);
+      const {events,next,schedule,groups,incomplete}=await this.read(feed,now,feed==='arbitrations'?this.get('arb'):null,cycle);
       const saved=this.get('recent-'+feed),first=!Array.isArray(saved);
       // Only a partial initial read needs per-group baseline state. A board
       // absent then cannot inherit proof of an earlier scan from another one.
@@ -427,8 +427,10 @@ export class Dispatch {
       this.expireTests(now);
       if(this.env.PAUSED==='yes'||this.budget(now).attempts>=LIMIT)return;
       await this.drainTests(Date.now());
+      // Share a public fallback request among feeds in this alarm only.
+      const cycle={};
       for(const feed of sources){
-        await this.capture(feed,Date.now());
+        await this.capture(feed,Date.now(),cycle);
         // A test may be queued while a feed request is awaiting its response.
         await this.drainTests(Date.now());
       }

@@ -49,10 +49,11 @@ export function preferences(input){
   // placeholders keep new rows readable if the prior Worker is restored.
   return {prefs:{lang,guest,hidden,filters:saved,zone:'UTC',quiet:[0,0]},topics};
 }
-export function parse(feed,raw,now){
+export function parse(feed,raw,now,backupBoards){
   if(feed==='fissures'){
-    const rows=fx.normalize(raw).rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000);
-    return {next:now+60000,events:rows.map(r=>({scope:'fissures',id:r.id,end:r.end,start:bt.activation(r.activation),
+    const {rows,partial}=fx.normalize(raw,[],now);
+    const live=rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000);
+    return {next:now+60000,incomplete:partial,events:live.map(r=>({scope:'fissures',id:r.id,end:r.end,start:bt.activation(r.activation),
       topics:[fx.key(fx.group(r),r.node)],row:{node:r.node,tier:r.tier,type:r.missionType,path:fx.group(r)}}))};
   }
   if(feed==='arbitrations'){
@@ -62,7 +63,13 @@ export function parse(feed,raw,now){
     const node=arb.nodes[index][0],end=(hour+3600)*1000;
     return {next:end+500,events:[{scope:feed,id:hour+'-'+node,topics:[node],start:hour*1000,end,row:{index}}]};
   }
-  const damaged=new Set(),rows=bt[feed](raw,now,damaged);
+  const damaged=new Set();
+  let rows=bt[feed](raw,now,damaged);
+  if(feed==='world'){
+    // Apply the same duplicate and conflict checks to each source.
+    rows=bt.mergeWorld([],rows,now);
+    if(backupBoards)rows=bt.mergeWorld(rows,bt.world(backupBoards,now),now);
+  }
   if(!rows.length)throw Error('empty board');
   // A live clock or a single board is not a complete provider rotation.
   // Use the same missing-board and damaged-site checks as the tracker.
@@ -81,11 +88,11 @@ export function parse(feed,raw,now){
 async function fetchFeed(url){
   // Keep this compatible with the deployed Worker and reject every redirect.
   const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(7000),
-    headers:{'User-Agent':'CodexCalcs/9.4 (+https://unified-codex.github.io/Codex-Calculators/)'}});
+    headers:{'User-Agent':'UnifiedTools/10.1 (+https://unified-tools.com/)'}});
   if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('feed')}
   return response;
 }
-export async function poll(feed,now,schedule){
+export async function poll(feed,now,schedule,cycle={}){
   if(feed==='arbitrations'){
     if(!schedule||now>=schedule.next){
       const hour=Math.floor(now/3600000)*3600;
@@ -105,11 +112,33 @@ export async function poll(feed,now,schedule){
     }
     return {...parse(feed,schedule.slots,now),schedule};
   }
-  try{return parse(feed,await (await fetchFeed(feeds[feed])).json(),now)}
-  catch(e){
-    if(feed!=='world'&&feed!=='fissures')throw e;
-    const backup=await (await fetchFeed('https://codex-accounts.unified-codex.workers.dev/api/rotations')).json();
-    return parse(feed,feed==='world'?backup.syndicateMissions:backup.fissures,now);
+  const read=async url=>(await fetchFeed(url)).json();
+  if(!['world','cetus','fissures'].includes(feed))return parse(feed,await read(feeds[feed]),now);
+  let raw,primary;
+  try{
+    raw=await read(feeds[feed]);
+    primary=parse(feed,raw,now);
+    if(!primary.incomplete)return primary;
+  }catch{/* Failed reads and partial rotations share one recovery attempt. */}
+  try{
+    const backup=await (cycle.rotations??=read('https://codex-accounts.unified-codex.workers.dev/api/rotations'));
+    const stamp=backup?.time;
+    if(!Number.isSafeInteger(stamp)||stamp<now-600000||stamp>now+60000||
+      primary?.events.some(e=>e.start>stamp))throw Error('Stale rotations');
+    // The snapshot time is never a substitute for a mission's activation.
+    const active=row=>{
+      const start=bt.activation(row?.activation),end=bt.activation(row?.expiry);
+      return start<=Math.min(now,stamp)&&end>now&&end<=now+93600000;
+    };
+    if(feed==='cetus'){
+      if(!active(backup.cetusCycle))throw Error('Invalid Cetus rotation');
+      return parse(feed,backup.cetusCycle,now);
+    }
+    if(feed==='world')return parse(feed,primary?raw:[],now,backup.syndicateMissions.filter(active));
+    return parse(feed,fx.recoverRotation(primary&&raw,backup.fissures.filter(active),now),now);
+  }catch(error){
+    if(primary)return primary;
+    throw error;
   }
 }
 export function describe(event,prefs){
@@ -129,7 +158,7 @@ export function describe(event,prefs){
     if(!matches.length)return null;
     parts=[b.boardName(r.board),b.tierName(r.tier),matches[0].name,matches[0].objective,matches.map(m=>m.location).filter(Boolean).join(', ')];
   }else return null;
-  return {title:'Codex Calcs · '+labels[lang].split('|')[tools[scope].title],
+  return {title:'Unified Tools · '+labels[lang].split('|')[tools[scope].title],
     body:parts.filter(Boolean).join(' · ').replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,200),
     end,tool:scope,guest};
 }

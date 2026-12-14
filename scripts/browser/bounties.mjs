@@ -4,7 +4,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await wait(()=>document.querySelectorAll('#btBoards section').length===8&&!document.querySelector('#btRefresh').disabled);
   assert.equal(await $('#btMission option').filter({hasText:/^Legacyte Harvest$/}).count(),1);
   const cards=$('#btBoards article');
-  const total=31+2+3+8+6; // Main, special and Narmer jobs, night hunts, then field offers by board.
+  const total=33+2+3+8+6; // Main, special and Narmer jobs, night hunts, then field offers by board.
   assert.equal(await cards.count(),total);
   // Each board follows its own column, including after lazy reward tables change height.
   const boardRects=()=>$('#btBoards section').evaluateAll(async list=>{
@@ -249,6 +249,46 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   assert.equal(await tones(),initialNotes+8,'One Orokin alert for both favorites');
   await refreshBoard();
   assert.equal(await tones(),initialNotes+8,'Duplicate alert on unchanged feed');
+  const world='https://api.warframestat.us/pc/syndicateMissions';
+  const clock='https://api.warframestat.us/pc/cetusCycle';
+  const once=(url,json)=>page.route(url,r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json}),{times:1});
+  const expiry=new Date(Number(await boardPanel('e').locator('time').getAttribute('data-end'))).toISOString();
+  const expired=new Date(Date.now()-60000).toISOString();
+  const board=(id,...jobs)=>({id:id+'Syndicate',jobs,expiry});
+  const job=type=>({type,enemyLevels:[5,15]});
+  const tauClock=board('TauFornax');
+  const backup=[board('Cetus',{...job('Spy Catcher'),id:'CaptureBountyCapTwo'}),
+    board('Solaris',job('Backup Venus')),board('Entrati',{type:'Backup Deimos',enemyLevels:[15,25]})];
+  await page.evaluate(data=>{
+    window.restoreBountyBackup=window.codexRotations;
+    window.bountyRequests=0;
+    window.codexRotations=async()=>{window.bountyRequests++;return {...data,time:Date.now()}};
+  },{syndicateMissions:backup,fissures:[],cetusCycle:{expiry,isDay:true,state:'day'}});
+  const requests=()=>page.evaluate(()=>window.bountyRequests);
+  await refreshBoard();
+  assert.equal(await requests(),0,'Complete boards do not need a backup');
+  await once(world,[tauClock,...backup.map(r=>({...r,expiry:expired}))]);
+  await once(clock,{expiry,isDay:false,state:'day'});
+  await refreshBoard();
+  assert.equal(await requests(),1,'A live Tau clock and a broken Cetus phase share a single fallback');
+  assert.equal(await tones(),initialNotes+8,'Recovering the same occurrence must not replay it');
+  assert.equal(await cards.count(),1);
+  await $('#btReset').click();
+  assert.equal(await subgroup('e','hunt').count(),0,'A valid daytime fallback removes the night hunts');
+  const ordinary=b=>boardPanel(b).locator(':scope > article strong').allTextContents();
+  assert.deepEqual(await ordinary('v'),['Backup Venus']);
+  assert.deepEqual(await ordinary('d'),['Backup Deimos']);
+  assert.equal(await tau.locator('time[data-end]').count(),1);
+  const primary={...board('Cetus',job('Primary Plains')),expiry:new Date(Date.now()+2400000).toISOString()};
+  await once(world,[primary,board('Solaris',job('Narmer job')),tauClock]);
+  await page.route(clock,r=>r.abort('timedout'),{times:1});
+  await refreshBoard();
+  assert.equal(await requests(),2);
+  assert.deepEqual(await ordinary('e'),['Primary Plains']);
+  assert.deepEqual(await ordinary('v'),['Backup Venus']);
+  assert.equal(await subgroup('v','N').locator('article').count(),1);
+  assert.equal(await tones(),initialNotes+8);
+  await page.evaluate(()=>{window.codexRotations=window.restoreBountyBackup});
   await $('#btSound').selectOption('');
   advanceExpiry();
   await refreshBoard();
@@ -277,13 +317,36 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   assert.equal(original.length,5);
   assert.deepEqual(await $('#btBoards [data-board=z] article strong').allTextContents(),original);
   // Other providers still list Entrati field jobs during a partial world feed.
-  const world='https://api.warframestat.us/pc/syndicateMissions';
   await page.route(world,r=>r.fulfill({headers:{'access-control-allow-origin':'*'},json:[
     {id:'CetusSyndicate',expiry:new Date(Date.now()+3600000).toISOString(),jobs:[{type:'Spy Catcher',enemyLevels:[5,15]}]}
   ]}),{times:1});
   await refreshBoard();
   assert.match(await $('#btStatus').textContent(),/Saved rotation/);
   assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-bounties-v1-boards-0')).rows.some(r=>r.board==='d'&&r.tier==='V1')));
+  await once(world,[primary,board('Solaris',job('Narmer job')),backup[2],tauClock]);
+  await refreshBoard();
+  assert.match(await $('#btStatus').textContent(),/Tier 1–5 .*Solaris/);
+  assert.equal(await locations('v').count(),7,'Still show separate field offers while the normal board is missing');
+  await refreshBoard();
+  assert.doesNotMatch(await $('#btStatus').textContent(),/unavailable|Saved rotation/);
+  // An open tracker must switch Narmer at the job cutoff, without waiting
+  // for the longer board rotation or a manual refresh.
+  const dusk=Date.now()+60000,activation=new Date(Date.now()-60000).toISOString();
+  const timed=[...backup.map(b=>({...b,activation})),tauClock];
+  timed[0].jobs.push({...job('Narmer Plains'),timeBound:'day',expiry:new Date(dusk).toISOString()});
+  timed[1].jobs.push({...job('Narmer Vallis'),timeBound:'night',expiry});
+  await once(world,timed);
+  await refreshBoard();
+  assert.equal(await subgroup('e','N').count(),1);
+  assert.equal(await subgroup('v','N').count(),0);
+  assert.equal(Number(await boardPanel('e').locator('time').getAttribute('data-end')),dusk);
+  await once(world,timed);
+  await page.evaluate(t=>{window.bountyNow=Date.now;Date.now=()=>t},dusk);
+  try{
+    await wait(()=>!document.querySelector('#btRefresh').disabled&&document.querySelector('#btBoards [data-board=v] [data-tier=N]'));
+    assert.equal(await subgroup('e','N').count(),0);
+  }finally{await page.evaluate(()=>{Date.now=window.bountyNow})}
+  await refreshBoard();
   const fallback=await page.evaluate(()=>{
     const d=window.bountyDetails.en.split('|'),w=window.bountyWords.en.split('|');
     const r={board:'d',tier:'5',levels:'40–60',rotation:'Z',path:'base'};

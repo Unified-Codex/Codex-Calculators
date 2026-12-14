@@ -15,9 +15,11 @@
   // Ordinary open-world tiers have stable level ranges even if a job disappears.
   const plains=['5–15','10–30','20–40','30–50','40–60'];
   const ranges={e:plains,v:plains,d:['5–15','15–25','25–30','30–40','40–60']};
+  const regularBoards=Object.keys(ranges);
   const sizes={z:5,c:5,h:7};
+  const narmerJob=job=>/Narmer/i.test(clean(job?.uniqueName)+' '+clean(job?.type));
   function world(list,now){
-    const rows=[];
+    const rows=[],dusk=new Map();
     if(!Array.isArray(list))return rows;
     for(const item of list){
       const board=tag(item?.id),end=Date.parse(item?.expiry),start=activation(item?.activation);
@@ -28,11 +30,32 @@
       }
       if(!order.includes(board)||!valid(end,now)||start>now)continue;
       if(['e','v','d'].includes(board)&&Array.isArray(item.jobs)){
+        if(item.jobs.some(job=>job?.timeBound&&narmerJob(job)))timing.timedNarmer=true;
         for(const job of item.jobs){
           const title=clean(job?.type),levels=job?.enemyLevels;
           if(!title||!Array.isArray(levels)||levels.length!==2||!levels.every(Number.isFinite))continue;
           const table=clean(job.uniqueName),vault=table.match(/VaultBountyTier([ABC])/);
-          const narmer=/Narmer/i.test(table+' '+title),steel=levels[0]===100;
+          const narmer=narmerJob(job),steel=levels[0]===100;
+          let slot=timing;
+          if(narmer&&job.timeBound){
+            const phase=clean(job.timeBound).toLowerCase(),until=activation(job.expiry);
+            const paired=start!==undefined&&activation(item.expiry)===end;
+            if(board==='e'&&phase==='day'&&until<end&&!(start>=until)){
+              // The feed includes both jobs, even after Cetus has closed.
+              // Retain its exact cutoff only for the matching board rotation.
+              if(paired){
+                const key=start+'|'+end;
+                if(!dusk.has(key))dusk.set(key,until);
+                else if(dusk.get(key)!==until)dusk.set(key,NaN);
+              }
+              if(until<=now)continue;
+              slot={...timing,boardEnd:end,end:until};
+            }else if(board==='v'&&phase==='night'&&paired&&until===end){
+              // Board activation identifies the rotation, never the job's
+              // start for first-scan notifications.
+              slot={timedNarmer:true,boardStart:start,end};
+            }else continue;
+          }
           const id=(narmer?'N:':'')+clean(job.id).replace(/\d{11,}$/,'');
           const tier=vault?'V'+(vault[1].charCodeAt(0)-64):narmer?'N':steel?'6':String(ranges[board].indexOf(levels.join('–'))+1);
           if(tier==='0')continue;
@@ -41,9 +64,37 @@
           const stages=Array.isArray(job.standingStages)?job.standingStages:[];
           const xp=stages.length&&stages.every(x=>Number.isFinite(x)&&x>=0)?stages.reduce((a,b)=>a+b,0):0;
           const rotation=table.match(/Table([ABC])Rewards/)?.[1];
-          rows.push({board,...timing,mission,title,tier,levels:levels.join('–'),
+          rows.push({board,...slot,mission,title,tier,levels:levels.join('-'),
             path:steel?'steel':'base',task:'',xp,rotation,stages:stages.length});
         }
+      }
+    }
+    // The Solaris entry may precede the Cetus entry. An absent or
+    // contradictory day cutoff cannot establish night availability.
+    return rows.filter(r=>{
+      if(r.boardStart!==undefined)return dusk.get(r.boardStart+'|'+r.end)<=now;
+      if(r.boardEnd!==undefined)return !Number.isNaN(dusk.get(r.start+'|'+r.boardEnd));
+      return true;
+    });
+  }
+  // Narmer, Vaults, Steel Path and Tau clocks are not evidence that the
+  // ordinary offers were published. A board may legitimately omit a tier.
+  const active=(r,now)=>valid(r.end,now)&&!(r.start>now);
+  function missingWorld(rows,now=Date.now()){
+    return regularBoards.filter(board=>!rows.some(r=>r.board===board&&/^[1-5]$/.test(r.tier)&&active(r,now)));
+  }
+  function mergeWorld(primary,backup,now=Date.now()){
+    const fresh=r=>!r.retained&&active(r,now);
+    const rows=primary.filter(fresh);
+    for(const board of [...missingWorld(rows,now),'t']){
+      const offers=backup.filter(r=>r.board===board&&fresh(r));
+      // Never choose between conflicting backup rotations or mission IDs.
+      if(new Set(offers.map(r=>r.boardEnd??r.end)).size>1||
+         new Set(offers.map(r=>r.boardStart??r.start).filter(Number.isFinite)).size>1)continue;
+      const tiers=new Map(offers.map(r=>[r.tier,r]));
+      if(offers.some(r=>tiers.get(r.tier).mission!==r.mission))continue;
+      for(const r of tiers.values()){
+        if(!rows.some(p=>p.board===board&&p.tier===r.tier))rows.push(r);
       }
     }
     return rows;
@@ -87,7 +138,8 @@
   }
   function cetus(data,now){
     const end=Date.parse(data?.expiry),start=activation(data?.activation);
-    if(!valid(end,now)||typeof data.isDay!=='boolean')throw Error('Invalid Cetus clock');
+    if(!valid(end,now)||typeof data.isDay!=='boolean'||
+      data.state!=null&&clean(data.state).toLowerCase()!==(data.isDay?'day':'night'))throw Error('Invalid Cetus clock');
     if(start>now)return [];
     const timing=start===undefined?{end}:{start,end};
     if(data.isDay)return [{board:'e',clock:true,...timing}];
@@ -148,16 +200,19 @@
     return rules;
   }
   function combine(parse,incoming,previous,now,damaged){
-    const expected=parse===oracle?['z','c','h']:parse===cetus?['e']:['e','v','d'];
+    const expected=parse===oracle?['z','c','h']:parse===cetus?['e']:regularBoards;
     const rows=incoming.slice();
-    let incomplete=damaged.size>0;
+    let incomplete=damaged.size>0||parse===world&&missingWorld(incoming,now).length>0;
+    const timedNarmer=parse===world&&incoming.some(r=>r.timedNarmer);
     for(const board of expected){
       const fresh=incoming.filter(r=>r.board===board);
       if(!fresh.length)incomplete=true;
       for(const old of previous){
         if(old.board!==board||old.end<=now)continue;
+        // Older caches could list both Narmer jobs for the full rotation.
+        if(timedNarmer&&old.tier==='N')continue;
         if(fresh.length){
-          if(parse===cetus||!fresh.some(r=>r.end===old.end))continue;
+          if(parse===cetus||!fresh.some(r=>(r.boardEnd??r.end)===(old.boardEnd??old.end)))continue;
           if(parse===field){
             // A partial site can confirm individual missions, but cannot cancel the rest.
             const sites=old.sites.filter(site=>!fresh.some(r=>r.sites.includes(site)&&
@@ -176,5 +231,5 @@
     }
     return {rows,incomplete};
   }
-  window.bountyBoards={activation,validRow,preferences,combine,world,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
+  window.bountyBoards={activation,validRow,preferences,combine,world,missingWorld,mergeWorld,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
 })();

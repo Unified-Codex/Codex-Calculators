@@ -158,10 +158,11 @@ test('failed mission feeds cancel their bodies before requesting only the fixed 
   const requests=[],cancelled=[];
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     requests.push(url);assert.equal(options.redirect,'manual');
+    assert.equal(options.headers['User-Agent'],'UnifiedTools/10.1 (+https://unified-tools.com/)');
     if(url===primary)return cancelableResponse(status,{fissures:[fissure]},()=>cancelled.push(url),
       {Location:'https://unapproved.invalid/mission-feed'});
     assert.equal(url,fallback);assert.deepEqual(cancelled,[primary],'Release the rejected feed before starting its fallback');
-    return Response.json({fissures:[fissure]});
+    return Response.json({time:clock,fissures:[fissure]});
   });
   for(status of [301,302,303,307,308,503]){
     requests.length=0;cancelled.length=0;
@@ -181,6 +182,95 @@ test('redirecting primary and fallback feeds are both discarded without followin
   assert.deepEqual(requests,['https://api.warframestat.us/pc/fissures',
     'https://codex-accounts.unified-codex.workers.dev/api/rotations']);
   assert.deepEqual(cancelled,requests);
+});
+function rotationFixture(t){
+  const replies={},requests=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    const key=new URL(url).pathname.split('/').pop();
+    requests.push(key);
+    return replies[key]===undefined?new Response(null,{status:503}):Response.json(replies[key]);
+  });
+  return {replies,requests};
+}
+test('a stranded live fissure triggers one mirror read, retaining its own ID, path and real start',async t=>{
+  // Every stage of parsing must use the alarm's supplied clock.
+  t.mock.method(Date,'now',()=>now+86400000);
+  const {replies,requests}=rotationFixture(t),data=feedFixture('fissures');
+  const [live]=data.raw(now-5000,now+600000),[other]=data.raw(now-30000,now+900000);
+  const expired=[1,2,3,4].map(i=>data.raw(now-3600000,now-120000*i)[0]);
+  replies.fissures=[...expired,live];
+  replies.rotations={time:now,fissures:[{...live,isHard:true},other,other,...expired]};
+  const {events}=await poll('fissures',now);
+  assert.deepEqual(requests,['fissures','rotations']);
+  assert.deepEqual(events.map(e=>[e.id,e.start,e.row.path]),[[live.id,now-5000,0],[other.id,now-30000,0]]);
+  for(const backup of [undefined,{}, {time:now,fissures:[]},{time:now-20000,fissures:[other]},
+    {time:now+60001,fissures:[other]},{time:now,fissures:[{...other,activation:'invalid'}]}]){
+    requests.length=0;replies.rotations=backup;
+    assert.deepEqual((await poll('fissures',now)).events.map(e=>e.id),[live.id]);
+    assert.deepEqual(requests,['fissures','rotations']);
+  }
+  for(const healthy of [[],[live],[...expired.slice(0,1),live]]){
+    requests.length=0;replies.fissures=healthy;
+    assert.equal((await poll('fissures',now)).events.length,+!!healthy.length);
+    assert.deepEqual(requests,['fissures']);
+  }
+});
+test('partial world recovery fills missing boards only and skips ambiguous or unverified rotations',async t=>{
+  const {replies,requests}=rotationFixture(t),[e]=feedFixture('world').raw(now-30000,now+3600000);
+  const v={...e,id:'SolarisSyndicate'},d={...e,id:'EntratiSyndicate'};
+  replies.syndicateMissions=[e,e,{...e,id:'TauFornaxSyndicate'}];
+  replies.rotations={time:now,syndicateMissions:[{...e,expiry:new Date(now+120000).toISOString()},v,v,d]};
+  const filled=await poll('world',now);
+  assert.deepEqual(requests,['syndicateMissions','rotations']);
+  assert.equal(filled.incomplete,false);
+  assert.deepEqual(filled.events.map(e=>e.group).sort(),['d','e','v']);
+  assert(filled.events.every(e=>e.start===now-30000&&e.end===now+3600000));
+  replies.rotations.syndicateMissions=[{...v,activation:undefined},d,{...d,expiry:new Date(now+900000).toISOString()}];
+  const partial=await poll('world',now);
+  assert.equal(partial.incomplete,true);assert.deepEqual(partial.events.map(e=>e.group),['e']);
+  requests.length=0;replies.syndicateMissions=[e,v,d];
+  assert.equal((await poll('world',now)).incomplete,false);
+  assert.deepEqual(requests,['syndicateMissions']);
+});
+test('an expired or unavailable Cetus clock only recovers verified day/night intervals',async t=>{
+  const {replies,requests}=rotationFixture(t),data=feedFixture('cetus');
+  const current=data.raw(now-60000,now+120000);
+  replies.cetusCycle=data.raw(now-3600000,now-1000);
+  replies.rotations={time:now,cetusCycle:current};
+  const night=await poll('cetus',now);
+  assert.deepEqual(requests,['cetusCycle','rotations']);
+  assert.deepEqual(night.events.map(e=>e.start),[now-60000,now-60000]);
+  delete replies.cetusCycle;
+  replies.rotations.cetusCycle={...current,isDay:true};
+  assert.deepEqual((await poll('cetus',now)).events,[]);
+  for(const backup of [{time:now-600001,cetusCycle:current},{time:now,cetusCycle:{...current,activation:undefined}},
+    {time:now,cetusCycle:data.raw(now+1000,now+90000)},{time:now,cetusCycle:{...current,state:'day'}}]){
+    replies.rotations=backup;
+    await assert.rejects(poll('cetus',now));
+  }
+  requests.length=0;replies.cetusCycle=current;
+  assert.equal((await poll('cetus',now)).events.length,2);
+  assert.deepEqual(requests,['cetusCycle']);
+});
+test('one alarm shares the backup, then rechecks next time without double alerts or replay to late watches',async t=>{
+  const {engine,posts}=harness(),{replies,requests}=rotationFixture(t);
+  const f=feedFixture('fissures'),w=feedFixture('world'),c=feedFixture('cetus');
+  const filters={...f.filters,bounties:[...w.filters.bounties,...c.filters.bounties]};
+  const early={...fixture(305).record,filters},late={...fixture(306).record,filters};
+  let clock=now-500;
+  t.mock.method(Date,'now',()=>clock);
+  engine.read=poll;
+  await engine.api(early);clock=now+500;await engine.api(late);
+  replies.rotations={time:now,fissures:f.raw(now,now+600000),syndicateMissions:w.raw(now,now+3600000),
+    cetusCycle:c.raw(now,now+1800000)};
+  for(let i=0;i<2;i++){
+    requests.length=0;engine.put('times',{});await engine.run();
+    assert.deepEqual(requests,['fissures','rotations','syndicateMissions','cetusCycle']);
+    await engine.drain(clock);await engine.drain(clock);
+    assert.equal(posts.length,3);assert(posts.every(p=>p.sub.endpoint===early.endpoint));
+    assert.equal(new Set(posts.map(p=>p.msg.tag)).size,3);
+    clock+=60000;
+  }
 });
 test('only browser push service endpoints, never arbitrary URLs',()=>{
   for(const u of ['http://example.com','https://localhost/any','https://fcm.googleapis.com.evil.invalid/fcm/send/123412341234',
@@ -721,6 +811,7 @@ test('delayed lock-screen test survives the page closing, respects limits and ca
   await engine.run();await engine.run();
   assert.equal(posts.length,1);assert.equal(posts[0].msg.tag,queued.tag);
   assert.equal(posts[0].msg.lang,'en');
+  assert.equal(posts[0].msg.title,'Unified Tools · Test notification');
   assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
   engine.sql('UPDATE devices SET tested=0');await engine.api(test);
   await engine.api({...record,op:'off'});await engine.run();
@@ -1318,7 +1409,7 @@ test('matches tracker keys, exact objectives, hidden boards and localized alerts
     assert(topics.has(f.events[0].topics[0]));assert(topics.has(b.topics[0]));
     for(const e of [a,b,f.events[0]]){
       const rendered=describe(e,prefs);
-      assert(rendered.body&&rendered.title&&!rendered.guest);
+      assert(rendered.body&&rendered.title.startsWith('Unified Tools · ')&&!rendered.guest);
     }
     assert.equal(describe(b,{...prefs,hidden:['z']}),null);
     assert.equal(describe(b,{...prefs,filters:{bounties:[{...board,task:''}]}}),null);
