@@ -4,7 +4,7 @@
 
 ## Public mission recovery
 
-The trackers and the alert dispatcher share `GET /api/rotations`. This route accepts no query parameters. It sends only fixed public requests and never forwards player cookies, account details, subscriptions or favorites. The response contains an allowlist of fields for active fissures, bounty boards and the Cetus phase. Edge locations can reuse it for 45 seconds.
+The Dashboard, trackers and alert dispatcher share `GET /api/rotations`. This route accepts no query parameters. It sends only fixed public requests and never forwards player cookies, account details, subscriptions or favorites. Edge locations can reuse it for 45 seconds. Alongside fissures, boards and the Cetus clock, `dashboard` contains only the public fields used to render each section. Each section carries its own source timestamp. A newer fissure feed cannot make older world data look current. The alternate feed does not include news. Cached news may remain visible during an outage.
 
 The Worker checks WarframeStat and Tenno Tools in parallel. If the world state is stale or incomplete, it also checks the English global feed from [Warframe Nexus](https://github.com/zjm960929/warframe-nexus). The alternate must identify the official game feed as its source and pass both timestamp checks. When sources fail, each tracker can still use confirmed, unexpired records. A field offer or a Tau clock cannot substitute for a regular bounty board.
 

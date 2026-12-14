@@ -23,7 +23,7 @@ for(const host of [root,pages]){
  for(let i=0;i<20&&!match;i++){
    const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID+'-'+i,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
    console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
-   match=version.includes('CODEX_VERSION = "10.1.3"');
+   match=version.includes('CODEX_VERSION = "10.1.4"');
    if(!match)await new Promise(r=>setTimeout(r,7500));
  }
  assert(match,'version at '+host);
@@ -116,14 +116,14 @@ async function focusFire(page,app,viewport){
 async function publicBrand(){
  const read=(url,headers={})=>fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',...headers},redirect:'error',signal:AbortSignal.timeout(20000)});
  const checks=[];
- for(const url of [root,root+'?tool=weekly',root+'?v=10.1.3',www,pages]){
+ for(const url of [root,root+'?tool=weekly',root+'?v=10.1.4',www,pages]){
   const res=await read(url);
   const html=await res.text();
   const meta=(key)=>html.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"','i'))?.[1];
   console.log('Preview',url,res.status,meta('og:title'),meta('og:url'),meta('og:image'),'body bytes',Buffer.byteLength(html),'cache',res.headers.get('cache-control'));
   checks.push(()=>{assert.equal(res.status,200);assert.equal(meta('og:title'),'Unified Tools',url);assert.equal(meta('twitter:title'),'Unified Tools',url);assert.equal(meta('og:url'),root,url);assert.equal(meta('og:image'),root+'icon-512.png',url);assert(meta('og:description')?.includes('relic odds'));});
   if(url===root){
-   checks.push(()=>{assert.equal(meta('apple-mobile-web-app-title'),'Unified Tools');assert.equal(meta('riven-version'),'10.1.3');});
+   checks.push(()=>{assert.equal(meta('apple-mobile-web-app-title'),'Unified Tools');assert.equal(meta('riven-version'),'10.1.4');});
    if(res.headers.has('etag')){
     const r=await read(url,{'If-None-Match':res.headers.get('etag')});
     console.log('Conditional root response',r.status);
@@ -144,10 +144,10 @@ async function publicBrand(){
 async function site(page,base,viewport){
   await go(page,base+'?tool=home');
 
-  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.3');
+  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.4');
   await welcome(page);
-  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.3');
-  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.3');
+  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.4');
+  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.4');
   assert.equal(await page.locator('[data-open-calculator]').count(),17);
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height]),
     [viewport.width,viewport.height,viewport.width,viewport.height]);
