@@ -10,7 +10,27 @@ window.createDashboardFeed=paint=>{
   const prefs=window.codexPreferences,boards=window.bountyBoards;
   const minute=60000,day=86400000,key='codex-live-data-v1';
   const saved=prefs.readJSON(key,{}),now=Date.now();
-  const valid=saved.world&&typeof saved.world==='object'&&Number.isFinite(saved.time)&&saved.time<=now+minute&&now-saved.time<day;
+  // Keep each public section on its own clock. A recent tracker refresh
+  // must not make last night's saved Sortie outrank a new rotation.
+  const fields={
+    cycles:['cambionCycle','duviriCycle','vallisCycle','zarimanCycle'],
+    vendors:['dailyDeals'],sortie:['sortie'],baro:['voidTrader'],hunt:['archonHunt'],
+    events:['alerts','events'],invasions:['invasions'],deep:['CTLAB'],temporal:['CTHEX'],
+    news:['news'],nightwave:['nightwave'],kine:['kinepage'],calendar:['calendar']
+  };
+  const names=[...new Set(Object.values(fields).flat())],observed={};
+  const arch=name=>name==='CTLAB'||name==='CTHEX';
+  function section(data,name){
+    if(arch(name)&&Array.isArray(data?.archimedeas))return data.archimedeas.find(x=>
+      String(x?.typeKey||x?.type||'').toUpperCase().replace(/[^A-Z]/g,'')===name);
+    return data?.[name];
+  }
+  const recent=t=>Number.isSafeInteger(t)&&t<=now+minute&&t>now-day;
+  for(const name of [...names,'cetusCycle']){
+    const t=saved.observed?.[name]??saved.world?.[name]?.observed??saved.time;
+    if(section(saved.world,name)&&recent(t))observed[name]=t;
+  }
+  const valid=recent(saved.time);
   const fx=window.codexFissureModel;
   const initial=fx.snapshot();
   // Phobos uses SettlementNode. Keep the six Origin slots and allow extra Tau slots.
@@ -18,7 +38,7 @@ window.createDashboardFeed=paint=>{
     nodes.every(id=>typeof id==='string'&&/^(?:Sol|Clan|Settlement|Tau)Node\d+$/.test(id))&&
     new Set(nodes).size===nodes.length;
   const state={
-    world:valid&&saved.world||{}, time:valid?saved.time:0,
+    world:Object.fromEntries(Object.keys(observed).map(name=>[name,section(saved.world,name)])), time:valid?saved.time:0,
     missions:initial?.rows||[],missionTime:initial?.time||0,
     boards:[[],[],[],[]],boardTimes:[0,0,0,0],schedule:window.arbitrationSchedule.watch(next=>{
       state.schedule=next;
@@ -54,8 +74,8 @@ window.createDashboardFeed=paint=>{
   }
   restoreBoards();
   function store(){
-    const {world,time,missions,boards,boardTimes,incursions}=state;
-    try{localStorage.setItem(key,JSON.stringify({world,time,missions,boards,boardTimes,incursions}))}catch{}
+    const {world,time,missions,missionTime,boards,boardTimes,incursions}=state;
+    try{localStorage.setItem(key,JSON.stringify({world,time,observed,missions,missionTime,boards,boardTimes,incursions}))}catch{}
   }
   function merge(i,parse,data,stamp=Date.now(),primary){
     const now=Date.now(),damaged=new Set();
@@ -86,38 +106,61 @@ window.createDashboardFeed=paint=>{
     state.missions=observed.rows;state.missionTime=observed.time;
     return observed.partial;
   }
+  const lists=new Set(['alerts','events','invasions','news','dailyDeals']);
+  function currentList(value,now,timed=false){
+    return Array.isArray(value)&&(!value.length||value.some(row=>row&&typeof row==='object'&&
+      !(Date.parse(row.activation)>now)&&(!timed&&!row.expiry||Date.parse(row.expiry)>now)));
+  }
+  function usable(name,value,now){
+    if(lists.has(name))return currentList(value,now,name!=='news'&&name!=='invasions');
+    if(!value||typeof value!=='object'||Array.isArray(value))return false;
+    if(name==='kinepage')return !!(value.message||value.translations)&&!(Date.parse(value.timestamp)>now);
+    if(name!=='voidTrader'&&Date.parse(value.activation)>now)return false;
+    if(name==='nightwave')return currentList(value.activeChallenges,now,true)&&(!value.expiry||Date.parse(value.expiry)>now);
+    if(!(Date.parse(value.expiry)>now))return false;
+    if(name.endsWith('Cycle')){
+      if(name==='vallisCycle')return ['warm','cold'].includes(value.state)||typeof value.isWarm==='boolean';
+      return window.dashboardCyclePhases[name.slice(0,-5)].some(([phase])=>phase===String(value.state||'').trim().toLowerCase());
+    }
+    if(name==='voidTrader')return !!value.location&&Number.isFinite(Date.parse(value.activation));
+    if(name==='calendar')return Array.isArray(value.days)&&value.days.length>0;
+    const jobs=name==='sortie'?value.variants:value.missions;
+    return Array.isArray(jobs)&&jobs.length>0&&jobs.every(job=>(arch(name)||job?.node)&&(job?.type||job?.missionType));
+  }
+  function accept(name,value,stamp,backup=false){
+    const now=Date.now(),prior=state.world[name],clock=name.endsWith('Cycle');
+    if(!usable(name,value,now)){
+      // An expired phase can anchor the estimated clock while the feed
+      // catches up. Never let an estimate replace a confirmed phase.
+      if(!backup&&clock&&!prior&&Date.parse(value?.expiry)<=now&&usable(name,value,Date.parse(value.expiry)-1)){
+        state.world[name]={...value,observed:stamp};observed[name]=stamp;
+      }
+      return false;
+    }
+    if(stamp<observed[name]&&usable(name,prior,now))return false;
+    if(clock&&Date.parse(prior?.expiry)>Date.parse(value.expiry))return false;
+    if(lists.has(name))value=value.filter(x=>x&&typeof x==='object');
+    else{
+      value={...value};
+      if(clock)value.observed=stamp;
+      if(name==='nightwave')delete value.possibleChallenges;
+      if(name==='voidTrader')delete value.schedule;
+      if(name==='duviriCycle')delete value.choices;
+    }
+    state.world[name]=value;observed[name]=stamp;
+    return true;
+  }
   function world(data){
     const stamp=Date.parse(data?.timestamp);
-    if(!Number.isFinite(stamp)||stamp>Date.now()+5*minute||stamp<Date.now()-30*minute||
-       stamp<state.time||!Array.isArray(data.fissures)&&!data.cetusCycle)throw Error('Invalid world state');
-    let partial=false;
-    const stale=Date.now()-stamp>5*minute;
-    const missing={fissures:stale||fx.staleRotation(data.fissures),boards:stale,cetus:stale};
-    const next={...state.world};
-    delete next.earthCycle; // Earth follows Cetus since Update 38.5.
-    for(const name of ['alerts','events','invasions','news','dailyDeals','archimedeas']){
-      if(Array.isArray(data[name]))next[name]=data[name].filter(x=>x&&typeof x==='object');
-      else partial=true;
+    if(!Number.isFinite(stamp)||stamp>Date.now()+minute||stamp<Date.now()-30*minute||stamp<state.time||
+       !Array.isArray(data.fissures)&&!data.cetusCycle&&!names.some(name=>section(data,name)!=null))throw Error('Invalid world state');
+    const stale=Date.now()-stamp>5*minute,panels=[];
+    const missing={fissures:stale||fx.staleRotation(data.fissures),boards:stale,cetus:stale,panels};
+    for(const name of names){
+      const ok=accept(name,section(data,name),stamp);
+      if(visibleFields.has(name)&&(!ok||stale))panels.push(name);
     }
-    for(const name of ['cetusCycle','cambionCycle','vallisCycle','zarimanCycle','duviriCycle',
-      'sortie','archonHunt','voidTrader','nightwave','kinepage','calendar']){
-      const value=data[name];
-      if(name.endsWith('Cycle')&&(!Number.isFinite(Date.parse(value?.expiry))||
-         (name==='vallisCycle'?(!['warm','cold'].includes(value?.state)&&typeof value?.isWarm!=='boolean'):
-          !window.dashboardCyclePhases[name.slice(0,-5)]?.some(([phase])=>phase===String(value?.state||'').trim().toLowerCase()))||
-         Date.parse(value.activation)>Date.now()||stamp<next[name]?.observed||
-         Date.parse(value.expiry)<Date.parse(next[name]?.expiry))){
-        if(name==='cetusCycle')missing.cetus=true;
-        partial=true;
-        continue;
-      }
-      if(value&&typeof value==='object'&&!Array.isArray(value))next[name]=name.endsWith('Cycle')?{...value,observed:stamp}:value;
-      else if(name!=='kinepage'&&name!=='calendar')partial=true;
-    }
-    // These catalogs can be very large. Keep just the active challenges and vendor offers.
-    if(next.nightwave)delete next.nightwave.possibleChallenges;
-    if(next.voidTrader)delete next.voidTrader.schedule;
-    if(next.duviriCycle)delete next.duviriCycle.choices;
+    if(!accept('cetusCycle',data.cetusCycle,stamp))missing.cetus=true;
     // A stranded mission in an expired rotation must not supersede the tracker's
     // last good snapshot before the independent feed has had a chance to respond.
     if(!missing.fissures){
@@ -126,8 +169,9 @@ window.createDashboardFeed=paint=>{
     for(const [id,i,parser,part] of [['boards',0,boards.world,data.syndicateMissions],['cetus',3,boards.cetus,data.cetusCycle]]){
       try{if(merge(i,parser,part,stamp))missing[id]=true}catch{missing[id]=true}
     }
-    state.time=stamp;state.world=next;
-    return {partial:partial||Object.values(missing).some(Boolean),missing};
+    state.time=stamp;
+    const partial=!!(panels.length||needFissures&&missing.fissures||needBoards&&missing.boards||needCetus&&missing.cetus);
+    return {partial,missing};
   }
   function incursions(text){
     const start=Math.floor(Date.now()/day)*day;
@@ -145,7 +189,7 @@ window.createDashboardFeed=paint=>{
   };
   const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};
   const pending=new Map();
-  let wanted=new Set(),lastExpired=0,dirty=false,needFissures=false,needBoards=false,needCetus=false;
+  let wanted=new Set(),visibleFields=new Set(),lastExpired=0,dirty=false,needFissures=false,needBoards=false,needCetus=false;
   function flush(){
     state.busy=!!pending.size;
     if(!state.busy&&dirty){store();dirty=false}
@@ -153,8 +197,10 @@ window.createDashboardFeed=paint=>{
   function selectFeeds(layout){
     const shown=new Set(layout.order.filter(id=>!layout.hidden.includes(id)));
     const next=new Set();
-    const remoteWorld=['cycles','fissures','vendors','sortie','baro','hunt','events','invasions','deep','news','nightwave','temporal','kine','calendar'];
-    if(remoteWorld.some(id=>shown.has(id)))next.add('world');
+    const selected=new Set([...shown].flatMap(id=>fields[id]||[]));
+    if([...selected].some(key=>!visibleFields.has(key)))due.world=0;
+    visibleFields=selected;
+    if(selected.size||shown.has('fissures'))next.add('world');
     if(shown.has('arb'))next.add('arbitration');
     if(shown.has('incursions'))next.add('incursions');
     const hidden=prefs.readJSON('codex-bounties-v1-hidden',[]);
@@ -181,16 +227,17 @@ window.createDashboardFeed=paint=>{
     flush();
   }
   function status(){
-    const stamps={world:state.time,oracle:state.boardTimes[1],field:state.boardTimes[2],
+    const stamps={world:Math.max(state.time,...Array.from(visibleFields,k=>observed[k]||0)),oracle:state.boardTimes[1],field:state.boardTimes[2],
       arbitration:(state.schedule?.checked||0)*1000,incursions:state.incursions?state.incursions.end-day:0};
     const names=[...wanted];
     return {active:!!names.length,time:Math.max(0,...names.map(k=>state.updated[k]||stamps[k])),
-      cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-state.time>5*minute,
+      cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-stamps.world>5*minute,
       failed:names.some(k=>state.failed.has(k))};
   }
   async function recover(task,missing={fissures:true,boards:true,cetus:true},primary){
     const missions=needFissures&&missing.fissures,board=needBoards&&missing.boards,cetus=needCetus&&missing.cetus;
-    if(!missions&&!board&&!cetus)return;
+    const panels=(missing.panels??[...visibleFields]).filter(name=>visibleFields.has(name));
+    if(!missions&&!board&&!cetus&&!panels.length)return;
     const started=Date.now();
     const other=await window.codexRotations().catch(()=>null);
     if(task!==pending.get('world'))return;
@@ -199,6 +246,14 @@ window.createDashboardFeed=paint=>{
       return;
     }
     const stamp=Math.min(started,other.time);
+    for(const name of panels){
+      const field=other.dashboard?.[name];
+      if(!visibleFields.has(name)||!Number.isSafeInteger(field?.time)||field.time>started+minute||started-field.time>10*minute)continue;
+      if(accept(name,field.value,Math.min(started,field.time),true)){
+        state.updated.world=Math.max(state.updated.world||0,observed[name]);
+        dirty=true;
+      }
+    }
     // A damaged backup section must not prevent other panels from recovering.
     if(missions){
       try{
@@ -213,11 +268,14 @@ window.createDashboardFeed=paint=>{
     }
     if(cetus&&other.cetusCycle){
       const cycle=other.cetusCycle,prior=state.world.cetusCycle;
+      const cycleTime=Math.min(started,other.cetusTime??stamp);
+      if(!Number.isSafeInteger(cycleTime)||started-cycleTime>10*minute)return;
       if(Date.parse(prior?.expiry)>Date.now()&&
-         (stamp<prior.observed||Date.parse(cycle.expiry)<Date.parse(prior.expiry)))return;
+         (cycleTime<prior.observed||Date.parse(cycle.expiry)<Date.parse(prior.expiry)))return;
       // Only an explicit live clock can create hunts. Estimated phases remain display-only.
-      if(merge(3,boards.cetus,cycle,stamp)===null)return;
-      state.world.cetusCycle={...cycle,state:cycle.isDay?'day':'night',observed:stamp};
+      if(merge(3,boards.cetus,cycle,cycleTime)===null)return;
+      state.world.cetusCycle={...cycle,state:cycle.isDay?'day':'night',observed:cycleTime};
+      observed.cetusCycle=cycleTime;
       dirty=true;
     }
   }

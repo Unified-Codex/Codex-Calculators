@@ -162,7 +162,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
     return {name,kind,desc:desc.replace('enemies burts','enemies burst')||w.unavailable};
   }
   for(const [id,key] of [['deep','CTLAB'],['temporal','CTHEX']]){
-    const run=rowsOf(ws.archimedeas).find(x=>text(x.typeKey||x.type).toUpperCase().replace(/[^A-Z]/g,'')===key);
+    const run=current(ws[key])?ws[key]:rowsOf(ws.archimedeas).find(x=>text(x.typeKey||x.type).toUpperCase().replace(/[^A-Z]/g,'')===key);
     const personal=array(run?.personalModifiers).map(m=>modifier(m,'personal')).filter(Boolean);
     const list=array(run?.missions).map((m,i)=>({
       title:(i+1)+'. '+mission(m.missionType),
@@ -176,6 +176,8 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
     return {title,tag:mission(kind)};
   }):[],{end:inc?.end,unknown:!(inc?.end>now),limit:6});
 
+  // A partial feed can have a fresh timestamp without these sections.
+  // Only a published list can confirm that there are no entries.
   const translated=x=>text(x.translations?.[lang])||text(x.message);
   const news=array(ws.news).filter(x=>Date.parse(x.date)>0&&Date.parse(x.date)<=now).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
   make('news',news.map(x=>{
@@ -185,7 +187,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
       if(link.protocol==='https:'&&(/(^|\.)warframe\.com$/.test(link.hostname)||['wrfr.me','discord.com'].includes(link.hostname)))href=link.href;
     }catch{}
     return {title:translated(x),desc:stamp(Date.parse(x.date)),href};
-  }),{limit:4});
+  }),{limit:4,unknown:!Array.isArray(ws.news)});
   const reward=r=>join(...array(r?.items).map(text),...array(r?.countedItems).map(x=>x.count>1?x.count+'× '+x.type:x.type),r?.credits?r.credits.toLocaleString(lang)+' Cr':'');
   const liveEvents=rowsOf(ws.events).map(e=>({title:e.description,desc:join(e.node,e.tooltip),end:time(e)}));
   for(const a of rowsOf(ws.alerts))liveEvents.unshift({title:join(mission(a.mission?.type),a.mission?.node),desc:reward(a.mission?.reward),end:time(a)});
@@ -193,7 +195,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   make('invasions',rowsOf(ws.invasions).filter(x=>!x.completed).map(x=>{
     const a=reward(x.attacker?.reward),d=reward(x.defender?.reward);
     return {title:join(x.node,x.desc),desc:a&&d&&a!==d?a+' / '+d:a||d,tag:Number.isFinite(x.completion)?Math.floor(x.completion)+'%':''};
-  }));
+  }),{unknown:!Array.isArray(ws.invasions)});
   // Some world-state entries repeat the title as "[PH] <title> Desc".
   const cleanText=value=>text(value).replace(/\[ph\]\s*/gi,'').trim();
   function description(raw,title){
@@ -202,11 +204,13 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
     return stub||desc===title?'':desc;
   }
   const tiers=[w.actDaily,w.actWeekly,w.actElite];
-  const acts=rowsOf(ws.nightwave?.activeChallenges).map(x=>({
-    title:cleanText(x.title),desc:description(x.desc,cleanText(x.title)),tag:x.reputation?.toLocaleString(lang),end:time(x),
+  const challenges=current(ws.nightwave)?ws.nightwave.activeChallenges:null,seasonEnd=time(ws.nightwave);
+  const acts=rowsOf(challenges).map(x=>({
+    title:cleanText(x.title),desc:description(x.desc,cleanText(x.title)),tag:x.reputation?.toLocaleString(lang),
+    end:Number.isFinite(seasonEnd)?Math.min(seasonEnd,time(x)||seasonEnd):time(x),
     tier:x.isDaily?0:x.isElite?2:1
   })).sort((a,b)=>a.tier-b.tier||a.end-b.end);
-  make('nightwave',acts,{tool:'nightwave',tiers,limit:acts.length});
+  make('nightwave',acts,{tool:'nightwave',tiers,limit:acts.length,unknown:!Array.isArray(challenges)});
   // Dates are fixed days in 1999. Only the season reset belongs to the player's timezone.
   const birthdays={'01-01':'Kaya','02-14':'Lettie','03-15':'Minerva','05-23':'Amir','06-15':'Flare',
     '07-10':'Aoi','11-02':'Eleanor','11-03':'Arthur','12-04':'Quincy','12-21':'Velimir'};
@@ -226,6 +230,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   }
   make('calendar',[],{days:new Map([...days].sort(([a],[b])=>a-b)),end:until(ws.calendar),unknown:!until(ws.calendar)});
   const msg=ws.kinepage,ts=Date.parse(msg?.timestamp);
-  make('kine',msg&&translated(msg)?[{title:translated(msg),desc:Number.isFinite(ts)?stamp(ts):''}]:[],{title:'KinePage'});
+  const message=msg&&!(ts>now)&&translated(msg);
+  make('kine',message?[{title:message,desc:Number.isFinite(ts)?stamp(ts):''}]:[],{title:'KinePage',unknown:!message});
   return {cards,weekEnd:week.end};
 };

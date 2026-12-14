@@ -97,4 +97,74 @@ for(const monday of [Date.UTC(2026,2,9),Date.UTC(2026,10,2)]){
     assert.equal(circuit.rot(type,week),circuit.rot(type,week+circuit.CYCLE[type]));
   }
 }
+// A fresh install may show only a single panel. Recovery must work without
+// fissures or bounties enabled and persist independently of their dates.
+{
+  storage.clear();
+  const date=delta=>new Date(now+delta).toISOString();
+  const active={activation:date(-360000),expiry:date(360000)};
+  const sortie=boss=>({...active,boss,variants:[{node:'Earth',missionType:'Spy'}]});
+  const primary={timestamp:date(-10000),sortie:sortie('Primary'),fissures:[]};
+  let payload,backups=0;
+  const field=(value,age=60000)=>({time:now-age,value});
+  const backup={time:now,fissures:[],syndicateMissions:[],dashboard:{
+    sortie:field(sortie('Recovered')),archonHunt:field({...active,missions:[{node:'Mars',type:'Defense'}]}),
+    voidTrader:field({...active,activation:date(60000),location:'Relay',inventory:[]}),
+    nightwave:field({...active,activeChallenges:[]}),duviriCycle:field({...active,state:'joy'}),
+    cambionCycle:field({...active,state:'fass'}),vallisCycle:field({...active,state:'cold'}),
+    zarimanCycle:field({...active,state:'corpus'})
+  }};
+  context.fetch=async()=>payload?Response.json(payload):new Response(null,{status:503});
+  window.codexRotations=async()=>{backups++;return structuredClone(backup)};
+  const fresh=window.createDashboardFeed(()=>{});
+  fresh.selectFeeds({order:['sortie','hunt'],hidden:['hunt']});
+  await fresh.refresh();
+  assert.equal(backups,1);
+  assert.equal(fresh.state.world.sortie.boss,'Recovered');
+  assert.equal(fresh.state.world.archonHunt,undefined);
+  assert.equal(fresh.status().time,now-60000,'Do not date a recovered Sortie with the fissure timestamp');
+  const resumed=window.createDashboardFeed(()=>{});
+  resumed.selectFeeds({order:['sortie'],hidden:[]});
+  assert.equal(resumed.state.world.sortie.boss,'Recovered');
+  assert.equal(resumed.status().cached,true);
+  payload=primary;
+  await resumed.refresh(true);
+  assert.equal(backups,1,'Missing hidden panels cannot trigger recovery');
+  assert.equal(resumed.status().failed,false,'Missing hidden boards do not mark a healthy Sortie as stale');
+  assert.equal(resumed.state.world.sortie.boss,'Primary');
+  const run={...active,missions:[{missionType:'Spy'}]};
+  backup.dashboard.CTHEX=field({...run,typeKey:'CTHEX'});
+  backup.dashboard.CTLAB=field({...run,typeKey:'CTLAB'});
+  payload={...primary,timestamp:date(-3000),sortie:sortie('New'),
+    archimedeas:[{...active,type:'C T_ L A B',missions:[{missionType:'Defense'}]},
+      {...run,typeKey:'CTHEX',expiry:date(-1000)}],
+    nightwave:{...active,activeChallenges:[{title:'Expired',expiry:date(-30000)}]}};
+  resumed.selectFeeds({order:['sortie','hunt','baro','nightwave','cycles','deep','temporal'],hidden:[]});
+  await resumed.refresh();
+  assert.equal(backups,2,'One backup request for all missing fields');
+  assert.equal(resumed.state.world.sortie.boss,'New');
+  assert.equal(resumed.state.world.archonHunt.missions[0].type,'Defense');
+  assert.equal(resumed.state.world.voidTrader.location,'Relay');
+  assert.equal(resumed.state.world.nightwave.activeChallenges.length,0);
+  assert.equal(resumed.state.world.CTLAB.missions[0].missionType,'Defense');
+  assert.equal(resumed.state.world.CTHEX.missions[0].missionType,'Spy');
+  assert.equal(resumed.state.world.duviriCycle.state,'joy');
+  payload=null;
+  backup.dashboard.archonHunt=field({...active,missions:[]},0);
+  backup.dashboard.duviriCycle=field({...active,state:'anger'},700000);
+  await resumed.refresh(true);
+  assert.equal(resumed.state.world.sortie.boss,'New','An older backup must not replace a newer panel');
+  assert.equal(resumed.state.world.archonHunt.missions[0].type,'Defense');
+  assert.equal(resumed.state.world.duviriCycle.state,'joy');
+  let respond;
+  window.codexRotations=()=>new Promise(done=>{respond=done});
+  const late=window.createDashboardFeed(()=>{});
+  late.selectFeeds({order:['sortie'],hidden:[]});
+  const pending=late.refresh();
+  await new Promise(done=>setImmediate(done));
+  late.pause();
+  backup.dashboard.sortie=field(sortie('Too late'),0);
+  respond(backup);await pending;
+  assert.equal(late.state.world.sortie.boss,'New');
+}
 console.log('Passed dashboard cache, feed selection, shared schedules and daylight saving checks');

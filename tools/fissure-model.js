@@ -75,7 +75,7 @@ window.codexFissureModel=(()=>{
     let disk=prefs.readJSON(snapshotKey,null);
     if(!usable(disk)){
       const legacy=prefs.readJSON('codex-live-data-v1',{});
-      disk={time:legacy.time,rows:legacy.missions};
+      disk={time:legacy.missionTime??legacy.time,rows:legacy.missions};
     }
     if(usable(disk)&&(!usable(memory)||disk.time>memory.time)){
       memory={time:disk.time,backup:!!disk.backup,partial:!!disk.partial,rows:disk.rows.filter(m=>

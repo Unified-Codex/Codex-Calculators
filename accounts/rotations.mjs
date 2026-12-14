@@ -1,4 +1,5 @@
 import {nodes} from './rotation-nodes.mjs';
+import {dashboardFields} from './dashboard.mjs';
 
 // Fixed public feeds only. Never pass caller URLs, cookies or headers upstream.
 const tenno='https://api.tenno.tools/worldstate/pc/fissures';
@@ -19,7 +20,7 @@ function validAlternate({meta,data}={},now){
   return meta?.region==='global'&&meta.lang==='en'&&meta.stale===false&&meta.upstream===official&&
     current(meta.fetchedAtMs,now)&&current(Date.parse(data?.timestamp),now);
 }
-function needsRecovery(world,now){
+function needsRecovery(world,now,fields){
   const stamp=Date.parse(world?.timestamp),cycle=world?.cetusCycle;
   if(!current(stamp,now)||now-stamp>300000||typeof cycle?.isDay!=='boolean'||
     !active(Date.parse(cycle.activation),Date.parse(cycle.expiry),now))return true;
@@ -27,6 +28,11 @@ function needsRecovery(world,now){
   if(!Array.isArray(fissures)||!fissures.length||
      fissures.filter(m=>Date.parse(m?.expiry)<now-60000).length>fissures.length/2)return true;
   const boards=Array.isArray(world.syndicateMissions)?world.syndicateMissions:[];
+  // The rotation route also repairs a partially published Dashboard, even if
+  // the fissures themselves are fine. The alternate does not publish news.
+  if(['cambionCycle','duviriCycle','vallisCycle','zarimanCycle','sortie','archonHunt',
+    'voidTrader','nightwave','alerts','events','dailyDeals','invasions','CTLAB','CTHEX','calendar']
+    .some(key=>!Object.hasOwn(fields,key)))return true;
   return ['Cetus','Solaris','Entrati'].some(tag=>!boards.some(b=>
     name(b?.id).replace(/^\d+/,'')===tag+'Syndicate'&&active(Date.parse(b.activation),Date.parse(b.expiry),now)&&
     Array.isArray(b.jobs)&&b.jobs.some(ordinary)));
@@ -34,7 +40,8 @@ function needsRecovery(world,now){
 export function rotations(world,mirror,now=Date.now(),extra){
   const backup=Number(mirror?.time)*1000;
   const missions=new Map(),boards=new Map();
-  let cetusCycle,time=0;
+  let cetusCycle,cetusTime,time=0;
+  const dashboard={};
   const sources=[world];
   if(extra&&validAlternate(extra,now))sources.push(extra.data);
   // Newer verified rows take precedence. A partial response can supplement
@@ -42,11 +49,17 @@ export function rotations(world,mirror,now=Date.now(),extra){
   for(const world of sources.sort((a,b)=>Date.parse(b?.timestamp)-Date.parse(a?.timestamp))){
     const stamp=Date.parse(world?.timestamp);
     if(!current(stamp,now))continue;
+    // A newer Tenno Tools timestamp only dates its fissures. Each dashboard
+    // section keeps the timestamp of the snapshot that supplied that section.
+    for(const [key,value] of Object.entries(dashboardFields(world,now))){
+      if(!Object.hasOwn(dashboard,key))dashboard[key]={time:stamp,value};
+    }
     const before=missions.size+boards.size+Number(!!cetusCycle);
     const c=world.cetusCycle;
     if(!cetusCycle&&typeof c?.isDay==='boolean'&&active(Date.parse(c.activation),Date.parse(c.expiry),now)&&
        Date.parse(c.activation)<=stamp&&(!c.state||c.state===(c.isDay?'day':'night'))){
       cetusCycle={activation:c.activation,expiry:c.expiry,isDay:c.isDay,state:c.isDay?'day':'night'};
+      cetusTime=stamp;
     }
     for(const m of Array.isArray(world.fissures)?world.fissures:[]){
       if(!m||!active(Date.parse(m.activation),Date.parse(m.expiry),now)||!name(m.id)||missions.has(name(m.id))||
@@ -87,8 +100,9 @@ export function rotations(world,mirror,now=Date.now(),extra){
         activation:iso(start),expiry:iso(end)});
     }
   }
+  if(!time)time=Math.max(0,...Object.values(dashboard).map(field=>field.time));
   if(!time)throw Error('No current rotations');
-  return {time,fissures:[...missions.values()],syndicateMissions:[...boards.values()],cetusCycle};
+  return {time,fissures:[...missions.values()],syndicateMissions:[...boards.values()],cetusCycle,cetusTime,dashboard};
 }
 
 async function read(url){
@@ -111,7 +125,10 @@ export async function publicRotations(origin){
   // Start the independent read as soon as the primary result is known.
   const primary=read(full);
   const [world,mirror,extra]=await Promise.all([primary,read(tenno),
-    primary.then(w=>needsRecovery(w,Date.now())?read(alternate):null)]);
+    primary.then(w=>{
+      const now=Date.now();
+      return needsRecovery(w,now,w&&current(Date.parse(w.timestamp),now)?dashboardFields(w,now):{})?read(alternate):null;
+    })]);
   let payload;
   try{payload=rotations(world,mirror,Date.now(),extra)}catch{return unavailable('no-current-rotations')}
   const response=Response.json(payload,{headers:{

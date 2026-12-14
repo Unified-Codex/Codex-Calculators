@@ -1,4 +1,4 @@
-name: Public dashboard data checks
+name: Verify recovery using current public mission data
 on:
   push:
     branches: ['qa/dashboard-coverage-1014']
@@ -6,20 +6,30 @@ permissions:
   contents: read
   checks: read
 jobs:
-  public-data:
+  live-sample:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
-      - name: Verify service builds
+      - name: Inspect service build check results for the approved commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/commits/c02bf9a4a3917d5f108e71a7072e313e19f2f7b6/check-runs" --jq '.check_runs[] | select(.app.slug=="cloudflare-workers-and-pages") | [.name,.status,.conclusion] | @tsv'
+          gh api "repos/$GITHUB_REPOSITORY/commits/ebab3c2eb0689daab42c5979566b1787e0195c2c/check-runs" --jq '.check_runs[] | [.app.slug,.name,.status,.conclusion] | @tsv'
       - run: node push/build.mjs
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - run: node scripts/build.mjs
+      - run: SMOKE=yes node verify-missions.mjs
       - run: node check-receipt.mjs --live
