@@ -159,6 +159,10 @@ async function odds({$,page}){
     const labels=await page.evaluate(code=>window.codexDropChanceLabels[code].split('|'),code);
     assert.equal(await $('#ddChanceLabel').textContent(),labels[0]);
     assert.equal(await $('#ddChanceClose').getAttribute('aria-label'),labels[1]);
+    assert.equal(await $('#ddChanceHint').textContent(),labels[13]);
+    assert.equal(await $('#ddChanceNote').textContent(),'');
+    assert(await $('#ddChanceNote').isHidden());
+    assert.deepEqual(await rows.locator('.dd-odds-factor').allTextContents(),['2×','2×','4×']);
     assert.deepEqual(await rows.locator('.dd-odds-percent').allTextContents(),['0.0162%','0.0324%','0.0324%','0.0648%']);
     await close('Focus Fire');
   }

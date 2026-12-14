@@ -481,7 +481,7 @@ for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');
   assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);
   const oddsLabels=context.window.codexDropChanceLabels[lang].split('|');
-  assert(oddsLabels.length===18&&oddsLabels.every(Boolean)&&[6,7,8,17].every(i=>oddsLabels[i].includes('{n}')),lang);
+  assert(oddsLabels.length===16&&oddsLabels.every(Boolean)&&[6,7,8,15].every(i=>oddsLabels[i].includes('{n}')),lang);
 }
 run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;

@@ -17,10 +17,10 @@ const {percent,displayPercent,chanceFor,details,perKill}=window.codexDropOdds;
 const rateLabel=row=>row[0]!=='Enemy Drops'?words[10]:!Number.isFinite(row[6])?words[8]:perKill(row)?words[9]:words[10];
 const dialog=$('ddChance');
 let chanceWords=chanceLabels(),openRow=null;
-$('ddChanceHint').textContent=chanceWords[15];
+$('ddChanceHint').textContent=chanceWords[13];
 function ratioText(rate,unit){
  if(!rate.oneIn)return chanceWords[9];
- if(rate.oneIn==='1')return chanceWords[14];
+ if(rate.oneIn==='1')return chanceWords[12];
  const [whole,fraction]=rate.oneIn.split('.');
  const locale=language();
  let n=BigInt(whole).toLocaleString(locale);
@@ -82,10 +82,9 @@ function showRates(row){
   if(!railjack)add('both',chanceWords[5],rates[2]);
  }
  const note=$('ddChanceNote');
- const average=rates[0].oneIn&&rates[0].oneIn!=='1';
- const slots=row.slots?chanceWords[17].replace('{n}',fmt(row.slots.length)):'';
- const model=conditionalOnly?chanceWords[10]:railjack?chanceWords[16]:boosted?chanceWords[11]:'';
- note.textContent=[slots,model,average?chanceWords[12]:''].filter(Boolean).join(' ');
+ const slots=row.slots?chanceWords[15].replace('{n}',fmt(row.slots.length)):'';
+ const exception=conditionalOnly?chanceWords[10]:railjack?chanceWords[14]:'';
+ note.textContent=[slots,exception].filter(Boolean).join(' ');
  note.hidden=!note.textContent;
 }
 function openChance(row){
@@ -213,7 +212,7 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
   right.type='button';
   right.setAttribute('aria-haspopup','dialog');
   right.setAttribute('aria-controls','ddChance');
-  right.setAttribute('aria-label',[shown,rateLabel(row),item,source,chanceWords[13]].join(' · '));
+  right.setAttribute('aria-label',[shown,rateLabel(row),item,source,chanceWords[11]].join(' · '));
   right.onclick=()=>openChance(row);
   if(row.tableNumber)meta.append(el('span','dd-context','#'+fmt(row.tableNumber)));
   if(row.slots&&!row.section){
@@ -274,7 +273,7 @@ async function refresh(manual=false){
  finally{busy=false;$('ddRefresh').disabled=false;}
 }
 document.addEventListener('codex-language-changed',()=>{
- words=labels();chanceWords=chanceLabels();$('ddChanceHint').textContent=chanceWords[15];
+ words=labels();chanceWords=chanceLabels();$('ddChanceHint').textContent=chanceWords[13];
  if(catalog){summary();paint();}else setStatus(words[busy?2:3]);
  if(dialog.open&&openRow)showRates(openRow);
 });
