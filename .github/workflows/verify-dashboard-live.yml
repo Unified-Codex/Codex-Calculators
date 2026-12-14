@@ -22,7 +22,14 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/commits/ebab3c2eb0689daab42c5979566b1787e0195c2c/check-runs" --jq '.check_runs[] | [.app.slug,.name,.status,.conclusion] | @tsv'
       - run: node push/build.mjs
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
       - run: node scripts/build.mjs
-      - run: LIVE=yes node verify-missions.mjs
+      - run: LIVE=yes SMOKE=yes node verify-missions.mjs
       - run: node check-receipt.mjs --live
-      - run: node release-services.mjs
