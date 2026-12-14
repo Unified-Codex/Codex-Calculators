@@ -753,6 +753,8 @@ async function checkUpgrade(context,page,frame,viewport){
       // Wait for the new controller itself to answer. During skipWaiting
       // registration.active can still point to the previous activated worker.
       await waitForCheck(launch,'Guest controller v'+upgrade,async version=>{
+        // Don't keep waking the retiring controller during the handoff.
+        if((await navigator.serviceWorker.getRegistration())?.waiting)return 'waiting for activation';
         const worker=navigator.serviceWorker.controller;
         async function diagnostic(reply){
           const reg=await navigator.serviceWorker.getRegistration();

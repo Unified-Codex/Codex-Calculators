@@ -55,6 +55,22 @@ window.codexOffline=async function(prepare){
       try{worker.postMessage({type:'GET_VERSION'},[channel.port2])}catch{finish(null)}
     });
   }
+  // Launch-ready, pageshow and focus can all observe the same installed
+  // worker. Give the last startup fetches time to finish, then request a
+  // single handoff. Never promote a replacement that we haven't verified.
+  let pendingActivation;
+  function activateAfterLaunch(waiting,active){
+    if(pendingActivation===waiting)return;
+    pendingActivation=waiting;
+    setTimeout(()=>{
+      if(reg.waiting!==waiting||reg.active!==active||!window.codexLaunchReady){
+        if(pendingActivation===waiting)pendingActivation=null;
+        return;
+      }
+      try{waiting.postMessage({type:'SKIP_WAITING'})}
+      catch{pendingActivation=null}
+    },1200);
+  }
   async function inspect(){
     if(!reg)return;
     const waiting=reg.waiting,active=reg.active;
@@ -63,8 +79,8 @@ window.codexOffline=async function(prepare){
     // verified worker for offline use without reloading any older clients.
     // Wait for startup scripts first: switching controllers during those
     // requests can cancel a tool download in Chromium.
-    if(window.codexLaunchReady&&waiting&&waiting===reg.waiting&&next===currentVersion&&current&&compareVersions(next,current)>0){
-      try{waiting.postMessage({type:'SKIP_WAITING'})}catch{}
+    if(window.codexLaunchReady&&waiting&&waiting===reg.waiting&&active===reg.active&&next===currentVersion&&current&&compareVersions(next,current)>0){
+      activateAfterLaunch(waiting,active);
     }
     if(waiting===reg.waiting)offer(next);
     if(active===reg.active)offer(current);
