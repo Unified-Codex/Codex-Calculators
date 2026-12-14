@@ -388,15 +388,24 @@ try {
     assert.equal(await $('#btSaved > div').count(),2);
     assert.equal(await $('#btBoards .bt-match').count(),2);
     await $('#bountiesApp [data-calc-back]').click();
-    await enter('arbitrations');
-    await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
-    assert.equal(await $('#arbNow .ar-rank').evaluate(el=>getComputedStyle(el).color),'rgb(232, 55, 130)');
-    assert.equal(await $('#arbConfig').inputValue(),'c:Pair');
-    assert.equal(await $('#arbMatrix input:checked').count(),2);
-    assert((await $('#arbNext').innerText()).includes('Terrorem'));
-    assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
-    assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');
-    await $('#arbitrationsApp [data-calc-back]').click();
+    // Restore the same fixture occurrence after reload, even if the real hour
+    // changed while the other tools ran. Boundary behavior is checked sitewide.
+    await page.evaluate(timestamp=>{
+      window.restoreArbitrationTime=Date.now;Date.now=()=>timestamp;
+    },arbitrationTime);
+    try{
+      await enter('arbitrations');
+      await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto'));
+      assert.equal(await $('#arbNow .ar-rank').evaluate(el=>getComputedStyle(el).color),'rgb(232, 55, 130)');
+      assert.equal(await $('#arbConfig').inputValue(),'c:Pair');
+      assert.equal(await $('#arbMatrix input:checked').count(),2);
+      assert((await $('#arbNext').innerText()).includes('Terrorem'));
+      assert.equal(await $('#arbNext article').filter({hasText:'Terrorem'}).locator('select').inputValue(),'orokin');
+      assert.equal(await $('#arbNext article').filter({hasText:'Tyana Pass'}).locator('select').inputValue(),'');
+      await $('#arbitrationsApp [data-calc-back]').click();
+    }finally{
+      await page.evaluate(()=>{Date.now=window.restoreArbitrationTime;delete window.restoreArbitrationTime});
+    }
     await enter('dashboard');
     await $('#dashGrid [data-panel=fissures] .dash-row').first().waitFor();
     await wait(()=>document.querySelector('#dashStatus').classList.contains('stale'));
