@@ -24,7 +24,9 @@ jobs:
       - run: node --test accounts/test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: node accounts/browser.mjs
+      - run: xvfb-run -a node accounts/browser.mjs
+        env:
+          CODEX_NATIVE_HEADED: "1"
       - name: Validate the isolated Worker bundle without deploying
         run: npx --yes wrangler@4.173.1 deploy --dry-run --config accounts/wrangler.jsonc
         env:

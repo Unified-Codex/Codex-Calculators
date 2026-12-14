@@ -404,13 +404,6 @@ async function checkNative(context,mode,root,host){
       // Native notification UI may move focus away from this browser page.
       // Return to the app before testing its real pointer interaction.
       await host.bringToFront();
-      if(root!==host){
-        // New-headless Chromium can route clicks to the opaque iframe element
-        // instead of its contents. A real scroll refreshes its input routing:
-        // https://github.com/microsoft/playwright/issues/33674
-        await popup.hover();
-        await host.mouse.wheel(0,100);
-      }
       const close=popup.getByRole('button',{name:'Dismiss notification',exact:true});
       const bounds=await close.boundingBox();
       const hit=await host.evaluate(box=>{
@@ -571,6 +564,7 @@ async function checkUpgrade(context,page,frame){
   await probe.close();
   // Finish startup update jobs before publishing new fixture bytes. Otherwise
   // an old worker manifest can import the new version and fail installation.
+  await guest.bringToFront();
   await guest.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
   await guest.waitForFunction(async()=>{
     const reg=await navigator.serviceWorker.getRegistration();
@@ -944,7 +938,11 @@ try {
     // Keep production traffic on loopback without CDP interception across
     // worker replacement. The HTTPS fixture counts real network transfers.
     args:[...args,'--host-resolver-rules=MAP localhost 127.0.0.1, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND','--no-proxy-server'],
-    viewport,channel:'chromium',ignoreDefaultArgs:['--disable-notifications']
+    // CI uses a normal Chrome window under Xvfb. New-headless Chromium can
+    // swallow OOPIF clicks (microsoft/playwright#33674); preserve real input
+    // and the isolated frame rather than synthesizing DOM click events.
+    viewport,channel:'chromium',headless:process.env.CODEX_NATIVE_HEADED!=='1',
+    ignoreDefaultArgs:['--disable-notifications']
   }));
 
   transfers.clear();
