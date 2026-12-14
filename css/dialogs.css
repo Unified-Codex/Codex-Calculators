@@ -23,7 +23,6 @@
 .patch-note.launch h3{padding-inline-end:4.4rem;margin-bottom:12px}
 .patch-note.launch p{overflow-wrap:anywhere}
 .launch .launch-title{display:block;font-size:1.11em;line-height:1.34;margin-block:0 7px;margin-inline-end:4.75rem;text-wrap:balance}
-.launch .launch-guide{display:block;margin-block-start:10px;padding-block-start:10px;border-top:1px solid #bda27150;font-size:.92em;color:#e6ded1}
 .launch .launch-url{direction:ltr;unicode-bidi:isolate;font-weight:700;white-space:nowrap}
 .launch .launch-url:focus-visible{outline:2px solid #ffda8e;outline-offset:3px}
 @media(max-width:480px){

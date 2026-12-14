@@ -1,4 +1,4 @@
-name: Dual site and recovery checks
+name: Legacy redirect and recovery checks
 on:
   workflow_call:
     inputs:
@@ -24,11 +24,10 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: node scripts/build.mjs
-      - run: node --test feedback/test.mjs scripts/check-move-store.mjs
+      - run: node --test feedback/test.mjs
       - run: node hosting/check.mjs
       - run: npx playwright install --with-deps chromium
       - run: node hosting/browser-www.mjs
-      - run: node scripts/browser-move.mjs
       - name: Validate isolated preview, production root and redirect bundles
         run: |
           node scripts/production.mjs --preview
@@ -41,10 +40,13 @@ jobs:
           npx --yes wrangler@4.173.1 deploy --dry-run --config portau-server/wrangler.jsonc
           mv dist "$RUNNER_TEMP/root"
           node scripts/production.mjs
-      - name: Test guest migration on both production builds
-        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-move.mjs
       - name: Update both catalogs without a release bump
         run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-catalog-rollout.mjs
+      - name: Test link forwarding and the installed worker handoff
+        run: |
+          node hosting/build-redirect.mjs
+          node hosting/check-redirect.mjs
+          CODEX_NEW_DIR="$RUNNER_TEMP/root" node hosting/browser-redirect.mjs
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false

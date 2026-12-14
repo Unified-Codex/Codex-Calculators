@@ -3,7 +3,7 @@ import {writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 
 const source='https://unified-codex.goatcounter.com/counter/TOTAL.json';
-const published='https://unified-codex.github.io/Codex-Calculators/data/visits.json';
+const published='https://unified-tools.com/data/visits.json';
 
 export function parseTotal(raw){
   const value=String(raw??'').trim();

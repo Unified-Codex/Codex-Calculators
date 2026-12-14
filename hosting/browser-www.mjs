@@ -28,7 +28,7 @@ try{
       ['/Codex-Calculators/?tool=riven#setup='+setup,'/?tool=riven#setup='+encodeURIComponent(setup)],
       ['/account.html?tool=weekly&state=discard&code=discard#finish=discard','/?account=1&tool=weekly'],
       ['/?next=discard&access_token=discard#access_token=discard','/'],
-      ['/privacy.html','/privacy.html'],['/move.html','/move.html']
+      ['/privacy.html','/privacy.html'],['/move.html','/']
     ]){
       await page.goto(source+from,{waitUntil:'commit'});
       await page.waitForURL(target+to,{timeout:7000});

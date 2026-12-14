@@ -1,10 +1,10 @@
 # Codex Calculators
 
-[Open Unified Tools](https://unified-tools.com/) or [visit the original site](https://unified-codex.github.io/Codex-Calculators/). This is a community project unaffiliated with Digital Extremes. Warframe and its assets belong to their respective owners.
+[Open Unified Tools](https://unified-tools.com/). This is a community project unaffiliated with Digital Extremes. Warframe and its assets belong to their respective owners.
 
-## Moving to Unified Tools
+## Site and support
 
-The original address remains available. See the [migration checkpoint](docs/migration/README.md), [player guide](docs/migration/PLAYERS.md) and [release and recovery checklist](docs/migration/RUNBOOK.md). Both build targets use this same app. Keep all site-relative paths and the existing scheduled catalog jobs.
+Cloudflare hosts the app at [unified-tools.com](https://unified-tools.com/). Old GitHub Pages bookmarks forward to the corresponding tool. Sign in with the same Google or Discord account to access synced settings. See the [player guide](docs/migration/PLAYERS.md), [deployment history](docs/migration/README.md) and [release checklist](docs/migration/RUNBOOK.md).
 
 ## Develop
 
@@ -18,13 +18,13 @@ Install through your browser's app menu or Add to Home Screen. Let the first onl
 
 Settings, saved builds and weekly progress use browser storage. The site uses Google Fonts and GoatCounter for the typeface and aggregate visits. Feedback uses Cloudflare Turnstile and a feedback endpoint. These services receive normal network requests. Do not include sensitive information in feedback.
 
-Every four hours GitHub Actions checks [DE drop tables](https://www.warframe.com/droptables), [WFCD equipment](https://github.com/WFCD/warframe-items) and DE Public Export. The equipment job runs at minute 17 and drops at minute 43 UTC. New Riven entries must match the two equipment feeds by name, internal ID and category. Existing stat bases and manual exceptions are preserved. The frame catalog can fill a gap in the randomizer when all three frame component blueprints are in the drop tables. Changed catalogs are staged on a temporary branch. The release workflow verifies the exact commit, fast-forwards main, and publishes the tested Pages artifact. The scheduled release retries a failed deployment. Data updates are independent of site versions.
+Every four hours GitHub Actions checks [DE drop tables](https://www.warframe.com/droptables), [WFCD equipment](https://github.com/WFCD/warframe-items) and DE Public Export. The equipment job runs at minute 17 and drops at minute 43 UTC. New Riven entries must match the two equipment feeds by name, internal ID and category. Existing stat bases and manual exceptions are preserved. The frame catalog can fill a gap in the randomizer when all three frame component blueprints are in the drop tables. Changed catalogs are staged on a temporary branch. The release workflow verifies the exact commit, fast-forwards main, deploys and verifies Unified Tools on Cloudflare, then publishes and verifies the Pages redirect. The scheduled release retries a failed deployment. Data updates are independent of site versions.
 
 Every two hours a read-only job checks the [PC patch index](https://www.warframe.com/en/patch-notes/pc). The **Check Warframe PC patches** run summary shows new notes and changes to the latest two notes. GitHub caches the version numbers and content hashes. A missing cache establishes a fresh baseline. The job never executes note text or submits changes. When reviewing a patch, verify data against primary sources and check outstanding overrides in `js/drop-hotfix.js`. Tables can lag hotfixes. Leave unknown rates unset and review changes to mechanics separately.
 
 ## 6.25
 
-[Arbitration Tracker](https://unified-codex.github.io/Codex-Calculators/?tool=arbitrations) is a standalone planner within the hub. It reads the [browse.wf schedule](https://browse.wf/arbys.txt) on opening when its local copy needs a six-hour refresh, or on manual refresh. It does not send preferences or contact Discord. Times are forecasts. Copy puts timestamps on the clipboard.
+[Arbitration Tracker](https://unified-tools.com/?tool=arbitrations) is a standalone planner within the hub. It reads the [browse.wf schedule](https://browse.wf/arbys.txt) on opening when its local copy needs a six-hour refresh, or on manual refresh. It does not send preferences or contact Discord. Times are forecasts. Copy puts timestamps on the clipboard.
 
 Credit goes to [browse.wf](https://browse.wf/about), [Calamity, Inc. and AMelonInsideLemon](https://github.com/calamity-inc/warframe-public-export-plus) for game metadata, [Arbitration Goons](https://discord.gg/arbitrations) for grades, and the unidentified author of the community Arbitration Schedule v2.1 for inspiration. The corresponding MIT notices are included in data/arbitrations.js. Warframe belongs to Digital Extremes.
 

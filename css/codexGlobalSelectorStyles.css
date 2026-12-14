@@ -24,7 +24,6 @@
 #calculatorHome .calc-topline>.tm:has(+.codex-sign-in){margin-inline-end:0}
 #calculatorHome .codex-sign-in{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-weight:600;text-decoration:none;margin-inline-end:auto}
 #calculatorHome .codex-sign-in svg{color:var(--acc);flex:none}
-#calculatorHome #moveToUnified{display:flex;width:fit-content;max-width:100%;margin:0 auto 1rem;color:var(--acc);white-space:normal;text-align:center}
 #calculatorHome .codex-sign-in:is(:hover,:focus-visible),#accountTipClose:hover{border-color:var(--acc);color:var(--acc)}
 #calculatorHome .codex-policies{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:.88rem;margin-block:8px}
 #calculatorHome .codex-policies a{color:var(--mute)}

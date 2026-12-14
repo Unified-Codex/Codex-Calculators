@@ -127,7 +127,6 @@ for(const icon of [...manifest.icons,...manifest.shortcuts.flatMap(item=>item.ic
   assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a',icon.src);
   assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes,icon.src);
 }
-for(const p of ['./move.html','./js/move-store.js','./js/move.js','./css/move.css'])asset(p);
 asset(versioned('./js/generated-notes.js'));
 for(const {scripts,styles=[]} of Object.values(registry))for(const p of [...scripts,...styles])asset(versioned('./'+p));
 for(const p of [...core].filter(p=>p.includes('.css?'))){
