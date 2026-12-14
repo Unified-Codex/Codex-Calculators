@@ -477,7 +477,7 @@ for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');
   assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);
   const oddsLabels=context.window.codexDropChanceLabels[lang].split('|');
-  assert(oddsLabels.length===16&&oddsLabels.every(Boolean)&&[6,7,8].every(i=>oddsLabels[i].includes('{n}')),lang);
+  assert(oddsLabels.length===18&&oddsLabels.every(Boolean)&&[6,7,8,17].every(i=>oddsLabels[i].includes('{n}')),lang);
 }
 run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;
@@ -509,6 +509,16 @@ assert.equal(odds.chanceFor(mod(25,null)),null);
 assert.equal(odds.details(mod(25,null)).rates.length,1);
 assert.equal(odds.details(mod(75.88,80)).rates[2].percent,'75.88%');
 assert.equal(odds.details(mod(1,100)).rates[0].oneIn,'100');
+for(const name of ['Void Surplus','Uncommon Corpus Storage Container','Rare Orokin Storage Container (Level 0 - 50)','Narmer Cache','Entrati Netracell Coffer']){
+  const row=mod(37.94,5);row[1]=name;
+  const info=odds.details(row);
+  assert.equal(info.unit,'rolls',name);
+  assert.deepEqual(Array.from(info.rates,r=>r.percent),['1.897%'],name);
+}
+for(const name of ['Orm Gox','Elite Kosma Outrider','Corpus Ramsled','Taro Crewship (Level 0 - 50)']){
+  const row=mod(51.52,15);row[1]=name;
+  assert.deepEqual(Array.from(odds.details(row).rates,r=>r.percent),['7.728%','15.456%'],name);
+}
 assert.equal(odds.details(Object.assign(mod(1,100),{pending:true})),null);
 // Compare every current published hundredth-percent pair with an independent
 // integer calculation. Keep higher-precision sources intact when DE adds them.

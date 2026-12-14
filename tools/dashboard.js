@@ -256,10 +256,16 @@
   for(const event of ['visibilitychange','calculator-view-change'])document.addEventListener(event,watch);
   for(const event of ['codex-language-changed','codex-timezone-change'])document.addEventListener(event,queue);
   for(const event of ['online','offline','pageshow'])window.addEventListener(event,watch);
-  for(const name of ['arbitrations','fissure-favorites','bounties'])window.codexPreferences.watch('codex-'+name+'-v1',settingsChanged);
-  window.addEventListener('codex-arbitrations-v1',settingsChanged);
-  for(const name of ['calcs-weekly-tracker','calcs-weekly-hidden','circuit-wishlist','teshin-weekly-purchase'])window.codexPreferences.watch('codex-'+name+'-v1',queue);
+  // A locked edit can finish after this tab is back on the Dashboard. Native
+  // storage events only reach other tabs. Listen for the local commit too.
+  function watchEdit(key,refresh){
+    window.codexPreferences.watch(key,refresh);
+    window.addEventListener(key,refresh);
+  }
+  for(const name of ['arbitrations','fissure-favorites','bounties'])watchEdit('codex-'+name+'-v1',settingsChanged);
+  for(const name of ['calcs-weekly-tracker','circuit-wishlist'])watchEdit('codex-'+name+'-v1',queue);
+  for(const name of ['calcs-weekly-hidden','teshin-weekly-purchase'])window.codexPreferences.watch('codex-'+name+'-v1',queue);
   window.codexPreferences.watch('codex-arbitrations-v1-configs',queue);
-  window.codexPreferences.watch('codex-bounties-v1-hidden',settingsChanged);
+  watchEdit('codex-bounties-v1-hidden',settingsChanged);
   watch();
 })();

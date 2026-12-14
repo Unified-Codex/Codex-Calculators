@@ -8,6 +8,9 @@ async function odds({$,page}){
     ['Enemy Drops','Alliance Clotholyst','Focus Fire',0.54,3,'Mod','0.0162%'],
     ['Enemy Drops','Rare enemy','Tiny mod',0.01,0.01,'Mod','0.000001%'],
     ['Enemy Drops','High table','Capped mod',50,75,'Mod','37.50%'],
+    ['Enemy Drops','Uncommon Corpus Storage Container','Container mod',37.94,5,'Mod','1.897%'],
+    ['Enemy Drops','Orm Gox','Railjack mod',51.52,15,'Mod','7.728%'],
+    ['Enemy Drops','Test enemy','Repeated mod',7.52,100,'Mod','7.52%'],
     ['Enemy Drops','Scyto Raknoid','Calda Toroid',100,20,'Resource','20.00%'],
     ['Enemy Drops','Unlisted table','Conditional mod',25,null,'Mod','25.00%'],
     ['Missions','Mercury','One percent',1,null,'','1.00%'],
@@ -27,6 +30,10 @@ async function odds({$,page}){
         catalog.sections?.push([catalog.rows.length,source]);
         catalog.rows.push([category,source,'Odds fixture',item,conditional,'',table,kind]);
         catalog.coverage[category]++;
+        if(item==='Repeated mod'){
+          catalog.rows.push(catalog.rows.at(-1).slice());
+          catalog.coverage[category]++;
+        }
       }
       return catalog;
     };
@@ -92,6 +99,20 @@ async function odds({$,page}){
   await open('Capped mod','Space');
   assert.deepEqual(await rows.locator('.dd-odds-percent').allTextContents(),['37.50%','50.00%','50.00%','50.00%']);
   await close('Capped mod','outside');
+  assert.match(await trigger('Container mod').innerText(),/Per reward roll/i);
+  assert.doesNotMatch(await trigger('Container mod').getAttribute('aria-label'),/per enemy/i);
+  await open('Container mod');
+  await compare([['1.897%','52.71']],'reward rolls');
+  assert.match(await $('#ddChanceMath').innerText(),/Per reward roll/i);
+  await close('Container mod');
+  await open('Railjack mod');
+  assert.deepEqual(await rows.evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),['base','booster']);
+  assert.deepEqual(await rows.locator('.dd-odds-percent').allTextContents(),['7.728%','15.456%']);
+  assert.match(await $('#ddChanceNote').innerText(),/no mod bonus in Railjack/i);
+  await close('Railjack mod');
+  await open('Repeated mod');
+  assert.match(await $('#ddChanceNote').innerText(),/2 identical slots/i);
+  await close('Repeated mod');
   for(const [item,rate,oneIn,unit,approximate=false] of [
     ['Calda Toroid','20.00%','5','kills'],['Conditional mod','25.00%','4','drops'],
     ['One percent','1.00%','100','reward rolls'],['Certain reward','100.00%','1','reward rolls'],
@@ -136,6 +157,12 @@ async function odds({$,page}){
   await $('[data-open-calculator="drops"]').click();
   await focus.waitFor();
   assert.equal(await $('#ddSearch').inputValue(),'Odds fixture');
+  // A refresh which completes while a popup is visible must retire old odds.
+  await open('Focus Fire');
+  await page.evaluate(()=>document.getElementById('ddRefresh').click());
+  await modal.waitFor({state:'hidden'});
+  await $('#ddRefresh:enabled').waitFor();
+  assert.equal(await entries.count(),0);
 }
 
 export default async function drops({$,page,wait,dropRequests}){

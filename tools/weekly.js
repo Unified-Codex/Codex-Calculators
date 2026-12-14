@@ -110,6 +110,8 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
       action();
       save();
       render();
+      // The dashboard also reads this tab's state when storage is unavailable.
+      window.dispatchEvent(new Event(KEY));
       return message.textContent;
     };
     if(window.codexMemory)return Promise.resolve(run());

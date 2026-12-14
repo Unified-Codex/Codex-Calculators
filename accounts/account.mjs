@@ -39,6 +39,17 @@ let peers,sessionName='',reading=0,refreshAfterSave=false;
 const peerChecks=new Set();
 const challenge=crypto.randomUUID(),stale=new Set();
 let desktop,lastFrameInset,discardFrame=()=>{};
+// An installing worker can publish verified rewards while the old controller
+// stays active. Relay just the build identifier, never a URL or script.
+let rewardBuild;
+navigator.serviceWorker?.addEventListener('message',event=>{
+  const {data}=event;
+  if(!event.isTrusted||event.origin!==location.origin||event.source?.scriptURL!==new URL('./sw.js',location.href).href||
+    data?.type!=='REWARDS_READY'||data.version!==window.CODEX_VERSION||
+    typeof data.build!=='string'||!/^[a-f0-9]{24}$/.test(data.build)||data.build===rewardBuild)return;
+  rewardBuild=data.build;
+  if(active)port?.postMessage({rewardBuild});
+});
 // Only a bounded CSS-pixel measurement crosses the private frame channel.
 function frameBottomInset(){
   const value=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'));
@@ -369,6 +380,7 @@ function mount(route=target,retry=false,preparing=false) {
     };
     lastFrameInset=frameBottomInset();
     port.postMessage({...prefs,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
+    if(rewardBuild)port.postMessage({rewardBuild});
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);

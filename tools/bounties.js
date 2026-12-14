@@ -14,7 +14,13 @@
     try{return JSON.parse(localStorage.getItem(key+suffix))??fallback}catch{return fallback}
   };
   const write=(suffix,value)=>{
-    try{localStorage.setItem(key+suffix,JSON.stringify(value));if(!suffix||suffix==='-hidden')window.codexPushControls.changed()}catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20]}
+    try{
+      localStorage.setItem(key+suffix,JSON.stringify(value));
+      if(!suffix||suffix==='-hidden'){
+        window.dispatchEvent(new Event(key+suffix));
+        window.codexPushControls.changed();
+      }
+    }catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20]}
   };
   const hiddenIds=read('-hidden',[]);
   const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));
@@ -474,13 +480,22 @@
   window.addEventListener('online',refresh);
   // An already open tracker may outlive a same-version catalog deployment.
   // The isolated account frame cannot access service workers, even with optional chaining.
-  if(!window.codexMemory)navigator.serviceWorker?.addEventListener('message',({data})=>{
-    if(data?.type!=='REWARDS_READY'||data.version!==window.CODEX_VERSION)return;
+  let rewardBuild;
+  function updateRewards(build){
+    if(typeof build!=='string'||!/^[a-f0-9]{24}$/.test(build)||build===rewardBuild)return;
+    rewardBuild=build;
     const script=document.createElement('script');
-    script.src='./data/bounty-rewards.js?v='+window.CODEX_VERSION+'&catalog='+encodeURIComponent(data.build);
+    script.async=false;
+    script.src='./data/bounty-rewards.js?v='+window.CODEX_VERSION+'&catalog='+build;
     script.onload=()=>{script.remove();rebuild()};
-    script.onerror=()=>script.remove();
+    script.onerror=()=>{script.remove();if(build===rewardBuild)rewardBuild=null};
     document.head.append(script);
+  }
+  if(window.codexMemory){
+    window.addEventListener('codex-rewards-ready',()=>updateRewards(window.codexRewardBuild));
+    updateRewards(window.codexRewardBuild);
+  }else navigator.serviceWorker?.addEventListener('message',({data})=>{
+    if(data?.type==='REWARDS_READY'&&data.version===window.CODEX_VERSION)updateRewards(data.build);
   });
   translate();view();
 })();

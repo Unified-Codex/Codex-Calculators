@@ -36,6 +36,7 @@ function toggleWanted(name){
    if(remove)wanted[type]=wanted[type].filter(n=>n!==name);
    else if(!wanted[type].includes(name))wanted[type].push(name);
    if(!window.codexPreferences.writeJSON(STORE,wanted))restoreWanted(raw);
+   else window.dispatchEvent(new Event(STORE));
    render();
  });
 }

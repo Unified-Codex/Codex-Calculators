@@ -13,7 +13,8 @@ const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
 const el=(tag,klass,value)=>{const x=document.createElement(tag);if(klass)x.className=klass;if(value!==undefined)x.textContent=value;return x;};
 
 const fmt=n=>n.toLocaleString(language(),{maximumFractionDigits:2});
-const {percent,displayPercent,chanceFor,details}=window.codexDropOdds;
+const {percent,displayPercent,chanceFor,details,perKill}=window.codexDropOdds;
+const rateLabel=row=>row[0]!=='Enemy Drops'?words[10]:!Number.isFinite(row[6])?words[8]:perKill(row)?words[9]:words[10];
 const dialog=$('ddChance');
 let chanceWords=chanceLabels(),openRow=null;
 $('ddChanceHint').textContent=chanceWords[15];
@@ -33,7 +34,7 @@ function ratioText(rate,unit){
 }
 function showRates(row){
  const [category,source,context,item,conditional,,tableChance,kind]=row;
- const {unit,boosted,conditionalOnly,rates}=details(row);
+ const {unit,boosted,railjack,conditionalOnly,rates}=details(row);
  const enemy=category==='Enemy Drops';
  $('ddChanceLabel').textContent=chanceWords[0];
  $('ddChanceClose').setAttribute('aria-label',chanceWords[1]);
@@ -57,7 +58,7 @@ function showRates(row){
   math.append(el('span','dd-odds-sign','×'));
   term(words[8],percent(conditional));
   math.append(el('span','dd-odds-sign','='));
-  term(words[9],rates[0].percent);
+  term(rateLabel(row),rates[0].percent);
  }
  math.hidden=!math.childElementCount;
  const rows=$('ddChanceRows');
@@ -70,19 +71,21 @@ function showRates(row){
   const odds=el('div','dd-odds-value');
   const value=el('strong','dd-odds-percent',rate.percent);
   value.dir='ltr';
-  odds.append(value,el('span','dd-odds-ratio',ratioText(rate,unit==='kills'?6:enemy?7:8)));
+  odds.append(value,el('span','dd-odds-ratio',ratioText(rate,unit==='kills'?6:unit==='drops'?7:8)));
   entry.append(name,odds);
   rows.append(entry);
  }
  add('base',conditionalOnly?words[8]:enemy?chanceWords[2]:words[10],rates[0]);
  if(boosted){
-  add('steel',chanceWords[3],rates[1]);
+  if(!railjack)add('steel',chanceWords[3],rates[1]);
   add('booster',chanceWords[4],rates[1]);
-  add('both',chanceWords[5],rates[2]);
+  if(!railjack)add('both',chanceWords[5],rates[2]);
  }
  const note=$('ddChanceNote');
  const average=rates[0].oneIn&&rates[0].oneIn!=='1';
- note.textContent=[conditionalOnly?chanceWords[10]:boosted?chanceWords[11]:'',average?chanceWords[12]:''].filter(Boolean).join(' ');
+ const slots=row.slots?chanceWords[17].replace('{n}',fmt(row.slots.length)):'';
+ const model=conditionalOnly?chanceWords[10]:railjack?chanceWords[16]:boosted?chanceWords[11]:'';
+ note.textContent=[slots,model,average?chanceWords[12]:''].filter(Boolean).join(' ');
  note.hidden=!note.textContent;
 }
 function openChance(row){
@@ -167,6 +170,9 @@ function display(data){
   row.lookup=[row[3],row[1],row[2],row[7]||aliases.get(row[1])].map(lower);
  }
  data.sources=new Set(data.rows.map(r=>r[1])).size;
+ // A refresh may have finished while the previous catalog was being read.
+ // A source slot can change or disappear, so never leave stale odds open.
+ if(dialog.open)dialog.close();
  catalog=data;rows=distinct;summary();search();
 }
 function search(){if(!catalog)return;
@@ -206,7 +212,7 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
   right.type='button';
   right.setAttribute('aria-haspopup','dialog');
   right.setAttribute('aria-controls','ddChance');
-  right.setAttribute('aria-label',[shown,combined?words[9]:enemy?words[8]:words[10],item,source,chanceWords[13]].join(' · '));
+  right.setAttribute('aria-label',[shown,rateLabel(row),item,source,chanceWords[13]].join(' · '));
   right.onclick=()=>openChance(row);
   if(row.tableNumber)meta.append(el('span','dd-context','#'+fmt(row.tableNumber)));
   if(row.slots&&!row.section){
@@ -233,7 +239,7 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
   }
   if(rarity)meta.append(el('span','dd-rarity',words[12]+': '+rarity));
   if(meta.childNodes.length)body.append(meta);
-  right.append(el('strong','',shown),el('span','',combined?words[9]:enemy?words[8]:words[10]));
+  right.append(el('strong','',shown),el('span','',rateLabel(row)));
   if(enemy&&!combined)right.classList.add('dd-rate-conditional');
   if(actual!==null){const bar=el('i','dd-bar'),fill=el('i');fill.style.width=Math.min(100,Math.max(0,actual))+'%';bar.append(fill);right.append(bar);}
   card.append(body,right);frag.append(card);

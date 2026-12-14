@@ -28,6 +28,14 @@
     return {n:item.n*(scaled>ceiling?ceiling:scaled),scale:table.scale+item.scale+2};
   }
   const conditional=row=>row[0]==='Enemy Drops'&&!Number.isFinite(row[6]);
+  // DE groups destructibles and reward containers with enemies. The table
+  // math is identical, but opening a container isn't a kill or a mod boost.
+  const rewardSource=/\b(?:Storage Container|Storage Crate|Cache|Coffer|Molted Cask|Equisitus Hoard|Grokdrul Drum|Iradite Formation|Thermal Sludge Cann?ister|Proto-Infested Clump|Experimental Arc-Relay Reserve|Specter Particles|Omnipak|Void Surplus)(?: \(Level [^)]+\))?$/i;
+  const perKill=row=>row[0]==='Enemy Drops'&&!conditional(row)&&!rewardSource.test(row[1]);
+  // No mission field is supplied for enemies. Restrict exceptions to
+  // recognizable Proxima units and craft. Keep the eligibility note for
+  // shared names, which can occur in several different mission types.
+  const railjackSource=/^(?:Elite )?(?:Taro|Axio|Vorac|Orm|Kosma|Gyre|Exo) |\b(?:Crewship|Ramsled|Cannon Battery|Corpus Cargo Ship|Corpus Mining Turret)$|^(?:Elite )?(?:Bladeswarm|Bloodfrenzy) .*(?:Basilisk|Outrider|Weaver|Gox|Harpi|Cutter|Dreg|Raptor)$/i;
   function displayPercent(row){
     if(row.pending)return null;
     const {n,scale}=product(row);
@@ -54,9 +62,11 @@
   function details(row){
     if(row.pending)return null;
     const conditionalOnly=conditional(row);
-    const enemy=row[0]==='Enemy Drops',boosted=enemy&&row[7]==='Mod'&&!conditionalOnly;
-    return {conditionalOnly,boosted,unit:enemy&&!conditionalOnly?'kills':'drops',
-      rates:(boosted?[1,2,4]:[1]).map(factor=>rate(row,factor))};
+    const kills=perKill(row),boosted=kills&&row[7]==='Mod';
+    const railjack=boosted&&railjackSource.test(row[1]);
+    const factors=!boosted?[1]:railjack?[1,2]:[1,2,4];
+    return {conditionalOnly,boosted,railjack,unit:conditionalOnly?'drops':kills?'kills':'rolls',
+      rates:factors.map(factor=>rate(row,factor))};
   }
-  window.codexDropOdds=Object.freeze({percent,displayPercent,chanceFor,details});
+  window.codexDropOdds=Object.freeze({percent,displayPercent,chanceFor,details,perKill});
 })();
