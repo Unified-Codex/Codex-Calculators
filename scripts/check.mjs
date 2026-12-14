@@ -238,6 +238,30 @@ assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance')
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
 execFileSync(process.execPath,['--test','push/test.mjs'],{stdio:'inherit'});
 for(const suite of ['kuva','riven','offline','dashboard','portau'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
+// Mobile audio: native picker gestures unlock even before a sound is selected;
+ // a previously unlocked context recovers when the document becomes visible.
+{
+  const handlers={},pageHandlers={};let audioContext,enabled=false,resumes=0;
+  class AudioContext {
+    constructor(){audioContext=this;this.state='suspended'}
+    createGain(){return {connect(){}}}
+    addEventListener(){}
+    resume(){resumes++;this.state='running';return Promise.resolve()}
+  }
+  const document={hidden:false,addEventListener:(name,fn)=>{handlers[name]=fn}};
+  const window={AudioContext,addEventListener:(name,fn)=>{pageHandlers[name]=fn}};
+  vm.runInNewContext(read('tools/fissure-audio.js'),{window,document,navigator:{}});
+  const player=window.createFissureAudio(()=>enabled,'#sound');
+  handlers.touchend({isTrusted:false,target:{closest:()=>true}});
+  assert.equal(resumes,0);
+  handlers.pointerup({isTrusted:true,target:{closest:s=>s==='#sound'}});
+  assert(player.ready());assert.equal(resumes,1);
+  enabled=true;audioContext.state='interrupted';document.hidden=true;
+  handlers.visibilitychange();assert.equal(resumes,1);
+  document.hidden=false;handlers.visibilitychange();assert(player.ready());assert.equal(resumes,2);
+  audioContext.state='interrupted';pageHandlers.pageshow();assert(player.ready());assert.equal(resumes,3);
+  enabled=false;audioContext.state='interrupted';handlers.visibilitychange();assert.equal(resumes,3);
+}
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);

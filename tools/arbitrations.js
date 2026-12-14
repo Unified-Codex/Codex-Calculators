@@ -23,7 +23,7 @@ const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin'
 const desktop=window.codexDesktop;
 const audible=()=>[...favorites].some(toneFor);
 const armed=()=>audible()||!!(favorites.size&&desktop.enabled('arbitrations'));
-const audio=window.createFissureAudio(audible);
+const audio=window.createFissureAudio(audible,'#arbAudio,#arbTest,.ar-tone select,.ar-tone button');
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
 const configKey=key+'-configs';
 const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);

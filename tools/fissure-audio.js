@@ -1,6 +1,6 @@
 // Original synthesized cues. No samples, external requests or microphone access.
-window.createFissureAudio=function(enabled=()=>false){
-  let ctx,output,active,custom;
+window.createFissureAudio=function(enabled=()=>false,controls=''){
+  let ctx,output,active,custom,wasRunning=false;
   async function decode(file){
     if(!unlock())throw Error();
     const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
@@ -9,19 +9,28 @@ window.createFissureAudio=function(enabled=()=>false){
   }
   function unlock(){
     try{
-      if(!ctx){
+      if(!ctx||ctx.state==='closed'){
         ctx=new (window.AudioContext||window.webkitAudioContext)();
         output=ctx.createGain();output.connect(ctx.destination);
+        ctx.addEventListener('statechange',()=>{if(ctx.state==='running')wasRunning=true});
       }
-      if(ctx.state!=='running')ctx.resume().catch(()=>{});
+      if(ctx.state!=='running')ctx.resume().then(()=>{if(ctx.state==='running')wasRunning=true}).catch(()=>{});
+      else wasRunning=true;
     }catch{return false}
     return true;
   }
   // An interaction anywhere on the calculator can unlock an enabled cue.
   function enable(event){
-    if(event.isTrusted&&enabled()&&ctx?.state!=='running')unlock();
+    if(event.isTrusted&&ctx?.state!=='running'&&(enabled()||(controls&&event.target?.closest?.(controls))))unlock();
   }
-  for(const event of ['click','keydown','touchend'])document.addEventListener(event,enable,true);
+  for(const event of ['click','keydown','touchend','pointerup'])document.addEventListener(event,enable,true);
+  // Mobile browsers interrupt Web Audio when the screen locks or another app takes over.
+  // Resume only previously unlocked, enabled audio; never keep a silent stream running.
+  function recover(){
+    if(!document.hidden&&wasRunning&&enabled()&&ctx?.state!=='running')unlock();
+  }
+  document.addEventListener('visibilitychange',recover);
+  window.addEventListener('pageshow',recover);
   if(navigator.userActivation?.hasBeenActive)queueMicrotask(()=>{if(enabled())unlock()});
   function stop(){
     if(active){active.disconnect();active=null}

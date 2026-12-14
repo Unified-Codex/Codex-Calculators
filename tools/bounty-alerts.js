@@ -1,6 +1,6 @@
 // Only new feed occurrences can alert. Filtering, starring and language changes never trigger audio.
 window.createBountyAlerts=function($,read,write,key,view,describe){
-  const player=window.createFissureAudio(()=>!!cue),ids=['','void','sonar','orokin','surge'];
+  const player=window.createFissureAudio(()=>!!cue,'#btSound,#btPreview'),ids=['','void','sonar','orokin','surge'];
   const sound=$('Sound'),volume=$('Volume'),preview=$('Preview'),prefs=read('-audio',{})||{};
   let cue=ids.includes(prefs.sound)?prefs.sound:'',note='',unlock='';
   volume.value=Number(prefs.volume)||55;
