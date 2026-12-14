@@ -6,7 +6,9 @@ import {fileURLToPath} from 'node:url';
 import {transformSync} from 'esbuild';
 import {shell} from './shell.mjs';
 import {packDrops} from './catalog.mjs';
+import {targetBytes} from '../hosting/targets.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const target=process.argv.includes('--preview')?'preview':process.argv.includes('--root')?'root':'pages';
 const {assets,files}=JSON.parse(fs.readFileSync('build-assets.json','utf8'));
 fs.rmSync('dist',{recursive:true,force:true});
 let before=0,after=0;
@@ -32,7 +34,7 @@ function pinScripts(){
   const hashes=[];
   for(const ref of files){
     const name=ref.split('?')[0].slice(2);
-    if(!name.endsWith('.js')||['version.js','js/generated-profile.js','js/generated-bridge.js','js/generated-launch.js'].includes(name))continue;
+    if(!name.endsWith('.js')||['version.js','js/move.js','js/move-store.js','js/generated-profile.js','js/generated-bridge.js','js/generated-launch.js'].includes(name))continue;
     const source=fs.readFileSync(path.join('dist',name),'utf8');
     hashes.push("'sha256-"+createHash('sha256').update(source).digest('base64')+"'");
   }
@@ -48,6 +50,7 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
   const output=path.join('dist',file);
   fs.mkdirSync(path.dirname(output),{recursive:true});
   let data=fs.readFileSync(file);before+=data.length;
+  data=targetBytes(target,file,data);
   if(file==='sw.js')pinScripts();
   if(file==='sw.js')data=shell(fs.readFileSync('templates/sw.js','utf8'),files,p=>fs.readFileSync(path.join('dist',p)));
   if(file==='data/drops.json')data=Buffer.from(JSON.stringify(packDrops(JSON.parse(data))));
@@ -60,4 +63,7 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
   checkPublic(file,data);
   fs.writeFileSync(output,data);after+=data.length;
 }
-console.log('Production bytes',before,'=>',after);
+if(target==='root')fs.writeFileSync('dist/_headers',
+  '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
+  '/move.html\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n');
+console.log(target,'production bytes',before,'=>',after);
