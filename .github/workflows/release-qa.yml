@@ -1,4 +1,4 @@
-name: Signed-in feedback and links across browsers
+name: Production drop comparison on native Ubuntu WebKit
 on:
   push:
     branches: ['qa/exact-drop-browsers']
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - engine: firefox
+          - engine: webkit
             os: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -23,10 +23,11 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - if: runner.os == 'Linux'
-        run: npx playwright install ${{ matrix.engine }}
+        run: npx playwright install --with-deps ${{ matrix.engine }}
       - if: runner.os == 'macOS'
         run: npx playwright install ${{ matrix.engine }}
       # The Windows runner ships with the stable Microsoft Edge channel.
       - run: node scripts/build.mjs && node scripts/production.mjs
-      - name: Exercise the feedback form and policies in the built application
+      - run: node scripts/browser.mjs --dist --tool drops --engine webkit
+      - name: Verify the comparison and notes
         run: node scripts/production.mjs --root && node release-tabs.mjs ${{ matrix.engine }}

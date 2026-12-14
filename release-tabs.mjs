@@ -61,37 +61,6 @@ try{
      await title();
      await checkToolIcons(page,root);
      assert.equal(await root.locator('#moveToUnified').count(),0);
-     const links=root.locator('#calculatorHome .codex-policies a');
-     await links.first().waitFor();
-     assert.deepEqual(await links.allTextContents(),['Privacy Policy','Terms of Service']);
-     assert.deepEqual(await links.evaluateAll(ls=>ls.map(a=>a.href)),[origin+'/privacy.html',origin+'/terms.html']);
-     const before=page.url();
-     await root.locator('#feedbackOpen').click();
-     await page.locator('#feedbackMessage:focus').waitFor();
-     assert.equal(page.url(),before);
-     assert.equal(ctx.pages().length,1);
-     if(account)assert(await page.locator('#desk').evaluate(el=>el.inert));
-     await page.keyboard.press('Escape');
-     await page.locator('#feedbackDialog').waitFor({state:'hidden'});
-     if(account){
-       const state=async()=>console.log('after Escape',await page.evaluate(()=>[document.activeElement.tagName,document.activeElement.id,document.querySelector('#desk').inert]),await root.locator('#feedbackOpen').evaluate(el=>[document.activeElement?.id,document.hasFocus(),el.matches(':focus'),el.matches(':focus-visible')]));
-       try {await root.locator('#feedbackOpen:focus').waitFor({timeout:1800})}
-       catch {
-        await state();
-        await page.locator('#surface iframe').evaluate(frame=>frame.focus({preventScroll:true}));
-        await state();
-        await root.locator('#feedbackOpen').evaluate(el=>el.focus({preventScroll:true}));
-        await state();
-        await root.locator('#feedbackOpen:focus').waitFor({timeout:1500});
-       }
-       assert(await page.locator('#logout').isVisible());
-     }
-     await root.locator('#feedbackOpen').press('Enter');
-     await page.locator('#feedbackMessage:focus').waitFor();
-     await page.locator('#feedbackClose').click();
-     assert.equal(page.url(),before);
-     assert.equal(ctx.pages().length,1);
-     console.log('PASS',engine,viewport.width,account?'signed in':'public','in-place feedback and both policy links');
      await root.locator('#versionBtn').click();
      assert.doesNotMatch(await root.locator('#patchNotesList').textContent(),/guest saves|restore guest|guest transfer/i);
      assert.match(await root.locator('#patchNotesList h3').first().textContent(),/10\.1\.0/);

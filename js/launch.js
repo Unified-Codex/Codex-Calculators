@@ -152,11 +152,7 @@
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
     for(const sheet of document.querySelectorAll('link[rel="stylesheet"]'))sheet.remove();
     document.head.append(account.querySelector('link'));
-    // Keep the shared form inert until a signed-in user asks for it.
-    const feedback=document.createElement('template');
-    feedback.id='accountFeedback';
-    feedback.content.append(document.getElementById('feedbackDialog'));
-    document.body.replaceChildren(controls.content,feedback,document.getElementById('pwaUpdateNotice'));
+    document.body.replaceChildren(controls.content,document.getElementById('pwaUpdateNotice'));
     visible();
     void load(account.querySelector('script[src*="profile"]')).catch(()=>{
       document.querySelector('#entry a[data-t="2"]').textContent='Continue as guest';

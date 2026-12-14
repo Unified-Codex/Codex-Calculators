@@ -90,10 +90,6 @@ import {keys,valid} from './preferences.mjs';
       port1.postMessage({claim,scope,events});
     };
     port1.onmessage=({data:message})=>{
-      if(message.feedbackClosed===true){
-        document.getElementById('feedbackOpen')?.focus({preventScroll:true});
-        return;
-      }
       if(Object.hasOwn(message,'rewardBuild')){
         // A lazy tracker may open after the catalog update.
         window.codexRewardBuild=message.rewardBuild;
@@ -140,8 +136,7 @@ import {keys,valid} from './preferences.mjs';
     document.addEventListener('click',e=>{
       if(!e.target.closest('#feedbackOpen'))return;
       e.stopImmediatePropagation();e.preventDefault();
-      // The outer document handles Turnstile. No draft or token enters this channel.
-      if(e.isTrusted||navigator.userActivation?.isActive)port1.postMessage({feedback:true});
+      window.open('./?guest=1&tool=home','_blank','noopener,noreferrer');
     },true);
     // The tool gets a game-only channel, never the account port.
     window.codexPortauLink=()=>{

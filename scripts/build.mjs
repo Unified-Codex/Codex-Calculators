@@ -82,16 +82,14 @@ buildLocales(read,output);
 const versioned = p => p+'?v='+version;
 // One application shell and one set of tools. These two small entry points
 // are inert until the user opens Account or the signed-in sandbox.
-function controller(name,files,shared='') {
+function controller(name,files) {
   const code=['preferences.mjs','words.mjs',...files].map(p=>
     read('accounts/'+p).replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n;\n');
-  output('js/generated-'+name+'.js',"(()=>{\n'use strict';\n"+shared+"\n;\n"+code+"\n})();\n");
+  output('js/generated-'+name+'.js',"(()=>{\n'use strict';\n"+code+"\n})();\n");
 }
-const verification=JSON.parse(read('i18n/interface.json'))['Complete spam verification before submitting.'];
-controller('profile',['move-text.mjs','account.mjs'],read('js/feedbackScript.js')+
-  '\nconst feedbackVerification='+JSON.stringify(verification)+';');
+controller('profile',['move-text.mjs','account.mjs']);
 controller('bridge',['portau-connection.js','bridge.js']);
-output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css'));
+output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('css/updates.css'));
 for(const name of ['privacy.html','terms.html']){
   output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
 }
