@@ -62,7 +62,7 @@ async function precacheCore(){
   }));
   const failed=results.find(r=>r.status==='rejected');
   if(failed)throw failed.reason;
-  await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
+  await cache.put(MARKER,new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Index-Hash':INDEX_HASH}}));
   // Share only an isolated reward refresh. Leave the running worker in control.
   const reward=REWARD_FILE;
   if(priorName?.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&
@@ -248,7 +248,7 @@ function repairShell(){
     await Promise.all([scan(),scan(),scan()]);
     if(complete){
       lastAudit=Date.now();
-      if(await verified(cache,APP_INDEX,null,INDEX_HASH))await cache.put(MARKER,new Response(JSON.stringify(REVISIONS)));
+      if(await verified(cache,APP_INDEX,null,INDEX_HASH))await cache.put(MARKER,new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Index-Hash':INDEX_HASH}}));
     }
   })().finally(()=>{audit=null});
   return audit;
@@ -257,10 +257,29 @@ function repairShell(){
 // An explicit reload always checks Pages. A newer response never replaces the
 // active cache until its matching worker finishes installation.
 let checkedShell=0;
+// A signed-in wrapper pins its opaque frame to the same verified release.
+// Activation may change the controller between the wrapper and frame requests.
+async function pinnedFrame(version){
+  if(!/^\d+(?:\.\d+)+$/.test(version||''))return;
+  const prefix='riven-calculator-shell-v'+version+'-';
+  for(const name of (await caches.keys()).reverse()){
+    if(!name.startsWith(prefix))continue;
+    const cache=await caches.open(name),marker=await cache.match(MARKER);
+    const hash=marker?.headers.get('X-Codex-Index-Hash');
+    if(!/^[a-f0-9]{24}$/.test(hash||''))continue;
+    const page=await verified(cache,APP_INDEX,null,hash);
+    if(page&&await shellVersion(page)===version)return page;
+  }
+}
 async function servePage(request){
   const cache=await caches.open(SHELL_CACHE);
   const active=await verified(cache,APP_INDEX,null,INDEX_HASH);
-  const accepted=new URL(request.url).searchParams.get('_codex_update');
+  const params=new URL(request.url).searchParams,accepted=params.get('_codex_update');
+  const frameVersion=request.destination==='iframe'?params.get('_codex_frame'):null;
+  if(frameVersion&&frameVersion!==self.CODEX_VERSION){
+    const pinned=await pinnedFrame(frameVersion).catch(()=>null);
+    if(pinned)return pinned;
+  }
   if(active&&(request.destination==='iframe'||accepted===self.CODEX_VERSION))return active;
   const age=Date.now()-Math.max(checkedShell,Date.parse(active?.headers.get('Date'))||0);
   if(active&&!accepted&&request.cache!=='reload'&&request.cache!=='no-cache'&&
