@@ -539,26 +539,33 @@ async function checkNative(context,mode,root,host){
     await checkPush(mode,root,host);
     console.log('Native toggle and service worker notification passed',mode,host.viewportSize());
 }
+function mockPushRegistration(stub){
+  if(parent!==window||!window.ServiceWorkerRegistration)return;
+  // Push subscriptions belong to the service worker registration. Every tab
+  // on this origin must observe the same synthetic subscription during sync.
+  const key='fixture-push-active';
+  const sub={endpoint:'https://web.push.apple.com/synthetic-only'+(stub?'-'+stub:''),
+    toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}}),
+    unsubscribe:async()=>{localStorage.removeItem(key);return true}};
+  const pushManager={
+    getSubscription:async()=>localStorage.getItem(key)?sub:null,
+    subscribe:async()=>{localStorage.setItem(key,'1');return sub}
+  };
+  Object.defineProperty(window,'PushManager',{value:class{},configurable:true});
+  Object.defineProperty(ServiceWorkerRegistration.prototype,'pushManager',{configurable:true,value:pushManager});
+  if(stub){
+    window.Notification=class{static permission='granted'};
+    navigator.serviceWorker.getRegistration=async()=>({active:{},pushManager});
+  }
+}
 async function checkPush(mode,root,host){
   // Chrome's OS permission and service worker are real. No external push provider is contacted.
   const actions=pushActions;
   actions.length=0;
   console.log('Opening background alerts for',mode);
-  // Push subscriptions belong to the service worker registration. Every tab
-  // on this origin must observe the same synthetic subscription during sync.
   const windows=host.context().pages().filter(tab=>tab.url().startsWith(pages));
   assert(windows.includes(host));
-  await Promise.all(windows.map(tab=>tab.evaluate(()=>{
-    const key='fixture-push-active';
-    const sub={endpoint:'https://web.push.apple.com/synthetic-only',
-      toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}}),
-      unsubscribe:async()=>{localStorage.removeItem(key);return true}};
-    Object.defineProperty(window,'PushManager',{value:class{},configurable:true});
-    Object.defineProperty(ServiceWorkerRegistration.prototype,'pushManager',{configurable:true,value:{
-      getSubscription:async()=>localStorage.getItem(key)?sub:null,
-      subscribe:async()=>{localStorage.setItem(key,'1');return sub}
-    }});
-  })));
+  await Promise.all(windows.map(tab=>tab.evaluate(mockPushRegistration,false)));
   const panel=root.locator('[data-push="bounties"]');
   const click=async locator=>{
     await locator.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
@@ -634,6 +641,83 @@ async function checkPush(mode,root,host){
   assert.equal(actions.filter(a=>a.op==='off').length,1);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
   console.log('Push opt-in, test failures, recovery and removal passed',mode);
+}
+async function checkDeviceReturn(size){
+  // Independent browser contexts share only the account. No cross-tab message
+  // or device storage can deliver this edit to the already open calculator.
+  const source=await setup(size),target=await setup(size),id=random();
+  try{
+    await source.addInitScript(mockPushRegistration,'a');
+    await target.addInitScript(mockPushRegistration,'b');
+    const a=await open(source,id,'google','/?tool=arbitrations');
+    const b=await open(target,id,'google','/?tool=arbitrations');
+    await checkDisplay(b.page,size);
+    const panel=b.frame.locator('[data-push="arbitrations"]');
+    const pushSave=req=>req.url()===origin+'/v1'&&req.method()==='POST'&&req.postDataJSON().op==='save';
+    const read=req=>req.url()===origin+'/api/load'&&req.method()==='POST';
+    async function enroll({page,frame}){
+      await page.bringToFront();
+      const controls=frame.locator('[data-push="arbitrations"]');
+      await controls.locator(':scope > summary').press('Enter');
+      const [enabled]=await Promise.all([page.waitForResponse(r=>r.ok()&&pushSave(r.request())),
+        controls.getByRole('button',{name:'Enable on this device'}).press('Enter')]);
+      await controls.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
+      return enabled.request().postDataJSON();
+    }
+    const before=await enroll(b);
+    assert.equal(before.guest,false);
+    assert.deepEqual(before.filters,{arbitrations:[]});
+    const warm=await b.page.evaluateHandle(()=>document);
+    let reads=0,writes=0,navigations=0;
+    b.page.on('request',req=>{
+      if(read(req))reads++;
+      if(pushSave(req))writes++;
+      if(req.isNavigationRequest()&&req.frame()===b.page.mainFrame())navigations++;
+    });
+    // Headless Chromium can keep background windows visible. Model an actual
+    // hide/return pair while keeping the original document and account alive.
+    await b.page.evaluate(()=>{
+      Object.defineProperty(document,'hidden',{value:true,configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await a.page.bringToFront();
+    const favorite=a.frame.locator('#arbFavorite');
+    await favorite.fill('Cerberus');
+    await Promise.all([a.page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+      r.request().postDataJSON().prefs['codex-arbitrations-v1']?.includes('SolNode43')),favorite.press('Enter')]);
+    const independent=await enroll(a);
+    assert.notEqual(independent.endpoint,before.endpoint);
+    assert.notEqual(independent.token,before.token);
+    assert.deepEqual(independent.filters,{arbitrations:['SolNode43']});
+    assert.equal(await b.frame.locator('#arbNext b').filter({hasText:'Cerberus'}).count(),0);
+    const [updated]=await Promise.all([
+      b.page.waitForResponse(r=>r.ok()&&pushSave(r.request())&&r.request().postDataJSON().filters.arbitrations?.includes('SolNode43'),{timeout:15000}),
+      b.page.waitForResponse(r=>r.ok()&&read(r.request()),{timeout:15000}),
+      b.page.bringToFront().then(()=>b.page.evaluate(()=>{
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+      }))
+    ]);
+    assert.deepEqual(updated.request().postDataJSON(),{...before,filters:{arbitrations:['SolNode43']}});
+    await b.frame.locator('#arbNext b').filter({hasText:'Cerberus'}).waitFor();
+    await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
+    assert(await warm.evaluate(doc=>doc===document&&performance.now()<120000),'Expected a warm return inside two minutes');
+    assert.deepEqual({reads,writes,navigations},{reads:1,writes:1,navigations:0},'One foreground refresh without a new login');
+    // A confirmed expiry must retire only the returning device's subscription.
+    const start=pushActions.length;
+    await target.clearCookies();
+    await Promise.all([b.page.waitForResponse(r=>read(r.request())&&r.status()===401),
+      b.page.evaluate(()=>window.dispatchEvent(new Event('online')))]);
+    await b.page.locator('#google').waitFor();
+    assert.equal(await b.page.locator('iframe').count(),0);
+    assert.deepEqual(pushActions.slice(start).filter(op=>op.op==='off'),[{op:'off',token:before.token,endpoint:before.endpoint}]);
+    assert(await b.page.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')&&!localStorage.getItem('fixture-push-active')));
+    assert(await a.page.evaluate(token=>localStorage.getItem('fixture-push-active')==='1'&&
+      JSON.parse(localStorage.getItem('codex-mission-push-v1'))?.token===token,independent.token));
+    assert(await a.frame.locator('#arbNext b').filter({hasText:'Cerberus'}).isVisible());
+    console.log('Warm return synced Cerberus alerts. Session expiry retired only the returning device.',size);
+  }finally{await target.close();await source.close()}
 }
 let upgradePhase='setup',upgradePhaseStarted=0,upgradeDeadline;
 const upgradeProgress=()=>({phase:upgradePhase,elapsed:upgradePhaseStarted?Date.now()-upgradePhaseStarted:0,
@@ -1181,6 +1265,7 @@ async function checkCached(viewport){
 try {
   for(const size of [desktopSize,uhd])await checkProfiles(size);
   for(const size of functionalViewports){
+    await checkDeviceReturn(size);
     console.log('Signed-in actions and tab sync',size);
     const actions=await setup(size);
     await checkActions(actions,size.width);

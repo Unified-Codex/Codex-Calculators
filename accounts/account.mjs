@@ -122,19 +122,32 @@ async function request(op,body={}) {
   } catch {return {error:503}}
 }
 function reset() {
+  cancelReturnRead();
+  lastAlertRead=-Infinity;
   discardFrame();
   desktop?.stop();desktop=null;
   active=false;clearTimeout(timer);port?.close();port=null;
-  peers?.close();peers=null;reading++;stale.clear();
+  peers?.close();peers=null;sessionName='';reading++;stale.clear();
   conflict=false;rejected=false;refreshAfterSave=false;
   for(const release of holds.values())release();
   heard.clear();
   $('surface').replaceChildren();
   binding=null;base={};prefs={};revision=null;owner=null;unconfirmed=new Set();
 }
-function exit() {desktop?.stop(true);expired=null;reset();location.replace('./?account=1')}
-function expire(){
-  if(!dirty()||!owner){exit();return}
+async function exit(cleanup) {
+  desktop?.stop(true);expired=null;reset();
+  if(cleanup){
+    $('desk').hidden=true;
+    await Promise.race([cleanup,new Promise(resolve=>setTimeout(resolve,1500))]);
+  }
+  location.replace('./?account=1');
+}
+function expire(retire=false){
+  // An observed replacement login or a rejected session ends the original
+  // device's consent. A frame reload or a failed request alone must not.
+  const cleanup=retire&&sessionName?window.codexPush.logout(sessionName):null;
+  if(!dirty()||!owner){exit(cleanup);return}
+  if(retire)desktop?.stop(true);
   // Keep unsent settings only in this tab's shell. Remove all visible personal
   // data before offering a separate sign-in, and never hand the draft to a new user.
   expired={base,prefs,owner,unconfirmed};
@@ -167,7 +180,7 @@ channel?.addEventListener('message',({data})=>{
   if(data==='logout'||data==='login'){recovering=null;reading++}
   if(data==='logout'&&active){desktop?.stop(true);expire();return}
   if(data==='login'){
-    if(active)expire();
+    if(active)expire(true);
     if(expired)void recover();
   }
 });
@@ -348,7 +361,7 @@ function start(data,recovered,releaseFrame) {
 }
 function check(data) {
   if(!active)return false;
-  if(data.error===401 || (!data.error && data.binding!==binding)){expire();return false}
+  if(data.error===401 || (!data.error && data.binding!==binding)){expire(true);return false}
   if(data.error){status(6,true);return false}
   return true;
 }
@@ -420,17 +433,43 @@ async function sync() {
 async function refresh(peer=false) {
   if(!active||pending||signingOut||conflict||(peer!==true&&document.hidden))return;
   if(dirty()){await sync();return}
+  cancelReturnRead();
   lastRead=Date.now();
   const serial=++reading;
   const r=await request('load');
   if(serial!==reading||!check(r)||dirty()||pending||signingOut||conflict)return;
   if(r.revision!==revision)adopt(r);else status(3);
 }
-// Reconcile after a real absence. Same-browser saves notify peers immediately.
-let lastRead=Date.now();
-document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&navigator.onLine&&Date.now()-lastRead>=120000)void refresh();
-});
+// Same-browser saves notify peers immediately. A different device can change
+// favorites even during a short absence. Coalesce visibility and focus, with
+// one trailing read for rapid returns. Never poll or subscribe on the user's behalf.
+let lastRead=Date.now(),returnRead,lastAlertRead=-Infinity;
+function cancelReturnRead(){
+  clearTimeout(returnRead);
+  returnRead=undefined;
+}
+function hasDeviceAlerts(){
+  const state=desktop?.snapshot();
+  return !!state&&(state.push?.enabled?.length||window.codexPush.names.some(scope=>state[scope]));
+}
+function onReturn(event){
+  if(document.hidden){cancelReturnRead();return}
+  if(!active||signingOut||conflict||!navigator.onLine)return;
+  if(!hasDeviceAlerts()){
+    if(event.type==='visibilitychange'&&Date.now()-lastRead>=120000)void refresh();
+    return;
+  }
+  if(returnRead!==undefined)return;
+  returnRead=setTimeout(()=>{
+    returnRead=undefined;
+    if(!active||document.hidden||!navigator.onLine||signingOut||conflict||!hasDeviceAlerts())return;
+    lastAlertRead=performance.now();
+    if(pending)refreshAfterSave=true;
+    else void refresh();
+  },Math.max(200,10000-(performance.now()-lastAlertRead)));
+}
+document.addEventListener('visibilitychange',onReturn);
+window.addEventListener('focus',onReturn);
 window.addEventListener('online',()=>void refresh());
 $('retry').onclick=refresh;
 $('latest').onclick=()=>{if(!dirty()||confirm(words[12]))exit()};

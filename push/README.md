@@ -14,6 +14,10 @@ Run `node push/runtime-check.mjs` from the repository root. This uses pinned `wo
 
 ## Delivery and limits
 
+Each signed-in browser keeps a separate subscription. A favorite saved on another device becomes available here after this browser loads the new account revision and confirms its own filters. The account shell checks on return when push or desktop alerts are enabled, combining focus and visibility events and limiting these checks to one per ten seconds. No new background polling is required. Reopen the second device while online before the mission starts. A closed device cannot learn of a new favorite until it runs again.
+
+Replacing an active calculator frame does not cancel an existing registration. A confirmed logout, detected session replacement or rejected session marks the matching registration for removal before waiting for the device lock. A subsequent connected visit can finish interrupted removal. Re-enable alerts after signing back in.
+
 Provider and mission-feed requests use `redirect: 'manual'`, which is supported by the deployed Worker compatibility date. Redirect responses are rejected and their bodies canceled; no `Location` destination receives a follow-up request. Push redirects are reported as provider failures without reading a purported provider reason. Do not replace this with browser-only request behavior without exercising the native runtime transport check: `redirect: 'error'` requires the `fetch_redirect_error` compatibility flag before 2026-12-22 and otherwise fails before any request is sent.
 
 Only changing favorites, enrollment, explicit tests and their bounded result checks, and weekly renewals on opening the site call this API. Reopen devices after changing synced favorites elsewhere. Each browser supports one push profile at a time. All enabled trackers can send at any hour. To silence notifications at certain times, use the device's Focus or Do Not Disturb settings. The Arbitration schedule filter only changes which times are shown. Device records expire after 90 days without renewal.
