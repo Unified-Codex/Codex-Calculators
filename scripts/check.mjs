@@ -186,12 +186,12 @@ for(const [i,name] of arcana.entries()){
   assert.equal(primes,1);
   assert(player.play('sonar',55));
   assert.equal(starts,0);
-  context.finish();await Promise.resolve();await Promise.resolve();
+  context.finish();await new Promise(resolve=>setImmediate(resolve));
   assert(starts>0);assert(player.ready());
   const count=starts;
   context.state='interrupted';
   player.play('void',55);player.stop();
-  context.finish();await Promise.resolve();await Promise.resolve();
+  context.finish();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(starts,count);
   context.state='interrupted';doc.hidden=true;events.get('visibilitychange')();
   assert(!player.ready());
