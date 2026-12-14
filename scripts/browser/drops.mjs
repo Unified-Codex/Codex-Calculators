@@ -20,7 +20,9 @@ async function odds({$,page}){
     ['Keys','Cache','Fractional roll',1.125,null,'','1.125%'],
     ['Sorties','Daily','Quarter roll',25,null,'','25.00%']
   ];
-  await $('#ddCategories [data-category="All"]').click();
+  assert.equal(await $('#dropsApp .dd-search-panel [data-category], #ddCategories').count(),0);
+  assert.deepEqual(await $('#dropsApp .dd-search-panel select').evaluateAll(nodes=>nodes.map(n=>n.id)),
+    ['ddScope','ddSort','ddMinimum']);
   await page.evaluate(examples=>{
     const decode=window.decodeCodexDrops;
     window.decodeCodexDrops=payload=>{
@@ -77,6 +79,11 @@ async function odds({$,page}){
   };
   await focus.waitFor();
   assert.equal(await entries.count(),examples.length);
+  await $('#ddScope').selectOption('item');
+  await $('#ddResults .dd-empty').waitFor();
+  await $('#ddScope').selectOption('source');
+  assert.equal(await entries.count(),examples.length,'One source query must include all reward tables');
+  await $('#ddScope').selectOption('all');
   for(const [,,item,,,,rate] of examples)assert.equal(await trigger(item).locator('strong').textContent(),rate,item);
   // Close two different results before the browser delivers either close event.
   assert(await modal.evaluate(async dialog=>{
@@ -215,7 +222,6 @@ export default async function drops({$,page,wait,dropRequests}){
   await $('#ddSearch').fill('Brysko Systems');
   await $('#ddResults .dd-entry').filter({hasText:'Brysko Systems Blueprint'}).first().waitFor();
   assert.match(await $('#ddResults').innerText(),/13.89%/);
-  await $('#ddCategories [data-category="Bounties"]').click();
   for(const [hub,area] of [['Lastbloom Lounge','Casino'],['Manifold 90-BF','Docks'],['Elder Rustgarden','Junkyard']]){
     await $('#ddSearch').fill(hub);
     await wait(()=>document.querySelector('#ddResults .dd-entry'));

@@ -65,10 +65,6 @@
 #dropsApp .dd-controls{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin:14px 0 0}
 #dropsApp .dd-controls label{display:block;color:var(--mute);font-size:.76rem;font-weight:750}
 #dropsApp .dd-controls select{display:block;margin-top:7px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);width:100%;font:inherit;font-size:.86rem;padding:9px 10px;min-height:43px}
-#dropsApp .dd-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
-#dropsApp .dd-chip{padding:7px 12px;border:1px solid var(--line);border-radius:24px;background:var(--panel2);color:var(--mute);font:inherit;font-size:.76rem;font-weight:750;cursor:pointer}
-#dropsApp .dd-chip[aria-pressed=true]{color:var(--text);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 15%,var(--panel))}
-#dropsApp .dd-chip:hover{border-color:var(--acc)}
 #dropsApp .dd-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0 25px}
 #dropsApp .dd-overview>div{padding:13px 15px;background:var(--panel);border:1px solid var(--line);border-radius:13px;min-width:0}
 #dropsApp .dd-overview strong{display:block;color:var(--acc);font-size:1.25rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

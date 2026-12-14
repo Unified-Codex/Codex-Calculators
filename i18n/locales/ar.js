@@ -310,7 +310,6 @@ window.codexPacks.ar = {
     "No matching results. Try another search or category.": "لا توجد نتائج. جرّب بحثًا أو فئة أخرى.",
     "Clear search": "مسح البحث",
     "Search and filter drop tables": "بحث جداول الغنائم وتصفيتها",
-    "Reward category filter": "تصفية فئة المكافآت",
     "Database summary": "ملخص قاعدة البيانات",
     "Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.": "اختر تجهيزات كاملة أو أعد اختيار كل خانة على حدة. استبعد المعدات غير المملوكة وجرّب التحديات الاختيارية.",
     "Challenges are optional honor rules—not automatic mod checks. Surprise rolls exactly one eligible challenge. Choosing a weapon-only mode disables the other weapon slots.": "التحديات قواعد اختيارية يلتزم بها اللاعب وليست فحصًا تلقائيًا للمودات. يختار الخيار العشوائي تحديًا صالحًا واحدًا فقط. وضع السلاح الواحد يعطّل الخانات الأخرى.",

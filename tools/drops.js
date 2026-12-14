@@ -7,8 +7,7 @@ const labels=()=> (window.codexDropLabels[language()]||window.codexDropLabels.en
 const chanceLabels=()=> (window.codexDropChanceLabels[language()]||window.codexDropChanceLabels.en).split('|');
 const corrections=()=> (window.codexDropHotfixLabels[language()]||window.codexDropHotfixLabels.en).split('|');
 let fixes=corrections(),words=labels(),lastCheck=0,stale=false;
-const categories=['All','Missions','Relics','Bounties','Enemy Drops','Dynamic Rewards','Keys','Sorties'];
-let catalog=null,rows=[],matches=[],limit=50,selected='All',busy=false,searchTimer=0;
+let catalog=null,rows=[],matches=[],limit=50,busy=false,searchTimer=0;
 const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
 const el=(tag,klass,value)=>{const x=document.createElement(tag);if(klass)x.className=klass;if(value!==undefined)x.textContent=value;return x;};
 
@@ -177,10 +176,10 @@ function display(data){
 }
 function search(){if(!catalog)return;
  const q=clean($('ddSearch').value).toLowerCase(),scope=$('ddScope').value,min=Number($('ddMinimum').value)||0,sort=$('ddSort').value;
- if(!q&&!min&&selected==='All'&&!['low','high','name'].includes(sort)){matches=rows;limit=50;paint();return}
+ if(!q&&!min&&sort==='relevance'){matches=rows;limit=50;paint();return}
  const scored=[];
  for(const row of rows){
-  const known=overall(row);if((selected!=='All'&&row[0]!==selected)||(min>0&&(known===null||known<min)))continue;
+  const known=overall(row);if(min>0&&(known===null||known<min))continue;
   const [item,src,context,kind]=row.lookup;
   if(q&&!(scope==='item'?item.includes(q):scope==='source'?(src.includes(q)||context.includes(q)||kind.includes(q)):(item.includes(q)||src.includes(q)||context.includes(q)||kind.includes(q))))continue;
   const score=q?(item===q?6:item.startsWith(q)?5:src===q?4:item.includes(q)?3:src.startsWith(q)?2:1):0;
@@ -247,7 +246,6 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
  out.append(frag);$('ddMore').hidden=limit>=matches.length;
  $('ddResultCount').textContent=words[0].replace('{n}',fmt(Math.min(limit,matches.length))).replace('{total}',fmt(matches.length));
 }
-for(const c of categories){const button=el('button','dd-chip',c);button.type='button';button.dataset.category=c;button.setAttribute('aria-pressed',String(c==='All'));button.addEventListener('click',()=>{selected=c;for(const b of $('ddCategories').children)b.setAttribute('aria-pressed',String(b===button));search();});$('ddCategories').append(button);}
 $('ddSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(search,130);});
 for(const id of ['ddScope','ddSort','ddMinimum'])$(id).addEventListener('change',search);
 $('ddClear').addEventListener('click',()=>{$('ddSearch').value='';search();$('ddSearch').focus();});

@@ -310,7 +310,6 @@ window.codexPacks.ja = {
     "No matching results. Try another search or category.": "結果がありません。別の検索語またはカテゴリーをお試しください。",
     "Clear search": "検索をクリア",
     "Search and filter drop tables": "ドロップテーブルの検索と絞り込み",
-    "Reward category filter": "報酬カテゴリーの絞り込み",
     "Database summary": "データベース概要",
     "Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.": "ロードアウト全体または個別の装備をランダムに選びます。未所持装備を除外し、オプションのチャレンジに挑戦できます。",
     "Challenges are optional honor rules—not automatic mod checks. Surprise rolls exactly one eligible challenge. Choosing a weapon-only mode disables the other weapon slots.": "チャレンジは自己申告のルールで、MODの自動判定ではありません。サプライズは対象のチャレンジを1つだけ選択します。武器1種類モードでは他の武器枠が無効になります。",

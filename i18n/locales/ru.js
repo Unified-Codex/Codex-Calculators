@@ -310,7 +310,6 @@ window.codexPacks.ru = {
     "No matching results. Try another search or category.": "Ничего не найдено. Попробуйте другой запрос или категорию.",
     "Clear search": "Очистить поиск",
     "Search and filter drop tables": "Поиск и фильтры таблиц выпадений",
-    "Reward category filter": "Фильтр категории наград",
     "Database summary": "Сводка базы данных",
     "Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.": "Выберите случайный комплект или отдельные предметы. Исключите отсутствующее снаряжение и попробуйте дополнительные испытания.",
     "Challenges are optional honor rules—not automatic mod checks. Surprise rolls exactly one eligible challenge. Choosing a weapon-only mode disables the other weapon slots.": "Испытания — добровольные правила, а не автоматическая проверка модов. Случайный выбор даёт ровно одно допустимое испытание. Режим одного оружия отключает остальные.",

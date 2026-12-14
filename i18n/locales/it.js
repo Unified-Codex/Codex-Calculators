@@ -310,7 +310,6 @@ window.codexPacks.it = {
     "No matching results. Try another search or category.": "Nessun risultato. Prova un'altra ricerca o categoria.",
     "Clear search": "Cancella ricerca",
     "Search and filter drop tables": "Cerca e filtra le tabelle",
-    "Reward category filter": "Filtro categoria",
     "Database summary": "Riepilogo database",
     "Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.": "Estrai un equipaggiamento completo o un singolo slot. Escludi gli oggetti che non possiedi e prova le sfide opzionali.",
     "Challenges are optional honor rules—not automatic mod checks. Surprise rolls exactly one eligible challenge. Choosing a weapon-only mode disables the other weapon slots.": "Le sfide sono regole facoltative, non controlli automatici delle mod. La sorpresa estrae una sola sfida idonea. Le modalità con una sola arma disattivano le altre.",
