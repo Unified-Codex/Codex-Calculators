@@ -60,7 +60,10 @@ try{
      assert.equal(await root.locator('#moveToUnified').count(),0);
      await root.locator('#versionBtn').click();
      assert.doesNotMatch(await root.locator('#patchNotesList').textContent(),/guest saves|restore guest|guest transfer/i);
-     const card=root.locator('#patchNotesList .launch.major').first();
+     assert.match(await root.locator('#patchNotesList h3').first().textContent(),/10\.1\.0/);
+     await root.locator('#olderNotesToggle').click();
+     assert.doesNotMatch(await root.locator('#olderPatchNotes').textContent(),/guest saves|restore guest|guest transfer/i);
+     const card=root.locator('#olderPatchNotes .launch.major').first();
      await card.waitFor();
      assert.equal(await card.locator('.patch-level').textContent(),'Major');
      await root.locator('#versionClose').click();
