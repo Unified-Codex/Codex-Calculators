@@ -309,7 +309,10 @@ function mount(route=target,retry=false,preparing=false) {
   // Load only the public shell while sign-in is checked. Its bridge remains
   // paused: no settings or calculator scripts run before the verified reply.
   let waiting,released=!preparing;
+  let feedback;
   discardFrame=()=>{
+    feedback?.dispose();feedback=null;
+    $('desk').inert=false;
     window.removeEventListener('message',connected);
     waiting?.ports[0].close();waiting=null;
     frame.remove();
@@ -336,6 +339,23 @@ function mount(route=target,retry=false,preparing=false) {
       ()=>active&&!signingOut&&source===port);
     port.onmessage=({data,ports})=>{
       if(!active || signingOut || !data)return;
+      if(data.feedback===true){
+        // Only an open request crosses the sandbox. The form, verification
+        // token and anonymous submission stay in the first-party document.
+        const desk=$('desk');
+        if(source!==port||desk.hidden||desk.inert||document.querySelector('dialog[open]')||
+          navigator.userActivation?.isActive===false)return;
+        if(!feedback){
+          document.body.append($('accountFeedback').content.cloneNode(true));
+          feedback=codexFeedbackDialog(()=>{
+            desk.inert=false;
+            if(source===port&&active&&!signingOut)source.postMessage({feedbackClosed:true});
+          },feedbackVerification);
+        }
+        desk.inert=true;
+        feedback.show();
+        return;
+      }
       if(data.asset&&ports.length===1){void asset(data.asset,ports[0]);return}
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
       if(tools.has(data.view)){
