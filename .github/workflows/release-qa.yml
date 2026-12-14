@@ -36,6 +36,65 @@ jobs:
           git diff --exit-code 84e651ddb2a65ea1c8d6591db116844fd851fd36 HEAD -- . ':(exclude).github/workflows/release-qa.yml' ':(exclude)feedback/qa-*' ':(exclude)release-*.mjs'
       - name: Verify both public clients against the deployed service interfaces
         run: node release-services.mjs
+      - name: Compare anonymous artwork headers on both sites
+        run: |
+          node --input-type=module <<'JS'
+          for(const site of ['https://unified-tools.com/','https://unified-codex.github.io/Codex-Calculators/']){
+            const version=await (await fetch(site+'version.js')).text();
+            console.log(site,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
+            for(const id of ['riven','nightwave','relic','coin','duplicate','steel-essence-128','steel-essence-224']){
+              const r=await fetch(site+'assets/icons/'+id+'.webp',{headers:{Origin:'null'},redirect:'manual'});
+              console.log('MASK',id,r.status,r.headers.get('content-type'),r.headers.get('access-control-allow-origin')||'absent',(await r.arrayBuffer()).byteLength);
+            }
+          }
+          JS
+      - name: Rehearse catalog promotion, mirroring, repeats and stale releases in a disposable repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$PWD"
+          t="$(mktemp -d "$RUNNER_TEMP/isolated-rehearsal.XXXXXX")"
+          sed -n '/^  mirror:$/,$p' .github/workflows/verify-translations.yml | sed '1,/^        run: |$/d;s/^          //' > "$t/mirror.sh"
+          grep -Fxq 'git push origin HEAD:refs/heads/hosting/unified-tools' "$t/mirror.sh"
+          test "$(wc -l < "$t/mirror.sh")" = 4
+          export GIT_ALLOW_PROTOCOL=file
+          git init -q --bare -b main "$t/origin.git"
+          git init -q -b main "$t/app"
+          cd "$t/app"
+          git config user.name "Local QA"
+          git config user.email "fixture@example.invalid"
+          git remote add origin "$t/origin.git"
+          mkdir data
+          echo 10.0.0 > version.js
+          echo old > data/drops.json
+          git add .
+          git commit -qm base
+          git push origin HEAD:main HEAD:hosting/unified-tools
+          export GITHUB_SHA=$(git rev-parse HEAD)
+          echo next > data/drops.json
+          echo next > data/loadouts.json
+          git add data
+          git commit -qm catalog
+          export TESTED_SHA=$(git rev-parse HEAD)
+          bash "$src/scripts/check-refresh.sh"
+          bash "$t/mirror.sh"
+          bash "$t/mirror.sh"
+          check_ref(){ test "$(git --git-dir="$t/origin.git" rev-parse "refs/heads/$1")" = "$2"; }
+          check_ref main "$TESTED_SHA"
+          check_ref hosting/unified-tools "$TESTED_SHA"
+          git diff --exit-code HEAD^ HEAD -- version.js
+          echo changed > app.js
+          git add app.js
+          git commit -qm unverified
+          later=$(git rev-parse HEAD)
+          if GITHUB_SHA="$TESTED_SHA" TESTED_SHA="$later" bash "$src/scripts/check-refresh.sh"; then exit 1; fi
+          check_ref main "$TESTED_SHA"
+          git push origin HEAD:main
+          git switch --detach "$TESTED_SHA"
+          if bash "$t/mirror.sh"; then exit 1; fi
+          check_ref main "$later"
+          check_ref hosting/unified-tools "$TESTED_SHA"
+          echo "PASS local catalog-only update, repeat, invalid path and main advancing"
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: node scripts/build.mjs
       - name: Check HTTPS and compare every root asset against the verified build
