@@ -15,6 +15,24 @@ export default async function coin({$,page,wait}){
   });
   assert.deepEqual(outcomes,['Lotus Wins','Natah Wins','The Void always wins in the end, Kiddo']);
   await $('#coinFlipTen').click();await $('#coinSummary').waitFor({state:'visible'});
+  // An automatic language switch to an already loaded locale does not
+  // dispatch a change on the selector. It must preserve the last ten flips.
+  const sequence=await $('#coinSummary .coin-sequence').textContent();
+  await $('#rivenLanguage').selectOption('auto',{force:true});
+  try{
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'languages',{configurable:true,value:['fr']});
+      window.dispatchEvent(new Event('languagechange'));
+    });
+    await wait(()=>document.documentElement.lang==='fr');
+    assert.equal(await $('#coinFlipOnce').textContent(),'Lancer');
+  }finally{
+    await page.evaluate(()=>{delete navigator.languages;window.dispatchEvent(new Event('languagechange'))});
+  }
+  await wait(()=>document.documentElement.lang==='en');
+  assert.equal(await $('#coinFlipOnce').textContent(),'Flip Coin');
+  assert.equal(await $('#coinSummary strong').textContent(),'Last 10 tosses');
+  assert.equal(await $('#coinSummary .coin-sequence').textContent(),sequence);
   await checkSpin(page);
 }
 

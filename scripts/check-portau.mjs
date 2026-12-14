@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {command,expire,lobby,move,playable,points,rank,start,TURN_MS,view} from '../portau-server/game.mjs';
 import '../tools/portau-bot.js';
 const board=Array(13).fill(null);
@@ -38,3 +40,61 @@ for(let round=0;round<150;round++){
   assert(r.game.board.every((card,i)=>rank(card)===i||rank(card)===13));
 }
 console.log('Portau scoring, trades, joker recovery, timer, rematches and 150 computer matches passed.');
+
+// A mobile connection can stop carrying messages without closing its socket.
+// Simulate a silent handshake and an unacknowledged play without real network I/O.
+{
+  const requests=[],sockets=[],changes=[],timers=new Set(),storage=new Map();
+  class Socket {
+    static OPEN=1;
+    readyState=1;
+    sent=[];
+    constructor(){sockets.push(this)}
+    send(msg){this.sent.push(msg)}
+    close(){this.readyState=3}
+    state(revision){this.onmessage({data:JSON.stringify({state:{revision}})})}
+  }
+  const window={};
+  runInNewContext(readFileSync(new URL('../tools/portau-connection.js',import.meta.url),'utf8'),{
+    window,document:{querySelector:()=>({content:'https://fixture.invalid'})},WebSocket:Socket,
+    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+    crypto,AbortSignal,setTimeout:(fn,ms)=>{const t={fn,ms};timers.add(t);return t},
+    clearTimeout:t=>timers.delete(t),
+    fetch:async url=>{requests.push(url.split('/').at(-1));return {ok:true,json:()=>({state:{revision:1}})}}
+  });
+  async function tick(){
+    assert.equal(timers.size,1,'Exactly one recovery timer expected');
+    const [timer]=timers;
+    assert(timer.ms>0&&timer.ms<TURN_MS);
+    timers.delete(timer);await timer.fn();
+  }
+  const conn=window.portauConnection(change=>changes.push(change));
+  conn.connect('join','ABCD2345');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(sockets.length,1);
+  await tick();
+  assert.equal(sockets[0].readyState,3);
+  await tick();
+  sockets[1].state(1);
+  assert.equal(timers.size,0,'No idle polling');
+  assert(conn.send({type:'play',card:1,slot:1,round:1,revision:1}));
+  await tick();
+  assert.equal(changes.at(-1).online,false);
+  await tick();
+  sockets[2].state(2);
+  sockets[1].state(1);
+  assert.equal(changes.at(-1).state.revision,2,'Late messages from the old socket must be ignored');
+  assert.deepEqual(requests,['join','resume','resume']);
+  assert.equal(sockets.flatMap(s=>s.sent).length,1,'A lost acknowledgement must not replay a move');
+  assert(conn.send({type:'leave',round:1,revision:2}));
+  conn.pause();
+  assert.equal(timers.size,0);
+  assert(conn.saved);
+  conn.resume();
+  await new Promise(resolve=>setImmediate(resolve));
+  sockets[3].state(3);
+  sockets[3].onclose({code:4004});
+  assert(!conn.saved&&changes.at(-1).reset);
+  assert.equal(timers.size,0);
+  console.log('Portau stalled handshake, lost acknowledgement, pause, resume and expiry passed.');
+}

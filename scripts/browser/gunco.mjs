@@ -10,7 +10,9 @@ export default async function gunco({$,wait,page}){
   assert.equal(await rows.count(),0);
   await $('#guncoClear').click();
   assert.equal(await rows.count(),before);
-  await $('#guncoFilters [data-group="Stances"]').click();
+  const stances=$('#guncoFilters [data-group="Stances"]');
+  await stances.focus();await stances.press('Enter');
+  assert(await stances.evaluate(el=>el===document.activeElement&&el.getAttribute('aria-pressed')==='true'));
   assert(await rows.count()>0);
   for(const lang of ['ja','auto']){
     await $('#rivenLanguage').selectOption(lang,{force:true});

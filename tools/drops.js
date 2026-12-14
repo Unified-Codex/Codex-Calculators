@@ -154,7 +154,8 @@ async function getJSON(manual){
  }finally{clearTimeout(timer)}
 }
 async function refresh(manual=false){
- if(busy||(!manual&&!stale&&catalog&&Date.now()-lastCheck<86400000))return;
+ const age=Date.now()-lastCheck;
+ if(busy||(!manual&&!stale&&catalog&&age>=0&&age<86400000))return;
  busy=true;$('ddRefresh').disabled=true;setStatus(words[2]);
  try{const {data,fallback,checked}=await getJSON(manual);
   stale=fallback;

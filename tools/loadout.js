@@ -68,9 +68,7 @@ function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s|
  settings.only=['none','primary','secondary','melee'].includes(s.only)?s.only:'none';
  settings.rolls=(s.rolls&&typeof s.rolls==='object')?Object.fromEntries(CAT.map(c=>[c,(s.rolls[c]&&typeof s.rolls[c].name==='string')?{name:s.rolls[c].name.slice(0,95),id:String(s.rolls[c].id||'').slice(0,200)}:null])):{};
  for(const p of ['companion','archgun'])settings[p]=s[p]!==false;
- const previous=settings.rolls.primary,melee=settings.rolls.melee;
  reconcileSlots();
- if(previous!==settings.rolls.primary||melee!==settings.rolls.melee)save();
 }
 function save(){window.codexPreferences.write(KEY,JSON.stringify(settings));}
 // Apply launch additions to starter, offline and daily catalogs. Prefer provider entries.
@@ -93,7 +91,8 @@ function displayCatalog(data,origin){catalog=data;
  // Reconcile known variants only. A temporary feed omission must not erase a selection or lock.
  for(const cat of CAT){const previous=settings.rolls[cat];if(!previous)continue;const item=data.categories[cat].find(i=>familyKey(cat,i.name)===familyKey(cat,previous.name));if(item)settings.rolls[cat]={name:item.name,id:item.id};}
  reconcileIncarnonModifier();
- if(origin==='daily')save();
+ // Catalog refreshes are read-only for player settings. Persist reconciled
+ // values on the player's next edit, never over a newer tab or cloud save.
  const counts=CAT.map(c=>data.categories[c].length).reduce((a,b)=>a+b,0);
  const stamp=Date.parse(data.updated_at);
  setStatus(()=>[tr('gear')+' · '+counts.toLocaleString(language()),tr(origin),Number.isFinite(stamp)?new Date(stamp).toLocaleDateString(language()):''].filter(Boolean).join(' · '));
@@ -153,9 +152,21 @@ function renderSlots(){
   }
  }
  }}
-function renderMods(){dom.mods.replaceChildren();for(const [id,label] of MODS){const wrap=document.createElement('label');const box=document.createElement('input');box.type='checkbox';box.value=id;box.checked=settings.modifiers.includes(id);box.disabled=!eligibleModifier(id)&&!box.checked;box.addEventListener('change',()=>{
- settings.modifiers=box.checked?[...settings.modifiers,id]:settings.modifiers.filter(x=>x!==id);save();renderMods();renderSlots();
- });wrap.append(box,document.createTextNode(label));dom.mods.append(wrap);}
+const modifierBoxes=MODS.map(([id,label])=>{
+ const wrap=document.createElement('label'),box=document.createElement('input');
+ box.type='checkbox';box.value=id;
+ box.addEventListener('change',()=>{
+  settings.modifiers=box.checked?[...settings.modifiers,id]:settings.modifiers.filter(x=>x!==id);
+  save();renderMods();renderSlots();
+ });
+ wrap.append(box,document.createTextNode(label));dom.mods.append(wrap);
+ return box;
+});
+function renderMods(){
+ for(const box of modifierBoxes){
+  box.checked=settings.modifiers.includes(box.value);
+  box.disabled=!eligibleModifier(box.value)&&!box.checked;
+ }
  dom.active.replaceChildren();const selected=[...settings.modifiers.map(x=>MODS.find(m=>m[0]===x)?.[1]).filter(Boolean)];if(settings.only!=='none')selected.unshift(settings.only.charAt(0).toUpperCase()+settings.only.slice(1)+' only');
  if(!selected.length)dom.active.textContent='None';else for(const s of selected){const chip=document.createElement('span');chip.className='lr-chip';chip.textContent=s;dom.active.append(chip);}
 }

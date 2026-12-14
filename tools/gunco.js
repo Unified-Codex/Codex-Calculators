@@ -34,7 +34,21 @@ function chartWeaponName(name){
     part==='(Prime)'?'('+rivenUi('Prime')+')':rivenUi(part));
   return codexEquipmentName(base)+suffix;
 }
-function renderFilters(){const box=$('guncoFilters');box.replaceChildren();for(const key of groups){const b=document.createElement('button');b.type='button';b.textContent=label(key);b.dataset.group=key;b.setAttribute('aria-pressed',String(key===state.tab));b.addEventListener('click',()=>{state.tab=key;state.limit=45;render()});box.append(b)}}
+// Keep the active button mounted so keyboard focus survives a filter change.
+const filters=groups.map(key=>{
+  const b=document.createElement('button');
+  b.type='button';b.dataset.group=key;
+  b.addEventListener('click',()=>{state.tab=key;state.limit=45;render()});
+  $('guncoFilters').append(b);
+  return b;
+});
+function renderFilters(){
+  for(const b of filters){
+    const key=b.dataset.group,text=label(key);
+    if(b.textContent!==text)b.textContent=text;
+    b.setAttribute('aria-pressed',String(key===state.tab));
+  }
+}
 function render(){const L=lang();$('guncoTitle').textContent=L.title;$('guncoSubtitle').textContent=L.sub;$('guncoSearchLabel').textContent=L.search;$('guncoSearch').placeholder=L.placeholder;$('guncoClear').setAttribute('aria-label',L.clear);$('guncoClear').hidden=!state.query;$('guncoAddText').textContent=L.adds;$('guncoMultText').textContent=L.mult;$('guncoOtherText').textContent=L.other;$('guncoSourceNote').textContent=L.source;$('guncoTotal').textContent=(data.weapons.length+data.stances.length)+' '+L.total;renderFilters();
 const q=normalize(state.query);const isStance=state.tab==='Stances';const source=isStance?data.stances:state.tab==='All'?[...data.weapons,...data.stances]:data.weapons.filter(x=>x.group===state.tab);
 if(q&&indexedLanguage!==L){

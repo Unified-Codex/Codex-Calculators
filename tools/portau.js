@@ -39,8 +39,13 @@
     return (rank===13||rank===slot)&&(board[slot]===null||(rank!==13&&model.rank(board[slot])===13));
   }
   function clock(){
-    const deadline=state?.game?.deadline;
-    $('Clock').textContent=!solo&&deadline?Math.max(0,Math.ceil((deadline-Date.now()-clockOffset)/1000))+' s':'';
+    clearTimeout(clockTimer);
+    const deadline=!solo&&state?.game?.deadline;
+    const remaining=deadline?Math.max(0,deadline-Date.now()-clockOffset):0;
+    const text=deadline?Math.ceil(remaining/1000)+' s':'';
+    if($('Clock').textContent!==text)$('Clock').textContent=text;
+    // A solo match, idle lobby or hidden tab needs no countdown.
+    if(remaining&&visible()&&!document.hidden)clockTimer=setTimeout(clock,remaining%1000||1000);
   }
   function hand(host,cards,mine,turn){
     host.replaceChildren();
@@ -119,7 +124,7 @@
     $('Leave').disabled=pending&&online;
     $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
     $('Status').textContent=words[notice]||(!inRoom?words[availability]||'':!g&&state?words[state.closed?'closed':'waiting']:'');
-    renderResult(g,seat);
+    renderResult(g,seat);clock();
     if(!g)return;
     const myTurn=(!!solo||online)&&!pending&&!g.reason&&g.turn===seat;
     $('Opponent').textContent=words[solo?'cpu':'opponent'];
@@ -131,7 +136,6 @@
     $('Trade').hidden=!!g.reason;$('Trade').textContent=words.trade+' · '+g.trades[seat];
     $('Trade').disabled=!myTurn||chosen===null||g.trades[seat]===0||g.scores[seat]===0||g.fresh.includes(chosen);
     $('TradeAll').hidden=!myTurn||g.hands[seat].some(card=>model.playable(g.board,card));
-    clock();
   }
   function soloState(){
     state=model.view(solo,0);chosen=null;notice='';render();scheduleBot();
@@ -213,14 +217,14 @@
   $('Again').onclick=()=>act({type:'rematch'});
   let clockTimer;
   function watch(){
-    clearInterval(clockTimer);
-    if(visible()){if(!solo)conn.resume();checkLobbies();scheduleBot();clockTimer=setInterval(clock,500)}
+    if(visible()){if(!solo)conn.resume();checkLobbies();scheduleBot()}
     else{if(rulesDialog.open)rulesDialog.close();conn.pause();clearTimeout(botTimer);online=false}
     render();
   }
   document.addEventListener('codex-language-changed',render);
   document.addEventListener('calculator-view-change',watch);
-  window.addEventListener('pagehide',()=>{conn.pause();clearTimeout(botTimer);clearInterval(clockTimer)});
+  document.addEventListener('visibilitychange',clock);
+  window.addEventListener('pagehide',()=>{conn.pause();clearTimeout(botTimer);clearTimeout(clockTimer)});
   window.addEventListener('pageshow',watch);
   window.addEventListener('online',checkLobbies);
   watch();

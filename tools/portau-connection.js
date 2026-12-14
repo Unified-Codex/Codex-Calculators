@@ -26,6 +26,12 @@
       clearTimeout(timer);timer=setTimeout(()=>open(seat.op||'resume'),delay);
       delay=Math.min(delay*2,8000);
     }
+    // Only wait while the server owes us state. Resume the same seat on a
+    // silent socket and never replay a command that may already have landed.
+    function awaitState(){
+      clearTimeout(timer);
+      timer=setTimeout(()=>{stop();retry()},10000);
+    }
     async function open(op){
       stop();active=true;
       const mine=gen;
@@ -44,10 +50,12 @@
         delete seat.op;store(seat);
         update({state:data.state,code:seat.code,now:data.now,status:'connecting',online:false});
         const ws=socket=new WebSocket(url.replace(/^http/,'ws')+'connect',['portau',seat.token]);
+        awaitState();
         ws.onmessage=e=>{
           if(gen!==mine)return;
           let data;try{data=JSON.parse(e.data)}catch{return}
           if(!data.state)return;
+          clearTimeout(timer);
           delay=600;attempts=0;update({state:data.state,now:data.now,code:seat.code,status:data.error||'',online:true});
         };
         ws.onerror=()=>{};
@@ -70,7 +78,10 @@
       resume(){if(seat&&!active)open(seat.op||'resume')},
       pause(){active=false;stop()},
       clear,
-      send(cmd){if(socket?.readyState!==WebSocket.OPEN)return false;socket.send(JSON.stringify(cmd));return true}
+      send(cmd){
+        if(socket?.readyState!==WebSocket.OPEN)return false;
+        socket.send(JSON.stringify(cmd));awaitState();return true;
+      }
     };
   };
 })();

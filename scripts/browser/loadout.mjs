@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 
 export default async function loadout({$,page,wait}){
-  await $('#lrModifierChoices input[value="no-companion"]').evaluate(el=>el.click());
+  const saved=()=>page.evaluate(()=>localStorage.getItem('codex-loadout-settings-v1'));
+  // A daily refresh must not write an empty setup or overwrite another tab.
+  await $('#lrRefresh:enabled').waitFor();
+  await page.evaluate(()=>{
+    const key='codex-loadout-settings-v1';
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}));
+  });
+  await $('#lrRefresh').click();await $('#lrRefresh:enabled').waitFor();
+  assert.equal(await saved(),null);
+  const modifier=$('#lrModifierChoices input[value="no-companion"]');
+  await modifier.focus();await modifier.press('Space');
+  assert(await modifier.evaluate(el=>el===document.activeElement&&el.checked));
   await $('#lrEnableCompanion').evaluate(el=>el.click());
   assert(!(await $('#lrModifierChoices input[value="no-companion"]').isChecked()));
   await $('#lrEnableCompanion').evaluate(el=>el.click());
@@ -13,7 +25,6 @@ export default async function loadout({$,page,wait}){
   await page.evaluate(name=>[...document.querySelectorAll('#lrExcludeList label')].find(el=>el.textContent===name).querySelector('input').click(),selected);
   assert(!(await lock.isChecked())&&await lock.isDisabled());
   assert.notEqual(await slot.innerText(),selected);
-  const saved=()=>page.evaluate(()=>localStorage.getItem('codex-loadout-settings-v1'));
   const prior=await saved();
   await $('#lrImport').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":2,"excluded":[],"genesis":{}}')});
   await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Invalid'));

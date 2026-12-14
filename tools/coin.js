@@ -13,7 +13,7 @@ const artworkReady=Promise.all(faces.map(face=>{
 }));
 const voidFace=document.getElementById('coinVoidFace');
 const L=(i)=>(labels[lang]||labels.en)[i];
-function getLang(){const selected=document.getElementById('rivenLanguage')?.value||'auto';const code=(window.codexResolvedLanguage?.()||document.documentElement.lang||'en').toLowerCase().split('-')[0];return labels[code]?code:'en';}
+function getLang(){const code=(window.codexResolvedLanguage?.()||document.documentElement.lang||'en').toLowerCase().split('-')[0];return labels[code]?code:'en';}
 function update(){lang=getLang();document.getElementById('coinAppTitle').textContent=L(0);flip.textContent=L(1);ten.textContent=L(2);document.getElementById('coinQuickLabel').textContent=L(3);outcome.textContent=shown===null?L(4):shown===2?'The Void always wins in the end, Kiddo':shown===0?L(5):L(6);if(results)displayResults(results);}
 function randomUnit(){const bytes=new Uint32Array(1);if(globalThis.crypto?.getRandomValues){crypto.getRandomValues(bytes);return bytes[0]/4294967296;}return Math.random();}
 function sample(){return randomUnit()<.5?0:1;}
@@ -77,5 +77,7 @@ async function toss(n){
   if(n>1){results=arr;displayResults(arr);}
   setBusy(false);
 }
-flip.addEventListener('click',()=>toss(1));ten.addEventListener('click',()=>toss(10));touch.addEventListener('click',()=>toss(1));document.getElementById('rivenLanguage')?.addEventListener('change',update);document.addEventListener('calculator-view-change',e=>{if(e.detail.view==='coin')update()});update();
+flip.addEventListener('click',()=>toss(1));ten.addEventListener('click',()=>toss(10));touch.addEventListener('click',()=>toss(1));
+document.addEventListener('codex-language-changed',update);
+document.addEventListener('calculator-view-change',e=>{if(e.detail.view==='coin')update()});update();
 })();
