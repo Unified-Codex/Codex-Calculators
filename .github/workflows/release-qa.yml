@@ -1,0 +1,23 @@
+name: Packaged WebKit launch regression
+on:
+  push:
+    branches: ['qa/unified-tools-webkit-packaged']
+permissions:
+  contents: read
+jobs:
+  coin:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: node scripts/build.mjs && node scripts/production.mjs
+      - run: node scripts/browser.mjs --dist --tool coin --engine webkit
+      - name: Verify the root build, both storage modes and the launch card
+        run: node scripts/production.mjs --root && node release-tabs.mjs webkit
