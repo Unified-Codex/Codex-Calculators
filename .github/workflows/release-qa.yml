@@ -16,7 +16,13 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
       - name: Check live versions and render the public app in Chromium
         run: node release-browser.mjs
       - name: Check account providers and alert service availability without a session
