@@ -8,10 +8,9 @@ window.dashboardCyclePhases={
   };
 window.createDashboardFeed=paint=>{
   const prefs=window.codexPreferences,boards=window.bountyBoards;
-  const minute=60000,day=86400000,key='codex-live-data-v1',arbKey='codex-arbitrations-v1-schedule';
+  const minute=60000,day=86400000,key='codex-live-data-v1';
   const saved=prefs.readJSON(key,{}),now=Date.now();
   const valid=saved.world&&typeof saved.world==='object'&&Number.isFinite(saved.time)&&saved.time<=now+minute&&now-saved.time<day;
-  const cachedArb=prefs.readJSON(arbKey);
   const fx=window.codexFissureModel;
   const initial=fx.snapshot();
   // Phobos uses SettlementNode. Keep the six Origin slots and allow extra Tau slots.
@@ -21,7 +20,13 @@ window.createDashboardFeed=paint=>{
   const state={
     world:valid&&saved.world||{}, time:valid?saved.time:0,
     missions:initial?.rows||[],missionTime:initial?.time||0,
-    boards:[[],[],[],[]],boardTimes:[0,0,0,0],schedule:window.arbitrationSchedule.validate(cachedArb),
+    boards:[[],[],[],[]],boardTimes:[0,0,0,0],schedule:window.arbitrationSchedule.watch(next=>{
+      state.schedule=next;
+      state.failed.delete('arbitration');
+      state.updated.arbitration=next.checked*1000;
+      due.arbitration=state.updated.arbitration+360*minute;
+      paint();
+    }),
     incursions:saved.incursions?.end>now&&saved.incursions.end<=now+day&&validIncursions(saved.incursions.nodes)?saved.incursions:null,
     busy:false,failed:new Set(),updated:{}
   };
@@ -107,16 +112,11 @@ window.createDashboardFeed=paint=>{
     if(!validIncursions(nodes))throw Error('No daily schedule');
     state.incursions={nodes,end:start+day};
   }
-  function arbitration(text){
-    const schedule=window.arbitrationSchedule.parse(text,Math.floor(Date.now()/1000));
-    state.schedule=schedule;
-    try{localStorage.setItem(arbKey,JSON.stringify(schedule))}catch{}
-  }
   const urls={
     world:['https://api.warframestat.us/pc',world],
     oracle:['https://oracle.browse.wf/bounty-cycle',json=>merge(1,boards.oracle,json)],
     field:['https://oracle.browse.wf/location-bounties',json=>merge(2,boards.field,json)],
-    arbitration:['https://browse.wf/arbys.txt',arbitration,true],
+    arbitration:['https://browse.wf/arbys.txt',window.arbitrationSchedule.publish,true],
     incursions:['https://browse.wf/sp-incursions.txt',incursions,true]
   };
   const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};

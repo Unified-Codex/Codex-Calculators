@@ -42,7 +42,7 @@ export default async function preferences(browser,url){
       await b.locator(selector+'[aria-pressed="false"]').first().evaluate(el=>el.click());
       // Lock requests run after the click handler. Queue behind the write,
       // then assert the persisted count from the other tab.
-      if(id==='bounties'||id==='fissures')await b.evaluate(k=>navigator.locks.request(k,()=>{}),key);
+      await b.evaluate(k=>navigator.locks.request(k,()=>{}),key);
       const stored=await a.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
       assert.equal((field?stored[field]:stored).length,2,id+' lost a favorite');
     }
@@ -99,6 +99,10 @@ export default async function preferences(browser,url){
     assert.equal((await counts()).netracells,1,'Only one tab can claim the fifth pulse');
     await a.evaluate(k=>localStorage.removeItem(k),weekly);
     await Promise.all(tabs.map(tab=>tab.evaluate(()=>codexWeeklies.adjustNetracells(1))));
+    // Lock release can precede the other renderer seeing the storage update.
+    // Require both tabs to converge, including the writer of the first value.
+    await Promise.all(tabs.map(tab=>tab.waitForFunction(k=>
+      JSON.parse(localStorage.getItem(k))?.counts?.netracells===2,weekly)));
     assert.equal((await counts()).netracells,2);
     await open(a,'relic');await open(b,'relic');
     await a.fill('#relicRuns','17');

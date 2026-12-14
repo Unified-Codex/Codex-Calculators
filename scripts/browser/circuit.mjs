@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
 
 export default async function circuit({$,page,wait,welcome}){
-  await $('#circuitWeekCards .circuit-star[aria-pressed=false]').first().click();
-  const lists=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-circuit-wishlist-v1')));
+  const key='codex-circuit-wishlist-v1';
+  // A concurrent Steel Path edit lands before the normal view gets its
+  // storage event. Both stars must survive after the write and reload.
+  await page.evaluate(key=>{
+    const saved=JSON.parse(localStorage.getItem(key));
+    saved.steel.push('Lato');
+    localStorage.setItem(key,JSON.stringify(saved));
+  },key);
+  const star=$('#circuitWeekCards .circuit-star[aria-pressed=false]').first();
+  await star.focus();
+  await star.press('Space');
+  const lists=await page.evaluate(key=>navigator.locks.request(key,()=>JSON.parse(localStorage.getItem(key))),key);
   assert(lists.normal.includes('Trinity')&&lists.normal.length===2);
-  assert.deepEqual(lists.steel,['Braton']);
+  assert.deepEqual(lists.steel,['Braton','Lato']);
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-pressed')),'true');
   await page.reload();await welcome();
   await wait(()=>document.querySelector('#circuitWeekCards .circuit-star'));
   assert.equal(await $('[data-circuit-path][aria-pressed="true"]').getAttribute('data-circuit-path'),'normal');

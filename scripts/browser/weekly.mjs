@@ -67,5 +67,22 @@ export default async function weekly({$,page,wait,welcome}){
     }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
   });
   assert.deepEqual(countsAtReset,[2,1,true]);
+  const separateResets=await page.evaluate(async()=>{
+    const original=Date.now;
+    const friday=Date.UTC(2030,0,4);
+    const completed=()=>window.codexWeeklies.summary().tasks.filter(t=>t.done).map(t=>t.id);
+    try{
+      Date.now=()=>friday-1;
+      await window.codexWeeklies.toggle('conclave',true);
+      await window.codexWeeklies.toggle('archon',true);
+      const before=completed();
+      Date.now=()=>friday;
+      const after=completed();
+      await window.codexWeeklies.toggle('conclave',true);
+      Date.now=()=>friday+3*86400000;
+      return [before,after,completed()];
+    }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
+  });
+  assert.deepEqual(separateResets,[['archon','conclave'],['archon'],['conclave']]);
   assert.equal(calls,0,'Repeated countdown updates reused the reset label');
 }

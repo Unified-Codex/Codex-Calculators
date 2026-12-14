@@ -207,7 +207,19 @@ export default async function({$,page,wait,overflow,width}){
   await $('#dashDefault').uncheck();
   const weekly=card('weekly').locator('input[type=checkbox]').first();
   const checked=await weekly.isChecked();
-  await weekly.click();
+  // Another tab can commit the same change before its storage event repaints
+  // this checkbox. An explicit check must never undo that completion.
+  const committed=await weekly.evaluate(async el=>{
+    const key='codex-calcs-weekly-tracker-v1';
+    const prior=JSON.parse(localStorage.getItem(key));
+    const id=el.dataset.focus.slice('task-'.length);
+    prior.counts[id]=el.checked?0:1;
+    localStorage.setItem(key,JSON.stringify(prior));
+    el.click();
+    await navigator.locks.request(key,()=>{});
+    return !!JSON.parse(localStorage.getItem(key)).counts[id];
+  });
+  assert.equal(committed,!checked);
   await page.waitForFunction(before=>document.querySelector('.dash-card[data-panel=weekly] input').checked!==before,checked);
   await card('weekly').locator('.dash-open').click();
   await $('#weeklyApp').waitFor({state:'visible'});

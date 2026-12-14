@@ -69,7 +69,7 @@
     if(row.task){
       const input=el('input');
       input.type='checkbox';input.checked=row.done;input.dataset.focus='task-'+row.task;
-      input.onchange=async()=>{notice=await window.codexWeeklies.toggle(row.task)||'';queue()};
+      input.onchange=async()=>{notice=await window.codexWeeklies.toggle(row.task,input.checked)||'';queue()};
       box.classList.toggle('complete',row.done);
       box.append(input);
     }

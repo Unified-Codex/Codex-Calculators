@@ -59,6 +59,26 @@ export default async function recovery(browser,url){
     await page.waitForFunction(()=>!btRefresh.disabled&&btBoards.querySelector('[data-board=z]')&&
       localStorage['codex-bounties-v1-boards-1'].includes('ZarimanExterminateFastCompleteChallenge'));
 
+    // Only the dashboard was able to refresh. The tracker must keep those
+    // active objectives when Oracle fails and the backup predates the board.
+    await page.evaluate(()=>{
+      const keys=[0,1].map(i=>'codex-bounties-v1-boards-'+i);
+      const data=keys.map(k=>JSON.parse(localStorage[k]));
+      localStorage['codex-live-data-v1']=JSON.stringify({
+        boards:data.map(x=>x.rows),boardTimes:data.map(x=>x.stamp)
+      });
+      for(const k of keys)localStorage.removeItem(k);
+    });
+    await page.route('**/bounty-cycle',r=>r.abort(),{times:1});
+    await page.route('**/syndicateMissions',r=>r.abort(),{times:1});
+    await page.route('**/api/rotations',r=>reply(r,{time:Date.now()-120000,fissures:[],
+      syndicateMissions:[{id:'CetusSyndicate',expiry:new Date(expiry).toISOString(),
+        jobs:[{type:'Old job',enemyLevels:[5,15]}]}]}),{times:1});
+    await open('bounties');
+    await page.waitForFunction(()=>!btRefresh.disabled&&btStatus.textContent.includes('Saved rotation'));
+    assert.equal(await page.locator('#btBoards [data-board=z] article').count(),5);
+    assert.match(await page.locator('#btBoards [data-board=e]').innerText(),/Spy Catcher/);
+
     // Test the real guest backup request in a separate, service-worker-free context.
     const expired={id:'old',node:'Old (Earth)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
       activation:new Date(Date.now()-120000).toISOString(),expiry:new Date(Date.now()-60000).toISOString()};
@@ -75,6 +95,12 @@ export default async function recovery(browser,url){
     assert.equal(backupRequests,1);
     assert.match(await page.locator('#fxStatus').textContent(),/Backup feed/);
     assert.equal(await page.locator('#fxRows article').count(),1);
+    await page.route('**/api/rotations',r=>reply(r,{time:Date.now()-120000,syndicateMissions:[],fissures:[
+      {...expired,id:'superseded',node:'Earlier (Earth)',expiry:new Date(expiry).toISOString()}
+    ]}),{times:1});
+    await open('fissures');
+    await page.waitForFunction(()=>!fxRefresh.disabled&&fxStatus.textContent.includes('Backup feed'));
+    assert.match(await page.locator('#fxRows').innerText(),/Hepit/);
 
     // A pending reload must not discard future plans against the bundled fallback.
     await open('arbitrations');
@@ -84,7 +110,7 @@ export default async function recovery(browser,url){
     const pick=page.locator('#arbRows input').nth(24);
     await pick.focus();await page.keyboard.press('Space');
     assert(await pick.evaluate(el=>el.checked&&document.activeElement===el));
-    const plan=()=>page.evaluate(k=>JSON.parse(localStorage[k]).plan,key);
+    const plan=()=>page.evaluate(k=>navigator.locks.request(k,()=>JSON.parse(localStorage[k]).plan),key);
     const before=await plan();
     assert.equal(before.length,1);
     await page.evaluate(k=>localStorage.removeItem(k+'-schedule'),key);
@@ -94,6 +120,22 @@ export default async function recovery(browser,url){
     assert(await pick.isChecked());
     await page.fill('#arbSearch','a');
     assert.deepEqual(await plan(),before);
+    // Simulate another tab removing a plan and adding a favorite before its
+    // storage event arrives. Clicking a different star must keep both edits.
+    const profile=await page.evaluate(async key=>{
+      const latest=JSON.parse(localStorage[key]);
+      latest.plan=[];
+      latest.favorites=['SolNode87'];
+      latest.tones=[['SolNode87','void']];
+      localStorage[key]=JSON.stringify(latest);
+      const row=document.querySelector('#arbNow .ar-row');
+      row.querySelector('.ar-star').click();
+      await navigator.locks.request(key,()=>{});
+      return {id:row.dataset.slot.split('-')[1],...JSON.parse(localStorage[key])};
+    },key);
+    assert.deepEqual(profile.favorites.sort(),['SolNode87',profile.id].sort());
+    assert.deepEqual(profile.tones,[['SolNode87','void']]);
+    assert.deepEqual(profile.plan,[]);
     // Restoring a slow locale must never write it back over a newer selection.
     const second=await ctx.newPage();
     const locale='riven-language-preference';

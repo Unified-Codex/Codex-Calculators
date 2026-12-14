@@ -24,6 +24,7 @@ export default async function fissures({$,page,wait,overflow}){
   await $('#fxSaved').click();
   assert.equal(await page.evaluate(()=>window.cueCount),once);
   await $('#fxSummary').click();
+  assert(await $('#fxSound').evaluate(el=>el.offsetWidth<=el.parentElement.clientWidth+1),'Sound picker overflows its label');
   for(const sound of ['sonar','orokin','surge','void']){
     const count=await page.evaluate(()=>window.cueCount);
     await $('#fxSound').selectOption(sound);

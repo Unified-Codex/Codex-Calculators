@@ -32,8 +32,31 @@ window.arbitrationSchedule=(()=>{
     return from<to?time>=from&&time<to:from>to&&(time>=from||time<to);
   }
   function validate(cache){
-    if(cache&&(typeof cache.rotation!=='string'||cache.rotation.length!==91*24+1||!Number.isSafeInteger(cache.start)||cache.start%3600||!Number.isSafeInteger(cache.checked)||cache.checked>Date.now()/1000||[...cache.rotation].some(c=>!nodes[c.charCodeAt(0)-35])))cache=null;
+    if(cache&&(typeof cache.rotation!=='string'||cache.rotation.length!==91*24+1||!Number.isSafeInteger(cache.start)||!Number.isSafeInteger(cache.checked)||Math.floor(cache.checked/hour)*hour!==cache.start||cache.checked>Date.now()/1000||[...cache.rotation].some(c=>!nodes[c.charCodeAt(0)-35])))cache=null;
     return cache||null;
+  }
+  // One schedule per window. Storage events alone cannot refresh the other
+  // already-loaded view in this tab, or reach an in-memory account frame.
+  const cacheKey='codex-arbitrations-v1-schedule',listeners=new Set();
+  let shared;
+  function accept(next){
+    if(!next||shared&&next.checked<shared.checked&&shared.checked<=Date.now()/1000)return;
+    shared=next;
+    for(const notify of listeners)notify(next);
+  }
+  function watch(notify){
+    if(!listeners.size){
+      const read=()=>validate(window.codexPreferences.readJSON(cacheKey));
+      shared=read();
+      window.codexPreferences.watch(cacheKey,()=>accept(read()));
+    }
+    listeners.add(notify);
+    return shared;
+  }
+  function publish(text){
+    const next=parse(text,Math.floor(Date.now()/1000));
+    try{localStorage.setItem(cacheKey,JSON.stringify(next))}catch{}
+    accept(next);
   }
   const grades=['S','A','B','C','D','F','?'];
   const recommended=new Set();
@@ -90,5 +113,5 @@ window.arbitrationSchedule=(()=>{
       return !excluded(minutes.get(r.epoch),from||'22:00',until||'06:00');
     };
   }
-  return {parse,rows,excluded,validate,grades,baseline,profiles,names,searchTest,match};
+  return {parse,rows,excluded,validate,watch,publish,grades,baseline,profiles,names,searchTest,match};
 })();

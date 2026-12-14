@@ -248,9 +248,11 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
     adjustNetracells(delta){
       return update('netracells',delta);
     },
-    toggle(id){
+    toggle(id,checked){
       if(!Object.hasOwn(valid,id))return;
-      return update(id,'max');
+      // Apply checkbox intent to the latest locked state, even if another tab
+      // just checked the same task or the reset crossed while waiting.
+      return update(id,typeof checked==='boolean'?checked:'max');
     }
   };
   // Accessible for non-production verification; no destructive public API.

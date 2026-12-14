@@ -60,7 +60,7 @@ window.codexFissureModel=(()=>{
   function observe(raw,time,backup=false){
     const previous=snapshot();
     const data=normalize(raw,previous?.rows);
-    if(previous&&time<previous.time&&previous.rows.some(m=>live(m,Date.now())))return {...previous,fresh:new Set()};
+    if(previous&&time<previous.time&&(!previous.rows.length||previous.rows.some(m=>live(m,Date.now()))))return {...previous,fresh:new Set()};
     memory={rows:data.rows,time,backup,partial:data.partial};
     try{localStorage.setItem(snapshotKey,JSON.stringify(memory))}catch{}
     window.dispatchEvent(new Event(snapshotKey));

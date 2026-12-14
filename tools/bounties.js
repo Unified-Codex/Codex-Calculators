@@ -35,6 +35,19 @@
     return Array.isArray(a?.rows)?{stamp:a.stamp,rows:a.rows.filter(validRow)}:{rows:[],stamp:0};
   });
   const initialized=feeds.map(()=>false);
+  function restoreDashboard(){
+    // The dashboard stores four independent observation times. Its world
+    // timestamp cannot date Oracle objectives or field offers.
+    const snapshot=window.codexPreferences.readJSON('codex-live-data-v1',{}),now=Date.now();
+    for(let i=0;i<feeds.length;i++){
+      const stamp=snapshot.boardTimes?.[i],rows=snapshot.boards?.[i];
+      if(!Number.isFinite(stamp)||stamp<=feeds[i].stamp||stamp>now+60000||!Array.isArray(rows))continue;
+      const current=rows.filter(r=>validRow(r)&&r.end>now);
+      if(!current.length)continue;
+      feeds[i]={stamp,rows:current};
+      cached=true;
+    }
+  }
   let tau,boardName,tierName,pathName,title,missionName,taskName,taskKey,decorate;
   // Scope repeated mission types to their group while keeping stored mission IDs stable.
   function filters(){
@@ -382,7 +395,7 @@
       const controller=new AbortController(),stop=setTimeout(()=>controller.abort(),12000);
       try{
         const damaged=new Set();
-        let incoming;
+        let incoming,backupTime;
         try{
           const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
           if(!reply.ok)throw Error();
@@ -390,16 +403,19 @@
           if(!incoming.length)throw Error('No current rotation');
         }catch(error){
           if(i!==0)throw error;
-          incoming=parse((await window.codexRotations()).syndicateMissions,Date.now(),damaged);
+          const backup=await window.codexRotations();
+          backupTime=backup.time;
+          incoming=parse(backup.syndicateMissions,Date.now(),damaged);
         }
-        const now=Date.now();
+        const now=Date.now(),stamp=Math.min(backupTime??now,now);
         if(!incoming.length||!incoming.every(validRow))throw Error('Invalid bounty data');
+        if(backupTime!==undefined&&stamp<feeds[i].stamp&&feeds[i].rows.some(r=>r.end>now))throw Error('Older backup');
         const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now,damaged);
         for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
           const content=list=>JSON.stringify(list.filter(r=>r.board===board));
           if(content(rows)!==content(feeds[i].rows))changed.add(board);
         }
-        feeds[i]={stamp:now,rows};write('-boards-'+i,feeds[i]);
+        feeds[i]={stamp,rows};write('-boards-'+i,feeds[i]);
         return incomplete;
       }finally{clearTimeout(stop)}
     }));
@@ -437,7 +453,7 @@
     const entering=visible()&&!showing;
     showing=visible();
     if(!active())return;
-    if(entering)rebuild();
+    if(entering){restoreDashboard();rebuild()}
     tick();timer=setInterval(tick,1000);
   }
   $('Refresh').onclick=refresh;
