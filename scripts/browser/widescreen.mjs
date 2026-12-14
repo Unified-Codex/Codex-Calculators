@@ -16,7 +16,7 @@ const displays=[
   {dpr:1.5,sizes:[[2560,1440]]},
   {dpr:2,sizes:[[1920,1080]]}
 ];
-export const wideWidths=[...new Set(displays.flatMap(({sizes})=>sizes.map(([w])=>w)))];
+export const layoutDisplays=displays.flatMap(({sizes,dpr})=>sizes.map(([width,height])=>({width,height,dpr})));
 const settled=page=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
 
 async function boardLayout(page){
@@ -115,5 +115,5 @@ export default async function widescreen(browser,url,ids){
     }catch(error){throw new Error('Widescreen '+where+' · '+error.message,{cause:error})}
     finally{await context.close()}
   }
-  console.log('Widescreen layouts passed for '+ids.length+' views at six display settings');
+  console.log('Widescreen layouts passed for '+ids.length+' views at '+layoutDisplays.length+' display settings');
 }

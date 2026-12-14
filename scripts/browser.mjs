@@ -1,5 +1,5 @@
 import sitewide from './browser/sitewide.mjs';
-import widescreen,{checkDisplay,functionalViewports,wideWidths} from './browser/widescreen.mjs';
+import widescreen,{checkDisplay,functionalViewports,layoutDisplays} from './browser/widescreen.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
@@ -464,7 +464,9 @@ try {
   server.close();
 }
 if (values.metrics) {
+  const functional=values.wide?[]:functionalViewports.map(view=>({...view,dpr:1}));
+  const layout=values.wide||!values.tool?layoutDisplays:[];
   console.log(JSON.stringify({mode, target: values.tool || 'all', toolCount: targets.length,
-    viewports: [...new Set([...(values.wide?[]:functionalViewports.map(v=>v.width)),...(values.wide||!values.tool?wideWidths:[])])],
+    viewports:[...new Set([...functional,...layout].map(view=>view.width))],functional,layout,
     elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
 }

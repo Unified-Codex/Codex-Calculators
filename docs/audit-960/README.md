@@ -9,7 +9,7 @@
 - Interrupted saves get better recovery. If the session expires, keep the original tab open and sign back into the same account to recover a draft. Review conflicts before discarding changes.
 - Newer edits to saved Rivens, weekly tasks, Circuit rewards, Arbitration plans and favorites have more protection against stale tabs.
 - **Quiet hours have been removed. Enabled alerts may arrive at any hour, including on previously muted devices.** To stop a tracker, open **Alerts while closed** on that device. To schedule silence, use device Focus or Do Not Disturb. The Arbitration schedule display filter still works independently.
-- After changing favorites on one device, reopen the app on the others, let the save load and check the tracker shows **On**. Each device needs its own enrollment. Push subscriptions stay separate from account data. A test notification checks one route and does not verify a scheduled match.
+- After changing favorites on one device, reopen the app on the others, let the save load and check the tracker shows **On**. A signed-in device with alerts enabled checks for changes when you return, even after a brief absence. A device that stays closed cannot update its watch list. Each device needs its own enrollment. Push subscriptions stay separate from account data. A test notification checks one route and does not verify a scheduled match.
 - When both local notifications and push are on, an open tracker can back up a new match after 15 seconds without a successful push display receipt. Background timers may be delayed. Closed or suspended apps depend on Web Push.
 - The update also improves recovery of missing offline files, stale live rotations, stalled Portau games, keyboard controls and Arabic navigation. Existing codes, storage keys, guest isolation and credits are preserved.
 
@@ -34,15 +34,15 @@ The public Tools page, version source and [successful deployment](https://github
 
 | Hub measure | 9.5.11 | 9.6.0 |
 | --- | ---: | ---: |
-| Median install requests / gzip bytes | 144 / 2,166,249 | 144 / 2,174,875 |
+| Median install requests / gzip bytes | 144 / 2,166,249 | 144 / 2,176,503 |
 | Median repeat requests / gzip bytes | 2 / 25,958 | 2 / 25,955 |
 | Catalog downloads, install / repeat | 2 / 0 | 2 / 0 |
 | Six seconds idle, local / external requests | 4 / 0 | 4 / 0 |
 | Listeners after warm-up / 32 further switches | 359 / 359 | 361 / 361 |
 | DOM nodes after warm-up / 32 further switches | 5,892 / 5,892 | 5,892 / 5,892 |
-| JS heap bytes after GC, warm-up / final at 1440 × 900 | 3,480,092 / 3,594,856 | 3,482,264 / 3,615,816 |
+| JS heap bytes after GC, warm-up / final at 1440 × 900 | 3,480,092 / 3,594,856 | 3,438,308 / 3,601,620 |
 
-The install grew by 8,626 compressed bytes (0.40%). The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
+The install grew by 10,254 compressed bytes (0.47%). The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
 
 ### Display coverage through 4K
 
@@ -52,9 +52,9 @@ Earlier candidate runs were slower than baseline at some sizes, so the timing di
 
 | CSS pixels | 9.5.11 cold / warm | 9.6.0 cold / warm |
 | --- | ---: | ---: |
-| 393 × 900 | 118 / 61 ms | 108 / 54 ms |
-| 1440 × 900 | 128 / 68 ms | 112 / 54 ms |
-| 3840 × 2160 | 204 / 119 ms | 130 / 64 ms |
+| 393 × 900 | 118 / 61 ms | 105 / 52 ms |
+| 1440 × 900 | 128 / 68 ms | 115 / 55 ms |
+| 3840 × 2160 | 204 / 119 ms | 120 / 55 ms |
 
 In additional Chrome fixtures at each size, new Fissure and Bounty matches without push produced two fallback banners with tags verified against the Worker parsers. Removing both favorites before the delay or receiving successful push receipts produced zero fallback banners. The timers and notification surfaces in that comparison were simulated.
 
@@ -73,11 +73,13 @@ Recovery trades additional requests during provider damage for fewer missed rota
 
 The first integrated build at [dd3c2e1](https://github.com/Unified-Codex/Codex-Calculators/commit/dd3c2e11367a5e33dc66be967c1a67d5128dd100) passed [Portau multiplayer](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126223) and [Firefox, WebKit and Edge coin checks](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126226). The [first integrated account job](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126238) stopped during the guest upgrade probe. Its subscription stub existed in one window while other tabs in that profile could read the same local registration. With two sibling tabs, the missing subscription produced an immediate opt-out in the isolated test. Sharing one simulated subscription restored the original confirmation with siblings both visible and hidden. Separately, headed Chromium sometimes dropped a pointer event in an inactive frame. Use concurrent keyboard activation for that signed-in step and keep pointer coverage for guests.
 
-The [revised application and Worker source](https://github.com/Unified-Codex/Codex-Calculators/commit/f05a7c6fa432d7001079ec6388c82761bd922b4b) also guards against a temporarily unavailable service worker during startup. The combined Node checks include 73 dispatcher and transport cases, 48 client push cases, 16 desktop cases and 24 account cases. Use branch checks for the final commit including the rehearsal script and documentation.
+The [revised application and Worker source](https://github.com/Unified-Codex/Codex-Calculators/commit/f05a7c6fa432d7001079ec6388c82761bd922b4b) also guards against a temporarily unavailable service worker during startup. The combined Node checks include 73 dispatcher and transport cases, 55 client push cases, 16 desktop cases and 24 account cases. Use branch checks for the final commit including the rehearsal script and documentation.
 
 The [expanded run at 7522416](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49321912695) surfaced two more failures. At 4K the Bounty assertion ran before the preference lock had committed a board pin. Tests now wait for the edit before reading it. During an upgrade the new document loaded while the older service worker remained in control. The fresh tab now requests one activation after startup and rechecks the identity of both workers first. The account check still requires the expected version from the controlling worker within ten seconds, with no reload of older tabs. Both phone and 4K passed twice in the local activation experiment. See the branch checks for production-build results.
 
-**Local recovery rehearsal passed at 393 × 900, 1440 × 900 and 3840 × 2160.** Build the candidate. In a separate disposable checkout of 6d3f057, set both fields in `version.js` to a higher test-only version (9.6.1 in this rehearsal) and run `node scripts/build.mjs`. From the candidate run `node scripts/audit-rollback.mjs . ../recovery-preview` with the path to that built checkout. The script creates a fresh guest browser on loopback, saves an R4 setup, one weekly pulse and an Arbitration favorite, then offers the prior app logic through the real service worker update flow. It compares all three saves before and after the change, disconnects and opens the setup and weekly progress again. The temporary recovery build is never published. This covers browser recovery on the existing path. It does not exercise a live Worker rollback, provider login or a transfer between sites.
+The [account and upgrade job at 8eed277](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49323829960/job/151774090035) passed both controller transitions, the native notification checks under a virtual display and both Worker dry runs. The next two-device regression showed that returning to a previously open signed-in tab could still leave its alert filters stale. The updated local fixture passed at all three sizes with two separate subscriptions, a single favorite edit and a subsequent expiry on one device. After the edit, the second device made one account read and one subscription update. The first remained enrolled after the second session expired. Neither subscription contacted a real provider.
+
+**Local recovery rehearsal passed at 393 × 900, 1440 × 900 and 3840 × 2160.** Build the candidate. In a separate disposable checkout of 6d3f057, set both fields in `version.js` to a higher test-only version (9.6.1 in this rehearsal) and run `node scripts/build.mjs`. From the candidate run `node scripts/audit-rollback.mjs . ../recovery-preview` with the path to that built checkout. The script creates a fresh guest browser on loopback, saves an R4 setup, one weekly pulse and an Arbitration favorite, then offers the prior app logic through the real service worker update flow. It compares all three saves before and after the change, disconnects and opens the setup and weekly progress again. Also run `node scripts/audit-rollback.mjs ../baseline .` with the actual 9.5.11 checkout as the starting build to verify the forward update. The temporary recovery build is never published. This covers browser recovery on the existing path. It does not exercise a live Worker rollback, provider login or a transfer between sites.
 
 ## Release checkpoint and recovery
 
