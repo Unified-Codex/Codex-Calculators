@@ -69,10 +69,33 @@ async function emitPush(changes){
     end:Date.now()+30000,tag:'codex-'+'x'.repeat(43),...changes})},waitUntil:p=>task=p});
   await task;
 }
-await emitPush({end:Date.now()-1});
 await emitPush({tool:'https://example.org/'});
 await emitPush({tag:'invalid'});
+await emitPush({end:NaN});
 assert.equal(pushed.length,0);
+const lateEnglish='An alert arrived late. Open the tracker for current missions.';
+for(const guest of [true,false])for(const tag of ['codex-'+'x'.repeat(43),'push-test-12345']){
+  await emitPush({end:Date.now()-1,tool:'bounties',guest,tag});
+  const notice=pushed.pop();
+  assert.equal(notice.title,'Codex Calcs');
+  assert.equal(notice.body,lateEnglish);
+  assert.equal(notice.data.tool,'bounties');
+  assert.equal(notice.data.guest,guest);
+  assert.equal(notice.silent,false);
+  assert.equal(notice.icon,scope+'icon-192.png');
+}
+assert.equal(badged,0,'Late tests and missions must remain visible without marking unread');
+await emitPush({end:Date.now()-1,lang:'ja'});
+assert.equal(pushed.pop().body,'通知の到着が遅れました。現在のミッションはトラッカーで確認してください。');
+for(const lang of ['__proto__',null,{},'unsupported']){
+  await emitPush({end:Date.now()-1,lang});
+  assert.equal(pushed.pop().body,lateEnglish);
+}
+const realDate=vm.runInContext('Date',sandbox);
+sandbox.Date={now:()=>Date.now()+120000};
+await emitPush({end:Date.now()+60000,tag:'push-test-12345'});
+assert.equal(pushed.pop().body,lateEnglish,'A phone clock ahead of the server must not silently drop a valid test');
+sandbox.Date=realDate;
 for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [true,false]){
   await emitPush({tool,guest});
   const {data,icon,silent}=pushed.pop();
@@ -82,7 +105,12 @@ for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [tru
   await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().title,'Codex Calcs');
 }
 assert.equal(badged,6,'Only real missions badge the installed app');
-console.log('Push received in both modes on all three routes. Bad and expired alerts rejected.');
+const badge=sandbox.self.navigator.setAppBadge;
+sandbox.self.navigator.setAppBadge=async()=>{throw Error('Badging unavailable')};
+await emitPush({});
+assert.equal(pushed.pop().body,'Mission','A badge failure must not prevent the notification');
+sandbox.self.navigator.setAppBadge=badge;
+console.log('Push received in both modes on all three routes. Late alerts stay visible without unread badges. Malformed alerts rejected.');
 // A notification can only route to the three tracker tools. Reuse a matching
 // window without navigating away from other tools with work in progress.
 const windows=[],opened=[];

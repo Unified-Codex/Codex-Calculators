@@ -1,10 +1,10 @@
-import {hash,identity,validate,deliver} from './webpush.mjs';
+import {hash,identity,validate,deliver,failure} from './webpush.mjs';
 import {preferences,poll,describe,muted} from './missions.mjs';
 import model from './generated.mjs';
 
 const DAY=86400000, BATCH=12, LIMIT=2500, MAX_EDITS=24000;
 const sources=['arbitrations','fissures','oracle','world','field','cetus'];
-const fail=status=>({status});
+const fail=(status,code,reason)=>({status,...(code?{code}:{}),...(reason?{reason}:{})});
 const json=JSON.stringify;
 
 // One private, hibernatable object. No login binding, account database or API credentials.
@@ -26,6 +26,21 @@ export class Dispatch {
     // Explicit lock-screen tests only: one short-lived job per opted-in device.
     this.sql('CREATE TABLE IF NOT EXISTS test_jobs (id INTEGER PRIMARY KEY, scope TEXT, due INTEGER, expires INTEGER)');
     this.sql('CREATE INDEX IF NOT EXISTS test_due ON test_jobs(due)');
+    // Reuse signing headers after hibernation. Only fixed provider origins and
+    // signed server tokens live here; no device endpoints or settings are copied.
+    this.authorizationCache={
+      get:aud=>this.get('vapid')?.[aud],
+      put:(aud,value)=>{
+        const now=Math.floor(Date.now()/1000);
+        const saved=Object.fromEntries(Object.entries(this.get('vapid')||{})
+          .filter(([,v])=>Number.isSafeInteger(v?.issued)&&now-v.issued<3600));
+        // A new origin must wait if all twenty entries are still within their
+        // minimum reuse period. Evicting one would allow an early token refresh.
+        if(!Object.hasOwn(saved,aud)&&Object.keys(saved).length>=20)throw Error('Authorization cache full');
+        saved[aud]=value;
+        this.put('vapid',saved);
+      }
+    };
   }
   get(k){return JSON.parse(this.one('SELECT v FROM meta WHERE k=?',k)?.v??'null')}
   put(k,value){this.sql('INSERT OR REPLACE INTO meta VALUES (?,?)',k,json(value))}
@@ -37,6 +52,14 @@ export class Dispatch {
       if(!key)this.put('signer',key=created);
     }
     return key;
+  }
+  async sendMessage(sub,message,key){
+    try{
+      const result=await this.send(key||await this.key(),sub,message,{cache:this.authorizationCache,details:true});
+      const status=typeof result==='number'?result:result?.status;
+      if(!Number.isInteger(status)||status<0||status>599)return {status:0,...failure(0)};
+      return status>=200&&status<300?{status}:{status,...failure(status,result?.reason)};
+    }catch{return {status:0,...failure(0)}}
   }
   budget(now){
     const day=Math.floor(now/DAY),value=this.get('budget');
@@ -65,7 +88,7 @@ export class Dispatch {
   }
   async api(data){
     const now=Date.now();
-    if(this.env.PAUSED==='yes'&&data.op!=='off')return fail(503);
+    if(this.env.PAUSED==='yes'&&data.op!=='off')return fail(503,'unavailable');
     if(data.op==='key')return {publicKey:(await this.key()).publicKey};
     if(!/^[\w-]{43}$/.test(data.token)||!['save','off','test'].includes(data.op))return fail(400);
     const owner=await hash(data.token);
@@ -82,7 +105,10 @@ export class Dispatch {
       return {ok:true};
     }
     if(data.op==='test'){
-      if(!current||current.expires<=now)return fail(404);
+      if(!current||current.expires<=now){
+        if(current){this.remove(current.id);await this.schedule()}
+        return fail(404,'subscription');
+      }
       const {guest,lang,filters}=JSON.parse(current.prefs),tool=data.scope;
       if(!Object.hasOwn(filters,tool))return fail(400);
       const budget=this.budget(now);
@@ -103,9 +129,9 @@ export class Dispatch {
         this.sql('UPDATE devices SET tested=? WHERE id=?',now,current.id);
         this.sql('DELETE FROM test_jobs WHERE id=?',current.id);
       });
-      const status=await this.send(await this.key(),JSON.parse(current.sub),this.testMessage(tool,{guest,lang},now));
-      if(status===410||status===404){this.remove(current.id);return fail(410)}
-      return status>=200&&status<300?{ok:true}:fail(502);
+      const {status,code,reason}=await this.sendMessage(JSON.parse(current.sub),this.testMessage(tool,{guest,lang},now));
+      if(status===410||status===404){this.remove(current.id);await this.schedule();return fail(410,'subscription',reason)}
+      return status>=200&&status<300?{ok:true}:fail(!status?503:code==='limit'?429:502,code,reason);
     }
     let sub,prefs,topics;
     try{
@@ -133,7 +159,7 @@ export class Dispatch {
   }
   testMessage(tool,{guest,lang},now){
     const words=model.codexAlertWords[lang].split('|');
-    return {guest,tool,end:now+60000,title:'Codex Calcs · '+words[1],
+    return {guest,tool,lang,end:now+60000,title:'Codex Calcs · '+words[1],
       body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],tag:'push-test-'+now};
   }
   async drainTests(now){
@@ -159,7 +185,7 @@ export class Dispatch {
       await Promise.all(batch.slice(pos,pos+4).map(async({id,scope,sub,message})=>{
         const row=this.one('SELECT prefs FROM devices WHERE id=? AND expires>?',id,Date.now());
         if(!row||!Object.hasOwn(JSON.parse(row.prefs).filters,scope))return;
-        const status=await this.send(key,sub,message).catch(()=>0);
+        const {status}=await this.sendMessage(sub,message,key);
         if(status===404||status===410)this.remove(id);
       }));
     }
@@ -201,7 +227,7 @@ export class Dispatch {
       const prefs=JSON.parse(row.prefs);
       if(muted(prefs,now))continue;
       const message=describe(event,prefs);
-      if(message)batch.push({id,sub:JSON.parse(row.sub),message:{...message,tag:'codex-'+job.name}});
+      if(message)batch.push({id,sub:JSON.parse(row.sub),message:{...message,lang:prefs.lang,tag:'codex-'+job.name}});
     }
     // Claim before sending. A retried alarm must never send an entire batch twice.
     this.storage.transactionSync(()=>{
@@ -214,7 +240,7 @@ export class Dispatch {
     for(let pos=0;pos<batch.length;pos+=4){
       await Promise.all(batch.slice(pos,pos+4).map(async({id,sub,message})=>{
         if(!this.one('SELECT 1 FROM devices WHERE id=?',id))return;
-        const status=await this.send(key,sub,message).catch(()=>0);
+        const {status}=await this.sendMessage(sub,message,key);
         if(status===404||status===410)this.remove(id);
       }));
     }

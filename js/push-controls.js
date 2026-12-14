@@ -26,7 +26,33 @@
     ja:'モバイル通知の設定|iPhone・iPad：共有 → ホーム画面に追加 → Webアプリとして開く（表示される場合）。アイコンから Codex Calcs を開きます。|Android：ブラウザのメニューからアプリをインストールするかホーム画面に追加して開きます。|通知を有効にして許可します。端末の設定でロック画面とサウンド（利用可能な場合）を許可し、集中モード・消音・音量を確認してください。バックグラウンドの音は端末が選びます。|ロック画面テスト（15秒）|テストを予約しました。端末をロックしてください。15秒後の配信はベストエフォートです。',
     ar:'إعداد تنبيهات الهاتف|على iPhone أو iPad: مشاركة ← إضافة إلى الشاشة الرئيسية ← فتح كتطبيق ويب (إن توفر). افتح Codex Calcs من الأيقونة.|على Android: ثبّت التطبيق أو أضفه إلى الشاشة الرئيسية من قائمة المتصفح ثم افتحه.|فعّل التنبيهات واسمح بالإشعارات. اسمح بإشعارات شاشة القفل والأصوات إن توفرت. تحقق من التركيز والصامت ومستوى الصوت. يختار الهاتف صوت الخلفية.|اختبار شاشة القفل (15 ث)|تم جدولة الاختبار. اقفل الهاتف؛ ستتم محاولة الإرسال بعد 15 ثانية.'
   };
-  const {names,sanitize}=window.codexPush;
+  const failureLabels={
+    en:'This push registration is no longer valid. Enable alerts again on this device.|The alert service could not complete the request. Try again later.|Allow notifications in your device or browser settings, then enable alerts again.',
+    es:'Esta suscripción push ya no es válida. Activa las alertas de nuevo en este dispositivo.|El servicio de alertas no pudo completar la solicitud. Inténtalo más tarde.|Permite las notificaciones en los ajustes del dispositivo o navegador y vuelve a activar las alertas.',
+    pt:'Esta assinatura push não é mais válida. Ative os alertas novamente neste dispositivo.|O serviço de alertas não conseguiu concluir a solicitação. Tente novamente mais tarde.|Permita notificações nas configurações do dispositivo ou navegador e ative os alertas novamente.',
+    fr:'Cet abonnement push n’est plus valide. Réactivez les alertes sur cet appareil.|Le service d’alertes n’a pas pu terminer la demande. Réessayez plus tard.|Autorisez les notifications dans les réglages de l’appareil ou du navigateur, puis réactivez les alertes.',
+    ru:'Эта push-подписка больше не действует. Включите оповещения на этом устройстве заново.|Сервис оповещений не смог выполнить запрос. Повторите позже.|Разрешите уведомления в настройках устройства или браузера, затем включите оповещения заново.',
+    de:'Dieses Push-Abo ist nicht mehr gültig. Aktiviere Hinweise auf diesem Gerät erneut.|Der Hinweisdienst konnte die Anfrage nicht abschließen. Versuche es später erneut.|Erlaube Mitteilungen in den Geräte- oder Browsereinstellungen und aktiviere die Hinweise erneut.',
+    it:'Questa sottoscrizione push non è più valida. Riattiva gli avvisi su questo dispositivo.|Il servizio di avvisi non ha potuto completare la richiesta. Riprova più tardi.|Consenti le notifiche nelle impostazioni del dispositivo o del browser, poi riattiva gli avvisi.',
+    pl:'Ta subskrypcja push jest już nieważna. Włącz alerty ponownie na tym urządzeniu.|Usługa alertów nie mogła wykonać żądania. Spróbuj ponownie później.|Zezwól na powiadomienia w ustawieniach urządzenia lub przeglądarki, a potem włącz alerty ponownie.',
+    zh:'此推送订阅已失效。请在此设备上重新启用提醒。|提醒服务未能完成请求。请稍后重试。|请在设备或浏览器设置中允许通知，然后重新启用提醒。',
+    ja:'このプッシュ通知の登録は無効になりました。この端末で通知を再度有効にしてください。|通知サービスでリクエストを完了できませんでした。後でもう一度お試しください。|端末またはブラウザの設定で通知を許可してから、通知を再度有効にしてください。',
+    ar:'لم يعد اشتراك الإشعارات هذا صالحًا. فعّل التنبيهات مجددًا على هذا الجهاز.|تعذّر على خدمة التنبيهات إكمال الطلب. حاول مرة أخرى لاحقًا.|اسمح بالإشعارات في إعدادات الجهاز أو المتصفح، ثم فعّل التنبيهات مجددًا.'
+  };
+  const quietLabels={
+    en:'Quiet hours|Off|Use quiet hours|From|Until|Save|Cancel|Uses this device’s time zone. Test notifications ignore quiet hours.|Choose different start and end times.',
+    es:'Horario de silencio|Desactivado|Usar horario de silencio|Desde|Hasta|Guardar|Cancelar|Usa la zona horaria de este dispositivo. Las pruebas ignoran el horario de silencio.|Elige horas de inicio y fin diferentes.',
+    pt:'Horário de silêncio|Desativado|Usar horário de silêncio|Das|Até|Salvar|Cancelar|Usa o fuso horário deste dispositivo. Os testes ignoram o horário de silêncio.|Escolha horários de início e fim diferentes.',
+    fr:'Heures silencieuses|Désactivées|Activer les heures silencieuses|De|À|Enregistrer|Annuler|Utilise le fuseau horaire de cet appareil. Les tests ignorent les heures silencieuses.|Choisissez des heures de début et de fin différentes.',
+    ru:'Тихие часы|Выкл.|Использовать тихие часы|С|До|Сохранить|Отмена|Используется часовой пояс устройства. Тестовые уведомления не учитывают тихие часы.|Выберите разное время начала и окончания.',
+    de:'Ruhezeiten|Aus|Ruhezeiten verwenden|Von|Bis|Speichern|Abbrechen|Verwendet die Zeitzone dieses Geräts. Testmitteilungen ignorieren die Ruhezeiten.|Wähle unterschiedliche Start- und Endzeiten.',
+    it:'Orario silenzioso|Disattivato|Usa orario silenzioso|Dalle|Alle|Salva|Annulla|Usa il fuso orario del dispositivo. I test ignorano l’orario silenzioso.|Scegli orari di inizio e fine diversi.',
+    pl:'Godziny ciszy|Wyłączone|Używaj godzin ciszy|Od|Do|Zapisz|Anuluj|Używa strefy czasowej tego urządzenia. Testy ignorują godziny ciszy.|Wybierz różne godziny początku i końca.',
+    zh:'免打扰时段|关闭|使用免打扰时段|开始|结束|保存|取消|使用此设备的时区。测试通知不受免打扰时段限制。|请选择不同的开始和结束时间。',
+    ja:'通知停止時間|オフ|通知停止時間を使う|開始|終了|保存|キャンセル|この端末のタイムゾーンを使います。テスト通知は停止時間中も届きます。|開始時刻と終了時刻を別の時刻にしてください。',
+    ar:'ساعات الهدوء|متوقفة|استخدام ساعات الهدوء|من|إلى|حفظ|إلغاء|تُستخدم المنطقة الزمنية لهذا الجهاز. تتجاهل إشعارات الاختبار ساعات الهدوء.|اختر وقتين مختلفين للبداية والنهاية.'
+  };
+  const {names,sanitize,errorDetail}=window.codexPush;
   const keys=['codex-fissure-favorites-v1','codex-bounties-v1','codex-arbitrations-v1','codex-bounties-v1-hidden'];
   const lang=()=>window.codexResolvedLanguage?.()||document.documentElement.lang;
   const get=k=>window.codexPreferences.readJSON(keys[k]);
@@ -75,34 +101,72 @@
     guide.className='mobile-alert-guide';
     const steps=make('ol',guide),install=make('li',steps),permission=make('li',steps);
     const row=make('div'),toggle=make('button',row),test=make('button',row),delayed=make('button',row);
-    const times=make('div'),caption=make('span',times),from=make('input',times),dash=make('span',times),to=make('input',times);
-    const stop=make('button'),status=make('small');
-    from.type=to.type='time';dash.textContent='–';status.setAttribute('role','status');
+    const settings=make('div'),quiet=make('button',settings),stop=make('button',settings),status=make('small');
+    status.setAttribute('role','status');
+    // Draft changes stay inside the dialog until Save. Equal stored times are
+    // the existing disabled value, so old preferences need no migration.
+    const dialog=make('dialog',document.body),title=make('h2',dialog),quietHint=make('p',dialog),form=make('div',dialog);
+    dialog.className='push-quiet-dialog';dialog.dataset.pushQuiet=scope;
+    title.id='push-quiet-title-'+scope;quietHint.id='push-quiet-hint-'+scope;
+    dialog.setAttribute('aria-labelledby',title.id);dialog.setAttribute('aria-describedby',quietHint.id);
+    quiet.setAttribute('aria-haspopup','dialog');
+    const switchLabel=make('label',form),useQuiet=make('input',switchLabel),switchText=make('span',switchLabel);
+    switchLabel.className='push-quiet-switch';useQuiet.type='checkbox';
+    const times=make('div',form),fromLabel=make('label',times),fromText=make('span',fromLabel),from=make('input',fromLabel);
+    const toLabel=make('label',times),toText=make('span',toLabel),to=make('input',toLabel);
+    times.className='push-quiet-times';from.type=to.type='time';from.required=to.required=true;
+    const invalid=make('p',form),actions=make('div',form),cancel=make('button',actions),save=make('button',actions);
+    invalid.setAttribute('role','alert');invalid.hidden=true;actions.className='push-quiet-actions';
+    const quietOn=()=>state.quiet?.length===2&&state.quiet[0]!==state.quiet[1];
+    const draft=()=>{times.hidden=from.disabled=to.disabled=!useQuiet.checked;invalid.hidden=true};
+    useQuiet.onchange=draft;
+    quiet.onclick=()=>{
+      useQuiet.checked=quietOn();
+      [from,to].forEach((el,i)=>{el.value=clock(useQuiet.checked?state.quiet[i]:[1320,480][i])});
+      draft();dialog.showModal();
+    };
+    cancel.onclick=()=>dialog.close();
+    // A direct button action also works in the account frame, which cannot
+    // submit HTML forms. Keep Enter inside a time field equivalent to Save.
+    save.onclick=()=>{
+      if(state.working||!state.enabled?.includes(scope))return;
+      const values=useQuiet.checked?[from,to].map(el=>Math.floor(el.valueAsNumber/60000)):[0,0];
+      if(useQuiet.checked&&(!values.every(n=>Number.isInteger(n)&&n>=0&&n<1440)||values[0]===values[1])){
+        invalid.hidden=false;from.focus();return;
+      }
+      dialog.close();request(scope,'quiet',values);
+    };
+    for(const el of [from,to])el.onkeydown=event=>{
+      if(event.key!=='Enter'||event.isComposing)return;
+      event.preventDefault();if(!event.repeat)save.click();
+    };
+    document.addEventListener('calculator-view-change',event=>{if(dialog.open&&event.detail.view!==scope)dialog.close()});
     panel.ontoggle=()=>{if(panel.open&&state.supported&&!state.enabled?.length&&!state.other)request(scope,'ready')};
     toggle.onclick=()=>request(scope,state.enabled?.includes(scope)?'disable':'enable');
     test.onclick=()=>request(scope,'test');
     delayed.onclick=()=>request(scope,'delayedTest');
     stop.onclick=()=>request(scope,'allOff');
-    const setQuiet=()=>request(scope,'quiet',[from,to].map(el=>Math.floor(el.valueAsNumber/60000)||0));
-    from.onchange=to.onchange=setQuiet;
     return (locale,words)=>{
-      const t=(labels[locale]||labels.en).split('|'),m=(mobileLabels[locale]||mobileLabels.en).split('|'),on=state.enabled?.includes(scope);
+      const t=(labels[locale]||labels.en).split('|'),m=(mobileLabels[locale]||mobileLabels.en).split('|'),q=(quietLabels[locale]||quietLabels.en).split('|'),on=state.enabled?.includes(scope);
       guide.hidden=!state.mobile;guideTitle.textContent=m[0];install.textContent=m[state.ios?1:2];permission.textContent=m[3];
       if(state.ios&&!state.supported&&state.mobile&&!guide.dataset.opened){guide.open=true;guide.dataset.opened='1'}
       delayed.textContent=m[4];delayed.hidden=!on;
       summary.textContent=t[0]+(on?' · '+t[12]:'');
       hint.textContent=state.pending?t[10]:state.other?t[9]:!state.supported?t[8]:t[1];
       toggle.textContent=on?t[3]:t[2];toggle.hidden=!state.supported||state.other||state.pending;
-      test.textContent=words[1];test.hidden=times.hidden=!on;
-      caption.textContent=t[4];stop.textContent=t[5];
+      test.textContent=words[1];test.hidden=quiet.hidden=!on;
+      quiet.textContent=q[0]+' · '+(quietOn()?t[12]:q[1]);stop.textContent=t[5];
+      title.textContent=t[4];quietHint.textContent=q[7];switchText.textContent=q[2];
+      fromText.textContent=q[3];toText.textContent=q[4];save.textContent=q[5];cancel.textContent=q[6];invalid.textContent=q[8];
+      dialog.dir=locale==='ar'?'rtl':'ltr';
+      if(dialog.open&&!on)dialog.close();
       stop.hidden=!state.other&&!state.pending&&!state.enabled?.length;
-      for(const el of [toggle,test,delayed,from,to,stop])el.disabled=!!state.working;
-      for(const [i,el] of [from,to].entries()){
-        el.setAttribute('aria-label',t[4]+' '+(i+1));
-        if(document.activeElement!==el)el.value=clock(state.quiet?.[i]||0);
-      }
-      const message=state.noticeScope===scope&&({permission:words[2],sent:t[6],queued:m[5],limit:t[7],error:words[10]})[state.notice];
-      status.textContent=message||(on&&!favorites(scope).length?t[11]:'');
+      for(const el of [toggle,test,delayed,quiet,stop,save,useQuiet])el.disabled=!!state.working;
+      for(const el of [from,to])el.disabled=!!state.working||!useQuiet.checked;
+      const f=(failureLabels[locale]||failureLabels.en).split('|');
+      const message=state.noticeScope===scope&&({permission:f[2],expired:f[0],service:f[1],sent:t[6],queued:m[5],limit:t[7],error:words[10]})[state.notice];
+      const detail=message?errorDetail(state.failure):'';
+      status.textContent=message?message+(detail?' ('+detail+')':''):(on&&!favorites(scope).length?t[11]:'');
       status.hidden=!status.textContent;
     };
   }

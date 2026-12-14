@@ -29,3 +29,8 @@ jobs:
         run: npx --yes wrangler@4.173.1 deploy --dry-run --config accounts/wrangler.jsonc
         env:
           WRANGLER_SEND_METRICS: "false"
+      - name: Validate the alert Worker bundle without deploying
+        working-directory: push
+        run: npx --yes wrangler@4.173.1 deploy --dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"

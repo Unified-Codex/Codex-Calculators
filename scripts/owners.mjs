@@ -64,5 +64,8 @@ export const focus={
   gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
   teshin:{rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
   nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
-  offline:{catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs']}
+  offline:{
+    catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs'],
+    push:['js/push.js','js/push-controls.js','js/desktop.js','templates/sw.js','push/webpush.mjs','push/store.mjs','push/worker.mjs','push/http.mjs','push/README.md','push/test.mjs','scripts/check-push.mjs','scripts/check-offline.mjs']
+  }
 };

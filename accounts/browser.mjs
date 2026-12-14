@@ -22,7 +22,7 @@ try {
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
 const pushActions=[];
-let nextUser,production=false,upgrade='',pauseSave=false;
+let nextUser,production=false,upgrade='',pauseSave=false,pushFailure;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
 function asset(file){
@@ -73,12 +73,13 @@ const server=createServer(tls,async(req,res)=>{
   const chunks=[];
   for await(const chunk of req)chunks.push(chunk);
   if(req.url==='/v1'){
-    res.writeHead(200,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Headers':'content-type',
+    const op=req.method==='POST'?JSON.parse(Buffer.concat(chunks).toString()):{op:'key'};
+    const failure=op.op==='test'&&pushFailure;
+    res.writeHead(failure?.status||200,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Headers':'content-type',
       'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Content-Type':'application/json'});
     if(req.method==='OPTIONS'){res.end();return}
-    const op=req.method==='POST'?JSON.parse(Buffer.concat(chunks).toString()):{op:'key'};
     pushActions.push(op);
-    res.end(JSON.stringify(op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true,...(op.op==='test'&&op.delay===15?{delayed:true}:{})}));return;
+    res.end(JSON.stringify(failure||(op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true,...(op.op==='test'&&op.delay===15?{delayed:true}:{})})));return;
   }
   const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
     body:chunks.length?Buffer.concat(chunks):undefined});
@@ -385,20 +386,69 @@ async function checkPush(mode,root,host){
   const save=actions.find(a=>a.op==='save');
   assert.equal(save.guest,mode.startsWith('guest'));
   assert.deepEqual(Object.keys(save.filters),['bounties']);
+  assert.deepEqual(save.quiet,[0,0],'Quiet hours start disabled');
   assert(!('owner' in save)&&!('credentials' in save));
   assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
+  const quietDialog=root.locator('dialog[data-push-quiet="bounties"]');
+  const quietButton=()=>panel.getByRole('button',{name:/^Quiet hours · /});
+  assert.equal(await quietButton().innerText(),'Quiet hours · Off');
+  assert.equal(await panel.locator('input[type="time"]').count(),0,'Time fields belong only in the popup');
+  await click(quietButton());
+  await quietDialog.waitFor();
+  assert(!await quietDialog.getByLabel('Use quiet hours',{exact:true}).isChecked());
+  assert(await quietDialog.getByLabel('From',{exact:true}).isHidden());
+  assert(await quietDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  const beforeQuiet=actions.filter(a=>a.op==='save').length;
+  await quietDialog.getByLabel('Use quiet hours',{exact:true}).check();
+  await quietDialog.getByLabel('From',{exact:true}).fill('04:00');
+  await quietDialog.getByLabel('Until',{exact:true}).fill('00:00');
+  await quietDialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await quietDialog.waitFor({state:'hidden'});
+  assert.equal(actions.filter(a=>a.op==='save').length,beforeQuiet,'Cancel does not save a draft');
+  assert.equal(await quietButton().innerText(),'Quiet hours · Off');
+  await click(quietButton());
+  assert(!await quietDialog.getByLabel('Use quiet hours',{exact:true}).isChecked());
+  await quietDialog.getByLabel('Use quiet hours',{exact:true}).check();
+  await quietDialog.getByLabel('From',{exact:true}).fill('04:00');
+  await quietDialog.getByLabel('Until',{exact:true}).fill('00:00');
+  await quietDialog.getByRole('button',{name:'Save',exact:true}).click();
+  await panel.getByRole('button',{name:'Quiet hours · On',exact:true}).waitFor();
+  assert.deepEqual(actions.filter(a=>a.op==='save').at(-1).quiet,[240,0]);
+  await click(quietButton());
+  assert.equal(await quietDialog.getByLabel('From',{exact:true}).inputValue(),'04:00');
+  assert.equal(await quietDialog.getByLabel('Until',{exact:true}).inputValue(),'00:00');
+  await quietDialog.getByLabel('Use quiet hours',{exact:true}).uncheck();
+  await quietDialog.getByRole('button',{name:'Save',exact:true}).click();
+  await panel.getByRole('button',{name:'Quiet hours · Off',exact:true}).waitFor();
+  assert.deepEqual(actions.filter(a=>a.op==='save').at(-1).quiet,[0,0]);
   await click(panel.getByRole('button',{name:'Test notification'}));
   await panel.getByText('Test sent.',{exact:false}).waitFor();
   await click(panel.getByRole('button',{name:'Lock-screen test (15 s)'}));
   await panel.getByText('Test queued.',{exact:false}).waitFor();
   assert.equal(actions.filter(a=>a.op==='test'&&a.delay===15).length,1);
+  // Provider failures must cross the same private channel as the happy path.
+  // A temporary rejection keeps enrollment; a dead subscription requires opt-in.
+  try{
+    pushFailure={status:502,code:'vapid',reason:'BadJwtToken'};
+    await click(panel.getByRole('button',{name:'Test notification'}));
+    await panel.getByText(/BadJwtToken/).waitFor();
+    assert(await panel.getByText('Disable for this tracker').isVisible());
+    assert.equal(actions.filter(a=>a.op==='test').length,3,'No automatic notification retry');
+    pushFailure={status:410,code:'subscription'};
+    await click(panel.getByRole('button',{name:'Test notification'}));
+    await panel.getByText('Enable on this device').waitFor();
+    assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
+    assert.equal(actions.filter(a=>a.op==='test').length,4);
+  }finally{pushFailure=undefined}
+  await click(panel.getByRole('button',{name:'Enable on this device'}));
+  await panel.getByText('Disable for this tracker').waitFor();
   await click(panel.getByRole('button',{name:'Stop all push alerts'}));
   try{await panel.getByText('Enable on this device').waitFor()}
   catch(error){console.log('After stop',await panel.innerText(),actions.map(a=>a.op));throw error}
-  assert.equal(actions.filter(a=>a.op==='test').length,2);
+  assert.equal(actions.filter(a=>a.op==='test').length,4);
   assert.equal(actions.filter(a=>a.op==='off').length,1);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
-  console.log('Push opt-in, test and removal passed',mode);
+  console.log('Push opt-in, test failures, recovery and removal passed',mode);
 }
 async function checkUpgrade(context,page,frame){
   const guest=await context.newPage(),later=await context.newPage();

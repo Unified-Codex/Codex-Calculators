@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {DatabaseSync} from 'node:sqlite';
 import {createECDH,createDecipheriv,hkdfSync,randomBytes,createPublicKey,verify} from 'node:crypto';
+import {readJSON} from './http.mjs';
 const {Dispatch}=await import('./store.mjs');
 const {muted,describe,parse,preferences}=await import('./missions.mjs');
 const {identity,deliver,validate,encode,decode,destination}=await import('./webpush.mjs');
@@ -55,6 +56,151 @@ test('only browser push service endpoints, never arbitrary URLs',()=>{
     assert.throws(()=>destination(u));
   for(const u of ['https://web.push.apple.com/abc123456789','https://updates.push.services.mozilla.com/wpush/v2/foobar1234'])assert(destination(u));
 });
+test('Apple VAPID headers survive restart, share parallel signing and refresh no earlier than an hour',async t=>{
+  const {engine,s,env}=harness(),{record}=fixture(20);
+  record.endpoint='https://web.push.apple.com/disposable-test-subscription';
+  engine.send=deliver;
+  let clock=Date.now();
+  t.mock.method(Date,'now',()=>clock);
+  const headers=[];
+  t.mock.method(globalThis,'fetch',async(_url,options)=>{
+    headers.push(options.headers.Authorization);return new Response(null,{status:201});
+  });
+  const message=()=>({body:'Test',tag:'push-test-'+clock,end:clock+60000});
+  await Promise.all(Array.from({length:4},()=>engine.sendMessage(record,message())));
+  assert.equal(headers.length,4);assert.equal(new Set(headers).size,1);
+  const aud=new URL(record.endpoint).origin,initial=headers[0];
+  const saved=engine.get('vapid');
+  assert.equal(saved[aud].header,initial);
+  for(const secret of [record.endpoint,record.token,record.keys.auth,record.keys.p256dh])
+    assert(!JSON.stringify(saved).includes(secret));
+  // A new engine must use only persisted state, not a module-local JWT cache.
+  const restarted=new Dispatch(s,env);
+  clock+=55*60000;
+  assert.equal((await restarted.sendMessage(record,message())).status,201);
+  assert.equal(headers.at(-1),initial);
+  clock+=5*60000;
+  assert.equal((await restarted.sendMessage(record,message())).status,201);
+  assert.notEqual(headers.at(-1),initial);
+  const claims=JSON.parse(Buffer.from(headers.at(-1).slice(8).split(',')[0].split('.')[1],'base64url'));
+  assert.equal(claims.aud,aud);assert.equal(claims.exp-Math.floor(clock/1000),12*3600);
+  assert.equal(Object.keys(restarted.get('vapid')).length,1);
+});
+test('origin churn cannot evict a young JWT from either bounded authorization cache',async t=>{
+  let clock=Date.now();
+  t.mock.method(Date,'now',()=>clock);
+  const sent=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    sent.push({aud:new URL(url).origin,header:options.headers.Authorization});
+    return new Response(null,{status:201});
+  });
+  for(const persistent of [true,false]){
+    clock+=24*3600000; // Retire entries from unrelated standalone tests.
+    const beginning=clock,{s,env}=harness(),{record}=fixture(24);
+    let engine=new Dispatch(s,env);
+    const key=await engine.key();
+    const send=i=>{
+      const host=i===0?'web':'origin'+i;
+      const sub={...record,endpoint:'https://'+host+'.push.apple.com/disposable-test-subscription'};
+      const message={body:'Test',tag:'push-test-'+clock,end:clock+60000};
+      return persistent?engine.sendMessage(sub,message):deliver(key,sub,message,{details:true});
+    };
+    const initial=sent.length;
+    for(let i=0;i<20;i++){
+      assert.equal((await send(i)).status,201);
+      clock+=1000;
+    }
+    const original=sent[initial].header;
+    assert.equal(sent.length-initial,20);
+    assert.deepEqual(await send(20),{status:0,code:'unavailable'});
+    assert.equal(sent.length-initial,20,'A full cache must refuse before contacting a new provider origin');
+    if(persistent)engine=new Dispatch(s,env);
+    assert.equal((await send(0)).status,201);
+    assert.equal(sent.at(-1).header,original,'Existing origin must retain its original JWT after churn and restart');
+    clock=beginning+3599000;
+    const before=sent.length;
+    assert.deepEqual(await send(20),{status:0,code:'unavailable'});
+    assert.equal(sent.length,before);
+    assert.equal((await send(0)).status,201);assert.equal(sent.at(-1).header,original);
+    clock=beginning+3600000;
+    assert.equal((await send(20)).status,201,'A slot becomes eligible exactly after one hour');
+    if(persistent)assert.equal(Object.keys(engine.get('vapid')).length,20);
+    clock+=20000;
+    assert.equal((await send(0)).status,201);assert.notEqual(sent.at(-1).header,original);
+    if(persistent)assert(Object.keys(engine.get('vapid')).length<=20);
+  }
+});
+test('provider failures expose only bounded, allowlisted support reasons',{timeout:4000},async t=>{
+  const {record}=fixture(21),key=await identity(),message={body:'Test',tag:'codex-123',end:Date.now()+120000};
+  let response;
+  t.mock.method(globalThis,'fetch',async()=>new Response(response.body,{status:response.status}));
+  const cases=[
+    [403,{reason:'VapidPkHashMismatch',endpoint:record.endpoint},'vapid','VapidPkHashMismatch'],
+    [400,{reason:'BadJwtToken'},'vapid','BadJwtToken'],
+    [400,{reason:'BadWebPushRequest'},'payload','BadWebPushRequest'],
+    [503,{reason:'ServiceUnavailable'},'unavailable','ServiceUnavailable'],
+    [429,{reason:'TooManyRequests'},'limit','TooManyRequests'],
+    [410,{reason:'Unregistered'},'subscription'],
+    [404,{reason:record.endpoint},'subscription'],
+    [400,{reason:record.endpoint},'provider'],
+    [400,{reason:'BadJwtToken',padding:'x'.repeat(1024)},'provider'],
+    [500,'not JSON '+record.token,'unavailable']
+  ];
+  for(const [status,body,code,reason] of cases){
+    response={body:typeof body==='string'?body:JSON.stringify(body),status};
+    assert.deepEqual(await deliver(key,record,message,{details:true}),{status,code,...(reason?{reason}:{})});
+  }
+  // Existing standalone callers can still request the numeric provider status.
+  response={body:'{}',status:403};
+  assert.equal(await deliver(key,record,message),403);
+});
+test('provider rejection preserves enrollment; expired endpoints retire it and stop its alarm',async()=>{
+  const {engine,env,s}=harness(),{record}=fixture(22),test={...record,op:'test',scope:'arbitrations'};
+  assert((await engine.api(record)).ok);
+  for(const [provider,expected] of [
+    [{status:403,reason:'BadJwtToken'},{status:502,code:'vapid',reason:'BadJwtToken'}],
+    [{status:503,reason:'ServiceUnavailable'},{status:502,code:'unavailable',reason:'ServiceUnavailable'}],
+    [{status:400,code:'subscription',reason:record.endpoint},{status:502,code:'provider'}],
+    [429,{status:429,code:'limit'}]
+  ]){
+    env.status=provider;engine.sql('UPDATE devices SET tested=0');
+    assert.deepEqual(await engine.api(test),expected);
+    assert.equal(engine.one('SELECT count(*) n FROM devices').n,1);
+  }
+  env.status=410;engine.sql('UPDATE devices SET tested=0');
+  assert.deepEqual(await engine.api(test),{status:410,code:'subscription'});
+  assert.deepEqual(await engine.api(test),{status:404,code:'subscription'});
+  assert.equal(engine.one('SELECT count(*) n FROM watch').n,0);assert.equal(s.next,null);
+  assert((await engine.api(record)).ok);
+  engine.send=async()=>{throw Error('Private transport detail '+record.endpoint)};
+  assert.deepEqual(await engine.api(test),{status:503,code:'unavailable'});
+  assert.equal(engine.one('SELECT count(*) n FROM devices').n,1);
+  engine.sql('UPDATE devices SET expires=1');
+  assert.deepEqual(await engine.api(test),{status:404,code:'subscription'});
+  assert.equal(engine.one('SELECT count(*) n FROM devices').n,0);assert.equal(s.next,null);
+  assert((await engine.api({...record,token:fixture(23).record.token})).ok,'An expired endpoint can enroll with a new device secret');
+});
+test('JSON requests accept absent Content-Length but enforce the actual byte limit',async()=>{
+  const request=(body,headers={})=>new Request('https://local.invalid/v1',{
+    method:'POST',headers:{'content-type':'application/json',...headers},body,duplex:'half'
+  });
+  const plain=request('{"op":"test"}');
+  assert.equal(plain.headers.get('content-length'),null);
+  assert.deepEqual(await readJSON(plain),{op:'test'});
+  const text={text:'試験'},bytes=new TextEncoder().encode(JSON.stringify(text));
+  const chunks=new ReadableStream({start(c){for(const byte of bytes)c.enqueue(new Uint8Array([byte]));c.close()}});
+  assert.deepEqual(await readJSON(request(chunks)),text);
+  const limit=49152,overhead=JSON.stringify({text:''}).length,exact={text:'x'.repeat(limit-overhead)};
+  assert.deepEqual(await readJSON(request(JSON.stringify(exact))),exact);
+  assert.equal(await readJSON(request(JSON.stringify({text:exact.text+'x'}),{'content-length':'1'})),undefined);
+  for(const length of ['0','-1','NaN','49153'])
+    assert.equal(await readJSON(request('{}',{'content-length':length})),undefined);
+  for(const body of ['not JSON','[]','null','"text"',new Uint8Array([255])])
+    assert.equal(await readJSON(request(body)),undefined);
+  let cancelled=false;
+  const oversized=new ReadableStream({start(c){c.enqueue(new Uint8Array(limit+1))},cancel(){cancelled=true}});
+  assert.equal(await readJSON(request(oversized)),undefined);assert(cancelled);
+});
 test('no idle polling, ownership, guest isolation, pause and restart, test cooldown, unsubscribe',async()=>{
   const {engine,env,posts,polls,s,rotate}=harness(),{record}=fixture(1);
   await engine.run();assert.equal(s.next,null);
@@ -67,6 +213,7 @@ test('no idle polling, ownership, guest isolation, pause and restart, test coold
   rotate();env.PAUSED='yes';await engine.run();assert.equal(posts.length,1);
   assert.equal((await engine.api(record)).status,503);
   env.PAUSED='no';await engine.run();assert.equal(posts.length,2);
+  assert(posts.every(({msg})=>msg.lang==='en'));
   rotate();await engine.run();assert.equal(posts.length,2);
   env.PAUSED='yes';await engine.api({...record,op:'off'});assert.equal(s.next,null);
   assert.equal(engine.one('select count(*) n from watch').n,0);
@@ -85,6 +232,7 @@ test('delayed lock-screen test survives the page closing, respects limits and ca
   engine.sql('UPDATE test_jobs SET due=1');
   await engine.run();await engine.run();
   assert.equal(posts.length,1);assert.match(posts[0].msg.tag,/^push-test-/);
+  assert.equal(posts[0].msg.lang,'en');
   assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
   engine.sql('UPDATE devices SET tested=0');await engine.api(test);
   await engine.api({...record,op:'off'});await engine.run();

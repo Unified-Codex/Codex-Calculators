@@ -154,6 +154,19 @@ self.addEventListener('message',event=>{
   }
 });
 
+const latePushWords={
+  en:'An alert arrived late. Open the tracker for current missions.',
+  es:'Un aviso llegó tarde. Abre el rastreador para ver las misiones actuales.',
+  pt:'Um alerta chegou atrasado. Abra o rastreador para ver as missões atuais.',
+  fr:'Une alerte est arrivée en retard. Ouvrez le suivi pour voir les missions actuelles.',
+  ru:'Оповещение пришло с задержкой. Откройте трекер, чтобы увидеть текущие миссии.',
+  de:'Eine Benachrichtigung kam verspätet an. Öffne den Tracker für aktuelle Missionen.',
+  it:'Un avviso è arrivato in ritardo. Apri il tracker per le missioni attuali.',
+  pl:'Powiadomienie dotarło z opóźnieniem. Otwórz tracker, aby sprawdzić aktualne misje.',
+  zh:'通知延迟送达。打开追踪器查看当前任务。',
+  ja:'通知の到着が遅れました。現在のミッションはトラッカーで確認してください。',
+  ar:'وصل تنبيه متأخرًا. افتح المتتبع للاطلاع على المهام الحالية.'
+};
 // Encrypted pushes contain display text and a built-in route, never an external URL.
 self.addEventListener('push',event=>{
   let data;
@@ -161,14 +174,17 @@ self.addEventListener('push',event=>{
   if(!data||!['arbitrations','bounties','fissures'].includes(data.tool)||
      typeof data.guest!=='boolean'||typeof data.title!=='string'||typeof data.body!=='string'||
      !/^((codex-[a-zA-Z0-9_-]{43})|(push-test-\d+))$/.test(data.tag)||
-     !Number.isSafeInteger(data.end)||data.end<=Date.now())return;
-  const {tool,guest,tag}=data;
+     !Number.isSafeInteger(data.end))return;
+  const {tool,guest,tag}=data,late=data.end<=Date.now();
+  const lang=typeof data.lang==='string'&&Object.hasOwn(latePushWords,data.lang)?data.lang:'en';
   event.waitUntil((async()=>{
+    // APNs requires a visible notification for every valid received push. TTL
+    // limits delivery on the server; a late wake or clock skew must not be silent.
     await self.registration.showNotification(data.title.slice(0,100),{
-      body:data.body.slice(0,240),tag,data:{tool,guest},silent:false,icon:new URL('icon-192.png',self.registration.scope).href
+      body:(late?latePushWords[lang]:data.body).slice(0,240),tag,data:{tool,guest},silent:false,icon:new URL('icon-192.png',self.registration.scope).href
     });
-    // An unread indicator, not an accumulating count. Test notifications don't mark unread.
-    if(tag.startsWith('codex-'))try{await self.navigator?.setAppBadge?.()}catch{}
+    // An unread indicator, not an accumulating count. Tests and late alerts don't mark unread.
+    if(!late&&tag.startsWith('codex-'))try{await self.navigator?.setAppBadge?.()}catch{}
   })());
 });
 

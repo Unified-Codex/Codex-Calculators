@@ -47,27 +47,87 @@ async function encrypt(keys,data){
   const body=await subtle.encrypt({name:'AES-GCM',iv},aes,join(plain,[2]));
   return join(salt,[0,0,16,0,65],pub,new Uint8Array(body));
 }
-const signed=new Map();
-async function authorization(aud,identity){
-  const now=Math.floor(Date.now()/1000),cached=signed.get(aud);
-  if(cached?.publicKey===identity.publicKey&&cached.exp>now+300)return cached.header;
-  const claims={aud,exp:now+3600,sub:'https://unified-codex.github.io/Codex-Calculators/'};
-  const message=encode(utf('{"typ":"JWT","alg":"ES256"}'))+'.'+encode(utf(JSON.stringify(claims)));
-  const key=await subtle.importKey('jwk',identity.secret,curve,false,['sign']);
-  const signature=await subtle.sign({name:'ECDSA',hash:'SHA-256'},key,utf(message));
-  const header='vapid t='+message+'.'+encode(signature)+', k='+identity.publicKey;
-  if(signed.size>=20)signed.clear();
-  signed.set(aud,{publicKey:identity.publicKey,exp:claims.exp,header});
-  return header;
+const signed=new Map(),signing=new Map();
+async function authorization(aud,identity,cache){
+  const id=aud+' '+identity.publicKey;
+  if(!signing.has(id)){
+    const job=(async()=>{
+      const now=Math.floor(Date.now()/1000),cached=cache?await cache.get(aud):signed.get(id);
+      // Apple asks senders to reuse a JWT for at least an hour. A longer
+      // expiry leaves clock-skew room without forcing a refresh at 55 minutes.
+      if(cached?.publicKey===identity.publicKey&&Number.isSafeInteger(cached.issued)&&
+         cached.issued<=now&&now-cached.issued<3600&&cached.exp>now+300&&
+         typeof cached.header==='string'&&cached.header.length<2048&&
+         cached.header.startsWith('vapid t=')&&cached.header.endsWith(', k='+identity.publicKey))return cached.header;
+      const claims={aud,exp:now+12*3600,sub:'https://unified-codex.github.io/Codex-Calculators/'};
+      const message=encode(utf('{"typ":"JWT","alg":"ES256"}'))+'.'+encode(utf(JSON.stringify(claims)));
+      const key=await subtle.importKey('jwk',identity.secret,curve,false,['sign']);
+      const signature=await subtle.sign({name:'ECDSA',hash:'SHA-256'},key,utf(message));
+      const header='vapid t='+message+'.'+encode(signature)+', k='+identity.publicKey;
+      const entry={publicKey:identity.publicKey,issued:now,exp:claims.exp,header};
+      // The Durable Object supplies a private persistent cache. The default
+      // cache keeps standalone callers compatible; neither is a device record.
+      if(cache)await cache.put(aud,entry);
+      else{
+        for(const [name,value] of signed)
+          if(!Number.isSafeInteger(value.issued)||now-value.issued>=3600)signed.delete(name);
+        // Never evict a young JWT and mint a replacement within Apple's hour.
+        // Refuse admission before fetching the provider when every slot is young.
+        if(!signed.has(id)&&signed.size>=20)throw Error('Authorization cache full');
+        signed.set(id,entry);
+      }
+      return header;
+    })().finally(()=>signing.delete(id));
+    signing.set(id,job);
+  }
+  return signing.get(id);
 }
-export async function deliver(identity,sub,message){
-  const aud=destination(sub.endpoint);
-  const [body,auth]=await Promise.all([encrypt(sub.keys,message),authorization(aud,identity)]);
-  const ttl=Math.min(300,Math.floor((message.end-Date.now())/1000));
-  if(ttl<=0)return 204;
-  const res=await fetch(sub.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
-    headers:{Authorization:auth,'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',
-      TTL:String(ttl),Urgency:'high',Topic:message.tag.slice(-32)},body});
-  await res.body?.cancel().catch(()=>{});
-  return res.status;
+const reasons={
+  BadTtl:'payload',BadUrgency:'payload',BadWebPushRequest:'payload',BadWebPushTopic:'payload',
+  VapidPkHashMismatch:'vapid',BadAuthorizationHeader:'vapid',BadJwtToken:'vapid',BadVapidPublicKey:'vapid',
+  BadPath:'provider',MethodNotAllowed:'payload',PayloadTooLarge:'payload',TooManyRequests:'limit',
+  IdleTimeout:'unavailable',InternalServerError:'unavailable',ServiceUnavailable:'unavailable',Shutdown:'unavailable'
+};
+async function providerReason(res){
+  const reader=res.body?.getReader();
+  if(!reader)return;
+  let text='',size=0;
+  const decoder=new TextDecoder('utf-8',{fatal:true});
+  try{
+    for(;;){
+      const {value,done}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>1024)return;
+      text+=decoder.decode(value,{stream:true});
+    }
+    const reason=JSON.parse(text+decoder.decode())?.reason;
+    if(typeof reason==='string'&&Object.hasOwn(reasons,reason))return reason;
+  }catch{}
+  finally{await reader.cancel().catch(()=>{})}
+}
+export function failure(status,reason){
+  const known=typeof reason==='string'&&Object.hasOwn(reasons,reason);
+  const code=status===404||status===410?'subscription':status===429?'limit':
+    known?reasons[reason]:status===401||status===403?'vapid':status===413?'payload':
+    !status||status>=500?'unavailable':'provider';
+  return {code,...(known?{reason}:{})};
+}
+export async function deliver(identity,sub,message,{cache,details=false}={}){
+  try{
+    const aud=destination(sub.endpoint);
+    const [body,auth]=await Promise.all([encrypt(sub.keys,message),authorization(aud,identity,cache)]);
+    const ttl=Math.min(300,Math.floor((message.end-Date.now())/1000));
+    if(ttl<=0)return details?{status:204}:204;
+    const res=await fetch(sub.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+      headers:{Authorization:auth,'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',
+        TTL:String(ttl),Urgency:'high',Topic:message.tag.slice(-32)},body});
+    let result={status:res.status};
+    if(details&&!(res.status>=200&&res.status<300))result={...result,...failure(res.status,await providerReason(res))};
+    else await res.body?.cancel().catch(()=>{});
+    return details?result:res.status;
+  }catch(error){
+    if(!details)throw error;
+    return {status:0,code:'unavailable'};
+  }
 }
