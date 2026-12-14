@@ -13,6 +13,9 @@ async function focusFire(page,app,viewport){
   else await button.click();
   const popup=app.locator('#ddChance');
   await popup.waitFor();
+  assert.equal(await popup.locator('#ddChanceNote').textContent(),'');
+  assert(await popup.locator('#ddChanceNote').isHidden());
+  assert.deepEqual(await popup.locator('.dd-odds-factor').allTextContents(),['2×','2×','4×']);
   assert.deepEqual(await popup.locator('#ddChanceMath strong').allTextContents(),['3.00%','0.54%','0.0162%']);
   assert.deepEqual(await popup.locator('.dd-odds-percent').allTextContents(),['0.0162%','0.0324%','0.0324%','0.0648%']);
   assert.deepEqual((await popup.locator('.dd-odds-ratio').allTextContents()).map(s=>s.replace(/\s+/g,' ')),['6,173','3,086','3,086','1,543'].map(n=>'≈ 1 in '+n+' kills'));
