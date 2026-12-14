@@ -18,7 +18,7 @@ function harness(login=''){
     enabled:['bounties','arbitrations'],signature:'fixture',updated:Date.now()};
   const storage=new Map([[storageKey,JSON.stringify(initial)]]),events=new Map(),docEvents=new Map(),timers=new Map();
   let timerID=0;
-  const state={alive:true,calls:[],unsubscribes:0,subscriptions:0,prompts:0,badges:0,
+  const state={alive:true,calls:[],transports:[],unsubscribes:0,subscriptions:0,prompts:0,badges:0,
     now:Date.now(),notifications:[],notificationReads:[]};
   class Clock extends Date{constructor(...args){super(...(args.length?args:[state.now]))}static now(){return state.now}}
   const record=()=>JSON.parse(storage.get(storageKey)||'null');
@@ -60,6 +60,8 @@ function harness(login=''){
       assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
       const data=options.body?JSON.parse(options.body):{op:'key'};
       state.calls.push(data);
+      state.transports.push({op:data.op,keepalive:options.keepalive,
+        bytes:options.body?new TextEncoder().encode(options.body).byteLength:0});
       const reply=await state.respond?.(data);
       return reply||Response.json(data.op==='key'?{publicKey:Buffer.alloc(65,4).toString('base64url')}:
         {ok:true,...(data.op==='test'&&data.delay===15?{delayed:true}:{})});
@@ -123,6 +125,7 @@ function controlsHarness(h){
   const [from,to]=all(dialog).filter(el=>el.type==='time');
   const [cancel,save]=all(dialog).filter(el=>el.tag==='button');
   const status=all(panel).find(el=>el.getAttribute('role')==='status');
+  const syncStatus=all(panel).find(el=>el.dataset.pushSync==='bounties');
   const invalid=all(dialog).find(el=>el.getAttribute('role')==='alert');
   const times=all(dialog).find(el=>el.className==='push-quiet-times');
   const receive=(next=h.snapshot(),locale='en')=>{
@@ -130,8 +133,14 @@ function controlsHarness(h){
     render(locale,['Desktop','Test','Permission','','','','','','','','Local error']);
   };
   receive();
-  return {panel,dialog,quiet,useQuiet,from,to,cancel,save,status,invalid,times,
-    summary:panel.children[0],requests,receive,render};
+  return {panel,dialog,quiet,useQuiet,from,to,cancel,save,status,syncStatus,invalid,times,
+    summary:panel.children[0],requests,receive,render,
+    tracker(scope){
+      const box=new Element('div'),render=h.win.codexPushControls.bind(box,scope),panel=box.next;
+      return {panel,summary:panel.children[0],render,
+        status:all(panel).find(el=>el.getAttribute('role')==='status'),
+        syncStatus:all(panel).find(el=>el.dataset.pushSync===scope)};
+    }};
 }
 
 // Connect the real calculator controls to the real host, like the private frame
@@ -199,6 +208,213 @@ test('failed favorite saves stay pending and recover on foreground or online wit
     assert(!ui.requests.some(r=>r.op==='test'||r.op==='delayedTest'));
     h.host.stop();
   }
+});
+
+test('every enabled tracker exposes unconfirmed favorites independently of successful test receipts',async()=>{
+  for(const login of ['', 'account-fixture']){
+    const h=harness(login);await h.idle();h.store({...h.initial,quiet:[0,0]});
+    const key='codex-arbitrations-v1',prefs=new Map([[key,{favorites:['SolNode25']}],['codex-bounties-v1',[]]]);
+    const ui=connectedControls(h,prefs),arb=ui.tracker('arbitrations'),disabled=ui.tracker('fissures');
+    const words=['Desktop','Test','Permission','','','','','','','','Local error'];
+    const render=()=>arb.render('en',words);
+    render();await h.advance(801);await ui.settle();
+    h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
+    await h.host.handle({scope:'arbitrations',op:'test'});
+    await h.host.receipt({tool:'arbitrations',guest:!login,tag:'push-test-'+h.state.now,display:'submitted'});
+    assert.equal(h.snapshot().notice,'received');
+    h.state.respond=data=>data.op==='save'?Response.json({code:'unavailable',reason:'ServicePaused',
+      endpoint,token:'private-fixture',detail:'private-fixture'},{status:503}):undefined;
+    ui.change(key,{favorites:['SolNode25','SolNode81']});
+    assert.match(arb.summary.textContent,/Saving favorites/);
+    assert.match(ui.summary.textContent,/Saving favorites/);
+    await h.advance(801);await ui.settle();render();
+    assert.equal(h.snapshot().notice,'received','a settings failure must preserve the explicit test result');
+    assert.deepEqual(h.snapshot().syncResult.failure,{status:503,code:'unavailable',reason:'ServicePaused'});
+    for(const tracker of [ui,arb]){
+      assert.match(tracker.summary.textContent,/Favorites not confirmed/);
+      assert.match(tracker.syncStatus.textContent,/Favorite changes have not been confirmed for alerts/);
+      assert.match(tracker.syncStatus.textContent,/unavailable · HTTP 503 · ServicePaused/);
+      assert.equal(tracker.syncStatus.hidden,false);
+    }
+    assert.equal(disabled.syncStatus.hidden,true);
+    assert.match(arb.status.textContent,/Test reached this device/);
+    assert(!JSON.stringify(h.snapshot()).includes('private-fixture'));
+    assert(!arb.syncStatus.textContent.includes(endpoint));
+    const attempts=h.state.calls.filter(call=>call.op==='save').length;
+    await h.advance(60000);await ui.settle();
+    assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts);
+    h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
+    await h.host.handle({scope:'arbitrations',op:'test'});render();
+    assert.match(arb.status.textContent,/Test sent/);
+    assert.match(arb.syncStatus.textContent,/not been confirmed/,'another successful test must not cover unsaved favorites');
+    assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts);
+    arb.panel.open=true;arb.panel.ontoggle();await h.advance(801);await ui.settle();render();
+    assert.equal(h.snapshot().syncResult.ok,true);
+    assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode25','SolNode81']);
+    assert.equal(arb.syncStatus.hidden,true);assert.equal(arb.summary.textContent,'Alerts while closed · On');
+    assert.match(arb.status.textContent,/Test sent/);
+    assert.equal(ui.syncStatus.textContent,'Star a mission to receive alerts.');
+    h.host.stop();
+  }
+});
+
+test('test success does not erase favorite-save rate limits or empty-favorite guidance',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,quiet:[0,0]});
+  const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}],['codex-bounties-v1',[]]]));
+  const arb=ui.tracker('arbitrations'),words=['Desktop','Test','Permission','','','','','','','','Local error'];
+  await h.advance(801);await ui.settle();
+  h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
+  await h.host.handle({scope:'arbitrations',op:'test'});arb.render('en',words);
+  assert.match(arb.status.textContent,/Test sent/);
+  assert.equal(arb.syncStatus.textContent,'Star a mission to receive alerts.');
+  h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAfter:60},{status:429});
+  ui.change(key,{favorites:['SolNode81']});await h.advance(801);await ui.settle();
+  const failed=h.snapshot().syncResult;
+  assert.equal(failed.ok,false);assert.equal(failed.failure.reason,'api');
+  assert.match(arb.syncStatus.textContent,/Too many requests from this connection/);
+  h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
+  await h.host.handle({scope:'arbitrations',op:'test'});
+  const attempts=h.state.calls.filter(call=>call.op==='save').length;
+  h.focus();await h.advance(801);await ui.settle();
+  assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts,'a test cannot bypass the filter-save retry deadline');
+  assert.match(arb.syncStatus.textContent,/not been confirmed/);
+  await h.advance(60000);await ui.settle();
+  assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts,'no idle retry after the deadline');
+  h.focus();await h.advance(801);await ui.settle();
+  assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts+1);
+  assert.equal(arb.syncStatus.hidden,true);h.host.stop();
+});
+
+test('active API retry deadlines remain visible even with an older independent sync failure',async()=>{
+  for(const prior of [null,{status:503,code:'unavailable'},{status:429,code:'limit',reason:'api',retryAfter:1}]){
+    const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+    const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
+    await h.advance(801);await ui.settle();
+    if(prior){
+      h.state.respond=()=>Response.json(prior,{status:prior.status});
+      ui.change(key,{favorites:['SolNode25']});await h.advance(801);await ui.settle();await h.advance(1001);
+    }
+    h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAfter:60},{status:429});
+    await h.host.handle({scope:'arbitrations',op:'test'});
+    const deadline=h.snapshot().failure.retryAt,attempts=h.state.calls.filter(call=>call.op==='save').length;
+    h.state.respond=undefined;ui.change(key,{favorites:['SolNode25','SolNode81']});
+    await h.advance(801);await ui.settle();
+    assert(h.state.now<deadline);
+    assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts,'check both independent retry deadlines');
+    assert.match(arb.summary.textContent,/Favorites not confirmed/,'a blocked save must not claim it is still saving');
+    assert.match(arb.syncStatus.textContent,/Too many requests from this connection/);
+    await h.advance(60000);await ui.settle();
+    assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts,'the deadline alone cannot trigger a retry');
+    h.focus();await h.advance(801);await ui.settle();
+    assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts+1);h.host.stop();
+  }
+});
+
+test('bounded settings saves request keepalive using the UTF-8 byte limit',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['bounties'],quiet:[0,0]});
+  const save=(search,syncId)=>h.host.handle({scope:'bounties',op:'sync',syncId,lang:'en',
+    filters:{bounties:[{mission:'fixture',tier:'fixture',search}]}});
+  await save('',1);
+  assert.equal(h.state.transports.at(-1).keepalive,true);
+  const available=49152-h.state.transports.at(-1).bytes;
+  const unicode='é'.repeat(Math.floor(available/2))+(available%2?'a':'');
+  await save(unicode,2);
+  assert.equal(h.state.transports.at(-1).bytes,49152);
+  assert.equal(h.state.transports.at(-1).keepalive,true);
+  assert(JSON.stringify(h.state.calls.at(-1)).length<49152,'Unicode code units are not the request byte count');
+  h.state.respond=()=>Response.json({code:'payload'},{status:413});
+  const before=h.state.calls.length;
+  await save(unicode+'é',3);
+  assert.equal(h.state.transports.at(-1).bytes,49154);
+  assert.equal(h.state.transports.at(-1).keepalive,false,'oversized settings retain the ordinary request path');
+  assert.equal(h.state.calls.at(-1).filters.bounties[0].search,unicode+'é');
+  assert.equal(h.state.calls.length,before+1,'a rejected request is not resent');
+  assert.equal(h.snapshot().syncResult.failure.status,413);
+  h.state.respond=undefined;await h.host.handle({scope:'bounties',op:'test'});
+  assert.equal(h.state.transports.at(-1).op,'test');assert.equal(h.state.transports.at(-1).keepalive,false);
+  await h.host.handle({scope:'bounties',op:'allOff'});
+  assert.equal(h.state.transports.at(-1).op,'off');assert.equal(h.state.transports.at(-1).keepalive,true);h.host.stop();
+});
+
+test('a keepalive transport rejection preserves pending favorites without resending',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+  h.state.respond=()=>{throw TypeError('synthetic keepalive budget')};
+  await h.host.handle({scope:'arbitrations',op:'sync',syncId:1,lang:'en',filters:{arbitrations:['SolNode81']}});
+  assert.deepEqual(h.ops(),['save']);assert.equal(h.state.transports[0].keepalive,true);
+  assert.deepEqual(h.snapshot().syncResult,{id:1,ok:false,failure:{code:'unavailable',reason:'ClientNetwork'}});
+  assert.equal(h.record().signature,h.initial.signature);h.host.stop();
+});
+
+test('favorite-save status is localized and clears only for the acknowledged revision',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+  const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
+  const words=['Desktop','Test','Permission','','','','','','','','Local error'];
+  const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'],saving=new Set(),failed=new Set();
+  for(const locale of locales){arb.render(locale,words);saving.add(arb.summary.textContent.split(' · ')[1])}
+  assert.equal(saving.size,locales.length);await h.advance(801);await ui.settle();
+  h.state.respond=()=>Response.json({code:'unavailable',reason:'private-fixture'},{status:503});
+  ui.change(key,{favorites:['SolNode25']});await h.advance(801);await ui.settle();
+  for(const locale of locales){
+    arb.render(locale,words);failed.add(arb.syncStatus.textContent);
+    assert.equal(arb.syncStatus.hidden,false);assert(!arb.syncStatus.textContent.includes('private-fixture'));
+  }
+  assert.equal(failed.size,locales.length);
+  const entered=deferred(),response=deferred();
+  h.state.respond=()=>{entered.resolve();return response.promise};
+  ui.change(key,{favorites:['SolNode25','SolNode81']});await h.advance(801);await entered.promise;
+  ui.change(key,{favorites:['SolNode81']});
+  response.resolve(Response.json({ok:true}));await ui.settle();arb.render('en',words);
+  assert.match(arb.summary.textContent,/Saving favorites/,'an old successful save must not claim the latest edit is ready');
+  h.state.respond=undefined;await h.advance(801);await ui.settle();
+  assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode81']);
+  assert.equal(arb.summary.textContent,'Alerts while closed · On');assert.equal(arb.syncStatus.hidden,true);h.host.stop();
+});
+
+test('hidden favorites waiting behind a test flush as soon as the test finishes',async()=>{
+  for(const login of ['', 'account-fixture'])for(const op of ['test','delayedTest']){
+    const h=harness(login);await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+    const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]]));
+    await h.advance(801);await ui.settle();h.state.calls.length=0;
+    const entered=deferred(),response=deferred();
+    h.state.respond=data=>{if(data.op==='test'){entered.resolve();return response.promise}};
+    ui.change(key,{favorites:['SolNode81']});
+    const testing=h.host.handle({scope:'arbitrations',op});await entered.promise;h.visibility(true);
+    assert.deepEqual(h.ops(),['test']);
+    response.resolve(Response.json({ok:true,tag:'push-test-'+h.state.now,...(op==='delayedTest'?{delayed:true}:{})}));
+    await testing;await ui.settle();
+    assert.deepEqual(h.ops(),['test','save'],'hidden favorites must not wait for another debounce timer');
+    assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode81']);
+    assert.equal(h.snapshot().syncResult.ok,true);assert.equal(h.timers.size,0);h.host.stop();
+  }
+});
+
+test('a newer hidden favorite revision flushes immediately after an older save',async()=>{
+  for(const status of [200,503]){
+    const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+    const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]]));
+    await h.advance(801);await ui.settle();h.state.calls.length=0;
+    const entered=deferred(),response=deferred();let held=true;
+    h.state.respond=()=>{if(held){held=false;entered.resolve();return response.promise}};
+    ui.change(key,{favorites:['SolNode25']});await h.advance(801);await entered.promise;
+    ui.change(key,{favorites:['SolNode25','SolNode81']});h.visibility(true);
+    response.resolve(Response.json(status===200?{ok:true}:{code:'unavailable'},{status}));await ui.settle();
+    assert.deepEqual(h.ops(),['save','save']);
+    assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode25','SolNode81']);
+    assert.equal(h.snapshot().syncResult.ok,true);assert.equal(h.timers.size,0);
+    h.host.stop();
+  }
+});
+
+test('hidden save failures remain visible without an automatic retry loop',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+  const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
+  await h.advance(801);await ui.settle();h.state.calls.length=0;
+  h.state.respond=()=>Response.json({code:'unavailable'},{status:503});
+  ui.change(key,{favorites:['SolNode81']});h.visibility(true);await ui.settle();
+  assert.deepEqual(h.ops(),['save']);assert.equal(h.timers.size,0);
+  assert.match(arb.summary.textContent,/Favorites not confirmed/);
+  for(let n=0;n<5;n++){ui.receive();await ui.settle()}
+  await h.advance(60000);await ui.settle();assert.deepEqual(h.ops(),['save']);h.host.stop();
 });
 
 test('favorites changed during first enrollment reconcile for guest and account owners',async()=>{

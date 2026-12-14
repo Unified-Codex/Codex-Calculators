@@ -18,7 +18,10 @@ export class Dispatch {
     this.sql('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     this.sql('CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, owner TEXT, sub TEXT, prefs TEXT, expires INTEGER, tested INTEGER DEFAULT 0)');
     this.sql('CREATE INDEX IF NOT EXISTS expiry ON devices(expires)');
-    this.sql('CREATE TABLE IF NOT EXISTS watch (topic TEXT, id INTEGER, feed TEXT, PRIMARY KEY(topic,id))');
+    this.sql('CREATE TABLE IF NOT EXISTS watch (topic TEXT, id INTEGER, feed TEXT, armed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(topic,id))');
+    // Zero preserves unknown enrollment times for existing subscriptions.
+    if(!this.sql('PRAGMA table_info(watch)').some(row=>row.name==='armed'))
+      this.sql('ALTER TABLE watch ADD COLUMN armed INTEGER NOT NULL DEFAULT 0');
     this.sql('CREATE INDEX IF NOT EXISTS owners ON watch(id)');
     this.sql('CREATE INDEX IF NOT EXISTS sources ON watch(feed)');
     this.sql('CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, event TEXT, expires INTEGER, cursor INTEGER, ceiling INTEGER, due INTEGER)');
@@ -210,7 +213,7 @@ export class Dispatch {
       const {id}=this.one('INSERT INTO devices(name,owner,sub,prefs,expires) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET sub=excluded.sub,prefs=excluded.prefs,expires=excluded.expires RETURNING id',
         name,owner,json(sub),json(prefs),now+90*DAY);
       for(const t of gone)this.sql('DELETE FROM watch WHERE topic=? AND id=?',t,id);
-      for(const [t,feed] of added)this.sql('INSERT INTO watch VALUES(?,?,?)',t,id,feed);
+      for(const [t,feed] of added)this.sql('INSERT INTO watch(topic,id,feed,armed) VALUES(?,?,?,?)',t,id,feed,now);
     });
     await this.schedule();
     return {ok:true};
@@ -265,10 +268,16 @@ export class Dispatch {
       const ceiling=this.one('SELECT max(id) AS id FROM devices').id;
       for(const e of fresh){
         recent.push([e.id,e.end]);
-        // First sample establishes the baseline. Newly enabled devices get a test, not a flood.
-        if(!times[feed]||!ceiling||!e.topics.some(t=>this.one('SELECT 1 FROM watch WHERE topic=? LIMIT 1',t)))continue;
+        const firstSample=!times[feed],start=feed==='arbitrations'?e.start:null;
+        // An already-active first snapshot stays silent. A delayed first alarm
+        // must still deliver an Arbitration that began after the watch was armed.
+        if(!ceiling||firstSample&&!Number.isSafeInteger(start))continue;
+        const eligible=e.topics.some(t=>Number.isSafeInteger(start)?
+          this.one('SELECT 1 FROM watch WHERE topic=? AND armed<=? AND (?=0 OR armed>0) LIMIT 1',t,start,+firstSample):
+          this.one('SELECT 1 FROM watch WHERE topic=? LIMIT 1',t));
+        if(!eligible)continue;
         const tag=await hash(e.scope+':'+e.id);
-        this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',tag,json(e),e.end,0,ceiling,now);
+        this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',tag,json(firstSample?{...e,firstSample:true}:e),e.end,0,ceiling,now);
       }
       if(fresh.length)this.put('recent-'+feed,recent.slice(-512));
       if(schedule&&schedule.next!==this.get('arb')?.next)this.put('arb',schedule);
@@ -282,8 +291,11 @@ export class Dispatch {
     const event=JSON.parse(job.event),budget=this.budget(now);
     const limit=Math.max(0,Math.min(BATCH,LIMIT-budget.attempts-this.reserved(now)));
     if(!limit)return;
-    const list=this.sql('SELECT DISTINCT id FROM watch WHERE topic IN (?,?) AND id>? AND id<=? ORDER BY id LIMIT ?',
-      event.topics[0],event.topics[1]??event.topics[0],job.cursor,job.ceiling,limit);
+    const start=event.scope==='arbitrations'&&Number.isSafeInteger(event.start)?event.start:null;
+    // Recheck each recipient: another device may join after the hour, or an
+    // existing favorite may be removed and re-added before this batch is sent.
+    const list=this.sql('SELECT DISTINCT id FROM watch WHERE topic IN (?,?) AND id>? AND id<=? AND (? IS NULL OR (armed<=? AND (?=0 OR armed>0))) ORDER BY id LIMIT ?',
+      event.topics[0],event.topics[1]??event.topics[0],job.cursor,job.ceiling,start,start,+(start!==null&&event.firstSample===true),limit);
     const batch=[];
     for(const {id} of list){
       const row=this.one('SELECT sub,prefs FROM devices WHERE id=? AND expires>?',id,now);
@@ -303,7 +315,12 @@ export class Dispatch {
     const key=await this.key();
     for(let pos=0;pos<batch.length;pos+=4){
       await Promise.all(batch.slice(pos,pos+4).map(async({id,sub,message})=>{
-        if(!this.one('SELECT 1 FROM devices WHERE id=?',id))return;
+        // Settings can change while signing is prepared or an earlier wave
+        // sends. A removed or newly re-armed favorite cannot inherit this job.
+        const active=start===null?this.one('SELECT 1 FROM devices WHERE id=?',id):
+          this.one('SELECT 1 FROM watch JOIN devices USING(id) WHERE id=? AND topic IN (?,?) AND armed<=? AND (?=0 OR armed>0) LIMIT 1',
+            id,event.topics[0],event.topics[1]??event.topics[0],start,+(event.firstSample===true));
+        if(!active)return;
         const {status}=await this.sendMessage(sub,message,key);
         if(status===404||status===410)this.remove(id);
       }));

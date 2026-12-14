@@ -2,6 +2,8 @@
 // a JavaScript mock would miss runtime rejection of RequestInit options.
 import {deliver,identity,encode} from './webpush.mjs';
 import {poll} from './missions.mjs';
+import alarmTest from './runtime-alarm.mjs';
+export {RuntimeAlarm} from './runtime-alarm.mjs';
 
 const assert=(value,message)=>{if(!value)throw Error(message)};
 const control=async(env,mode)=>{
@@ -57,4 +59,5 @@ export default {async test(_controller,env){
   console.log(JSON.stringify({test:'native alert transport',acceptedPushRequests:2,
     rejectedPushRedirects:5,successfulFeedCases:2,rejectedFeedCases:1,
     redirectedRequests:0,externalNetwork:'denied'}));
+  await alarmTest(env);
 }};

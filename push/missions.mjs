@@ -64,7 +64,7 @@ export function parse(feed,raw,now){
     const index=raw?.[hour]??(arb.rotation.charCodeAt((hour-arb.start)/3600)-35);
     if(!arb.nodes[index])throw Error('schedule');
     const node=arb.nodes[index][0],end=(hour+3600)*1000;
-    return {next:end+500,events:[{scope:feed,id:hour+'-'+node,topics:[node],end,row:{index}}]};
+    return {next:end+500,events:[{scope:feed,id:hour+'-'+node,topics:[node],start:hour*1000,end,row:{index}}]};
   }
   const rows=bt[feed](raw,now);
   if(!rows.length)throw Error('empty board');

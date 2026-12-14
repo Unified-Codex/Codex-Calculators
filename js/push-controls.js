@@ -65,6 +65,19 @@
     ja:'通知停止時間|オフ|通知停止時間を使う|開始|終了|保存|キャンセル|この端末のタイムゾーンを使います。テスト通知は停止時間中も届きます。|開始時刻と終了時刻を別の時刻にしてください。',
     ar:'ساعات الهدوء|متوقفة|استخدام ساعات الهدوء|من|إلى|حفظ|إلغاء|تُستخدم المنطقة الزمنية لهذا الجهاز. تتجاهل إشعارات الاختبار ساعات الهدوء.|اختر وقتين مختلفين للبداية والنهاية.'
   };
+  const syncLabels={
+    en:'Saving favorites…|Favorites not confirmed|Favorite changes have not been confirmed for alerts. Open this panel or make a change to retry.',
+    es:'Guardando favoritos…|Favoritos sin confirmar|No se han confirmado los cambios de favoritos para las alertas. Abre este panel o realiza un cambio para reintentar.',
+    pt:'Salvando favoritos…|Favoritos não confirmados|As alterações dos favoritos para alertas não foram confirmadas. Abra este painel ou faça uma alteração para tentar novamente.',
+    fr:'Enregistrement des favoris…|Favoris non confirmés|Les changements de favoris pour les alertes ne sont pas confirmés. Ouvrez ce panneau ou faites une modification pour réessayer.',
+    ru:'Сохранение избранного…|Избранное не подтверждено|Изменения избранного для оповещений не подтверждены. Откройте эту панель или измените настройку, чтобы повторить попытку.',
+    de:'Favoriten werden gespeichert…|Favoriten nicht bestätigt|Die Favoritenänderungen für Hinweise wurden nicht bestätigt. Öffne dieses Panel oder ändere eine Einstellung, um es erneut zu versuchen.',
+    it:'Salvataggio dei preferiti…|Preferiti non confermati|Le modifiche ai preferiti per gli avvisi non sono state confermate. Apri questo pannello o apporta una modifica per riprovare.',
+    pl:'Zapisywanie ulubionych…|Ulubione niepotwierdzone|Zmiany ulubionych dla alertów nie zostały potwierdzone. Otwórz ten panel lub wprowadź zmianę, aby ponowić próbę.',
+    zh:'正在保存收藏…|收藏尚未确认|提醒服务尚未确认收藏更改。打开此面板或进行更改以重试。',
+    ja:'お気に入りを保存中…|お気に入り未確認|通知用のお気に入りの変更が確認されていません。このパネルを開くか、設定を変更して再試行してください。',
+    ar:'جارٍ حفظ المفضلة…|المفضلة غير مؤكدة|لم تُؤكد تغييرات المفضلة للتنبيهات. افتح هذه اللوحة أو أجرِ تغييرًا لإعادة المحاولة.'
+  };
   const {names,sanitize,errorDetail,limitMessage}=window.codexPush;
   const keys=['codex-fissure-favorites-v1','codex-bounties-v1','codex-arbitrations-v1','codex-bounties-v1-hidden'];
   const lang=()=>window.codexResolvedLanguage?.()||document.documentElement.lang;
@@ -72,7 +85,8 @@
   function favorites(scope){
     return sanitize(scope,scope==='arbitrations'?get(2)?.favorites:scope==='fissures'?get(0)?.nodes:get(1));
   }
-  let state={},send,timer,dirty=false,revision=0,nextSync=0,inFlight,requested=false;
+  let state={},send,timer,dirty=false,revision=0,nextSync=0,inFlight,requested=false,flushQueued=false,syncFailed=false,syncFailure;
+  const syncViews=new Set(),reflectSync=()=>{for(const render of syncViews)render()};
   const enabledKey=value=>names.filter(scope=>value.enabled?.includes(scope)).join('|');
   function request(scope,op,quiet,syncId){
     const filters={};
@@ -83,19 +97,25 @@
   }
   function schedule(){
     clearTimeout(timer);
-    if(dirty&&requested&&state.enabled?.length&&!state.working&&!inFlight)timer=setTimeout(flush,800);
+    if(!dirty||!requested||!state.enabled?.length||state.working||inFlight)return;
+    // A test or older save may finish after the page is hidden. Do not leave
+    // the next favorite revision behind a timer that a phone can suspend.
+    if(document.hidden){
+      if(!flushQueued){flushQueued=true;queueMicrotask(()=>{flushQueued=false;flush()})}
+    }else timer=setTimeout(flush,800);
   }
   function changed(){
     // Edits can arrive before the first enrollment finishes. Keep them until
     // the host confirms the exact revision sent from this calculator.
-    revision++;dirty=true;requested=true;schedule();
+    revision++;dirty=true;requested=true;schedule();reflectSync();
   }
   function flush(){
     if(!dirty||!requested||!state.enabled?.length||state.working||inFlight||!window.codexPreferences)return;
-    const {code,reason,retryAt}=state.failure||{};
-    if(code==='limit'&&['api','edits'].includes(reason)&&Number.isSafeInteger(retryAt)&&retryAt>Date.now())return;
+    const limited=[syncFailure,state.failure].filter(f=>f?.code==='limit'&&['api','edits'].includes(f.reason)&&
+      Number.isSafeInteger(f.retryAt)&&f.retryAt>Date.now()).sort((a,b)=>b.retryAt-a.retryAt)[0];
+    if(limited){syncFailed=true;syncFailure=limited;reflectSync();return}
     const id=nextSync=nextSync%1e9+1;
-    inFlight={id,revision};requested=false;
+    inFlight={id,revision};requested=false;syncFailed=false;syncFailure=undefined;reflectSync();
     request(state.enabled[0],'sync',undefined,id);
   }
   function resume(){if(!document.hidden)changed()}
@@ -111,6 +131,8 @@
     const result=state.syncResult;
     if(inFlight&&result?.id===inFlight.id&&typeof result.ok==='boolean'){
       dirty=!result.ok||inFlight.revision!==revision;
+      syncFailed=!result.ok&&!state.working;
+      syncFailure=syncFailed?result.failure:undefined;
       inFlight=null;
       // A failed save waits for a new edit, foreground return or reconnect.
       // A request rejected while another action is busy may run after it ends.
@@ -118,9 +140,9 @@
     }
     if(enabledKey(before)!==enabledKey(state)){
       if(state.enabled?.length)changed();
-      else{clearTimeout(timer);inFlight=null;requested=false}
+      else{clearTimeout(timer);inFlight=null;requested=false;syncFailed=false;syncFailure=undefined}
     }
-    schedule();
+    schedule();reflectSync();
   }
   const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   function bind(box,scope){
@@ -136,8 +158,23 @@
     guide.className='mobile-alert-guide';
     const steps=make('ol',guide),install=make('li',steps),permission=make('li',steps);
     const row=make('div'),toggle=make('button',row),test=make('button',row),delayed=make('button',row);
-    const settings=make('div'),quiet=make('button',settings),stop=make('button',settings),status=make('small');
+    const settings=make('div'),quiet=make('button',settings),stop=make('button',settings),status=make('small'),syncStatus=make('small');
     status.setAttribute('role','status');
+    syncStatus.setAttribute('role','status');syncStatus.dataset.pushSync=scope;
+    let syncLocale='en';
+    const renderSync=()=>{
+      const t=(labels[syncLocale]||labels.en).split('|'),s=(syncLabels[syncLocale]||syncLabels.en).split('|');
+      const on=state.enabled?.includes(scope),pending=on&&dirty;
+      summary.textContent=t[0]+(on?' · '+(pending?s[syncFailed?1:0]:t[12]):'');
+      // One save contains every enabled tracker. Keep its outcome separate
+      // from a test receipt, which says nothing about these favorite changes.
+      const message=pending&&syncFailed?s[2]:on&&!favorites(scope).length?t[11]:'';
+      const limit=pending&&syncFailed?limitMessage(syncFailure,syncLocale):'';
+      const detail=pending&&syncFailed?errorDetail(syncFailure):'';
+      syncStatus.textContent=message+(limit?' '+limit:detail?' ('+detail+')':'');
+      syncStatus.hidden=!syncStatus.textContent;
+    };
+    syncViews.add(renderSync);
     // Draft changes stay inside the dialog until Save. Equal stored times are
     // the existing disabled value, so old preferences need no migration.
     const dialog=make('dialog',document.body),title=make('h2',dialog),quietHint=make('p',dialog),form=make('div',dialog);
@@ -190,7 +227,6 @@
       guide.hidden=!state.mobile;guideTitle.textContent=m[0];install.textContent=m[state.ios?1:2];permission.textContent=m[3];
       if(state.ios&&!state.supported&&state.mobile&&!guide.dataset.opened){guide.open=true;guide.dataset.opened='1'}
       delayed.textContent=m[4];delayed.hidden=!on;
-      summary.textContent=t[0]+(on?' · '+t[12]:'');
       hint.textContent=state.pending?t[10]:state.other?t[9]:!state.supported?t[8]:t[1];
       toggle.textContent=on?t[3]:t[2];toggle.hidden=!state.supported||state.other||state.pending;
       test.textContent=words[1];test.hidden=quiet.hidden=!on;
@@ -207,8 +243,9 @@
       const message=state.noticeScope===scope&&({permission:f[2],expired:f[0],service:f[1],sent:result[0],queued:m[5],
         received:result[1],displayFailed:result[2],testExpired:result[3],unconfirmed:result[4],limit:limitMessage(state.failure,locale)||t[7],error:words[10]})[state.notice];
       const detail=message?errorDetail(state.failure):'';
-      status.textContent=message?message+(detail?' ('+detail+')':''):(on&&!favorites(scope).length?t[11]:'');
+      status.textContent=message?message+(detail?' ('+detail+')':''):'';
       status.hidden=!status.textContent;
+      syncLocale=locale;renderSync();
     };
   }
   window.codexPushControls={changed,receive,bind};

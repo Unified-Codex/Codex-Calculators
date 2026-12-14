@@ -29,10 +29,42 @@ function harness(){
   const s={sql:{exec:(q,...args)=>db.prepare(q).all(...args)},setAlarm(t){this.next=t},deleteAlarm(){this.next=null},
     transactionSync(fn){db.exec('begin');try{fn();db.exec('commit')}catch(e){db.exec('rollback');throw e}}};
   const env={},posts=[],polls=[];
-  let index=0;
+  let index=0,started;
   const engine=new Dispatch(s,env,async(k,sub,msg)=>{posts.push({sub,msg});return env.status??201},
-    async(feed,t)=>{polls.push(feed);return parse(feed,{[hour]:index},t)});
-  return {engine,posts,polls,s,env,rotate(){index=model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode25');engine.put('times',{arbitrations:now-1})}};
+    async(feed,t)=>{
+      polls.push(feed);const result=parse(feed,{[Math.floor(t/3600000)*3600]:index},t);
+      // This fixture rotates within one wall-clock hour. Real hourly parsing
+      // and enrollment timing are exercised separately below.
+      if(started!==undefined)for(const event of result.events)event.start=started;
+      return result;
+    });
+  return {engine,posts,polls,s,env,rotate(){index=model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode25');started=Date.now();engine.put('times',{arbitrations:now-1})}};
+}
+function arbitrationHarness(t){
+  const target=Date.UTC(2026,11,14,12),db=new DatabaseSync(':memory:'),posts=[];
+  let clock=target-600000,reads=0;
+  t.mock.method(Date,'now',()=>clock);t.after(()=>db.close());
+  const s={sql:{exec:(q,...args)=>db.prepare(q).all(...args)},setAlarm(time){this.next=time},deleteAlarm(){this.next=null},
+    transactionSync(fn){db.exec('begin');try{fn();db.exec('commit')}catch(e){db.exec('rollback');throw e}}};
+  // Fixed valid IDs keep this timing fixture independent of snapshot refreshes.
+  const node=time=>time===target-3600000?'ClanNode17':time===target?'SolNode81':
+    time===target+3600000?'SolNode412':'SolNode25';
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(url,'https://browse.wf/arbys.txt');assert.equal(options.redirect,'manual');reads++;
+    return new Response(Array.from({length:48},(_,i)=>{
+      const time=target-3600000+i*3600000;return time/1000+','+node(time);
+    }).join('\n'));
+  });
+  const send=async(_key,sub,msg)=>{posts.push({sub,msg});return 201};
+  let engine=new Dispatch(s,{},send,poll);
+  const reopen=()=>{engine=new Dispatch(s,{},send,poll)};
+  return {target,posts,s,node,get engine(){return engine},get reads(){return reads},at(time){clock=time},reopen,
+    record(i){return {...fixture(i).record,zone:'America/New_York',filters:{arbitrations:[node(target),node(target+3600000)]}}},
+    legacy(){
+      db.exec('ALTER TABLE watch RENAME TO old_watch');
+      db.exec('CREATE TABLE watch (topic TEXT, id INTEGER, feed TEXT, PRIMARY KEY(topic,id))');
+      db.exec('INSERT INTO watch SELECT topic,id,feed FROM old_watch');db.exec('DROP TABLE old_watch');reopen();
+    }};
 }
 async function workerFixture(){
   // Exercise the real fetch handler. Only Cloudflare's base class is replaced;
@@ -317,6 +349,109 @@ test('no idle polling, ownership, guest isolation, pause and restart, test coold
   assert.equal(engine.one('select count(*) n from watch').n,0);
   assert.equal(engine.one('select count(*) n from devices').n,0);
 });
+for(const lead of [500,600000])test('first Arbitration watch survives a delayed initial alarm, '+lead+'ms before the hour',async t=>{
+  const h=arbitrationHarness(t),record=h.record(200);h.at(h.target-lead);
+  assert((await h.engine.api(record)).ok);assert.equal(h.engine.one('SELECT armed FROM watch').armed,h.target-lead);
+  h.reopen();h.at(h.target+500);await h.engine.run();
+  assert.equal(h.posts.length,1);assert.equal(h.posts[0].msg.body,'Palus · Pluto · Survival');
+  const event=JSON.parse(h.engine.one('SELECT event FROM jobs').event);
+  assert.equal(event.start,h.target);assert.equal(event.firstSample,true);
+  assert.equal(h.s.next,h.target+3600000+500);assert.equal(h.reads,1);
+  h.reopen();h.at(h.target+1000);await h.engine.run();assert.equal(h.posts.length,1,'No repeated alarm delivery');
+  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,2,'The next ordinary hour still delivers');
+  assert.equal(new Set(h.posts.map(p=>p.msg.tag)).size,2);assert.equal(h.reads,1,'Reuse the schedule across restart');
+});
+test('Arbitrations already active when starred stay silent; unchanged saves retain the original arming time',async t=>{
+  const h=arbitrationHarness(t),record=h.record(201);h.at(h.target+100);
+  assert((await h.engine.api(record)).ok);h.at(h.target+1100);await h.engine.run();
+  assert.equal(h.posts.length,0);assert.equal(h.engine.one('SELECT count(*) n FROM jobs').n,0);
+  h.at(h.target+3600000+100);assert((await h.engine.api({...record,lang:'fr'})).ok);
+  assert(h.engine.sql('SELECT armed FROM watch').every(row=>row.armed===h.target+100),'Renewal must not reset unchanged favorites');
+  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,1);
+  assert.equal(h.posts[0].msg.lang,'fr');
+});
+test('legacy watch migration preserves unknown times and first-sample recovery selects only pre-hour devices',async t=>{
+  const h=arbitrationHarness(t),legacy=h.record(202),early=h.record(203),late=h.record(204);
+  assert((await h.engine.api(legacy)).ok);h.legacy();
+  assert(h.engine.sql('SELECT armed FROM watch').every(row=>row.armed===0));
+  h.reopen();assert(h.engine.sql('SELECT armed FROM watch').every(row=>row.armed===0),'Migration is idempotent');
+  h.at(h.target-500);assert((await h.engine.api(early)).ok);
+  h.at(h.target+100);assert((await h.engine.api(late)).ok);
+  h.at(h.target+500);await h.engine.run();
+  assert.deepEqual(h.posts.map(p=>p.sub.endpoint),[early.endpoint],
+    'A late device or an unknown legacy timestamp must not inherit the recovered first occurrence');
+  h.at(h.target+3600000+500);await h.engine.run();
+  assert.deepEqual(new Set(h.posts.slice(1).map(p=>p.sub.endpoint)),new Set([legacy.endpoint,early.endpoint,late.endpoint]),
+    'Known and legacy watches keep normal future-hour behavior');
+});
+test('a legacy-only first snapshot stays silent and its later hour still delivers',async t=>{
+  const h=arbitrationHarness(t),record=h.record(205);await h.engine.api(record);h.legacy();
+  h.at(h.target+500);await h.engine.run();assert.equal(h.posts.length,0);
+  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,1);
+});
+test('removing and re-adding a favorite after the hour cannot inherit an undrained occurrence',async t=>{
+  const h=arbitrationHarness(t),record=h.record(206);await h.engine.api(record);
+  h.at(h.target+500);await h.engine.capture('arbitrations',Date.now());
+  assert.equal(h.engine.one('SELECT count(*) n FROM jobs WHERE due>0').n,1);
+  h.at(h.target+600);await h.engine.api({...record,filters:{arbitrations:[h.node(h.target+3600000)]}});
+  h.at(h.target+700);await h.engine.api(record);h.reopen();
+  assert.equal(h.engine.one('SELECT armed FROM watch WHERE topic=?',h.node(h.target)).armed,h.target+700);
+  await h.engine.drain(Date.now());assert.equal(h.posts.length,0);
+  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,1,'The unchanged later favorite remains armed');
+});
+for(const readd of [false,true])test('Arbitration eligibility is rechecked after signing preparation, re-add='+readd,async t=>{
+  const h=arbitrationHarness(t),record=h.record(212),fissures=[{mode:0,node:'Hepit (Void)'}];
+  record.filters.fissures=fissures;await h.engine.api(record);
+  h.at(h.target+500);await h.engine.capture('arbitrations',Date.now());
+  const signingKey=await h.engine.key();
+  let entered,release;const ready=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  h.engine.key=async()=>{entered();await gate;return signingKey};
+  const sending=h.engine.drain(Date.now());await ready;
+  h.at(h.target+600);await h.engine.api({...record,filters:{fissures}});
+  if(readd){
+    h.at(h.target+700);await h.engine.api(record);
+    assert.equal(h.engine.one('SELECT armed FROM watch WHERE topic=?',h.node(h.target)).armed,h.target+700);
+  }
+  assert.equal(h.engine.one('SELECT count(*) n FROM devices').n,1,'Another enabled tracker keeps the device enrolled');
+  release();await sending;assert.equal(h.posts.length,0,'Changed favorites cannot inherit an already-claimed batch');
+  assert.equal(h.engine.budget(Date.now()).attempts,1,'Do not refund or replay the conservative claim');
+  await h.engine.drain(Date.now());assert.equal(h.posts.length,0);
+});
+test('an empty enabled Arbitration list arms only when a favorite is actually saved',async t=>{
+  const h=arbitrationHarness(t),record=h.record(207);
+  await h.engine.api({...record,filters:{arbitrations:[]}});await h.engine.run();
+  assert.equal(h.reads,0);assert.equal(h.engine.get('times'),null);
+  h.at(h.target-500);await h.engine.api(record);h.at(h.target+500);await h.engine.run();
+  assert.equal(h.posts.length,1);assert.equal(h.reads,1);
+});
+test('recovered first Arbitration occurrences still respect device quiet hours',async t=>{
+  const h=arbitrationHarness(t),record={...h.record(208),quiet:[1320,480]};await h.engine.api(record);
+  h.at(h.target+500);await h.engine.run();assert.equal(h.posts.length,0);assert.equal(h.engine.budget(Date.now()).attempts,0);
+  assert((await h.engine.api({...record,op:'test',scope:'arbitrations'})).ok,'Explicit tests continue to bypass quiet hours');
+  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,2,'The next 08:00 occurrence is outside quiet hours');
+  assert.equal(h.posts.filter(p=>p.msg.tag.startsWith('codex-')).length,1,'No quiet-hour backfill');
+});
+test('a successful earlier test can exhaust the daily cap; alarms resume at UTC reset without backfill',async t=>{
+  const h=arbitrationHarness(t),midnight=Date.UTC(2026,11,15),record=h.record(209);
+  record.filters.arbitrations.push(h.node(midnight));await h.engine.api(record);
+  h.engine.put('budget',{day:Math.floor(Date.now()/86400000),attempts:2499,edits:0});
+  assert((await h.engine.api({...record,op:'test',scope:'arbitrations'})).ok);
+  h.at(h.target+500);await h.engine.run();assert.equal(h.posts.length,1,'No automatic attempt beyond the cap');
+  assert.equal(h.engine.budget(Date.now()).attempts,2500);
+  assert.equal((await h.engine.api({...record,op:'test',scope:'arbitrations'})).reason,'delivery');
+  h.at(h.target+600001);await h.engine.run();assert.equal(h.s.next,midnight+1000);
+  h.at(midnight+1000);await h.engine.run();assert.equal(h.posts.length,2);
+  assert.equal(h.posts[1].msg.end,midnight+3600000,'Only the current new-day occurrence may send');
+  assert.equal(h.engine.budget(Date.now()).attempts,1);
+});
+test('Arbitration delivery uses the last available attempt once and ignores the registration edit cap',async t=>{
+  const h=arbitrationHarness(t),first=h.record(210),second=h.record(211);
+  await h.engine.api(first);await h.engine.api(second);
+  h.engine.put('budget',{day:Math.floor(Date.now()/86400000),attempts:2499,edits:24000});
+  h.at(h.target+500);await h.engine.run();
+  assert.deepEqual(h.posts.map(p=>p.sub.endpoint),[first.endpoint]);assert.equal(h.engine.budget(Date.now()).attempts,2500);
+  await h.engine.run();assert.equal(h.posts.length,1,'The daily cap also applies between alarm batches');
+});
 test('delayed lock-screen test survives the page closing, respects limits and cancels on opt-out',async()=>{
   const {engine,posts,s,env}=harness(),{record}=fixture(11);
   await engine.api(record);await engine.run();
@@ -354,7 +489,7 @@ test('due lock-screen tests precede slow feeds and ordinary sends, with a durabl
     assert((await engine.api(item)).ok);
   }
   assert(muted({zone:'UTC',quiet:record.quiet},clock),'explicit tests also work during quiet hours');
-  for(const feed of ['fissures','oracle','world','field','cetus'])engine.sql('INSERT INTO watch VALUES(?,?,?)','fixture-'+feed,1,feed);
+  for(const feed of ['fissures','oracle','world','field','cetus'])engine.sql('INSERT INTO watch(topic,id,feed) VALUES(?,?,?)','fixture-'+feed,1,feed);
   engine.put('times',Object.fromEntries(['arbitrations','fissures','oracle','world','field','cetus'].map(feed=>[feed,clock-1])));
   const event={scope:'arbitrations',id:'fixture-existing-job',end:clock+3600000,topics:['SolNode25'],
     row:{index:model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode25')}};
@@ -385,7 +520,7 @@ test('a test queued during an awaited feed is dispatched before the next feed',a
   let clock=now+200000;t.mock.method(Date,'now',()=>clock);
   const {engine,posts}=harness(),{record}=fixture(40),events=[];
   await engine.api(record);
-  engine.sql('INSERT INTO watch VALUES(?,?,?)','fixture-fissures',1,'fissures');
+  engine.sql('INSERT INTO watch(topic,id,feed) VALUES(?,?,?)','fixture-fissures',1,'fissures');
   let entered,resume;
   const waiting=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>resume=resolve);
   engine.read=async feed=>{

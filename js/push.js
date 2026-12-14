@@ -78,7 +78,13 @@
   };
   async function call(data){
     const init={cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)};
-    if(data)Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:data.op==='off'});
+    if(data){
+      const body=JSON.stringify(data);
+      // Accepted saves fit the service's 48 KiB request bound. Keep them alive
+      // through page closure without resending a request whose outcome is unknown.
+      const keepalive=data.op==='off'||data.op==='save'&&new TextEncoder().encode(body).byteLength<=49152;
+      Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive});
+    }
     let res;
     try{res=await fetch(api,init)}catch{throw unavailable(undefined,{code:'unavailable',reason:'ClientNetwork'})}
     if(!res.ok){
@@ -252,7 +258,7 @@
       const initial=read();
       if(op!=='allOff'&&initial&&!mine(initial)){rejected();return}
       if(!initial&&op!=='enable'){rejected();return}
-      let syncOk=false;
+      let syncOk=false,syncFailure;
       working=true;
       // A foreground reconciliation must not erase the result of an explicit
       // test, particularly a limit or provider failure the user needs to read.
@@ -343,10 +349,15 @@
             throw e;
           }
         });
-      }catch(e){failedOp=op;noticeScope=scope;noticeTestTag='';failed(e)}
+      }catch(e){
+        // Filter acknowledgements are independent of explicit test outcomes.
+        // Only fixed diagnostics cross to the calculator, never raw errors.
+        if(op==='sync'&&syncId)syncFailure=publicFailure(e);
+        else{failedOp=op;noticeScope=scope;noticeTestTag='';failed(e)}
+      }
       finally{
         working=false;
-        if(syncId)syncResult={id:syncId,ok:syncOk};
+        if(syncId)syncResult={id:syncId,ok:syncOk,...(syncFailure?{failure:syncFailure}:{})};
         if(op==='sync'&&syncOk&&failedOp==='sync'){notice='';failure=undefined;failedOp=''}
         update();scheduleTest();
       }
