@@ -50,6 +50,7 @@ for (const feed of ['arbitrations','fissures','world','field','oracle','cetus'])
  console.log('Public feed',feed,'events',events.length,'incomplete',!!incomplete,schedule?(schedule.slots?'published rotation':'bundled rotation'):'');
  if(feed==='world'){
    assert.deepEqual([...new Set(events.map(m=>m.group))].sort(),['d','e','v']);
+   assert(events.filter(e=>e.row.levels).every(e=>e.row.levels.includes('–')),'Incorrect bounty range separator');
    const narmer=events.filter(m=>m.row.tier==='N');
    console.log('CHECK Narmer rotation',narmer.map(m=>[m.group,m.row.mission,new Date(m.end).toISOString()]));
    assert(narmer.length<=1,'Conflicting Narmer alerts');
