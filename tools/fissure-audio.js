@@ -132,7 +132,7 @@ window.createFissureAudio=function(enabled=()=>false){
     const rate=16000,list=[];
     const uploaded=id==='custom'&&custom;
     if(!uploaded)notes(id,(...note)=>list.push(note));
-    const seconds=uploaded?custom.duration:Math.max(.1,...list.map(([delay,, ,length])=>delay+length));
+    const seconds=uploaded?custom.duration:Math.max(.1,...list.map(([delay,,,length])=>delay+length));
     const length=Math.max(1,Math.ceil(seconds*rate)),pcm=new Float32Array(length);
     if(uploaded){
       for(let ch=0;ch<custom.numberOfChannels;ch++){

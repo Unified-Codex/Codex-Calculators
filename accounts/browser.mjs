@@ -298,7 +298,11 @@ async function checkPush(mode,root,host){
     await locator.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     await locator.click();
   };
-  await click(panel.locator('summary'));
+  await click(panel.locator(':scope > summary'));
+  if((await host.viewportSize())?.width<=620){
+    await click(panel.getByText('Mobile alert setup',{exact:true}));
+    assert(await panel.getByText(/Android: use the browser menu/).isVisible());
+  }
   await click(panel.getByRole('button',{name:'Enable on this device'}));
   try{await panel.getByText('Disable for this tracker').waitFor({timeout:10000})}
   catch(error){console.log('Push controls',await panel.innerText(),actions.map(a=>a.op));throw error}
