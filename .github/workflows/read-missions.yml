@@ -31,4 +31,4 @@ jobs:
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - run: node scripts/build.mjs
-      - run: LIVE=yes node verify-missions.mjs
+      - run: LIVE=yes SMOKE=yes node verify-missions.mjs

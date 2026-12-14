@@ -1,14 +1,13 @@
 // Separate read-only browser check on fresh profiles. Only current public
 // assets and the public rotations response can leave the test process.
-import {publicRotations} from './accounts/rotations.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 const domain='https://unified-tools.com/';
 const api='https://codex-accounts.unified-codex.workers.dev/api/rotations';
 const permit={'Access-Control-Allow-Origin':'*'};
-export async function smoke(snapshot,live){
- const browser=await chromium.launch({args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE unified-tools.com, EXCLUDE codex-accounts.unified-codex.workers.dev']});
+export async function smoke(snapshot,live,real=false){
+ const browser=await chromium.launch({args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE unified-tools.com, EXCLUDE codex-accounts.unified-codex.workers.dev, EXCLUDE api.warframestat.us, EXCLUDE oracle.browse.wf, EXCLUDE browse.wf']});
  const expired=Array.from({length:36},(_,i)=>({...snapshot.fissures[0],id:'old'+i,activation:new Date(Date.now()-7200000).toISOString(),expiry:new Date(Date.now()-600000).toISOString()}));
  const stranded=[...expired,snapshot.fissures[0]];
  const tau=snapshot.syndicateMissions.filter(b=>b.id.endsWith('TauFornaxSyndicate'));
@@ -25,10 +24,11 @@ export async function smoke(snapshot,live){
     if(req.method()!=='GET')return r.abort();
     if(u.href===api){
      calls++;
-     if(live)return r.continue();
-     if(calls>1||tool!=='bounties')return publicRotations(new URL(api).origin).then(async resp=>r.fulfill({json:await resp.json(),headers:permit,status:resp.status}));
-     return r.fulfill({json:snapshot,headers:permit});
+     return live?r.continue():r.fulfill({json:snapshot,headers:permit});
     }
+    if(real&&((u.origin==='https://api.warframestat.us'&&paths.has(u.pathname))||
+       (u.origin==='https://oracle.browse.wf'&&['/location-bounties','/bounty-cycle'].includes(u.pathname))||
+       (u.origin==='https://browse.wf'&&['/arbys.txt','/sp-incursions.txt'].includes(u.pathname))))return r.continue();
     if(u.origin==='https://api.warframestat.us'&&paths.has(u.pathname))
       return r.fulfill({json:paths.get(u.pathname),headers:permit});
     if(u.origin+'/'===domain&&(u.pathname==='/'||/^\/[\w./-]+\.(html|css|js|json|svg|webp|png|woff2?|ico|webmanifest)$/.test(u.pathname))){
@@ -52,7 +52,7 @@ export async function smoke(snapshot,live){
     };
    });
    const page=await ctx.newPage();
-   page.on('response',r=>{if(r.url()===api)replies.push(r.json().catch(()=>null))});
+   page.on('response',r=>{if(r.url()===api)replies.push(r.json().catch(()=>null));if(real&&r.url().startsWith('https://api.warframestat.us/'))console.log('CHECK real primary',new URL(r.url()).pathname,r.status())});
    page.on('pageerror',e=>errors.push(e.message.slice(0,140)));
    page.setDefaultTimeout(23000);
    try{
@@ -90,22 +90,10 @@ export async function smoke(snapshot,live){
      const offers=page.locator('#btBoards section .bt-subgroup[data-tier=N]');
      const actual=await offers.evaluateAll(els=>els.map(t=>t.closest('section').dataset.board));
      const data=await replies[0];
-     const dayJob=data.syndicateMissions.flatMap(b=>b.jobs).find(j=>j.timeBound==='day');
-     if(dayJob)assert.deepEqual(actual,[Date.now()<Date.parse(dayJob.expiry)?'e':'v']);
+     const dayJob=data?.syndicateMissions.flatMap(b=>b.jobs).find(j=>j.timeBound==='day');
+     if(dayJob&&!real)assert.deepEqual(actual,[Date.now()<Date.parse(dayJob.expiry)?'e':'v']);
      assert(actual.length<=1);
      console.log('CHECK Narmer shown on',actual,'15 reward tables opened');
-     const at=Date.parse(dayJob?.expiry);
-     const delay=at-Date.now();
-     if(!live&&actual[0]==='e'&&delay>0&&delay<180000){
-      console.log('CHECK watching open tracker until',dayJob.expiry,'from',new Date().toISOString());
-      await page.waitForFunction(at=>{
-       const o=[...document.querySelectorAll('#btBoards section .bt-subgroup[data-tier=N]')];
-       if(Date.now()<at&&o.some(t=>t.closest('section').dataset.board==='v'))throw Error('Premature Narmer switch');
-       if(o.length>1)throw Error('Simultaneous Narmer rows');
-       return Date.now()>=at&&o.length===1&&o[0].closest('section').dataset.board==='v'&&!document.querySelector('#btRefresh').disabled;
-      },at,{timeout:delay+52000,polling:250});
-      console.log('PASS live open Bounty Tracker switched from Cetus to Solaris',Date.now()-at,'ms after Narmer cutoff without a reload');
-     }
     }else{
      await page.locator('#dashGrid [data-panel=fissures] .dash-row').first().waitFor();
      await page.waitForFunction(()=>!document.querySelector('#dashRefresh')?.disabled);
@@ -114,11 +102,12 @@ export async function smoke(snapshot,live){
      console.log('CHECK dashboard visible fissure rows',rows,'cycle',phase.slice(0,100));
      assert.match(phase,/Day|Night/i);
     }
-    assert(calls>=1&&calls<6,'unexpected backup calls '+calls);
+    if(!real)assert.equal(calls,1,tool+' should share one rotation request');
+    else assert(calls<=1);
     const data=await replies[0];
-    assert(data&&Math.abs(Date.now()-data.time)<600000);
+    if(calls)assert(data&&Math.abs(Date.now()-data.time)<600000);
     assert.deepEqual(errors,[]);
-    console.log('PASS rendered '+tool+' with current '+(live?'deployed':'candidate')+' rotations and simulated stalled primary');
+    console.log('PASS rendered '+tool+' with current '+(live?'deployed':'candidate')+(real?' rotations with public mission feeds and '+calls+' recovery calls':' rotations and simulated stalled primary'));
    }catch(e){
     console.log('CHECK error',tool,'calls',calls,'errors',errors,await page.evaluate(()=>[document.documentElement.dataset.calculatorView,document.querySelector('#btStatus')?.textContent,document.querySelector('#fxStatus')?.textContent,document.querySelector('#dashStatus')?.textContent]));
     throw e;

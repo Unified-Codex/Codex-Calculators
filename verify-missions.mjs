@@ -92,3 +92,5 @@ console.log('PASS mission favorites for all three trackers reached simulated dis
 
 globalThis.fetch=actualFetch;
 if (process.env.SMOKE==='yes') await (await import('./verify-ui.mjs')).smoke(restored,live);
+
+await (await import('./verify-ui.mjs')).smoke(restored,live,true);
