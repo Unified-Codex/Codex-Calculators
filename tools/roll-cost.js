@@ -62,16 +62,21 @@ function updateSlotExclusivity(){
     ? [...chosen[k]].map(id=>rivenLabel(S[id][0])).join(' / '):t[10];
   const scroller=card.querySelector('.roll-slot-options');
   const rows=[...scroller.querySelectorAll('label')];
+  let reorder=false;
   for(const row of rows){
    const cb=row.querySelector('input[type="checkbox"]'),i=Number(cb.value);
    const otherSplice=spliced.has(S[i][0])&&spliceOwner>=0&&spliceOwner!==k;
+   if(cb.disabled===otherSplice)continue;
+   reorder=true;
    cb.disabled=otherSplice;
    cb.title=otherSplice?rivenUi('Only one Spliced stat allowed per riven'):'';
    row.title=cb.title;
    row.style.opacity=cb.disabled?'0.48':'';
    row.style.cursor=cb.disabled?'not-allowed':'';
   }
-  // Keep the main dropdown's priority order for available choices.
+  // Reattaching the active checkbox drops keyboard focus. Only the other
+  // slots can gain or lose disabled options on a selection.
+  if(!reorder)return;
   // Move unavailable choices to the bottom, retaining their relative order.
   rows.sort((a,b)=>{
    const ca=a.querySelector('input'),cb=b.querySelector('input');

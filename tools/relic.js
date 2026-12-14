@@ -3,7 +3,6 @@
 'use strict';
 const $=id=>document.getElementById(id), el=$('relicApp');
 const math=window.CodexRelicMath;
-const RATES={intact:0,exceptional:25,flawless:50,radiant:100};
 const FMT=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:4});
 // Never display 100% for a probabilistic event. IEEE-754 arithmetic can
 // round 1-(failureProbability) to 1 even while a failure remains possible.
@@ -12,13 +11,17 @@ const pct=(v,precision=2,guaranteed=false)=>{
  const percent=Math.max(0,Math.min(100,Number.isFinite(v)?100*v:0));
  return (guaranteed?percent:Math.min(percent,100-step)).toFixed(precision)+'%';
 };
-const safeInt=(v,fallback,min,max)=>{let x=Number(v);return Number.isFinite(x)?Math.max(min,Math.min(max,Math.trunc(x))):fallback};
+function safeInt(v,fallback,min,max){
+ if(typeof v!=='number'&&!(typeof v==='string'&&v.trim()))return fallback;
+ const x=Number(v);
+ return Number.isFinite(x)?Math.max(min,Math.min(max,Math.trunc(x))):fallback;
+}
 const KEY='codex-calcs-relic-settings-v1';
 const controls={rarity:$('relicRarity'),refine:$('relicRefinement'),squad:$('relicSquad'),runs:$('relicRuns')};
 function restore(){
  const state=window.codexPreferences.readJSON(KEY,{});
  controls.rarity.value=math.perRelic(state.rarity,'intact')?state.rarity:'rare';
- controls.refine.value=Object.hasOwn(RATES,state.refine)?state.refine:'radiant';
+ controls.refine.value=math.perRelic('rare',state.refine)?state.refine:'radiant';
  controls.squad.value=String(safeInt(state.squad,4,1,4));
  controls.runs.value=String(safeInt(state.runs,1,1,999));
 }
@@ -38,7 +41,7 @@ function update(persist=false){
  $('relicRunError').textContent=valid?'':controls.runs.validationMessage;
  if(!valid){$('relicTotal').textContent=$('relicExpected').textContent='—';$('relicSummary').textContent='';}
  if(!math.perRelic(rarity,'intact'))rarity=controls.rarity.value='rare';
- if(!Object.hasOwn(RATES,refine))refine=controls.refine.value='radiant';
+ if(!math.perRelic('rare',refine))refine=controls.refine.value='radiant';
  const p=math.perRelic(rarity,refine);
  const squadChance=math.squadChance(p,squad);
  const anyChance=math.atLeastOne(p,squad,runs); // Numerically stable near 100%; the display still honors non-guaranteed outcomes.

@@ -20,7 +20,8 @@
   const odds={rare:{intact:.02,exceptional:.04,flawless:.06,radiant:.1},uncommon:{intact:.11,exceptional:.13,flawless:.17,radiant:.20},common:{intact:.76/3,exceptional:.70/3,flawless:.60/3,radiant:.50/3}};
   window.CodexDuplicateMath={expectedDamage,optimalChance};
   window.CodexRelicMath={
-    perRelic:(rarity,refine)=>Object.hasOwn(odds,rarity)&&Object.hasOwn(odds[rarity],refine)?odds[rarity][refine]:undefined,
+    perRelic:(rarity,refine)=>typeof rarity==='string'&&typeof refine==='string'&&
+      Object.hasOwn(odds,rarity)&&Object.hasOwn(odds[rarity],refine)?odds[rarity][refine]:undefined,
     squadChance:(p,s)=>1-(1-p)**s,atLeastOne:(p,s,r)=>-Math.expm1(s*r*Math.log1p(-p)),
     expectedCopies:(p,s,r)=>r*(1-(1-p)**s),staggerExpected:(p,s)=>s*p,
     overlapChance:(p,s)=>1-(1-p)**s-s*p*(1-p)**(s-1)

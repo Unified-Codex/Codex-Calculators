@@ -18,7 +18,12 @@ export default async function duplicate({$,wait,page}){
   });
   assert.deepEqual(labels,[]);
   await $('#duplicateCritMultiplier').fill('3');
+  assert.equal(await $('#duplicateOptimalCC').textContent(),'125.0%');
+  assert.equal(await $('#duplicateExpectedDamage').textContent(),'6.13x');
   await $('#dupeBase').fill('25');
+  await $('#dupeBloodRush').evaluate(el=>el.click());
+  assert.deepEqual((await $('#dupeCurrent strong').allTextContents()).slice(1),['135.0%','135.0%']);
+  await $('#dupeBloodRush').evaluate(el=>el.click());
   await $('#dupeRiven').fill('-162');
   assert.deepEqual((await $('#dupeCurrent strong').allTextContents()).slice(1),['0.0%','0.0%']);
   assert.doesNotMatch(await $('#dupeRankResults').textContent(),/-\d/);
@@ -28,4 +33,9 @@ export default async function duplicate({$,wait,page}){
   assert.match(await $('#dupeRankResults').textContent(),/Galvanized Steel R4Normal 125\.0%/);
   await $('#duplicateCritMultiplier').fill('2');
   await wait(()=>document.querySelector('#duplicateExpectedDamage').textContent.includes('4.00'));
+  await $('#duplicateCritMultiplier').fill('0');
+  assert.equal(await $('#duplicateCritMultiplier').getAttribute('aria-invalid'),'true');
+  assert.equal(await $('#dupeRankResults').textContent(),'');
+  await $('#duplicateCritMultiplier').fill('2');
+  assert.equal(await $('#duplicateCritMultiplier').getAttribute('aria-invalid'),null);
 }

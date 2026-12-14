@@ -128,7 +128,6 @@ $('importRivenUrlBtn').addEventListener('click',()=>{
     if(!applySnapshot(snapshot)){setupMessage.textContent=rivenUi('This setup is not compatible with the current calculator.');return;}
     closeSetupDialog();setStatus(rivenUi('Riven configuration imported successfully.'));
   },true));
-  requestAnimationFrame(()=>field.focus());
 });
 $('shareSetupBtn').addEventListener('click',()=>{
   let code;

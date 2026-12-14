@@ -1,6 +1,7 @@
 const setupOverlay=$('setupOverlay'),setupTitle=$('setupDialogTitle'),setupMessage=$('setupDialogMessage'),setupContent=$('setupDialogContent'),setupActions=$('setupDialogActions');
-let setupDialogReturnFocus=null;
+let setupDialogReturnFocus=null,setupDialogRevision=0;
 function closeSetupDialog(){
+  setupDialogRevision++;
   setupOverlay.hidden=true;
   setupContent.replaceChildren();
   setupActions.replaceChildren();
@@ -8,6 +9,7 @@ function closeSetupDialog(){
   setupDialogReturnFocus=null;
 }
 function showSetupDialog(title,message){
+  setupDialogRevision++;
   if(setupOverlay.hidden)setupDialogReturnFocus=document.activeElement;
   setupTitle.textContent=rivenUi(title);
   setupMessage.textContent=message?rivenUi(message):'';
@@ -15,7 +17,7 @@ function showSetupDialog(title,message){
   setupActions.replaceChildren();
   setupOverlay.hidden=false;
   queueMicrotask(()=>{
-    if(!setupOverlay.hidden)setupOverlay.querySelector('input,button')?.focus();
+    if(!setupOverlay.hidden)setupOverlay.querySelector('input,textarea,button')?.focus();
   });
 }
 function dialogButton(label,fn,primary=false){
@@ -25,28 +27,48 @@ function dialogButton(label,fn,primary=false){
   button.addEventListener('click',fn);
   return button;
 }
-function saveNamedSetup(name,replace){
-  const list=getSaved(),snap=setupSnapshot();
+function editSavedSetups(change,done,failure){
+  const revision=setupDialogRevision;
+  window.codexPreferences.edit(SAVED_KEY,()=>{
+    // The player may have cancelled while another tab held the lock.
+    if(setupOverlay.hidden||revision!==setupDialogRevision)return;
+    try{
+      const list=readSavedSetups();
+      if(!change(list))return;
+      localStorage.setItem(SAVED_KEY,JSON.stringify(list));
+    }catch{
+      setupMessage.textContent=window.codexAccountText?.().failed||rivenUi(failure);
+      return;
+    }
+    done();
+  });
+}
+function saveNamedSetup(name,replace,snap=setupSnapshot()){
   if(!validateSnapshot(snap)){
     setupMessage.textContent=rivenUi('This setup cannot be saved. Choose a listed weapon name or clear the weapon name field, and check the selected stats.');
     return;
   }
-  snap.name=name.trim();snap.savedAt=Date.now();
-  const idx=list.findIndex(x=>typeof x.name==='string'&&x.name.toLowerCase()===snap.name.toLowerCase());
-  if(idx>=0&&!replace){
-    showSetupDialog('Replace saved setup?',rivenUi('A setup named')+' "'+snap.name+'" '+rivenUi('already exists. Replace it?'));
-    setupActions.append(dialogButton('Cancel',()=>openSaveDialog(snap.name)),dialogButton('Replace',()=>saveNamedSetup(snap.name,true),true));
-    return;
-  }
-  if(idx>=0)list.splice(idx,1);
-  list.unshift(snap);
-  try{
-    localStorage.setItem(SAVED_KEY,JSON.stringify(list));
+  snap.name=name.trim();
+  editSavedSetups(list=>{
+    const idx=list.findIndex(x=>typeof x?.name==='string'&&x.name.toLowerCase()===snap.name.toLowerCase());
+    if(replace&&JSON.stringify(list[idx])!==JSON.stringify(replace)){
+      openSaveDialog(snap.name);
+      setupMessage.textContent=rivenUi('That saved configuration could not be found. Refresh the list and try again.');
+      return false;
+    }
+    if(idx>=0&&!replace){
+      const original=list[idx];
+      showSetupDialog('Replace saved setup?',rivenUi('A setup named')+' "'+snap.name+'" '+rivenUi('already exists. Replace it?'));
+      setupActions.append(dialogButton('Cancel',()=>openSaveDialog(snap.name)),dialogButton('Replace',()=>saveNamedSetup(snap.name,original,snap),true));
+      return false;
+    }
+    if(idx>=0)list.splice(idx,1);
+    snap.savedAt=Date.now();
+    list.unshift(snap);
+    return true;
+  },()=>{
     closeSetupDialog();setStatus(rivenUi('Saved configuration:')+' '+snap.name);
-  }catch{
-    setupMessage.textContent=window.codexAccountText?.().failed||rivenUi('Could not save. Browser storage may be full or unavailable.');
-    setupActions.append(dialogButton('Close',closeSetupDialog));
-  }
+  },'Could not save. Browser storage may be full or unavailable.');
 }
 function openSaveDialog(prefill=''){
   showSetupDialog('Save Riven Configuration',window.codexAccountText?.().name||'Give this setup a name so you can find it again on this device.');
@@ -64,22 +86,19 @@ function openSaveDialog(prefill=''){
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
 }
 function deleteSaved(item){
-  const current=getSaved();
-  const target=current.findIndex(x=>x.savedAt===item.savedAt&&x.name===item.name);
-  if(target<0){
-    openLoadDialog();
-    setupMessage.textContent=rivenUi('That saved configuration could not be found. Refresh the list and try again.');
-    return;
-  }
-  current.splice(target,1);
-  try{
-    localStorage.setItem(SAVED_KEY,JSON.stringify(current));
+  editSavedSetups(current=>{
+    const original=JSON.stringify(item);
+    const target=current.findIndex(x=>JSON.stringify(x)===original);
+    if(target<0){
+      openLoadDialog();
+      setupMessage.textContent=rivenUi('That saved configuration could not be found. Refresh the list and try again.');
+      return false;
+    }
+    current.splice(target,1);
+    return true;
+  },()=>{
     openLoadDialog();setStatus(rivenUi('Saved configuration deleted.'));
-  }catch{
-    setupMessage.textContent=window.codexAccountText?.().failed||rivenUi('Could not delete the configuration because browser storage is unavailable.');
-    const close=dialogButton('Close',closeSetupDialog);
-    setupActions.replaceChildren(close);close.focus();
-  }
+  },'Could not delete the configuration because browser storage is unavailable.');
 }
 function savedRow(item,index){
   const row=document.createElement('div');row.className='saved-item';
@@ -100,8 +119,9 @@ function savedRow(item,index){
 }
 function openLoadDialog(){
   const list=getSaved();
-  showSetupDialog('Load Saved Configuration',list.length?'Choose a saved setup to restore.':window.codexAccountText?.().empty||'No saved configurations in this browser yet.');
-  if(list.length){
+  const empty=list?(window.codexAccountText?.().empty||'No saved configurations in this browser yet.'):'That saved configuration could not be loaded.';
+  showSetupDialog('Load Saved Configuration',list?.length?'Choose a saved setup to restore.':empty);
+  if(list?.length){
     const wrap=document.createElement('div');wrap.className='saved-list';
     wrap.append(...list.map(savedRow));setupContent.append(wrap);
   }
@@ -118,7 +138,7 @@ document.addEventListener('keydown',e=>{
   if(setupOverlay.hidden)return;
   if(e.key==='Escape'){e.preventDefault();closeSetupDialog();return}
   if(e.key!=='Tab')return;
-  const entries=[...setupOverlay.querySelectorAll('button:enabled,input:enabled')].filter(el=>el.getClientRects().length);
+  const entries=[...setupOverlay.querySelectorAll('button:enabled,input:enabled,textarea:enabled')].filter(el=>el.getClientRects().length);
   const first=entries[0],last=entries.at(-1),active=document.activeElement;
   if(!setupOverlay.contains(active)||active===(e.shiftKey?first:last)){
     e.preventDefault();(e.shiftKey?last:first)?.focus();

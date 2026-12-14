@@ -37,11 +37,15 @@ function applySnapshot(x){
   st.bow=found?!!found[3]:false;
   render();if(!$('bp').hidden)renderBase();return true;
 }
+// Only a missing key is an empty list. Never overwrite an unreadable save.
+function readSavedSetups(){
+  const items=JSON.parse(localStorage.getItem(SAVED_KEY)??'[]');
+  if(!Array.isArray(items))throw Error('Unreadable Riven list');
+  return items;
+}
 function getSaved(){
-  try{
-    const x=JSON.parse(localStorage.getItem(SAVED_KEY)||'[]');
-    return Array.isArray(x)?x.filter(item=>item&&typeof item==='object'&&typeof item.name==='string'&&item.name.trim()):[];
-  }catch(e){return []}
+  try{return readSavedSetups().filter(item=>typeof item?.name==='string'&&item.name.trim())}
+  catch{return null}
 }
 function setStatus(msg){$('toolStatus').textContent=msg;}
 function copyText(text){return window.codexCopyText(text)}
