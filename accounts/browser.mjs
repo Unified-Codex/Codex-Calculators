@@ -568,13 +568,13 @@ try {
   await b.page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.documentElement.style.removeProperty('--safe-'+edge)});
   await b.page.setViewportSize({width:375,height:780});
   console.log('Account controls and dialog remain tappable inside portrait and landscape safe areas.');
+  assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
+  console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
+  await b.frame.locator('#weeklyApp [data-calc-back]').click();
   await b.frame.locator('#versionBtn').click();
   await b.frame.locator('#vcn').filter({hasText:'123,456'}).waitFor();
   await b.frame.locator('#versionClose').click();
   console.log('Public visit count loaded in signed-in desktop and mobile without frame CORS access.');
-  assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
-  console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
-  await b.frame.locator('#weeklyApp [data-calc-back]').click();
   await b.frame.locator('#tb').click();
   await Promise.all([
     b.page.waitForResponse(r=>r.url()===origin+'/api/save' && r.ok() &&
