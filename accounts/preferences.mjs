@@ -49,11 +49,22 @@ export function valid(prefs) {
     });
   } catch { return false; }
 }
+// A null revision represents a confirmed missing row only. A bootstrap
+// or recovery read also needs the per-tab owner proof to protect drafts.
+export function validSnapshot(data,request){
+  const proof=value=>typeof value==='string'&&/^[\w-]{43}$/.test(value);
+  if(!proof(data?.binding)||!valid(data.prefs)||request.challenge&&!proof(data.owner))return false;
+  if(data.revision===null)return !request.prefs&&Object.keys(data.prefs).length===0;
+  if(typeof data.revision!=='string'||!data.revision)return false;
+  return !request.prefs||keys.every(k=>data.prefs[k]===request.prefs[k]);
+}
 // Three-way merge by preference. Same-setting collisions require an explicit choice.
-export function merge(base,local,cloud) {
+export function merge(base,local,cloud,unconfirmed) {
   const prefs={...cloud},conflicts=[];
   for(const k of keys) {
-    if(local[k]===base[k]) continue;
+    // An edit undone after a write started can still differ from the server
+    // when the write committed but its reply never arrived.
+    if(local[k]===base[k] && !unconfirmed?.has(k)) continue;
     if(cloud[k]!==base[k] && local[k]!==cloud[k]) conflicts.push(k);
     if(local[k]===undefined) delete prefs[k]; else prefs[k]=local[k];
   }

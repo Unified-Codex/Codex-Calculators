@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {rotations} from './rotations.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
-import {keys,valid,merge,audioKey} from './preferences.mjs';
+import {keys,valid,validSnapshot,merge,audioKey} from './preferences.mjs';
 import {random,deviceLifetime} from './identity.mjs';
 import {languages,storageLabels} from './words.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
@@ -362,6 +362,48 @@ test('recover only the same user and store Bounty tone separately from rules',as
   assert.notEqual(next.owner,(await (await api('load',{challenge:crypto.randomUUID()},first)).json()).owner);
   assert(!valid({[audioKey]:'{"sound":"custom","volume":48}'}));
   assert(valid({'riven-calculator-saved-setups-v1':'[{"name":"Crit > Damage"}]','codex-arbitrations-v1':'{"q":"level > 80"}'}));
+});
+test('reconcile an undone write whose acknowledgement was lost without replacing unrelated fields',()=>{
+  const key='rc-pal',base={[key]:'gold'},other={'riven-language-preference':'ja'};
+  const attempted=new Set([key]);
+  assert.deepEqual(merge(base,base,{...other,[key]:'red'},attempted),{
+    prefs:{...other,...base},conflicts:[key]
+  });
+  assert.deepEqual(merge(base,base,{...other,...base},attempted),{prefs:{...other,...base},conflicts:[]});
+  assert.deepEqual(merge({},{},{[key]:'red'},attempted),{prefs:{},conflicts:[key]});
+  assert.deepEqual(merge(base,base,{...other,[key]:'red'}),{prefs:{...other,[key]:'red'},conflicts:[]});
+});
+test('a damaged preferences row never becomes a new account or a successful write',async t=>{
+  const {api,sign}=fake(),c=cookie(await sign(random()));
+  const first=await (await api('load',{},c)).json();
+  assert.equal(first.revision,null);
+  const revision=crypto.randomUUID(),original=globalThis.fetch;
+  let payload;
+  t.mock.method(globalThis,'fetch',(url,opts)=>new URL(url).pathname==='/rest/v1/calculator_settings'?
+    Response.json(payload):original(url,opts));
+  for(payload of [{},[null],[{revision}],[{revision,preferences:null}],[{revision,preferences:[]}],
+    [{preferences:{}}],[{revision:null,preferences:{}}],[{revision,preferences:{}},{revision,preferences:{}}]]){
+    for(const op of ['load','save']){
+      const response=await api(op,op==='save'?first:{},c);
+      assert.equal(response.status,503);
+      assert.deepEqual(await response.json(),{});
+    }
+  }
+});
+test('require proof for bootstrap and recovery, and exact confirmation for saves',()=>{
+  const request={challenge:crypto.randomUUID()};
+  const initial={binding:random(),owner:random(),revision:null,prefs:{}};
+  const prefs={'rc-pal':'red'},existing={...initial,revision:crypto.randomUUID(),prefs};
+  assert(validSnapshot(initial,request));
+  assert(validSnapshot(existing,request));
+  assert(!validSnapshot({...initial,owner:undefined},request));
+  assert(!validSnapshot({...existing,owner:'invalid'},request));
+  assert(validSnapshot({...existing,owner:undefined},{}));
+  assert(!validSnapshot({...initial,prefs},request));
+  assert(!validSnapshot({...existing,prefs:undefined},request));
+  assert(!validSnapshot(initial,{prefs:{}}));
+  assert(!validSnapshot(existing,{prefs:{}}));
+  assert(validSnapshot({...existing,owner:undefined},{prefs}));
 });
 test('field policy, merge and translations',()=>{
   for(const key of keys.filter(k=>k!==audioKey))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));

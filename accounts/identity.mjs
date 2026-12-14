@@ -88,13 +88,19 @@ async function preferences(env,record,op,body) {
     body.revision===null?await api(env,table,'POST',{preferences:stored},record.token):
     await api(env,path+'&revision=eq.'+body.revision,'PATCH',
       {preferences:stored,revision:crypto.randomUUID()},record.token);
-  if(r.status===409 || (r.status===200 && op==='save' && !r.value.length)) return {status:409};
+  if(r.status===409)return {status:409};
   if(r.status!==200) return [401,403].includes(r.status)?failed:unavailable;
+  // PostgREST returns an array of at most one row. Only an empty array
+  // means a new account. A damaged existing row must never become defaults.
+  if(!Array.isArray(r.value)||r.value.length>1)return unavailable;
+  if(op==='save'&&!r.value.length)return {status:409};
   const row=r.value[0];
+  if(r.value.length&&(!row||typeof row.revision!=='string'||!uuid.test(row.revision)||
+    !row.preferences||typeof row.preferences!=='object'||Array.isArray(row.preferences)))return unavailable;
   // Compare re-authentication with a fresh per-tab challenge. Never send a user ID.
   const owner=op==='load'&&typeof body.challenge==='string'&&uuid.test(body.challenge)?
     await digest(record.uid+':'+body.challenge):undefined;
-  return {status:200,prefs:unpack(row?.preferences||{}),revision:row?.revision||null,binding:record.binding,owner};
+  return {status:200,prefs:row?unpack(row.preferences):{},revision:row?row.revision:null,binding:record.binding,owner};
 }
 
 // Called serially per opaque session to avoid a refresh-token race.

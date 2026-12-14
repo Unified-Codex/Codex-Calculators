@@ -1,4 +1,4 @@
-import {keys,valid,merge,tools,audioKey} from './preferences.mjs';
+import {keys,valid,validSnapshot,merge,tools,audioKey} from './preferences.mjs';
 import {languages} from './words.mjs';
 const $=id=>document.getElementById(id);
 const guestLanguage=(navigator.languages?.[0]||navigator.language).split('-')[0];
@@ -16,7 +16,8 @@ function language(lang) {
 language(guestLanguage);
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
-let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=false;
+let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=null;
+let unconfirmed=new Set();
 let peers,sessionName='',reading=0,refreshAfterSave=false,peerWarning;
 const challenge=crypto.randomUUID(),stale=new Set();
 let desktop,lastFrameInset,discardFrame=()=>{};
@@ -44,6 +45,8 @@ async function connectTabs(id){
   peers=new BroadcastChannel(sessionName);
   peers.onmessage=({data})=>{
     if(!active||binding!==id||!data)return;
+    if(data.type==='deleted'){exit();return}
+    if(data.type==='expired'){expire();return}
     if(data.type==='saved'){
       if(pending)refreshAfterSave=true;else void refresh(true);
       return;
@@ -100,6 +103,9 @@ function status(index,risk=false) {
     else if(stale.size)index=10;
   }
   $('status').textContent=words[index];$('status').toggleAttribute('data-risk',risk);
+  // A failed sign-out does not resolve a save error or a conflict. Leave
+  // the existing Retry or Load latest action available.
+  if(index===13)return;
   $('retry').hidden=index!==6;
   $('latest').hidden=![9,10].includes(index);
 }
@@ -110,7 +116,9 @@ async function request(op,body={}) {
       body:JSON.stringify(body),credentials:'include',cache:'no-store',redirect:'error',
       signal:AbortSignal.timeout(15000)});
     if(!res.ok) return {error:res.status};
-    return await res.json();
+    const data=await res.json();
+    if((op==='save'||op==='load')&&!validSnapshot(data,body))return {error:503};
+    return data;
   } catch {return {error:503}}
 }
 function reset() {
@@ -122,14 +130,14 @@ function reset() {
   for(const release of holds.values())release();
   heard.clear();
   $('surface').replaceChildren();
-  binding=null;base={};prefs={};revision=null;owner=null;
+  binding=null;base={};prefs={};revision=null;owner=null;unconfirmed=new Set();
 }
 function exit() {desktop?.stop(true);expired=null;reset();location.replace('./?account=1')}
 function expire(){
   if(!dirty()||!owner){exit();return}
   // Keep unsent settings only in this tab's shell. Remove all visible personal
   // data before offering a separate sign-in, and never hand the draft to a new user.
-  expired={base,prefs,owner};
+  expired={base,prefs,owner,unconfirmed};
   reset();signingOut=false;
   if($('accountDialog').open)$('accountDialog').close();
   $('desk').hidden=true;$('entry').hidden=false;$('oauth').hidden=true;
@@ -137,23 +145,27 @@ function expire(){
 }
 async function recover(){
   if(!expired||recovering)return;
-  recovering=true;
+  const attempt=recovering={};
   const draft=expired;
   const data=await request('load',{challenge});
-  recovering=false;
-  if(expired!==draft||data.error)return;
-  if(!data.owner||draft.owner!==data.owner){exit();return}
-  const combined=merge(draft.base,draft.prefs,data.prefs);
+  if(recovering!==attempt)return;
+  recovering=null;
+  if(expired!==draft||data.error||draft.owner!==data.owner)return;
+  const combined=merge(draft.base,draft.prefs,data.prefs,draft.unconfirmed);
   expired=null;
   $('recovery').hidden=true;$('notice').textContent='';
   $('logout').disabled=false;$('surface').inert=false;
+  $('confirmDelete').disabled=$('cancelDelete').disabled=false;
   start(data,combined);
 }
 $('resume').onclick=recover;
 $('discard').onclick=()=>{if(confirm(words[12]))exit()};
 window.addEventListener('focus',()=>{if(expired)void recover()});
 channel?.addEventListener('message',({data})=>{
-  if(data==='logout'&&(active||expired)){exit();return}
+  // Invalidate any in-flight proof from the previous session. Only a
+  // same-owner load or explicit discard may consume a hidden draft.
+  if(data==='logout'||data==='login'){recovering=null;reading++}
+  if(data==='logout'&&active){desktop?.stop(true);expire();return}
   if(data==='login'){
     if(active)expire();
     if(expired)void recover();
@@ -161,7 +173,7 @@ channel?.addEventListener('message',({data})=>{
 });
 window.addEventListener('pagehide',reset);
 window.addEventListener('pageshow',e=>{if(e.persisted)exit()});
-function dirty() {return keys.some(k=>prefs[k]!==base[k])}
+function dirty() {return unconfirmed.size>0||keys.some(k=>prefs[k]!==base[k])}
 window.addEventListener('beforeunload',e=>{
   if(expired||(active&&!signingOut&&(dirty()||pending))){e.preventDefault();e.returnValue=true}
 });
@@ -367,21 +379,28 @@ function adopt(r,snapshot=base){
 }
 async function save() {
   const session=binding;
-  let snapshot={...prefs};
+  function capture(){
+    // Retain intent until a conditional write is acknowledged, even if a
+    // subsequent edit restores the old value while the request is pending.
+    for(const key of keys)if(prefs[key]!==base[key])unconfirmed.add(key);
+    return {...prefs};
+  }
+  let snapshot=capture();
   let r=await request('save',{binding,revision,prefs:snapshot});
   if(session!==binding)return;
   if(r.error===409) {
     const cloud=await request('load');
     if(session!==binding||!check(cloud))return;
-    const combined=merge(base,prefs,cloud.prefs);
+    const combined=merge(base,prefs,cloud.prefs,unconfirmed);
     if(combined.conflicts.length){conflict=true;status(9,true);return}
     // Reconcile only after the conditional save succeeds. Never acknowledge
     // a newer edit that arrived while the request was in flight.
-    snapshot={...prefs};
+    snapshot=capture();
     r=await request('save',{binding,revision:cloud.revision,prefs:combined.prefs});
   }
   if(session!==binding||!check(r))return;
   reading++;
+  unconfirmed.clear();
   adopt(r,snapshot);
   peers?.postMessage({type:'saved'});
 }
@@ -415,17 +434,35 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('online',()=>void refresh());
 $('retry').onclick=refresh;
 $('latest').onclick=()=>{if(!dirty()||confirm(words[12]))exit()};
+async function endSession(session,reason){
+  // A stale cookie can belong to a new account. Retire only this session's
+  // alerts and keep the replacement login's marker and other devices intact.
+  if(reason==='expired')peers?.postMessage({type:'expired'});
+  else{
+    remember(false);
+    if(reason==='deleted')peers?.postMessage({type:'deleted'});
+    channel?.postMessage('logout');
+  }
+  if(dialog.open)dialog.close();
+  $('desk').hidden=true;discardFrame();desktop?.stop(true);
+  await Promise.race([window.codexPush.logout(sessionName),new Promise(resolve=>setTimeout(resolve,1500))]);
+  if(binding!==session)return;
+  if(reason==='expired')expire();else exit();
+}
 $('logout').onclick=async()=>{
   if(signingOut)return;
+  const session=binding;
   signingOut=true;$('logout').disabled=true;
   $('surface').inert=true;
   await sync();
-  if(!active)return;
+  if(!active||binding!==session)return;
   const other=await otherEdits();
-  if(!active)return;
+  if(!active||binding!==session)return;
   if((!other&&!dirty())||confirm(words[other?29:12])) {
     const r=await request('logout',{binding});
-    if(!r.error||r.error===401){remember(false);channel?.postMessage('logout');await Promise.race([window.codexPush.logout(sessionName),new Promise(resolve=>setTimeout(resolve,1500))]);exit();return}
+    if(!active||binding!==session)return;
+    if(!r.error)return endSession(session,'logout');
+    if(r.error===401)return endSession(session,'expired');
     status(13,true);
   }
   signingOut=false;$('logout').disabled=false;$('surface').inert=false;
@@ -444,14 +481,17 @@ dialog.onclose=()=>{confirmField.value=''};
 confirmField.oninput=()=>{$('remove').disabled=signingOut||confirmField.value!=='DELETE'};
 $('remove').onclick=async()=>{
   if(!active||signingOut||!dialog.open||confirmField.value!=='DELETE')return;
+  const session=binding;
   signingOut=true;
   clearTimeout(timer);
   $('remove').disabled=confirmField.disabled=$('cancelDelete').disabled=true;
   $('deleteError').textContent='';
   await pending;
-  if(!active)return;
+  if(!active||binding!==session)return;
   const result=await request('delete',{binding,confirmation:confirmField.value});
-  if(!result.error||result.error===401){remember(false);channel?.postMessage('logout');await Promise.race([window.codexPush.logout(sessionName),new Promise(resolve=>setTimeout(resolve,1500))]);exit();return}
+  if(!active||binding!==session)return;
+  if(!result.error)return endSession(session,'deleted');
+  if(result.error===401)return endSession(session,'expired');
   signingOut=confirmField.disabled=$('cancelDelete').disabled=false;
   confirmField.value='';
   $('deleteError').textContent=words[result.error===412?26:27];
@@ -494,7 +534,11 @@ async function boot(){
     }catch{}
     failed=!verifier||!!(await request('claim',{ticket,verifier})).error;
   }
+  const serial=++reading;
   const data=failed?{error:401}:await request('load',{challenge});
+  // Another tab may switch accounts or sign out after the server read and
+  // before this tab receives the reply. Never mount that old account.
+  if(serial!==reading){exit();return}
   if(!data.error){
     if(ticket)channel?.postMessage('login');
     start(data,undefined,releaseFrame);return;
