@@ -483,7 +483,8 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
   feed.selectFeeds({order:['cycles'],hidden:[]});
   for(let seconds=0;seconds<120;seconds++){now=start+seconds*1000;await feed.refresh()}
   assert.deepEqual(hits,[0,15,75]);
-  assert.equal(backups,0,'An unrelated partial panel cannot trigger a rotation request');
+  assert.equal(backups,3,'An expired visible Duviri clock needs one shared recovery attempt per refresh');
+  backups=0;
 
   // One surviving fissure and one ordinary board cannot mask a stalled rotation.
   // All three repairs share a single request, even during a second refresh.
@@ -552,6 +553,7 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
       now=base+sec*1000;
       const day=sec<40;
       const data={fissures:[],syndicateMissions:jobs,cetusCycle:{isDay:day,state:day?'day':'night',expiry:iso(day?40000:3000000)}};
+      for(const [key,state] of Object.entries(cycles))if(key!=='cetus')data[key+'Cycle']={state,expiry:iso(3000000)};
       world=fallback?{timestamp:iso(-3600000),fissures:[]}:data;
       // A previously newer clock that has already ended cannot block a live one.
       backup={...data,time:!day&&sec<93?base-1000:now};
@@ -570,6 +572,8 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
     world={timestamp:iso(-3600000),fissures:[]};
     backup={time:now,fissures:[],syndicateMissions:[]};
     for(let sec=101;sec<=215;sec++){now=base+sec*1000;await timed.refresh()}
-    assert.deepEqual(hits.map(t=>t-hits[0]),[0,41,94,154,214]);
+    // A healthy visible layout uses the two-minute interval, regardless of
+    // missing hidden panels. The fallback path retries once per minute.
+    assert.deepEqual(hits.map(t=>t-hits[0]),fallback?[0,41,94,154,214]:[0,41,94,214]);
   }
 }

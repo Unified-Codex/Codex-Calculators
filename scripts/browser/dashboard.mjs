@@ -63,6 +63,24 @@ export default async function({$,page,wait,overflow,width}){
       .filter((_,i)=>i!==1).map(row=>[row.tag,row.end?(row.end-now)/60000:null,Boolean(row.desc)]);
   });
   assert.deepEqual(staleCycles,[['Night',50,true],['Vome',50,true],['Envy',120,true],['Waiting for cycle data',null,false]]);
+  const partial=await page.evaluate(()=>{
+    const cached=JSON.parse(localStorage.getItem('codex-live-data-v1')),now=Date.now();
+    const at=ms=>new Date(now+ms).toISOString();
+    const render=sections=>window.dashboardPanels({...cached,time:now,
+      world:{cetusCycle:cached.world.cetusCycle,...sections}},'en',{},now,['arb','favorites']).cards;
+    const missing=render({});
+    const empty=render({news:[],invasions:[],nightwave:{activeChallenges:[]}});
+    const activeChallenges=[{title:'Valid',expiry:at(120000)},{title:'Expired',expiry:at(0)}];
+    const old=render({nightwave:{expiry:at(0),activeChallenges},kinepage:{message:'Later',timestamp:at(1000)}});
+    const live=render({nightwave:{expiry:at(60000),activeChallenges},kinepage:{translations:{en:'Hello'},timestamp:at(-1)}});
+    return {
+      missing:['news','invasions','nightwave','kine'].every(k=>missing[k].unknown&&!missing[k].rows.length),
+      empty:['news','invasions','nightwave'].every(k=>empty[k].unknown===false&&!empty[k].rows.length),
+      stale:old.nightwave.rows.length+old.kine.rows.length,
+      acts:live.nightwave.rows.map(row=>[row.title,row.end-now]),message:live.kine.rows[0]?.title
+    };
+  });
+  assert.deepEqual(partial,{missing:true,empty:true,stale:0,acts:[['Valid',60000]],message:'Hello'});
   assert.equal(await card('incursions').locator('.dash-row').count(),6);
   assert.match(await card('incursions').innerText(),/Shklovsky \(Phobos\)/);
   assert.match(await card('incursions').innerText(),/Coral \(Perita\)/);

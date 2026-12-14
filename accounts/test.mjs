@@ -332,7 +332,7 @@ test('saving and deletion still wait for identity verification before writing',a
   }
 });
 test('account artifacts contain no server credentials or guest service worker',()=>{
-  const sources=['rotations.mjs','routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
+  const sources=['rotations.mjs','dashboard.mjs','routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
   for(const source of sources){
     const body=fs.readFileSync(new URL('./'+source,import.meta.url),'utf8');
     assert.ok(!/(?:sb_(?:publishable|secret)_[\w-]{15,}|eyJ[\w-]{10,}\.[\w-]{8,}|-----BEGIN .*PRIVATE KEY|https:\/\/[a-z0-9]{20}\.supabase\.co|(?:password|access_token|refresh_token|client_secret|api_key)\s*[:=]\s*['"][^'"]{5,}['"])/i.test(body),source);
@@ -668,7 +668,47 @@ test('an independent, fresh global snapshot restores storms, active jobs and the
   const request=()=>handle(new Request(origin+'/api/rotations',{headers:{Cookie:'private=never-forward'}}),env);
   assert.deepEqual(await (await request()).json(),output);
   assert.equal(urls.length,3);
-  primary=data;
-  assert.deepEqual(await (await request()).json(),output);
+  const mission={node:'Test (Earth)',type:'Spy'};
+  const sections={
+    cambionCycle:{...live,state:'fass'},duviriCycle:{...live,state:'joy'},vallisCycle:{...live,isWarm:false},
+    zarimanCycle:{...live,state:'corpus'},sortie:{...live,variants:[mission]},archonHunt:{...live,missions:[mission]},
+    voidTrader:{...live,location:'Relay'},nightwave:{...live,activeChallenges:[]},
+    alerts:[],events:[],dailyDeals:[],invasions:[],calendar:{...live,days:[{date:'1999-01-02',events:[]}]},
+    archimedeas:['CTLAB','CTHEX'].map(typeKey=>({...live,typeKey,missions:[{missionType:'Defense'}]}))
+  };
+  primary={...data,...sections};
+  assert.deepEqual(await (await request()).json(),rotations(primary,null,now));
   assert.equal(urls.length,5,'A healthy complete feed does not call the alternate host');
+  Object.assign(data,sections);
+  delete primary.sortie;
+  assert.equal((await (await request()).json()).dashboard.sortie.value.variants[0].node,mission.node);
+  assert.equal(urls.length,8,'A missing Sortie is recovered even with intact bounty and fissure feeds');
+});
+
+test('world panels use their own source times, reject invalid snapshots and strip unused fields',()=>{
+  const now=Date.now(),iso=d=>new Date(now+d).toISOString();
+  const live={activation:iso(-180000),expiry:iso(3600000)},stage={node:'Earth',missionType:'Defense',unused:'omit'};
+  const meta={region:'global',lang:'en',upstream:'https://api.warframe.com/cdn/worldState.php',fetchedAtMs:now,stale:false};
+  const world={timestamp:iso(-30000),sortie:{...live,boss:'current',variants:[stage]},events:[],
+    news:[{date:iso(-60000),message:'News',link:'https://untrusted.invalid/'}],archonHunt:{...live,expiry:iso(0),missions:[stage]}};
+  const data={timestamp:iso(-120000),sortie:{...live,boss:'old',variants:[stage]},
+    archonHunt:{...live,boss:'Archon Boreal',missions:[stage]},voidTrader:{activation:iso(8*86400000),expiry:iso(10*86400000),location:'Relay',schedule:['omit']},
+    nightwave:{...live,possibleChallenges:['omit'],activeChallenges:[{...live,title:'Active',reputation:1000},{...live,title:'Expired',expiry:iso(-1),reputation:500}]},
+    duviriCycle:{...live,state:'joy',choices:['omit']},vallisCycle:{...live,state:'cold',isWarm:true},
+    zarimanCycle:{...live,state:'invalid'},dailyDeals:[null],calendar:{...live,days:[{date:'1999-02-30',events:[]}]},
+    events:[{...live,description:'older event'}],unrelated:'omit'};
+  const result=rotations(world,null,now,{meta,data}),d=result.dashboard;
+  assert.equal(d.sortie.value.boss,'current');
+  assert.equal(d.sortie.time,now-30000);
+  assert.deepEqual(d.events.value,[],'An explicit empty list stays empty');
+  assert.equal(d.archonHunt.time,now-120000);
+  assert.equal(d.archonHunt.value.boss,'Archon Boreal');
+  assert.equal(d.voidTrader.value.location,'Relay');
+  assert.deepEqual(d.nightwave.value.activeChallenges.map(c=>c.title),['Active']);
+  assert.equal(d.duviriCycle.value.state,'joy');
+  assert.equal(d.news.value[0].link,undefined);
+  assert.doesNotMatch(JSON.stringify(result),/omit|untrusted/);
+  for(const key of ['dailyDeals','zarimanCycle','vallisCycle','calendar'])assert(!Object.hasOwn(d,key));
+  assert.throws(()=>rotations(null,null,now,{meta:{...meta,stale:true},data}));
+  assert.throws(()=>rotations({timestamp:iso(0),sortie:{...live,variants:[stage,null]}},null,now));
 });
