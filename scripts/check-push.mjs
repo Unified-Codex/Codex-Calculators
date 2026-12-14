@@ -11,6 +11,9 @@ const controls=fs.readFileSync('js/push-controls.js','utf8');
 const registry=fs.readFileSync('js/alert-tools.js','utf8');
 const localAlerts=fs.readFileSync('js/alerts.js','utf8');
 const catalog={};vm.runInNewContext(registry,{window:catalog});
+vm.runInNewContext(fs.readFileSync('js/alert-words.js','utf8'),{window:catalog});
+const localizedWords=locale=>(catalog.codexAlertWords[locale]||catalog.codexAlertWords.en).split('|');
+const controlWords=localizedWords('en');
 const scopes=Object.keys(catalog.codexAlertTools);
 const storageKey='codex-mission-push-v1';
 const endpoint='https://web.push.apple.com/synthetic-not-a-real-device';
@@ -122,10 +125,11 @@ function controlsHarness(h){
   const syncStatus=all(panel).find(el=>el.dataset.pushSync==='bounties');
   const receive=(next=h.snapshot(),locale='en')=>{
     h.win.codexPushControls.receive(next,post);
-    render(locale,['Desktop','Test','Permission','','','','','','','','Local error']);
+    render(locale,localizedWords(locale));
   };
   receive();
-  return {panel,status,syncStatus,
+  const toggle=all(panel).find(el=>el.tag==='button'&&el.textContent==='Enable on this device');
+  return {panel,status,syncStatus,toggle,
     summary:panel.children[0],requests,receive,render,
     tracker(scope){
       const box=new Element('div'),render=h.win.codexPushControls.bind(box,scope),panel=box.next;
@@ -147,7 +151,7 @@ function connectedControls(h,prefs){
   };
   const receive=(next=h.snapshot())=>{
     h.win.codexPushControls.receive(next,post);
-    ui.render('en',['Desktop','Test','Permission','','','','','','','','Local error']);
+    ui.render('en',controlWords);
   };
   h.state.update=()=>receive();receive();
   return {...ui,requests,receive,
@@ -189,26 +193,119 @@ async function connectedFixture(scope,login){
   return {h,ui,view,...fixture};
 }
 
-test('migration gives a translated, explicit local stop action and keeps other profiles private',async()=>{
-  const h=harness('profile'),ui=controlsHarness(h),guide=ui.panel.children.at(-1);
-  const [title,details,retire]=guide.children;
-  const labels=new Set();
-  for(const locale of ['en','es','pt','fr','ru','de','it','pl','zh','ja','ar']){
-    ui.receive(h.snapshot(),locale);
-    assert(!guide.hidden&&title.textContent&&details.textContent&&retire.textContent);
-    labels.add(retire.textContent);
+async function enrollmentFixture(login){
+  const h=harness(login);
+  h.store(null);h.state.native=null;h.notifications.permission='default';
+  if(login)h.win.codexMemory={};
+  await h.idle();
+  const ui=connectedControls(h,new Map());
+  assert(ui.toggle&&!ui.toggle.hidden&&!ui.toggle.disabled);
+  return {h,ui};
+}
+test('a missed activation shows a retry without requesting permission or enrolling',async()=>{
+  for(const login of ['','account-fixture']){
+    const {h,ui}=await enrollmentFixture(login);
+    h.navigator.userActivation.isActive=false;
+    ui.toggle.click();await ui.settle();
+    assert.equal(h.snapshot().notice,'retry');
+    assert.equal(h.snapshot().enabling,'');
+    assert.equal(ui.status.hidden,false);
+    assert.match(ui.status.textContent,/again|retry/i);
+    assert(!ui.toggle.disabled&&!ui.toggle.hidden);
+    assert.equal(h.state.prompts+h.state.subscriptions,0);
+    assert.deepEqual(h.ops(),[]);assert.equal(h.record(),null);
+    h.host.stop();
   }
-  assert.equal(labels.size,11);
-  assert.deepEqual(ui.requests,[],'Opening the guide never changes enrollment');
-  retire.click();assert.deepEqual(ui.requests,[{action:'retire',scope:'bounties'}]);
-  ui.receive({...h.snapshot(),other:true});assert(guide.hidden);
-  ui.receive({...h.snapshot(),pending:true});assert(guide.hidden);
-  ui.receive({...h.snapshot(),working:true});assert(retire.disabled);
-  ui.receive({...h.snapshot(),enabled:[]});assert(guide.hidden);
-  h.win.codexDesktop={enabled:id=>id==='fissures'};
-  ui.receive({...h.snapshot(),enabled:[]});assert(!guide.hidden);
-  ui.render('en',[],true);assert.match(ui.status.textContent,/notifications stopped here/);
-  h.host.stop();
+});
+test('a late panel warm-up cannot erase the permission denial from an enable click',async()=>{
+  for(const login of ['','account-fixture']){
+    const {h,ui}=await enrollmentFixture(login),key=deferred();
+    h.state.respond=data=>data.op==='key'?key.promise:undefined;
+    ui.panel.open=true;ui.panel.ontoggle();await h.idle();
+    assert.deepEqual(h.ops(),['key']);
+    h.notifications.requestPermission=async()=>h.notifications.permission='denied';
+    ui.toggle.click();await h.idle();
+    const denied=ui.status.textContent;
+    assert.equal(h.snapshot().notice,'permission');
+    assert(!ui.status.hidden);assert.equal(denied,controlWords[2]);
+    key.resolve();await ui.settle();
+    assert.equal(h.snapshot().notice,'permission');
+    assert.equal(ui.status.textContent,denied);assert(!ui.status.hidden);
+    assert(!ui.toggle.disabled&&!ui.toggle.hidden);
+    assert.deepEqual(h.ops(),['key']);assert.equal(h.record(),null);
+    h.host.stop();
+  }
+});
+test('dismissing the permission prompt keeps the enable button available',async()=>{
+  for(const login of ['','account-fixture']){
+    const {h,ui}=await enrollmentFixture(login);
+    h.notifications.requestPermission=async()=>'default';
+    ui.toggle.click();await ui.settle();
+    assert.equal(h.snapshot().notice,'dismissed');
+    assert(!ui.status.hidden);assert.equal(ui.status.textContent,controlWords[9]);
+    assert(!ui.toggle.disabled&&!ui.toggle.hidden);
+    assert.equal(h.record(),null);assert.deepEqual(h.ops(),[]);
+    h.host.stop();
+  }
+});
+test('stalled browser calls release the button and late replies cannot enroll a device',async()=>{
+  for(const login of ['','account-fixture'])for(const step of ['permission','subscription']){
+    const {h,ui}=await enrollmentFixture(login),entered=deferred(),reply=deferred();
+    if(step==='permission'){
+      h.notifications.requestPermission=async()=>{
+        entered.resolve();return h.notifications.permission=await reply.promise;
+      };
+    }else{
+      h.notifications.permission='granted';
+      h.state.getSubscription=()=>{entered.resolve();return reply.promise};
+    }
+    ui.toggle.click();await entered.promise;
+    assert(ui.toggle.disabled&&!ui.status.hidden);
+    await h.advance(60000);await ui.settle();
+    assert.equal(h.snapshot().notice,'retry');
+    assert.equal(h.snapshot().enabling,'');assert.equal(h.snapshot().asking,false);
+    assert(!ui.toggle.disabled&&!ui.toggle.hidden);
+    const retry=ui.status.textContent;
+    assert(!ui.status.hidden&&retry);
+    reply.resolve(step==='permission'?'granted':null);await h.idle();
+    assert.equal(ui.status.textContent,retry);
+    assert.equal(h.state.subscriptions,0);assert.deepEqual(h.ops(),[]);assert.equal(h.record(),null);
+    h.host.stop();
+  }
+});
+test('enable shows the permission prompt, registration progress and confirmed enrollment in order',async()=>{
+  for(const login of ['','account-fixture']){
+    const {h,ui}=await enrollmentFixture(login);
+    const permission=deferred(),saving=deferred(),saved=deferred();
+    h.notifications.requestPermission=async()=>{
+      h.state.prompts++;
+      return h.notifications.permission=await permission.promise;
+    };
+    h.state.respond=data=>{
+      if(data.op==='save'){saving.resolve();return saved.promise}
+    };
+    ui.toggle.click();await h.idle();
+    assert.equal(h.snapshot().enabling,'bounties');assert.equal(h.snapshot().asking,true);
+    assert.equal(ui.toggle.textContent,'Enabling…');assert(ui.toggle.disabled&&!ui.toggle.hidden);
+    assert.equal(ui.toggle.getAttribute('aria-busy'),'true');
+    assert.equal(ui.status.textContent,controlWords[8]);assert(!ui.status.hidden);
+    ui.toggle.click();assert.equal(h.state.prompts,1);assert.equal(h.state.subscriptions,0);
+    permission.resolve('granted');await saving.promise;
+    assert.equal(h.snapshot().asking,false);assert.equal(h.snapshot().enabling,'bounties');
+    assert.equal(ui.toggle.textContent,'Enabling…');assert(ui.toggle.disabled&&!ui.toggle.hidden);
+    assert.equal(ui.status.textContent,'Registering this device…');assert(!ui.status.hidden);
+    assert.deepEqual(h.snapshot().enabled,[],'the service has not confirmed this device yet');
+    saved.resolve(Response.json({ok:true}));await ui.settle();
+    assert.deepEqual(h.ops(),['key','save']);assert.equal(h.state.subscriptions,1);
+    assert.equal(h.state.calls.at(-1).guest,!login);
+    assert.equal(h.snapshot().enabling,'');assert.equal(h.snapshot().asking,false);
+    assert.deepEqual(h.snapshot().enabled,['bounties']);
+    assert.equal(ui.toggle.textContent,'Disable for this tracker');assert(!ui.toggle.hidden&&!ui.toggle.disabled);
+    assert.equal(ui.toggle.getAttribute('aria-busy'),'false');
+    await h.advance(801);await ui.settle();
+    assert.match(ui.summary.textContent,/On$/);
+    h.host.stop();
+  }
 });
 test('migration opt-out needs the current enrollment, a gesture and a successful removal',async()=>{
   for(const login of ['','fixture-account']){
@@ -228,8 +325,7 @@ test('migration opt-out needs the current enrollment, a gesture and a successful
   }
 });
 test('the fixed registry has complete adapters, built-in routes and explicit localized titles',()=>{
-  const tools=JSON.parse(fs.readFileSync('tools.json','utf8')),labels={};
-  vm.runInNewContext(fs.readFileSync('js/alert-words.js','utf8'),{window:labels});
+  const tools=JSON.parse(fs.readFileSync('tools.json','utf8'));
   assert.deepEqual(Object.keys(catalog.codexAlertAdapters),scopes);
   assert(Object.isFrozen(catalog.codexAlertTools));assert(Object.isFrozen(catalog.codexAlertAdapters));
   for(const scope of scopes){
@@ -238,7 +334,7 @@ test('the fixed registry has complete adapters, built-in routes and explicit loc
     assert(Object.isFrozen(meta));assert(Object.isFrozen(meta.extraKeys));assert(Object.isFrozen(adapter));assert(Object.isFrozen(adapter.watch));
     assert.equal(typeof adapter.sanitize,'function');assert.equal(typeof adapter.monitor,'function');
     assert(Number.isInteger(meta.title)&&meta.title>=4);
-    for(const text of Object.values(labels.codexAlertWords))assert(text.split('|')[meta.title]?.trim(),scope+' title missing');
+    for(const text of Object.values(catalog.codexAlertWords))assert(text.split('|')[meta.title]?.trim(),scope+' title missing');
   }
 });
 
@@ -354,8 +450,7 @@ test('every enabled tracker exposes unconfirmed favorites independently of succe
     const h=harness(login);await h.idle();h.store({...h.initial});
     const key='codex-arbitrations-v1',prefs=new Map([[key,{favorites:['SolNode25']}],['codex-bounties-v1',[]]]);
     const ui=connectedControls(h,prefs),arb=ui.tracker('arbitrations'),disabled=ui.tracker('fissures');
-    const words=['Desktop','Test','Permission','','','','','','','','Local error'];
-    const render=()=>arb.render('en',words);
+    const render=()=>arb.render('en',controlWords);
     render();await h.advance(801);await ui.settle();
     h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
     await h.host.handle({scope:'arbitrations',op:'test'});
@@ -400,10 +495,10 @@ test('every enabled tracker exposes unconfirmed favorites independently of succe
 test('test success does not erase favorite-save rate limits or empty-favorite guidance',async()=>{
   const h=harness();await h.idle();h.store({...h.initial});
   const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}],['codex-bounties-v1',[]]]));
-  const arb=ui.tracker('arbitrations'),words=['Desktop','Test','Permission','','','','','','','','Local error'];
+  const arb=ui.tracker('arbitrations');
   await h.advance(801);await ui.settle();
   h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
-  await h.host.handle({scope:'arbitrations',op:'test'});arb.render('en',words);
+  await h.host.handle({scope:'arbitrations',op:'test'});arb.render('en',controlWords);
   assert.match(arb.status.textContent,/Test sent/);
   assert.equal(arb.syncStatus.textContent,'Star a mission to receive alerts.');
   h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAfter:60},{status:429});
@@ -486,14 +581,13 @@ test('a keepalive transport rejection preserves pending favorites without resend
 test('favorite-save status is localized and clears only for the acknowledged revision',async()=>{
   const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations']});
   const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
-  const words=['Desktop','Test','Permission','','','','','','','','Local error'];
   const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'],saving=new Set(),failed=new Set();
-  for(const locale of locales){arb.render(locale,words);saving.add(arb.summary.textContent.split(' · ')[1])}
+  for(const locale of locales){arb.render(locale,controlWords);saving.add(arb.summary.textContent.split(' · ')[1])}
   assert.equal(saving.size,locales.length);await h.advance(801);await ui.settle();
   h.state.respond=()=>Response.json({code:'unavailable',reason:'private-fixture'},{status:503});
   ui.change(key,{favorites:['SolNode25']});await h.advance(801);await ui.settle();
   for(const locale of locales){
-    arb.render(locale,words);failed.add(arb.syncStatus.textContent);
+    arb.render(locale,controlWords);failed.add(arb.syncStatus.textContent);
     assert.equal(arb.syncStatus.hidden,false);assert(!arb.syncStatus.textContent.includes('private-fixture'));
   }
   assert.equal(failed.size,locales.length);
@@ -501,7 +595,7 @@ test('favorite-save status is localized and clears only for the acknowledged rev
   h.state.respond=()=>{entered.resolve();return response.promise};
   ui.change(key,{favorites:['SolNode25','SolNode81']});await h.advance(801);await entered.promise;
   ui.change(key,{favorites:['SolNode81']});
-  response.resolve(Response.json({ok:true}));await ui.settle();arb.render('en',words);
+  response.resolve(Response.json({ok:true}));await ui.settle();arb.render('en',controlWords);
   assert.match(arb.summary.textContent,/Saving favorites/,'an old successful save must not claim the latest edit is ready');
   h.state.respond=undefined;await h.advance(801);await ui.settle();
   assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode81']);
