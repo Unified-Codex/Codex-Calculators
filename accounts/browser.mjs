@@ -548,7 +548,24 @@ async function checkPush(mode,root,host){
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
   console.log('Push opt-in, test failures, recovery and removal passed',mode);
 }
+let upgradePhase='setup',upgradePhaseStarted=0,upgradeDeadline;
+const upgradeProgress=()=>({phase:upgradePhase,elapsed:upgradePhaseStarted?Date.now()-upgradePhaseStarted:0,
+  worker:transfers.get('sw.js')||0,version:transfers.get('version.js')||0,
+  validation:transfers.get('worker validation import')||0});
+async function upgradeStep(name,action,state){
+  upgradePhase=name;upgradePhaseStarted=Date.now();
+  console.log('Upgrade phase started',upgradeProgress(),state());
+  let timer;
+  try{
+    const result=await Promise.race([Promise.resolve().then(action),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('Upgrade phase '+name+' exceeded 15s')),15000);
+    })]);
+    console.log('Upgrade phase passed',upgradeProgress(),state());return result;
+  }catch(error){console.error('Upgrade phase failed',upgradeProgress(),state());throw error}
+  finally{clearTimeout(timer)}
+}
 async function checkUpgrade(context,page,frame){
+  upgradePhase='guest setup';upgradePhaseStarted=Date.now();
   const guest=await context.newPage(),later=await context.newPage();
   await guest.setViewportSize({width:1440,height:900});
   for(const tab of [guest,later]){
@@ -566,12 +583,18 @@ async function checkUpgrade(context,page,frame){
     const close=probe.locator('#'+id);
     if(await close.isVisible())await close.click();
   }
+  upgradePhase='native guest probe';upgradePhaseStarted=Date.now();
   await checkNative(context,'guest-probe',probe,probe);
-  await probe.close();
+  const state=()=>({probeClosed:probe.isClosed(),guestClosed:guest.isClosed(),pages:context.pages().length,
+    connected:context.browser()?.isConnected()??null});
+  await upgradeStep('close guest probe',()=>probe.close(),state);
   // Finish startup update jobs before publishing new fixture bytes. Otherwise
   // an old worker manifest can import the new version and fail installation.
-  await guest.bringToFront();
-  await guest.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+  await upgradeStep('focus guest',()=>guest.bringToFront(),state);
+  const registration=await upgradeStep('service worker ready',()=>guest.evaluateHandle(()=>navigator.serviceWorker.ready),state);
+  await upgradeStep('service worker update',()=>registration.evaluate(async reg=>{await reg.update()}),state);
+  await upgradeStep('release worker handle',()=>registration.dispose(),state);
+  upgradePhase='idle registration';upgradePhaseStarted=Date.now();
   await guest.waitForFunction(async()=>{
     const reg=await navigator.serviceWorker.getRegistration();
     return reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting;
@@ -580,6 +603,7 @@ async function checkUpgrade(context,page,frame){
   const parts=original.split('.');
   parts[2]=String(Number(parts[2])+1);
   const install=measure('install');
+  upgradePhase='publish update';upgradePhaseStarted=Date.now();
   upgrade=parts.join('.');
   const visible=tab=>tab.locator('#pwaUpdateNotice').filter({hasText:upgrade}).waitFor({timeout:30000});
   const check=guest.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
@@ -1031,9 +1055,17 @@ try {
   assert.equal(transfers.get(file),prior+1);
   assert.equal(await frame.locator('body').evaluate(()=>JSON.parse(codexMemory.getItem('riven-calculator-saved-setups-v1'))[0].name),privateName);
   console.log('Damaged script repaired in one download, saved setup preserved.');
-  const progress=setInterval(()=>console.log('Upgrade progress',transfers.get('/api/load'),transfers.get('/api/save'),transfers.get('index.html'),issues.slice(-2)),12000);
-  const deadline=setTimeout(()=>{console.error('Upgrade test exceeded 100s',issues.slice(-3));process.exit(1)},100000);
-  try{await checkUpgrade(cached,page,frame)}catch(error){console.log('Upgrade stopped',String(error).slice(0,580),issues.slice(-3));throw error}finally{clearTimeout(deadline);clearInterval(progress)}
+  const progress=setInterval(()=>console.log('Upgrade progress',transfers.get('/api/load'),transfers.get('/api/save'),transfers.get('index.html'),upgradeProgress(),issues.slice(-2)),12000);
+  upgradeDeadline=setTimeout(()=>{console.error('Upgrade test exceeded 100s',upgradeProgress(),issues.slice(-3));process.exit(1)},100000);
+  let upgraded=false;
+  try{await checkUpgrade(cached,page,frame);upgraded=true}
+  catch(error){console.log('Upgrade stopped',String(error).slice(0,580),upgradeProgress(),issues.slice(-3));throw error}
+  finally{
+    clearInterval(progress);
+    // A stuck tab close can also stall browser cleanup. Keep the hard failure
+    // deadline armed until the process exits instead of hiding the phase error.
+    if(upgraded)clearTimeout(upgradeDeadline);
+  }
   assert.deepEqual(counts(),[1,1]);
   await page.click('#logout');
   await page.waitForSelector('#google');
@@ -1059,4 +1091,5 @@ try {
   console.log('Browser errors',issues.slice(0,5));
   await browser.close();
   server.close();
+  clearTimeout(upgradeDeadline);
 }
