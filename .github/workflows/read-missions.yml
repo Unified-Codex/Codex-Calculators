@@ -1,0 +1,19 @@
+name: Verify recovery using current public mission data
+on:
+  push:
+    branches: ['qa/rotation-recovery-1013']
+permissions:
+  contents: read
+jobs:
+  live-sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - run: node push/build.mjs
+      - run: node verify-missions.mjs
