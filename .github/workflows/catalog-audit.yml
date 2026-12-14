@@ -27,18 +27,20 @@ jobs:
         if: matrix.catalog == 'drops'
         run: |
           set -euo pipefail
+          git ls-files -z -- . ':!data/drops.json' | xargs -0 sha256sum > "$RUNNER_TEMP/unchanged"
           python3 scripts/build_drop_database.py
-          git diff --exit-code --stat HEAD -- . ':!data/drops.json'
+          sha256sum --quiet --check "$RUNNER_TEMP/unchanged"
       - name: Download and validate equipment, Rivens and Invigoration frames
         if: matrix.catalog == 'equipment'
         run: |
           set -euo pipefail
+          git ls-files -z -- . ':!data/loadouts.json' ':!data/riven-stats-and-weapons.js' | xargs -0 sha256sum > "$RUNNER_TEMP/unchanged"
           python3 scripts/build_loadout_catalog.py
-          git diff --exit-code --stat HEAD -- . ':!data/loadouts.json' ':!data/riven-stats-and-weapons.js'
+          sha256sum --quiet --check "$RUNNER_TEMP/unchanged"
       - name: Compare to tracked catalogs without committing
         run: |
           set -euo pipefail
-          git diff --check HEAD
+          git diff --check HEAD -- data/drops.json data/loadouts.json data/riven-stats-and-weapons.js
           for path in data/drops.json data/loadouts.json data/riven-stats-and-weapons.js; do
             if git diff --quiet HEAD -- "$path"; then
               echo "UNCHANGED $path"
