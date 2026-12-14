@@ -4,7 +4,7 @@ for(const url of ['https://warframe-nexus-zjm.onrender.com/api/worldstate?lang=e
  const result=await fetch(url,{headers:{'User-Agent':'Unified-Tools (+https://unified-tools.com/)'},redirect:'manual',signal:AbortSignal.timeout(14000)});
  console.log('SOURCE',url,result.status,result.headers.get('access-control-allow-origin'),result.headers.get('content-length'));
  if(!result.ok)continue;
- const {data,meta}=await result.json();console.log('SAMPLE meta',JSON.stringify(meta)?.slice(0,350));
+ const stream=await result.text();console.log('SAMPLE bytes',stream.length);const {data,meta}=JSON.parse(stream);console.log('SAMPLE types',JSON.stringify([data.fissures.filter(m=>m.isStorm).length,data.fissures.filter(m=>m.isStorm)[0],data.fissures.filter(m=>/Tau|Fornax/.test(m.node))[0],data.fissures[0],data.syndicateMissions.filter(b=>/CetusSyndicate/.test(b.id))[0]?.jobs.at(-1)?.expiry]));console.log('SAMPLE meta',JSON.stringify(meta)?.slice(0,350));
  const print=(name,x,len=1100)=>console.log('SAMPLE',name,JSON.stringify(x)?.slice(0,len));
  print('stamp',[stamp,data.timestamp||data.time||data.Time]);
  if(data.SyndicateMissions){
