@@ -89,3 +89,6 @@ for (const feed of ['arbitrations','fissures','world','field','oracle','cetus'])
 assert.equal(backupReads,1,'Dispatcher must coalesce backup requests');
 for(const scope of ['arbitrations','bounties','fissures'])assert(checks.has(scope),scope+' has no verifiable public match');
 console.log('PASS mission favorites for all three trackers reached simulated display with zero live notifications');
+
+globalThis.fetch=actualFetch;
+await (await import('./verify-ui.mjs')).smoke(restored,live);
