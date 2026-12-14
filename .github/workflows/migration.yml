@@ -1,0 +1,53 @@
+name: Dual site and recovery checks
+on:
+  workflow_call:
+    inputs:
+      candidate:
+        type: string
+        required: true
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.candidate || github.sha }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: node scripts/build.mjs
+      - run: node --test feedback/test.mjs scripts/check-move-store.mjs
+      - run: node hosting/check.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/browser-move.mjs
+      - name: Validate isolated preview, production root and redirect bundles
+        run: |
+          node scripts/production.mjs --preview
+          node hosting/check.mjs --dist
+          npx --yes wrangler@4.173.1 deploy --dry-run --config hosting/preview.jsonc
+          node scripts/production.mjs --root
+          npx --yes wrangler@4.173.1 deploy --dry-run --config hosting/site.jsonc
+          bash hosting/check-runtime.sh
+          npx --yes wrangler@4.173.1 deploy --dry-run --config hosting/www.jsonc
+          npx --yes wrangler@4.173.1 deploy --dry-run --config portau-server/wrangler.jsonc
+          mv dist "$RUNNER_TEMP/root"
+          node scripts/production.mjs
+      - name: Test guest migration on both production builds
+        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-move.mjs
+      - name: Update both catalogs without a release bump
+        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-catalog-rollout.mjs
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          path: .rollback-source
+          ref: 903b533ddb0763835334c24008cee6b210c7b745
+      - name: Upgrade and roll forward to recovered app with a new save
+        run: CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-dual.mjs .rollback-source

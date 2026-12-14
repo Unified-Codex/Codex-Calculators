@@ -17,6 +17,10 @@ concurrency:
   group: calculator-checks-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  migration:
+    uses: ./.github/workflows/migration.yml
+    with:
+      candidate: ${{ inputs.catalog_sha || github.sha }}
   accounts:
     uses: ./.github/workflows/accounts.yml
     with:
@@ -70,7 +74,7 @@ jobs:
         with:
           path: dist
   promote:
-    needs: [verify, accounts]
+    needs: [verify, accounts, migration]
     if: inputs.catalog_sha != '' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -87,9 +91,9 @@ jobs:
   publish:
     if: >-
       always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      needs.verify.result == 'success' && needs.accounts.result == 'success' &&
+      needs.verify.result == 'success' && needs.accounts.result == 'success' && needs.migration.result == 'success' &&
       (needs.promote.result == 'success' || (needs.promote.result == 'skipped' && !inputs.catalog_sha))
-    needs: [verify, accounts, promote]
+    needs: [verify, accounts, migration, promote]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -129,3 +133,26 @@ jobs:
             sleep 6
           done
           exit 1
+  # Leave this repository switch unset until the owner approves launch.
+  # Both routine and catalog releases use this same previously checked SHA.
+  mirror:
+    needs: publish
+    if: >-
+      always() && needs.publish.result == 'success' && vars.UNIFIED_TOOLS_LIVE == 'enabled' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ inputs.catalog_sha || github.sha }}
+          fetch-depth: 0
+      - name: Fast-forward only the tested Static Assets release
+        env:
+          TESTED_SHA: ${{ inputs.catalog_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$TESTED_SHA"
+          git push origin HEAD:refs/heads/hosting/unified-tools
