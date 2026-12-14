@@ -69,7 +69,7 @@ const server=createServer(tls,async(req,res)=>{
     if(req.method==='OPTIONS'){res.end();return}
     const op=req.method==='POST'?JSON.parse(Buffer.concat(chunks).toString()):{op:'key'};
     pushActions.push(op);
-    res.end(JSON.stringify(op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true}));return;
+    res.end(JSON.stringify(op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true,...(op.op==='test'&&op.delay===15?{delayed:true}:{})}));return;
   }
   const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
     body:chunks.length?Buffer.concat(chunks):undefined});
@@ -309,10 +309,13 @@ async function checkPush(mode,root,host){
   assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
   await click(panel.getByRole('button',{name:'Test notification'}));
   await panel.getByText('Test sent.',{exact:false}).waitFor();
+  await click(panel.getByRole('button',{name:'Lock-screen test (15 s)'}));
+  await panel.getByText('Test queued.',{exact:false}).waitFor();
+  assert.equal(actions.filter(a=>a.op==='test'&&a.delay===15).length,1);
   await click(panel.getByRole('button',{name:'Stop all push alerts'}));
   try{await panel.getByText('Enable on this device').waitFor()}
   catch(error){console.log('After stop',await panel.innerText(),actions.map(a=>a.op));throw error}
-  assert.equal(actions.filter(a=>a.op==='test').length,1);
+  assert.equal(actions.filter(a=>a.op==='test').length,2);
   assert.equal(actions.filter(a=>a.op==='off').length,1);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
   console.log('Push opt-in, test and removal passed',mode);

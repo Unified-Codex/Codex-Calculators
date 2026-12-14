@@ -1,6 +1,6 @@
 // Original synthesized cues. No samples, external requests or microphone access.
 window.createFissureAudio=function(enabled=()=>false){
-  let ctx,output,active,custom,resuming,primed=false,serial=0;
+  let ctx,output,active,custom,resuming,primed=false,serial=0,media,mediaURL,fallbackReady=false;
   const touch=navigator.maxTouchPoints>0;
   async function decode(file){
     if(!unlock())throw Error();
@@ -48,21 +48,45 @@ window.createFissureAudio=function(enabled=()=>false){
   function stop(){
     serial++;
     if(active){active.disconnect();active=null}
+    if(media)try{media.pause();media.currentTime=0}catch{}
+    if(mediaURL){URL.revokeObjectURL(mediaURL);mediaURL=null}
   }
   function volume(value){
     if(output)output.gain.setTargetAtTime((value/100)**1.5*.48,ctx.currentTime,.012);
   }
   function play(id,value){
-    if(!id||!unlock())return false;
+    if(!id)return false;
+    const available=unlock();
     stop();
-    if(!touch||ctx.state==='running')return startCue(id,value);
-    // Wait for the actual resume rather than scheduling sound into a blocked context.
-    // Discard stale previews and any cue superseded by another selection or stop.
+    if(available&&(!touch||ctx.state==='running'))return startCue(id,value);
+    if(!touch)return false;
+    // Never play both engines. Only try media on an active gesture or after an
+    // earlier successful media play; both engines remain subject to OS policy.
     const context=ctx,request=serial,deadline=Date.now()+2500;
-    resuming?.then(()=>{
-      if(ctx===context&&serial===request&&ctx.state==='running'&&!document.hidden&&Date.now()<=deadline)startCue(id,value);
-    }).catch(()=>{});
-    return true;
+    const current=()=>serial===request&&!document.hidden&&Date.now()<=deadline;
+    function resumeCue(){
+      if(!available)return;
+      if(current()&&ctx===context&&ctx.state==='running')startCue(id,value);
+      else resuming?.then(()=>{
+        if(current()&&ctx===context&&ctx.state==='running')startCue(id,value);
+      }).catch(()=>{});
+    }
+    if(!document.hidden&&window.Audio&&(fallbackReady||navigator.userActivation?.isActive===true)){
+      try{
+        media??=new window.Audio();
+        mediaURL=URL.createObjectURL(waveFile(id,value));
+        media.src=mediaURL;
+        Promise.resolve(media.play()).then(()=>{
+          if(serial===request)fallbackReady=true;
+        },()=>{
+          if(serial!==request)return;
+          fallbackReady=false;resumeCue();
+        });
+        return true;
+      }catch{fallbackReady=false}
+    }
+    resumeCue();
+    return available;
   }
   function startCue(id,value){
     volume(value);
@@ -78,7 +102,12 @@ window.createFissureAudio=function(enabled=()=>false){
     }
     if(id==='custom'&&custom){
       const source=ctx.createBufferSource();source.buffer=custom;source.connect(bus);source.start(start);
-    }else if(id==='void'){
+    }else notes(id,tone);
+    return true;
+  }
+  // Both playback engines share the exact cue patterns.
+  function notes(id,tone){
+    if(id==='void'){
       // Suspended fifth and a detuned crystalline shimmer.
       tone(0,440,444,1.5,.52);tone(.13,660,660,1.35,.42);tone(.29,988,992,1.3,.29);
       tone(.29,992,995,1.1,.12);tone(.48,1320,1315,.8,.08);
@@ -96,7 +125,39 @@ window.createFissureAudio=function(enabled=()=>false){
       tone(0,125,495,.65,.42,.23,'triangle');tone(.04,248,988,.61,.3,.25);
       tone(.3,740,740,.8,.38);tone(.36,988,994,1,.22);tone(.48,1480,1450,.64,.09);
     }
-    return true;
   }
-  return {decode,clip:b=>{custom=b},unlock,play,stop,volume,ready:()=>ctx?.state==='running'};
+  // Tiny mono WAV, built only if mobile Web Audio is blocked. No sample download,
+  // background playback loop, external URL or additional service request.
+  function waveFile(id,value){
+    const rate=16000,list=[];
+    const uploaded=id==='custom'&&custom;
+    if(!uploaded)notes(id,(...note)=>list.push(note));
+    const seconds=uploaded?custom.duration:Math.max(.1,...list.map(([delay,, ,length])=>delay+length));
+    const length=Math.max(1,Math.ceil(seconds*rate)),pcm=new Float32Array(length);
+    if(uploaded){
+      for(let ch=0;ch<custom.numberOfChannels;ch++){
+        const samples=custom.getChannelData(ch);
+        for(let i=0;i<length;i++)pcm[i]+=(samples[Math.min(samples.length-1,Math.floor(i*custom.sampleRate/rate))]||0)/custom.numberOfChannels;
+      }
+    }else for(const [delay,hz,to,duration,level,attack=.008,wave='sine'] of list){
+      const start=Math.round(delay*rate),count=Math.ceil(duration*rate);
+      let phase=0;
+      for(let i=0;i<count&&start+i<length;i++){
+        const t=i/rate;
+        phase+=2*Math.PI*hz*(to/hz)**(t/duration)/rate;
+        const envelope=t<attack?level*t/attack:level*(.0001/level)**((t-attack)/Math.max(.001,duration-attack));
+        pcm[start+i]+=(wave==='triangle'?2/Math.PI*Math.asin(Math.sin(phase)):Math.sin(phase))*envelope;
+      }
+    }
+    const bytes=new ArrayBuffer(44+length*2),view=new DataView(bytes);
+    const ascii=(offset,s)=>{for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i))};
+    ascii(0,'RIFF');view.setUint32(4,36+length*2,true);ascii(8,'WAVE');ascii(12,'fmt ');
+    view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
+    view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
+    ascii(36,'data');view.setUint32(40,length*2,true);
+    const gain=(Math.max(0,Math.min(100,value))/100)**1.5*.48;
+    for(let i=0;i<length;i++)view.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,pcm[i]*gain))*32767),true);
+    return new Blob([bytes],{type:'audio/wav'});
+  }
+  return {decode,clip:b=>{custom=b},unlock,play,stop,volume,ready:()=>ctx?.state==='running'||(touch&&fallbackReady&&!document.hidden)};
 };

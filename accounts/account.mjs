@@ -190,7 +190,7 @@ function mount(route=target,retry=false) {
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Codex Calcs';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
-  frame.setAttribute('allow',"clipboard-write 'src'");
+  frame.setAttribute('allow',"clipboard-write 'src'; autoplay 'src'");
   frame.setAttribute('aria-busy','true');
   const version=document.querySelector('meta[name="riven-version"]').content;
   // Opaque frames can't open Cache Storage. Only read exact public JS/CSS

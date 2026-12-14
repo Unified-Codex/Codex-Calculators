@@ -38,6 +38,7 @@ jobs:
       - run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
       - run: python3 scripts/test_catalogs.py
       - run: npm run check
+      - run: node --test push/test.mjs
       - id: version
         run: node -e "global.self=global;require('./version.js');console.log('version='+self.CODEX_VERSION)" >> "$GITHUB_OUTPUT"
       - run: npm ci --no-audit --no-fund --ignore-scripts

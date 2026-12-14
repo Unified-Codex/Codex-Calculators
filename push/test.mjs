@@ -72,6 +72,30 @@ test('no idle polling, ownership, guest isolation, pause and restart, test coold
   assert.equal(engine.one('select count(*) n from watch').n,0);
   assert.equal(engine.one('select count(*) n from devices').n,0);
 });
+test('delayed lock-screen test survives the page closing, respects limits and cancels on opt-out',async()=>{
+  const {engine,posts,s,env}=harness(),{record}=fixture(11);
+  await engine.api(record);await engine.run();
+  const test={...record,scope:'arbitrations',op:'test',delay:15};
+  assert.equal((await engine.api({...test,delay:1})).status,400);
+  assert.deepEqual(await engine.api(test),{ok:true,delayed:true});
+  const job=engine.one('SELECT * FROM test_jobs');
+  assert(job.due>Date.now());assert(s.next<=job.due);
+  assert.equal((await engine.api(test)).status,429);
+  await engine.run();assert.equal(posts.length,0);
+  engine.sql('UPDATE test_jobs SET due=1');
+  await engine.run();await engine.run();
+  assert.equal(posts.length,1);assert.match(posts[0].msg.tag,/^push-test-/);
+  assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
+  engine.sql('UPDATE devices SET tested=0');await engine.api(test);
+  await engine.api({...record,op:'off'});await engine.run();
+  assert.equal(posts.length,1);assert.equal(s.next,null);
+  await engine.api(record);await engine.api(test);
+  engine.sql('UPDATE test_jobs SET due=1,expires=2');await engine.run();
+  assert.equal(posts.length,1);
+  engine.sql('UPDATE devices SET tested=0');await engine.api(test);
+  engine.sql('UPDATE test_jobs SET due=1');
+  env.PAUSED='yes';await engine.run();assert.equal(posts.length,1);
+});
 test('indexed delivery, across batches, matching only, stale endpoint removal and daily cap',async()=>{
   const {engine,posts,env,rotate}=harness();
   for(let i=0;i<23;i++){

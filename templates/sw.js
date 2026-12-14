@@ -163,9 +163,13 @@ self.addEventListener('push',event=>{
      !/^((codex-[a-zA-Z0-9_-]{43})|(push-test-\d+))$/.test(data.tag)||
      !Number.isSafeInteger(data.end)||data.end<=Date.now())return;
   const {tool,guest,tag}=data;
-  event.waitUntil(self.registration.showNotification(data.title.slice(0,100),{
-    body:data.body.slice(0,240),tag,data:{tool,guest},icon:new URL('icon-192.png',self.registration.scope).href
-  }));
+  event.waitUntil((async()=>{
+    await self.registration.showNotification(data.title.slice(0,100),{
+      body:data.body.slice(0,240),tag,data:{tool,guest},silent:false,icon:new URL('icon-192.png',self.registration.scope).href
+    });
+    // An unread indicator, not an accumulating count. Test notifications don't mark unread.
+    if(tag.startsWith('codex-'))try{await self.navigator?.setAppBadge?.()}catch{}
+  })());
 });
 
 // Only allow click-through to a built-in tracker in this Pages application.
@@ -174,6 +178,7 @@ self.addEventListener('notificationclick',event=>{
   if(!['fissures','bounties','arbitrations'].includes(tool)||typeof guest!=='boolean')return;
   event.notification.close();
   event.waitUntil((async()=>{
+    try{await self.navigator?.clearAppBadge?.()}catch{}
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
     for(const client of windows){
       if(client.frameType==='nested')continue;

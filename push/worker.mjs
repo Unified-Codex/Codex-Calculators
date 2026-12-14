@@ -14,7 +14,7 @@ export default {
   async fetch(req,env){
     const path=new URL(req.url).pathname;
     const reply=(status,data={})=>Response.json(data,{status,headers});
-    if(path==='/health'&&req.method==='GET')return reply(200,{version:1,enabled:env.PAUSED!=='yes'});
+    if(path==='/health'&&req.method==='GET')return reply(200,{version:1,enabled:env.PAUSED!=='yes',delayedTests:true});
     if(path!=='/v1'||req.headers.get('origin')!==origin)return reply(403);
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(!['GET','POST'].includes(req.method))return reply(405);

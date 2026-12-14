@@ -23,6 +23,9 @@ export class Dispatch {
     this.sql('CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, event TEXT, expires INTEGER, cursor INTEGER, ceiling INTEGER, due INTEGER)');
     this.sql('CREATE INDEX IF NOT EXISTS pending ON jobs(due) WHERE due>0');
     this.sql('CREATE INDEX IF NOT EXISTS stale ON jobs(expires)');
+    // Explicit lock-screen tests only: one short-lived job per opted-in device.
+    this.sql('CREATE TABLE IF NOT EXISTS test_jobs (id INTEGER PRIMARY KEY, scope TEXT, due INTEGER, expires INTEGER)');
+    this.sql('CREATE INDEX IF NOT EXISTS test_due ON test_jobs(due)');
   }
   get(k){return JSON.parse(this.one('SELECT v FROM meta WHERE k=?',k)?.v??'null')}
   put(k,value){this.sql('INSERT OR REPLACE INTO meta VALUES (?,?)',k,json(value))}
@@ -40,6 +43,7 @@ export class Dispatch {
     return value?.day===day?value:{day,attempts:0,edits:0};
   }
   remove(id){
+    this.sql('DELETE FROM test_jobs WHERE id=?',id);
     this.sql('DELETE FROM watch WHERE id=?',id);
     this.sql('DELETE FROM devices WHERE id=?',id);
   }
@@ -54,7 +58,8 @@ export class Dispatch {
     else{
       for(const feed of sources)if(this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))
         next=Math.min(next,due[feed]||now);
-      next=Math.min(next,this.one('SELECT due FROM jobs WHERE due>0 ORDER BY due LIMIT 1')?.due??Infinity);
+      next=Math.min(next,this.one('SELECT due FROM jobs WHERE due>0 ORDER BY due LIMIT 1')?.due??Infinity,
+        this.one('SELECT due FROM test_jobs ORDER BY due LIMIT 1')?.due??Infinity);
     }
     await this.storage.setAlarm(Math.max(now+1000,next));
   }
@@ -82,12 +87,23 @@ export class Dispatch {
       if(!Object.hasOwn(filters,tool))return fail(400);
       const budget=this.budget(now);
       if(current.tested+30000>now||budget.attempts>=LIMIT)return fail(429);
-      budget.attempts++;this.put('budget',budget);
-      this.sql('UPDATE devices SET tested=? WHERE id=?',now,current.id);
-      const words=model.codexAlertWords[lang].split('|');
-      const status=await this.send(await this.key(),JSON.parse(current.sub),{guest,tool,
-        end:now+60000,title:'Codex Calcs · '+words[1],body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],
-        tag:'push-test-'+now});
+      if(data.delay!==undefined&&data.delay!==15)return fail(400);
+      if(data.delay===15){
+        if(budget.edits+4>MAX_EDITS)return fail(429);
+        this.storage.transactionSync(()=>{
+          budget.edits+=4;this.put('budget',budget);
+          this.sql('UPDATE devices SET tested=? WHERE id=?',now,current.id);
+          this.sql('INSERT OR REPLACE INTO test_jobs VALUES(?,?,?,?)',current.id,tool,now+15000,now+75000);
+        });
+        await this.schedule();
+        return {ok:true,delayed:true};
+      }
+      this.storage.transactionSync(()=>{
+        budget.attempts++;this.put('budget',budget);
+        this.sql('UPDATE devices SET tested=? WHERE id=?',now,current.id);
+        this.sql('DELETE FROM test_jobs WHERE id=?',current.id);
+      });
+      const status=await this.send(await this.key(),JSON.parse(current.sub),this.testMessage(tool,{guest,lang},now));
       if(status===410||status===404){this.remove(current.id);return fail(410)}
       return status>=200&&status<300?{ok:true}:fail(502);
     }
@@ -114,6 +130,39 @@ export class Dispatch {
     });
     await this.schedule();
     return {ok:true};
+  }
+  testMessage(tool,{guest,lang},now){
+    const words=model.codexAlertWords[lang].split('|');
+    return {guest,tool,end:now+60000,title:'Codex Calcs · '+words[1],
+      body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],tag:'push-test-'+now};
+  }
+  async drainTests(now){
+    const budget=this.budget(now),limit=Math.min(BATCH,LIMIT-budget.attempts);
+    if(!limit)return;
+    const jobs=this.sql('SELECT * FROM test_jobs WHERE due<=? AND expires>? ORDER BY due LIMIT ?',now,now,limit);
+    const batch=[];
+    this.storage.transactionSync(()=>{
+      for(const job of jobs){
+        this.sql('DELETE FROM test_jobs WHERE id=?',job.id);
+        const row=this.one('SELECT sub,prefs FROM devices WHERE id=? AND expires>?',job.id,now);
+        if(!row)continue;
+        const prefs=JSON.parse(row.prefs);
+        if(!Object.hasOwn(prefs.filters,job.scope))continue;
+        batch.push({id:job.id,scope:job.scope,sub:JSON.parse(row.sub),message:this.testMessage(job.scope,prefs,now)});
+      }
+      budget.attempts+=batch.length;
+      if(batch.length)this.put('budget',budget);
+    });
+    if(!batch.length)return;
+    const key=await this.key();
+    for(let pos=0;pos<batch.length;pos+=4){
+      await Promise.all(batch.slice(pos,pos+4).map(async({id,scope,sub,message})=>{
+        const row=this.one('SELECT prefs FROM devices WHERE id=? AND expires>?',id,Date.now());
+        if(!row||!Object.hasOwn(JSON.parse(row.prefs).filters,scope))return;
+        const status=await this.send(key,sub,message).catch(()=>0);
+        if(status===404||status===410)this.remove(id);
+      }));
+    }
   }
   async capture(feed,now){
     const times=this.get('times')||{};
@@ -177,9 +226,11 @@ export class Dispatch {
     try{
       for(const row of this.sql('SELECT id FROM devices WHERE expires<=? LIMIT 16',now))this.remove(row.id);
       this.sql('DELETE FROM jobs WHERE expires<=?',now);
+      this.sql('DELETE FROM test_jobs WHERE expires<=?',now);
       if(this.env.PAUSED==='yes'||this.budget(now).attempts>=LIMIT)return;
       for(const feed of sources)await this.capture(feed,now);
       await this.drain(Date.now());
+      await this.drainTests(Date.now());
     }finally{await this.schedule()}
   }
 }

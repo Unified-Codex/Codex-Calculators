@@ -65,7 +65,8 @@ network=()=>html(markup('9.0'));
 assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
-const pushed=[];
+const pushed=[];let badged=0,cleared=0;
+sandbox.self.navigator={setAppBadge:async()=>badged++,clearAppBadge:async()=>cleared++};
 sandbox.self.registration.showNotification=async(title,options)=>pushed.push({title,...options});
 async function emitPush(changes){
   let task;
@@ -79,11 +80,13 @@ await emitPush({tag:'invalid'});
 assert.equal(pushed.length,0);
 for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [true,false]){
   await emitPush({tool,guest});
-  const {data,icon}=pushed.pop();
+  const {data,icon,silent}=pushed.pop();
+  assert.equal(silent,false);
   assert.equal(data.guest,guest);assert.equal(data.tool,tool);
   assert.equal(icon,scope+'icon-192.png');
   await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().title,'Codex Calcs');
 }
+assert.equal(badged,6,'Only real missions badge the installed app');
 console.log('Push received in both modes on all three routes. Bad and expired alerts rejected.');
 // A notification can only route to the three tracker tools. Reuse a matching
 // window without navigating away from other tools with work in progress.
@@ -101,7 +104,7 @@ for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [tru
 let focuses=0;
 windows.push({url:scope+'?guest=1&tool=bounties',focus:async()=>focuses++});
 assert(await clickAlert({tool:'bounties',guest:true}));
-assert.equal(focuses,1);
+assert.equal(focuses,1);assert.equal(cleared,7);
 assert(!await clickAlert({tool:'home',guest:true}));
 assert.equal(opened.length,0);
 const packed=packDrops(JSON.parse(read('data/drops.json')));

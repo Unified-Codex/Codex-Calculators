@@ -15,6 +15,16 @@
       .map(x=>select(x,['board','tier','mission','task','path','search']));
   }
   const read=()=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const mobile=()=>ios||navigator.maxTouchPoints>0||window.matchMedia?.('(max-width:620px)').matches===true;
+  function clearBadge(){try{void navigator.clearAppBadge?.().catch(()=>{})}catch{}}
+  if(parent===window){
+    const seen=()=>{if(!document.hidden)clearBadge()};
+    window.addEventListener('pageshow',seen);
+    window.addEventListener('focus',seen);
+    document.addEventListener('visibilitychange',seen);
+    queueMicrotask(seen);
+  }
   const urlBytes=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
   const token=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
     .replaceAll('/','_').replaceAll('+','-').slice(0,43);
@@ -36,7 +46,7 @@
         const sub=await sw?.pushManager?.getSubscription();
         if(sub?.endpoint===s.endpoint&&!await sub.unsubscribe())throw Error('unsubscribe');
       })()]);
-    if(results[0].status==='fulfilled'&&read()?.token===s.token)localStorage.removeItem(key);
+    if(results[0].status==='fulfilled'&&read()?.token===s.token){localStorage.removeItem(key);clearBadge()}
     else throw Error('pending');
   }
   function host(login,update,alive){
@@ -46,7 +56,7 @@
     const mine=s=>s?.owner===owner&&!s.pending;
     const snapshot=()=>{
       const s=read(),own=mine(s);
-      return {supported:supported(),enabled:own?s.enabled:[],other:!!s&&!own&&!s.pending,
+      return {supported:supported(),mobile:mobile(),ios,enabled:own?s.enabled:[],other:!!s&&!own&&!s.pending,
         quiet:own?s.quiet:[0,0],working,notice,noticeScope,pending:!!s?.pending};
     };
     async function prepare(){
@@ -62,7 +72,7 @@
     const gesture=()=>navigator.userActivation?.isActive!==false;
     async function handle(req){
       const {scope,op}=req;
-      if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','quiet','test'].includes(op)||!alive()||stopped)return;
+      if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','quiet','test','delayedTest'].includes(op)||!alive()||stopped)return;
       if(op==='ready'){
         if(!supported()||!gesture())return;
         try{await ready();notice=''}catch{notice='error';noticeScope=scope}
@@ -84,8 +94,9 @@
           if(op==='allOff'||op==='disable'&&s.enabled.length===1&&s.enabled.includes(scope)){
             await turnOff(s);return;
           }
-          if(op==='test'){
-            await call({op:'test',scope,token:s.token,endpoint:s.endpoint});notice='sent';return;
+          if(op==='test'||op==='delayedTest'){
+            const result=await call({op:'test',scope,token:s.token,endpoint:s.endpoint,...(op==='delayedTest'?{delay:15}:{})});
+            notice=result.delayed===true?'queued':'sent';return;
           }
           if(Notification.permission!=='granted'){await turnOff(s);notice='permission';return}
           const enabled=new Set(s?.enabled||[]);

@@ -178,7 +178,9 @@ for(const [i,name] of arcana.entries()){
   }
   const doc={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
   const win={AudioContext:Audio,addEventListener:(name,fn)=>windowEvents.set(name,fn)};
-  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator:{maxTouchPoints:5,userActivation:{isActive:true}}});
+  let wave,mediaPlays=0,revoked=0;
+  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator:{maxTouchPoints:5,userActivation:{isActive:true}},
+    Blob,URL:{createObjectURL(blob){wave=blob;return 'blob:test'},revokeObjectURL(){revoked++}}});
   const player=win.createFissureAudio(()=>enabled);
   events.get('touchend')({isTrusted:false});
   assert.equal(context,undefined);
@@ -200,6 +202,16 @@ for(const [i,name] of arcana.entries()){
   enabled=false;context.state='interrupted';
   const previous=context.finish;windowEvents.get('pageshow')();
   assert.equal(context.finish,previous);
+  win.Audio=class {play(){mediaPlays++;return Promise.resolve()}pause(){}};
+  const fallback=win.createFissureAudio(()=>true);
+  assert(fallback.play('void',55));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mediaPlays,1);assert(fallback.ready());assert.equal(wave.type,'audio/wav');
+  const wav=new Uint8Array(await wave.arrayBuffer());
+  assert.equal(String.fromCharCode(...wav.slice(0,4)),'RIFF');assert(wav.length>44);
+  context.finish();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(starts,count,'Do not play Web Audio after the media fallback succeeds');
+  fallback.stop();assert.equal(revoked,1);
 }
 // Matching Tent C must alert once even when the identical Tent A row arrived first.
 let sounds=0;
