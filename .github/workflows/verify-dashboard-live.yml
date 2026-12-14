@@ -1,0 +1,24 @@
+name: Public dashboard data checks
+on:
+  push:
+    branches: ['qa/dashboard-coverage-1014']
+permissions:
+  contents: read
+  checks: read
+jobs:
+  public-data:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Verify service builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/c02bf9a4a3917d5f108e71a7072e313e19f2f7b6/check-runs" --jq '.check_runs[] | select(.app.slug=="cloudflare-workers-and-pages") | [.name,.status,.conclusion] | @tsv'
+      - run: node check-public-dashboard.mjs
