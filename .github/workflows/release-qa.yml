@@ -20,3 +20,23 @@ jobs:
           test "$(git hash-object feedback/worker.mjs)" = bc096b31a09cc45b166a7c6f7585fd383f916599
           node --test feedback/test.mjs
           npx --yes --package=workerd@1.20261210.1 -- workerd test feedback/qa-runtime.capnp
+  public-readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Check test-only differences against the approved code
+        run: |
+          git diff --exit-code 84e651ddb2a65ea1c8d6591db116844fd851fd36 HEAD -- . ':(exclude).github/workflows/release-qa.yml' ':(exclude)feedback/qa-*' ':(exclude)release-*.mjs'
+      - name: Verify both public clients against the deployed service interfaces
+        run: node release-services.mjs
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: node scripts/build.mjs
+      - name: Check HTTPS and compare every root asset against the verified build
+        run: node scripts/production.mjs --root && node release-assets.mjs root
