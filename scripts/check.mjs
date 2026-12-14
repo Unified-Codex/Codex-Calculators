@@ -178,7 +178,7 @@ for(const [i,name] of arcana.entries()){
   }
   const doc={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
   const win={AudioContext:Audio,addEventListener:(name,fn)=>windowEvents.set(name,fn)};
-  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator:{userActivation:{isActive:true}}});
+  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator:{maxTouchPoints:5,userActivation:{isActive:true}}});
   const player=win.createFissureAudio(()=>enabled);
   events.get('touchend')({isTrusted:false});
   assert.equal(context,undefined);
