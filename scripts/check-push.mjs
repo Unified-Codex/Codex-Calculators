@@ -1094,6 +1094,29 @@ test('concurrent observers share one bounded check slot and cannot rewind its re
   sibling.stop();h.host.stop();
 });
 
+test('a temporarily unavailable worker cannot cancel an enrollment during sync or testing',async()=>{
+  for(const login of ['','account'])for(const op of ['sync','test','delayedTest']){
+    for(const registration of [undefined,{active:null},{active:{}}]){
+      const h=harness(login);
+      await h.idle();
+      const get=h.navigator.serviceWorker.getRegistration;
+      h.navigator.serviceWorker.getRegistration=async()=>registration;
+      const sync={scope:'bounties',op:'sync',syncId:1,lang:'en',filters:{bounties:[],arbitrations:[]}};
+      await h.host.handle({...sync,op});
+      assert.deepEqual(h.ops(),[],'No opt-out or delivery without a functioning manager');
+      assert.deepEqual(h.record(),h.initial);
+      if(op==='sync')assert.equal(h.snapshot().syncResult.ok,false);
+      else assert.equal(h.snapshot().notice,'error');
+      h.navigator.serviceWorker.getRegistration=get;
+      await h.host.handle({...sync,syncId:2});
+      assert.deepEqual(h.ops(),['save']);
+      assert.equal(h.snapshot().syncResult.ok,true);
+      assert.equal(h.state.subscriptions,0);
+      h.host.stop();
+    }
+  }
+});
+
 test('renewed native subscriptions persist the new endpoint without carrying the old test',async()=>{
   for(const replacement of [true,false]){
     const h=harness();await h.idle();const tag='push-test-'+h.state.now;

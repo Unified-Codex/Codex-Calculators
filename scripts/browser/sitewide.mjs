@@ -208,9 +208,12 @@ export default async function sitewide(ctx,url,account=false){
   await at(b,'#btSound').selectOption('orokin');
   await at(b,'#btPreview').click();
   await at(f,'#fxRows .fx-star').first().waitFor();
+  // A headed browser may drop a simultaneous pointer click in the inactive
+  // opaque frame. Use keyboard activation there and retain guest pointer coverage.
+  const star=control=>account?control.press('Enter'):control.click();
   await Promise.all([
-    at(f,'#fxRows .fx-star').first().click(),
-    at(b,'#btBoards [data-board=e] article').filter({hasText:'Spy Catcher'}).locator(':scope > button').first().click()
+    star(at(f,'#fxRows .fx-star').first()),
+    star(at(b,'#btBoards [data-board=e] article').filter({hasText:'Spy Catcher'}).locator(':scope > button').first())
   ]);
   const get=(p,k)=>at(p,'body').evaluate((_,k)=>JSON.parse((window.codexMemory||localStorage).getItem(k)),k);
   const synced=async p=>(await get(p,'codex-fissure-favorites-v1'))?.nodes?.length===1&&

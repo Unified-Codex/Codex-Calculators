@@ -538,15 +538,21 @@ async function checkPush(mode,root,host){
   const actions=pushActions;
   actions.length=0;
   console.log('Opening background alerts for',mode);
-  await host.evaluate(()=>{
-    let sub;
+  // Push subscriptions belong to the service worker registration. Every tab
+  // on this origin must observe the same synthetic subscription during sync.
+  const windows=host.context().pages().filter(tab=>tab.url().startsWith(pages));
+  assert(windows.includes(host));
+  await Promise.all(windows.map(tab=>tab.evaluate(()=>{
+    const key='fixture-push-active';
+    const sub={endpoint:'https://web.push.apple.com/synthetic-only',
+      toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}}),
+      unsubscribe:async()=>{localStorage.removeItem(key);return true}};
     Object.defineProperty(window,'PushManager',{value:class{},configurable:true});
     Object.defineProperty(ServiceWorkerRegistration.prototype,'pushManager',{configurable:true,value:{
-      getSubscription:async()=>sub||null,
-      subscribe:async()=>sub={endpoint:'https://web.push.apple.com/synthetic-only',
-        toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}}),unsubscribe:async()=>{sub=null;return true}}
+      getSubscription:async()=>localStorage.getItem(key)?sub:null,
+      subscribe:async()=>{localStorage.setItem(key,'1');return sub}
     }});
-  });
+  })));
   const panel=root.locator('[data-push="bounties"]');
   const click=async locator=>{
     await locator.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
@@ -572,7 +578,8 @@ async function checkPush(mode,root,host){
   assert.equal((await panel.innerText()).includes('reopen Codex Calcs on this device'),!save.guest);
   // Keep the confirmed digest to exercise the legacy-record override in both
   // modes. A routine sync must clear the old range without another opt-in.
-  await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
+  try{await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor()}
+  catch(error){console.log('Enrollment sync',mode,await panel.locator(':scope > summary').innerText(),actions.map(a=>a.op));throw error}
   const saves=actions.filter(a=>a.op==='save').length;
   await host.evaluate(()=>{
     const key='codex-mission-push-v1',record=JSON.parse(localStorage.getItem(key));

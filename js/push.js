@@ -228,9 +228,15 @@
       }finally{checking=false;if(reschedule)scheduleTest()}
     }
     const visible=()=>{if(!document.hidden)scheduleTest();else clearTimeout(testTimer)};
-    async function prepare(){
+    async function registration(){
       const reg=await navigator.serviceWorker.getRegistration();
+      // An unavailable worker during startup or repair is not evidence that
+      // the device lost its subscription. Leave it intact for the next sync.
       if(!reg?.active||!reg.pushManager)throw Error('worker');
+      return reg;
+    }
+    async function prepare(){
+      const reg=await registration();
       const {publicKey}=await call();
       return {reg,applicationServerKey:urlBytes(publicKey)};
     }
@@ -277,8 +283,8 @@
           }
           if(op==='test'||op==='delayedTest'){
             if(Notification.permission!=='granted'){if(await turnOff(s))notice='permission';return}
-            const reg=await navigator.serviceWorker?.getRegistration();
-            const sub=await reg?.pushManager?.getSubscription();
+            const reg=await registration();
+            const sub=await reg.pushManager.getSubscription();
             if(!alive()||stopped||!same(read(),s))return;
             if(!sub||sub.endpoint!==s.endpoint){if(await turnOff(s))notice='expired';return}
             clearTimeout(testTimer);
@@ -319,8 +325,8 @@
           }
           const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(settings)));
           const signature=btoa(String.fromCharCode(...new Uint8Array(digest)));
-          const reg=await navigator.serviceWorker.getRegistration();
-          let sub=await reg?.pushManager?.getSubscription();
+          const reg=await registration();
+          let sub=await reg.pushManager.getSubscription();
           if(op==='sync'&&!sub){await turnOff(s);notice='expired';return}
           // Refresh legacy registrations once, even if their filter digest matches.
           if(op==='sync'&&!Object.hasOwn(s,'quiet')&&!s.unconfirmed&&s.signature===signature&&s.endpoint===sub.endpoint&&Date.now()-s.updated<7*86400000){syncOk=true;return}
