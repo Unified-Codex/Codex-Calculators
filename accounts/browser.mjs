@@ -266,7 +266,7 @@ async function checkNative(context,mode,root,host){
     await box.locator('input').click();
     await box.locator('button').waitFor({state:'hidden'});
     assert(!await box.locator('input').isChecked());
-    if(mode!=='guest-probe')await checkPush(mode,root,host);
+    await checkPush(mode,root,host);
     console.log('Native toggle and service worker notification passed',mode);
 }
 async function checkPush(mode,root,host){
@@ -299,7 +299,7 @@ async function checkPush(mode,root,host){
   try{await panel.getByText('Disable for this tracker').waitFor({timeout:10000})}
   catch(error){console.log('Push controls',await panel.innerText(),actions.map(a=>a.op));throw error}
   const save=actions.find(a=>a.op==='save');
-  assert.equal(save.guest,mode==='guest');
+  assert.equal(save.guest,mode.startsWith('guest'));
   assert.deepEqual(Object.keys(save.filters),['bounties']);
   assert(!('owner' in save)&&!('credentials' in save));
   assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
@@ -398,11 +398,19 @@ async function checkUpgrade(context,page,frame){
   await page.locator('#pwaUpdateNow:enabled').waitFor({timeout:12000});
   console.log('Signed-in tab ready to retry its pending save.');
   const signed=measure('signed-in refresh with sync');
+  const trace=f=>console.log('Upgrade navigation',f===page.mainFrame()?'shell':'frame',f.url().split('?')[0].split('#')[0]);
+  page.on('framenavigated',trace);
+  page.on('crash',()=>console.error('Upgrade renderer crash'));
+  page.on('dialog',async d=>{console.error('Unexpected upgrade modal',d.type());await d.dismiss()});
+  const navigation=page.waitForEvent('domcontentloaded',{timeout:15000});
   pauseSave=false;
   await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok(),{timeout:15000}),page.locator('#pwaUpdateNow').click({timeout:12000})]);
   console.log('Signed-in update save acknowledged.');
-  await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
-  await frame.locator('#loadoutApp:not([aria-busy])').waitFor();
+  await navigation;
+  console.log('Signed-in upgrade document ready',await version(page));
+  await page.locator('meta[name="riven-version"][content="'+upgrade+'"]').waitFor({state:'attached',timeout:10000});
+  await frame.locator('#loadoutApp:not([aria-busy])').waitFor({timeout:12000});
+  page.off('framenavigated',trace);
   assert(!signed().some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
   assert.equal(page.url(),oldURL);
   assert.equal(await frame.locator('body').evaluate(()=>window.codexMemory.getItem('codex-timezone-preference-v1')),'Europe/Paris');
@@ -413,7 +421,7 @@ async function checkUpgrade(context,page,frame){
   assert(await later.locator('#pwaUpdateNotice').isHidden());
   const warm=measure('guest refresh');
   await guest.locator('#pwaUpdateNow').click();
-  await guest.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
+  await guest.locator('meta[name="riven-version"][content="'+upgrade+'"]').waitFor({state:'attached',timeout:10000});
   await guest.locator('#ptSolo').waitFor();
   assert(await guest.locator('#pwaUpdateNotice').isHidden());
   assert.equal(await guest.locator('#desk').count(),0);
@@ -706,8 +714,9 @@ try {
   assert.equal(transfers.get(file),prior+1);
   assert.equal(await frame.locator('body').evaluate(()=>JSON.parse(codexMemory.getItem('riven-calculator-saved-setups-v1'))[0].name),privateName);
   console.log('Damaged script repaired in one download, saved setup preserved.');
+  const progress=setInterval(()=>console.log('Upgrade progress',transfers.get('/api/load'),transfers.get('/api/save'),transfers.get('index.html'),issues.slice(-2)),12000);
   const deadline=setTimeout(()=>{console.error('Upgrade test exceeded 100s',issues.slice(-3));process.exit(1)},100000);
-  try{await checkUpgrade(cached,page,frame)}finally{clearTimeout(deadline)}
+  try{await checkUpgrade(cached,page,frame)}catch(error){console.log('Upgrade stopped',String(error).slice(0,580),issues.slice(-3));throw error}finally{clearTimeout(deadline);clearInterval(progress)}
   assert.deepEqual(counts(),[1,1]);
   await page.click('#logout');
   await page.waitForSelector('#google');
