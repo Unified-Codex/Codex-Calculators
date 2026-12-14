@@ -4,6 +4,7 @@ import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
 import {installFeeds} from './browser/feeds.mjs';
+import {waitForCatalogs} from './browser/wait.mjs';
 // Run against a disposable HTTP origin with the same subpath as GitHub Pages.
 import {parseArgs} from 'node:util';
 import assert from 'node:assert/strict';
@@ -188,7 +189,7 @@ try {
     let verificationRequests=0;
     await ctx.route('https://challenges.cloudflare.com/**',route=>{
       if(++verificationRequests<=2)return route.abort();
-      return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node,opts){window.failWidget=opts['error-callback'];node.dataset.mounted='yes';return 1},remove(){delete document.querySelector('#feedbackTurnstile').dataset.mounted},reset(){}}"});
+      return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node,opts){window.failWidget=opts['error-callback'];window.verifyWidget=opts.callback;node.dataset.mounted='yes';return 1},remove(){delete document.querySelector('#feedbackTurnstile').dataset.mounted},reset(){}}"});
     });
     await $('#feedbackOpen').click();
     await wait(()=>document.querySelector('#feedbackDialog').textContent.includes('Could not load spam verification.'));
@@ -201,15 +202,33 @@ try {
     await $('#feedbackRetry').click();
     await wait(()=>document.querySelector('#feedbackTurnstile').dataset.mounted==='yes');
     assert.equal(verificationRequests,3);
+    // Block all outbound traffic. Exercise the confirmation path with a
+    // disposable token and a delayed local reply while editing a second draft.
+    const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
+    let releaseFeedback,submitted;
+    const gate=new Promise(resolve=>releaseFeedback=resolve);
+    await ctx.route(endpoint,async route=>{
+      submitted=route.request().postDataJSON();
+      await gate;
+      await route.fulfill({json:{success:true},headers:{'Access-Control-Allow-Origin':'*'}});
+    });
+    await $('#feedbackMessage').fill('First test draft');
+    await $('#feedbackSend').click();
+    assert.equal(submitted,undefined);
+    await page.evaluate(()=>window.verifyWidget('fixture'));
+    await Promise.all([page.waitForRequest(endpoint),$('#feedbackSend').click()]);
+    await $('#feedbackMessage').fill('Second test draft');
+    releaseFeedback();
+    await $('#feedbackStatus.feedback-success').waitFor();
+    assert.equal(submitted.message,'First test draft');
+    assert.equal(await $('#feedbackMessage').inputValue(),'Second test draft');
+    assert(await $('#feedbackSend').isDisabled());
     await $('#feedbackClose').click();
     stage = 'offline catalogs';
     // Third-party requests are blocked for this entire context.
     await wait(()=>document.getElementById('vcn').textContent==='123,456');
     // A new visitor who only opens the hub should have both complete catalogs.
-    await page.waitForFunction(async()=>{
-      const cache=await caches.open('codex-calcs-catalogs-v3');
-      return (await Promise.all(['drops','loadouts'].map(name=>cache.match(new URL('./data/'+name+'.json',location.href))))).every(Boolean);
-    },null,{timeout:25000});
+    await waitForCatalogs(page);
     assert.equal(await $('script[src*="tools/drops.js"],script[src*="tools/loadout.js"]').count(),0);
     await ctx.setOffline(true);
     await page.reload();await welcome();

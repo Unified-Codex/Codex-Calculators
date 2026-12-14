@@ -182,6 +182,15 @@ let focuses=0;
 windows.push({url:scope+'?guest=1&tool=bounties',focus:async()=>focuses++});
 assert(await clickAlert({tool:'bounties',guest:true}));
 assert.equal(focuses,1);assert.equal(cleared,alertScopes.length*2+1);
+// The same URL without an explicit mode can be a guest tab or a signed-in
+// shell. It cannot prove that a click would open the correct profile.
+windows.push({url:scope+'?tool=bounties',focus:async()=>focuses++});
+windows.push({url:scope+'?account=1&tool=bounties#setup=RV1',focus:async()=>focuses++});
+assert(await clickAlert({tool:'bounties',guest:false}));
+assert.equal(opened.pop(),scope+'?account=1&tool=bounties');
+windows.push({url:scope+'?account=1&tool=bounties',focus:async()=>focuses++});
+assert(await clickAlert({tool:'bounties',guest:false}));
+assert.equal(focuses,2);
 for(const tool of ['home','future','https://example.org/','__proto__'])assert(!await clickAlert({tool,guest:true}));
 assert.equal(opened.length,0);
 const packed=packDrops(JSON.parse(read('data/drops.json')));
@@ -204,6 +213,10 @@ assert.deepEqual(await (await requestCatalog({})).json(),JSON.parse(JSON.stringi
 assert.equal(catalogFetches,2,'a damaged catalog needs exactly one replacement');
 assert.equal((await requestCatalog({})).ok,true);
 assert.equal(catalogFetches,2,'reuse the replacement');
+db.set(url,new Response('unverified body',{headers:{'X-Codex-Cached-At':String(Date.now()),'X-Codex-Hash':hashBytes('unverified body')}}));
+db.get(url).clone=()=>{throw Error('Unreadable cached body')};
+assert.equal((await requestCatalog({})).ok,true);
+assert.equal(catalogFetches,3,'an unreadable body needs a replacement');
 packed.columns[3].pop();
 const old=new Response('cached',{headers:{'X-Codex-Cached-At':'1000','X-Codex-Hash':hashBytes('cached')}});
 db.set(url,old);
@@ -219,6 +232,7 @@ assert.throws(()=>sandbox.codexCatalog.loadouts(gear));
 // A same-version data publish may change only the bounty bundle. Reuse the
 // unchanged files, and never expose a partially installed build to old tabs.
 const stores=new Map();
+let deniedWrite;
 const storage={
   keys:async()=>[...stores.keys()],
   delete:async name=>stores.delete(name),
@@ -226,7 +240,10 @@ const storage={
     if(!stores.has(name))stores.set(name,new Map());
     const entries=stores.get(name);
     return {
-      put:async(k,v)=>entries.set(k,v),
+      put:async(k,v)=>{
+        if(k===deniedWrite)throw Error('Cache quota reached');
+        entries.set(k,v);
+      },
       match:async k=>entries.get(k.url||k)?.clone()
     };
   }
@@ -273,14 +290,33 @@ for(const tab of ['first','second']){
 const fixed=[];
 activeWorker.fetch=async req=>{fixed.push(req.url||req);return priorFetch(req)};
 const core=stores.get(active);
+// A validated network response still works online when storage is full.
+// The interrupted idle scan must neither certify the missing file nor delay
+// another repair for six hours once space is available again.
+const dependency=scope+'shared.js',marker=scope+'__revisions__';
+core.delete(marker);core.delete(dependency);
+deniedWrite=dependency;
+await vm.runInContext('repairShell()',activeWorker);
+assert(!core.has(marker)&&!core.has(dependency));
+assert.equal(await vm.runInContext("serveShellAsset('"+dependency+"').then(r=>r.text())",activeWorker),'stable');
+assert(!core.has(dependency));
+deniedWrite=marker;
+await vm.runInContext('repairShell()',activeWorker);
+assert(!core.has(marker)&&core.has(dependency));
+deniedWrite=undefined;
+fixed.length=0;
+// An idle repair must recover the document as well as lazy dependencies.
+core.delete(home);
 core.set(scope+'shared.js',new Response('corrupt'));
 core.delete(scope+'data/bounty-rewards.js?v=7.1');
 await vm.runInContext("Promise.all([repairShell(),repairShell()])",activeWorker);
-assert.deepEqual(fixed.sort(),[scope+'data/bounty-rewards.js?v=7.1',scope+'shared.js']);
+assert(core.has(marker));
+assert.deepEqual(fixed.sort(),[scope+'data/bounty-rewards.js?v=7.1',home,scope+'shared.js']);
+assert.equal(await core.get(home).clone().text(),markup('7.1','initial'));
 assert.equal(await core.get(scope+'shared.js').clone().text(),'stable');
 core.set(home,html(markup('7.1','truncated')));
 assert.equal(await vm.runInContext("servePage(new Request(APP_INDEX)).then(r=>r.text())",activeWorker),markup('7.1','initial'));
-assert.equal(fixed.length,3);
+assert.equal(fixed.length,4);
 core.delete(scope+'shared.js');
 activeWorker.fetch=async()=>new Response('stale release');
 assert.equal(await vm.runInContext("serveShellAsset('"+scope+"shared.js').then(r=>r.ok)",activeWorker),false);
@@ -392,7 +428,7 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
   const time=delta=>new Date(start+delta).toISOString();
   const cycles={cetus:'day',cambion:'fass',duviri:'joy',zariman:'corpus',vallis:'cold'};
   const browser={codexPreferences:{readJSON:(key,fallback)=>fallback,watch(){}},addEventListener(){},
-    arbitrationSchedule:{validate:()=>null},codexFissureModel:{snapshot:()=>null,observe:()=>({rows:[],time:now})},
+    arbitrationSchedule:{watch:()=>null},codexFissureModel:{snapshot:()=>null,observe:()=>({rows:[],time:now})},
     bountyBoards:{order:[],world:()=>[],cetus:()=>[],validRow:()=>true}};
   const world={...Object.fromEntries(Object.entries(cycles).map(([key,state])=>[key+'Cycle',
     {state,expiry:time(key==='duviri'?-1000:600000)}])),fissures:[]};

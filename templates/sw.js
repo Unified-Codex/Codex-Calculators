@@ -223,7 +223,10 @@ self.addEventListener('notificationclick',event=>{
     for(const client of windows){
       if(client.frameType==='nested')continue;
       const url=new URL(client.url);
-      if(isApp(url)&&url.searchParams.get('tool')===tool&&url.searchParams.has('guest')===guest){
+      // Neutral tool URLs can belong to either profile. Never focus the wrong
+      // profile or replace a tab containing work in progress.
+      const mode=url.searchParams.has('guest')?'guest':url.searchParams.has('account')?'account':null;
+      if(isApp(url)&&!url.hash&&url.searchParams.get('tool')===tool&&mode===(guest?'guest':'account')){
         try{await client.focus();return}catch{}
       }
     }
@@ -243,38 +246,43 @@ async function verified(cache,url,key,hash=REVISIONS[key]){
     if(hit&&await matchesRevision(hit,key,hash))return hit;
   }catch{}
 }
-async function coreAsset(cache,url,key){
-  const saved=await verified(cache,url,key);
+async function coreAsset(cache,url,key,hash=REVISIONS[key],requireStored=false){
+  const saved=await verified(cache,url,key,hash);
   if(saved)return saved;
   if(!repairs.has(url)){
     const job=(async()=>{
       const res=await fetch(url,{cache:'reload',credentials:'omit',redirect:'error'});
-      if(!await matchesRevision(res,key))throw Error('Invalid shell asset');
-      try{await cache.put(url,res.clone())}catch{}
-      return res;
+      if(!await matchesRevision(res,key,hash))throw Error('Invalid shell asset');
+      // An online request and an idle scan may share one transfer. Only
+      // the online request can use the response if the cache write fails.
+      try{await cache.put(url,res.clone())}catch{return {res,stored:false}}
+      return {res,stored:true};
     })().finally(()=>repairs.delete(url));
     repairs.set(url,job);
   }
-  return (await repairs.get(url)).clone();
+  const {res,stored}=await repairs.get(url);
+  if(requireStored&&!stored)throw Error('Shell asset not cached');
+  return res.clone();
 }
 let audit,lastAudit=0;
 function repairShell(){
   if(audit)return audit;
   if(Date.now()-lastAudit<6*3600000)return;
   audit=(async()=>{
-    const cache=await caches.open(SHELL_CACHE),files=[...shellFiles];
+    const cache=await caches.open(SHELL_CACHE),files=[...shellFiles,[APP_INDEX,null,INDEX_HASH]];
     let complete=true;
     // Idle coverage for lazy tools. Bound memory usage on phones.
     async function scan(){
       while(files.length){
-        const [url,key]=files.pop();
-        try{await coreAsset(cache,url,key)}catch{complete=false}
+        const [url,key,hash]=files.pop();
+        try{await coreAsset(cache,url,key,hash,true)}catch{complete=false}
       }
     }
     await Promise.all([scan(),scan(),scan()]);
-    if(complete){
+    if(complete&&await verified(cache,APP_INDEX,null,INDEX_HASH)){
+      try{await cache.put(MARKER,new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Index-Hash':INDEX_HASH}}))}
+      catch{return}
       lastAudit=Date.now();
-      if(await verified(cache,APP_INDEX,null,INDEX_HASH))await cache.put(MARKER,new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Index-Hash':INDEX_HASH}}));
     }
   })().finally(()=>{audit=null});
   return audit;

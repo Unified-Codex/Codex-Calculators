@@ -21,7 +21,7 @@
     ja:['フィードバックを送信','提案・不具合・その他のご意見。','種類','内容','フィードバックを入力...','送信','送信中...','送信しました。ありがとうございます。','送信できませんでした。再度お試しください。','5～1500文字で入力してください。','次の送信までお待ちください。','一般的な意見','不具合報告','機能の提案'],
     ar:['إرسال ملاحظات','اقتراحات أو أخطاء أو ملاحظات عامة.','الفئة','الرسالة','اكتب ملاحظاتك هنا...','إرسال','جارٍ الإرسال...','شكرًا! تم الإرسال.','تعذر الإرسال. حاول مجددًا.','اكتب من 5 إلى 1500 حرف.','انتظر قبل إرسال رسالة أخرى.','ملاحظات عامة','الإبلاغ عن خطأ','اقتراح ميزة']
   };
-  // Public Turnstile site key: replace this placeholder with your own site key.
+  // Public Turnstile site key.
   // NEVER put the private Turnstile secret or Discord webhook in this HTML.
   const TURNSTILE_SITE_KEY='0x4AAAAAAFrQ4WlGDyUr2wgm';
   const COOLDOWN_MS=10*60*1000;
@@ -48,10 +48,10 @@
     pl:['Nie udało się wczytać weryfikacji.','Ponów próbę'],ru:['Не удалось загрузить проверку.','Повторить'],
     zh:['无法加载验证。','重试'],ja:['認証を読み込めません。','再試行'],ar:['تعذّر تحميل التحقق.','إعادة المحاولة']
   };
-  function retryChallenge(){
+  function retryChallenge(keepStatus=false){
     challengeToken='';
     const [error,label]=retryText[window.codexResolvedLanguage?.()]||retryText.en;
-    feedback(error);
+    if(!keepStatus)feedback(error);
     const retry=document.createElement('button');
     retry.id='feedbackRetry';retry.type='button';retry.textContent=label;
     retry.onclick=()=>{feedback('');mountChallenge();message.focus()};
@@ -96,18 +96,22 @@
       document.head.appendChild(el);
     }
   }
-  function show(){lastFocus=document.activeElement;localize();dialog.hidden=false;feedback('');mountChallenge();updateButton();message.focus();}
-  function hide(){activeRequest?.abort();dialog.hidden=true;lastFocus?.focus?.();}
+  let countdown;
+  function show(){
+    lastFocus=document.activeElement;localize();dialog.hidden=false;feedback('');mountChallenge();updateButton();message.focus();
+    clearInterval(countdown);
+    countdown=setInterval(()=>{if(expiry)updateButton()},1000);
+  }
+  function hide(){clearInterval(countdown);activeRequest?.abort();dialog.hidden=true;lastFocus?.focus?.();}
   open.addEventListener('click',show);close.addEventListener('click',hide);
   dialog.addEventListener('click',event=>{if(event.target===dialog)hide();});
   document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
   message.addEventListener('input',()=>{count.textContent=`${message.value.length} / 1500`;feedback('');});
   document.getElementById('rivenLanguage')?.addEventListener('change',localize);
-  setInterval(()=>{if(!dialog.hidden||timeLeft()>0)updateButton();},1000);
   window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}});
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(sending)return;
-    const L=language();const body=message.value.trim();
+    const L=language(),draft=message.value,selected=category.value,body=draft.trim();
     if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(L[9]);return;}
     if(timeLeft()>0){feedback(`${L[10]} (${fmt(timeLeft())})`);updateButton();return;}
     if(!challengeToken){feedback(window.rivenLongTranslate('Complete spam verification before submitting.'));return;}
@@ -115,14 +119,24 @@
     const ctrl=activeRequest=new AbortController();
     const timeout=setTimeout(()=>ctrl.abort(),15000);
     try{
-      const result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:category.value,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
+      const result=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:selected,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
       const answer=await result.json().catch(()=>({}));
       if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(`${L[10]} (${fmt(timeLeft())})`);return;}
       if(!result.ok||answer.success!==true)throw new Error('Submission failed');
       expiry=Date.now()+COOLDOWN_MS;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{}
-      form.reset();count.textContent='0 / 1500';feedback(L[7],true);
-    }catch(error){feedback(L[8]);console.error('Feedback delivery failed',error);}
-    finally{clearTimeout(timeout);activeRequest=null;sending=false;challengeToken='';if(widgetId!==null&&window.turnstile)window.turnstile.reset(widgetId);updateButton();}
+      // The user may already be drafting a second message while awaiting the first.
+      if(message.value===draft&&category.value===selected){
+        form.reset();count.textContent='0 / 1500';
+      }
+      feedback(L[7],true);
+    }catch{feedback(L[8]);}
+    finally{
+      clearTimeout(timeout);activeRequest=null;sending=false;challengeToken='';
+      if(widgetId!==null&&window.turnstile)try{window.turnstile.reset(widgetId)}catch{
+        challengeAttempt++;widgetId=null;retryChallenge(true);
+      }
+      updateButton();
+    }
   });
   localize();
 })();
