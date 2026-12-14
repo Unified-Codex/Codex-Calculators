@@ -24,7 +24,8 @@ export class RuntimeAlarm extends DurableObject {
     await this.engine.run();
   }
   summary(){return {alarms:this.engine.get('fixture-alarms')||0,
-    attempts:this.engine.budget(Date.now()).attempts,times:this.engine.get('times')}}
+    attempts:this.engine.budget(Date.now()).attempts,times:this.engine.get('times'),
+    delivery:JSON.parse(this.engine.one('SELECT event FROM jobs')?.event||'{}').delivery}}
 }
 
 export default async function alarmTest(env){
@@ -41,7 +42,8 @@ export default async function alarmTest(env){
         name==='already-active'?target+100:target-500;
       await actor.clock(start);
       const record={op:'save',endpoint:'https://web.push.apple.com/disposable-runtime-alarm',
-        token:'a'.repeat(43),keys,zone:'America/New_York',lang:'en',guest:true,quiet:[0,0],
+        token:'a'.repeat(43),keys,lang:'en',guest:true,
+        ...(name==='normal-hour'?{zone:'America/New_York',quiet:[0,1439]}:{}),
         filters:{[scope]:feed==='fissures'?[{mode:0,node:'Hepit (Void)'}]:feed==='world'?
           [{board:'e',tier:'1',mission:'CaptureBountyCapTwo'}]:['SolNode81']}};
       assert((await actor.handle(record)).ok,'disposable mission enrollment failed');
@@ -62,6 +64,7 @@ export default async function alarmTest(env){
         assert(state.alarms===(name==='normal-hour'?2:1),'exercise actual Durable Object alarms');
         assert(state.attempts===expected,'no duplicate automatic attempts');
         if(expected){
+          assert(state.delivery?.accepted===1&&state.delivery.unconfirmed===0,'one confirmed fixture submission');
           const message=automatic.messages[0];
           const body=feed==='arbitrations'?message?.body==='Palus · Pluto · Survival':
             message?.body.includes(feed==='fissures'?'Hepit (Void)':'Cetus');

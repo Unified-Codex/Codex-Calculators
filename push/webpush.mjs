@@ -122,7 +122,8 @@ export async function deliver(identity,sub,message,{cache,details=false}={}){
     const aud=destination(sub.endpoint);
     const [body,auth]=await Promise.all([encrypt(sub.keys,message),authorization(aud,identity,cache)]);
     const ttl=Math.min(300,Math.floor((message.end-Date.now())/1000));
-    if(ttl<=0)return details?{status:204}:204;
+    // No provider was contacted. Never count this as a successful response.
+    if(ttl<=0)return details?{status:0,expired:true}:204;
     // This Worker's compatibility date supports manual, not error. Never
     // follow a redirect with the VAPID header or encrypted subscription data.
     const options={method:'POST',redirect:'manual',signal:AbortSignal.timeout(6000),

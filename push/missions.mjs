@@ -17,10 +17,8 @@ function bounty(lang){
 }
 const topic=(tier,mission,task)=>JSON.stringify([tier,mission,task||'']);
 export function preferences(input){
-  const {lang,zone,quiet,guest,filters}=input;
-  if(!Object.hasOwn(labels,lang)||typeof zone!=='string'||zone.length>64||typeof guest!=='boolean'||
-    !Array.isArray(quiet)||quiet.length!==2||!quiet.every(x=>Number.isInteger(x)&&x>=0&&x<1440))throw Error('settings');
-  new Intl.DateTimeFormat('en',{timeZone:zone});
+  const {lang,guest,filters}=input;
+  if(!Object.hasOwn(labels,lang)||typeof guest!=='boolean')throw Error('settings');
   const topics=new Map(),saved={};
   for(const scope of scopes){
     const list=filters[scope];
@@ -47,13 +45,9 @@ export function preferences(input){
   }
   if(topics.size>320)throw Error('too many');
   const hidden=Array.isArray(input.hidden)?bt.order.filter(x=>input.hidden.includes(x)):[];
-  return {prefs:{lang,zone,quiet,guest,hidden,filters:saved},topics};
-}
-export function muted({zone,quiet:[start,end]},now){
-  if(start===end)return false;
-  const [h,m]=new Intl.DateTimeFormat('en-GB',{hourCycle:'h23',timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(now).split(':');
-  const t=h*60+Number(m);
-  return start<end?t>=start&&t<end:t>=start||t<end;
+  // Discard old clients' quiet windows and device zones. These constant
+  // placeholders keep new rows readable if the prior Worker is restored.
+  return {prefs:{lang,guest,hidden,filters:saved,zone:'UTC',quiet:[0,0]},topics};
 }
 export function parse(feed,raw,now){
   if(feed==='fissures'){
@@ -68,17 +62,21 @@ export function parse(feed,raw,now){
     const node=arb.nodes[index][0],end=(hour+3600)*1000;
     return {next:end+500,events:[{scope:feed,id:hour+'-'+node,topics:[node],start:hour*1000,end,row:{index}}]};
   }
-  const rows=bt[feed](raw,now);
+  const damaged=new Set(),rows=bt[feed](raw,now,damaged);
   if(!rows.length)throw Error('empty board');
+  // A live clock or a single board is not a complete provider rotation.
+  // Use the same missing-board and damaged-site checks as the tracker.
+  const {incomplete}=bt.combine(bt[feed],rows,[],now,damaged);
+  const groups=[...new Set(rows.map(r=>r.board))];
   const ends=rows.map(r=>r.end);
   const extra=rows.filter(r=>r.tier?.startsWith('V')).map(r=>({...r,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
   const events=[...rows,...extra].filter(r=>r.mission).map(row=>{
     const {mission,kind,tier,taskKey,board,start,end}=bounty('en').decorate(row);
     const topics=[topic(tier,mission,taskKey)];
     if(kind)topics.push(topic(tier,kind,taskKey));
-    return {scope:'bounties',id:[board,tier,mission,taskKey,Math.round(end/60000)].join('|'),start,end,topics,row};
+    return {scope:'bounties',group:board,id:[board,tier,mission,taskKey,Math.round(end/60000)].join('|'),start,end,topics,row};
   });
-  return {events,next:Math.max(now+30000,Math.min(...ends)+3000)};
+  return {events,groups,incomplete,next:Math.max(now+30000,Math.min(...ends)+3000)};
 }
 async function fetchFeed(url){
   // Keep this compatible with the deployed Worker and reject every redirect.
@@ -96,7 +94,10 @@ export async function poll(feed,now,schedule){
         const slots={};
         for(const line of lines){
           const [t,id]=line.trim().split(','),sec=Number(t);
-          if(sec>=hour&&sec<hour+86400&&sec%3600===0&&ids.has(id))slots[sec]=ids.get(id);
+          if(sec<hour||sec>=hour+86400)continue;
+          // Match the tracker's rejection of ambiguous or malformed hours.
+          if(!Number.isInteger(sec)||sec%3600||!ids.has(id)||Object.hasOwn(slots,sec))throw Error('schedule');
+          slots[sec]=ids.get(id);
         }
         if(Object.keys(slots).length!==24)throw Error('partial');
         schedule={slots,next:(hour+86400)*1000};

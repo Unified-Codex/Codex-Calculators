@@ -6,7 +6,7 @@ import {createECDH,createDecipheriv,hkdfSync,randomBytes,createPublicKey,verify}
 import {readFileSync} from 'node:fs';
 import {readJSON} from './http.mjs';
 const {Dispatch}=await import('./store.mjs');
-const {muted,describe,parse,preferences,poll}=await import('./missions.mjs');
+const {describe,parse,preferences,poll}=await import('./missions.mjs');
 const {identity,deliver,validate,encode,decode,destination}=await import('./webpush.mjs');
 const {default:model}=await import('./generated.mjs');
 const now=Date.now();
@@ -15,7 +15,7 @@ const fixture=i=>{
   const peer=createECDH('prime256v1');
   const endpoint='https://fcm.googleapis.com/fcm/send/dummy-not-a-real-subscription-'+i;
   const record={endpoint,op:'save',token:encode(randomBytes(32)),keys:{auth:encode(randomBytes(16)),p256dh:encode(peer.generateKeys())},
-    zone:'UTC',lang:'en',guest:true,filters:{arbitrations:['SolNode25']},quiet:[0,0]};
+    lang:'en',guest:true,filters:{arbitrations:['SolNode25']}};
   return {record,peer};
 };
 function cancelableResponse(status,body,cancel,headers={}){
@@ -372,9 +372,21 @@ test('no idle polling, ownership, guest isolation, pause and restart, test coold
   env.PAUSED='no';await engine.run();assert.equal(posts.length,2);
   assert(posts.every(({msg})=>msg.lang==='en'));
   rotate();await engine.run();assert.equal(posts.length,2);
-  env.PAUSED='yes';await engine.api({...record,op:'off'});assert.equal(s.next,null);
+  env.PAUSED='yes';await engine.api({...record,op:'off'});
+  assert(s.next>=engine.one('SELECT expires FROM jobs').expires,'only the expiry sweep remains');
   assert.equal(engine.one('select count(*) n from watch').n,0);
   assert.equal(engine.one('select count(*) n from devices').n,0);
+});
+test('an ambiguous Arbitration hour uses the bundled fallback and retries at the next boundary',async t=>{
+  const first=model.arbitrationData.start,time=first*1000;
+  const baseline=parse('arbitrations',null,time).events[0];
+  const alternative=model.arbitrationData.nodes.find(([id])=>id!==baseline.topics[0])[0];
+  const rows=Array.from({length:24},(_,i)=>(first+i*3600)+','+baseline.topics[0]);
+  rows.push(first+','+alternative);
+  t.mock.method(globalThis,'fetch',async()=>new Response(rows.join('\n')));
+  const {events,schedule}=await poll('arbitrations',time);
+  assert.deepEqual(events,[baseline]);assert.equal(schedule.next,time+3600000);
+  assert.equal(schedule.slots,undefined);
 });
 for(const lead of [500,600000])test('first Arbitration watch survives a delayed initial alarm, '+lead+'ms before the hour',async t=>{
   const h=arbitrationHarness(t),record=h.record(200);h.at(h.target-lead);
@@ -451,12 +463,14 @@ test('an empty enabled Arbitration list arms only when a favorite is actually sa
   h.at(h.target-500);await h.engine.api(record);h.at(h.target+500);await h.engine.run();
   assert.equal(h.posts.length,1);assert.equal(h.reads,1);
 });
-test('recovered first Arbitration occurrences still respect device quiet hours',async t=>{
+test('legacy quiet hours cannot suppress first or later Arbitration occurrences',async t=>{
   const h=arbitrationHarness(t),record={...h.record(208),quiet:[1320,480]};await h.engine.api(record);
-  h.at(h.target+500);await h.engine.run();assert.equal(h.posts.length,0);assert.equal(h.engine.budget(Date.now()).attempts,0);
-  assert((await h.engine.api({...record,op:'test',scope:'arbitrations'})).ok,'Explicit tests continue to bypass quiet hours');
-  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,2,'The next 08:00 occurrence is outside quiet hours');
-  assert.equal(h.posts.filter(p=>p.msg.tag.startsWith('codex-')).length,1,'No quiet-hour backfill');
+  const stored=JSON.parse(h.engine.one('SELECT prefs FROM devices').prefs);
+  assert.deepEqual(stored.quiet,[0,0]);assert.equal(stored.zone,'UTC');
+  h.at(h.target+500);await h.engine.run();assert.equal(h.posts.length,1);assert.equal(h.engine.budget(Date.now()).attempts,1);
+  assert((await h.engine.api({...record,op:'test',scope:'arbitrations'})).ok);
+  h.at(h.target+3600000+500);await h.engine.run();assert.equal(h.posts.length,3);
+  assert.equal(h.posts.filter(p=>p.msg.tag.startsWith('codex-')).length,2);
 });
 test('a successful earlier test can exhaust the daily cap; alarms resume at UTC reset without backfill',async t=>{
   const h=arbitrationHarness(t),midnight=Date.UTC(2026,11,15),record=h.record(209);
@@ -508,6 +522,69 @@ for(const feed of ['oracle','field'])test('failed first '+feed+' read cannot tur
   const event=JSON.parse(h.engine.one('SELECT event FROM jobs').event);
   assert.equal(event.start,undefined);assert.equal(event.firstSample,false);assert.equal(event.capturedAt,h.target+duration+4000);
 });
+for(const known of [true,false])test('a Bounty clock alone cannot hide a delayed board for an entire rotation, known start='+known,async t=>{
+  const data=feedFixture('world'),duration=3600000;
+  let step=0;
+  const h=timedHarness(t,'world',data.filters,time=>{
+    const start=h.target+(step===2?duration:0),end=start+duration;
+    const [board]=data.raw(start,end);
+    if(!known)delete board.activation;
+    const rows=[{id:'TauFornaxSyndicate',expiry:board.expiry}];
+    if(step)rows.push(board,...['Solaris','Entrati'].map(id=>({...board,id:id+'Syndicate'})));
+    return parse('world',rows,time);
+  });
+  await h.engine.api(h.record(300));
+  await h.tick(h.target+500);
+  assert.equal(h.posts.length,0);assert.equal(h.engine.get('times').world,h.target+90500);
+  step=1;h.reopen();await h.tick(h.target+90500);
+  assert.equal(h.posts.length,+known,'an unobserved board needs activation evidence to recover its first occurrence');
+  assert.equal(h.engine.get('times').world,h.target+duration+3000,'healthy boards resume expiry-based checks');
+  step=2;h.reopen();await h.tick(h.target+duration+3000);
+  assert.equal(h.posts.length,+known+1,'later rotations continue normally');
+});
+
+test('persistent partial Bounty feeds back off across restarts without delaying the next rotation',async t=>{
+  const data=feedFixture('world'),duration=5400000;
+  const h=timedHarness(t,'world',data.filters,time=>{
+    const start=time<h.target+duration?h.target:h.target+duration;
+    return parse('world',data.raw(start,start+duration),time);
+  });
+  const record=h.record(302);await h.engine.api(record);
+  let time=h.target+500;
+  for(const delay of [90,180,360,720,900,900,900,900]){
+    h.reopen();await h.tick(time);time+=delay*1000;
+    assert.equal(h.engine.get('times').world,time);
+  }
+  await h.tick(time);
+  assert.equal(h.engine.get('times').world,h.target+duration+3000);
+  assert.equal(h.posts.length,1);
+  await h.tick(h.target+duration+3000);
+  assert.equal(h.engine.get('times').world,h.target+duration+93000);
+  assert.equal(h.posts.length,2);
+  await h.engine.api({...record,filters:{bounties:[]}});await h.engine.api(record);
+  await h.tick(h.target+duration+5000);
+  assert.equal(h.engine.get('times').world,h.target+duration+95000);
+  assert.equal(h.posts.length,2);
+});
+
+test('delayed Oracle board returns after a previous complete baseline and dispatches once',async t=>{
+  const data=feedFixture('oracle'),duration=3600000;
+  let step=0;
+  const h=timedHarness(t,'oracle',data.filters,time=>{
+    const raw=data.raw(0,h.target+(step?2:1)*duration);
+    const jobs=ids=>ids.map(id=>({node:'SolNode'+id}));
+    raw.bounties.EntratiLabSyndicate=jobs([715,716,717,718,719]);
+    raw.bounties.HexSyndicate=jobs([850,851,852,856,858,850,854]);
+    if(step===1)raw.bounties.ZarimanSyndicate.pop();
+    return parse('oracle',raw,time);
+  });
+  await h.engine.api(h.record(301));await h.tick(h.target+500);assert.equal(h.posts.length,0);
+  step=1;await h.tick(h.target+duration+3000);assert.equal(h.posts.length,0);
+  step=2;h.reopen();await h.tick(h.target+duration+93000);
+  assert.equal(h.posts.length,1);assert.equal(h.posts[0].msg.tool,'bounties');
+  await h.tick(h.target+duration+183000);assert.equal(h.posts.length,1);
+});
+
 test('a successful empty snapshot survives restart and is written only once',async t=>{
   let event;
   const h=timedHarness(t,'fissures',{fissures:[{mode:0,node:'Hepit (Void)'}]},time=>({next:time+1000,events:event?[event]:[]}));
@@ -532,7 +609,35 @@ test('re-enabling an unwatched unknown-start feed establishes a fresh silent bas
   await h.tick(Date.now());assert.equal(h.posts.length,0,'An earlier inactive watching period cannot authorize this initial snapshot');
   phase=2;await h.tick(h.target+7200000+4000);assert.equal(h.posts.length,1);
 });
-for(const change of ['path','search','hidden','quiet'])test('current '+change+' preferences suppress an already-claimed Bounty before sending',async t=>{
+for(const offline of [false,true])test('a slow feed must not reinstate an old deadline for a newly watched source, offline='+offline,async t=>{
+  const h=arbitrationHarness(t),record=h.record(230),fissures=[{mode:0,node:'Hepit (Void)'}];
+  // First remove the last Arbitration watch. Its previous deadline is intentionally retained.
+  await h.engine.api(record);await h.engine.run();
+  await h.engine.api({...record,filters:{fissures}});
+  assert.equal(h.engine.get('times').arbitrations,h.target+500);
+  let entered,release;
+  const ready=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  h.engine.read=async()=>{entered();await gate;if(offline)throw Error('fixture outage');return {next:Date.now()+60000,events:[]}};
+  const reading=h.engine.capture('fissures',Date.now());await ready;
+  await h.engine.api({...record,filters:{...record.filters,fissures}});
+  assert.equal(h.engine.get('times').arbitrations,undefined);
+  release();await reading;await h.engine.schedule();
+  assert.equal(h.engine.get('times').arbitrations,undefined);
+  assert.equal(h.s.next,Date.now()+1000,'the re-armed feed gets its own first scan promptly');
+});
+
+test('a rotation expiring while another feed loads does not claim the last daily attempt',async t=>{
+  const h=arbitrationHarness(t),record=h.record(231);
+  await h.engine.api(record);h.at(h.target+500);await h.engine.capture('arbitrations',Date.now());
+  h.engine.put('budget',{day:Math.floor(Date.now()/86400000),attempts:2499,edits:0});
+  h.at(h.target+3600000);
+  await h.engine.drain(Date.now());
+  assert.equal(h.posts.length,0);assert.equal(h.engine.budget(Date.now()).attempts,2499);
+  h.at(h.target+3600000+500);await h.engine.run();
+  assert.equal(h.posts.length,1);assert.equal(h.posts[0].msg.end,h.target+7200000);
+});
+
+for(const change of ['path','search','hidden'])test('current '+change+' preferences suppress an already-claimed Bounty before sending',async t=>{
   const data=feedFixture('world');
   const h=timedHarness(t,'world',data.filters,time=>parse('world',data.raw(h.target,h.target+3600000),time));
   const record=h.record(226);await h.engine.api(record);h.at(h.target+500);await h.engine.capture('world',Date.now());
@@ -541,7 +646,7 @@ for(const change of ['path','search','hidden','quiet'])test('current '+change+' 
   h.engine.key=async()=>{entered();await gate;return signingKey};
   const sending=h.engine.drain(Date.now());await ready;h.at(h.target+600);
   const changed=structuredClone(record);
-  if(change==='hidden')changed.hidden=['e'];else if(change==='quiet')changed.quiet=[360,480];
+  if(change==='hidden')changed.hidden=['e'];
   else changed.filters.bounties[0][change]=change==='path'?'steel':'unmatched-fixture-search';
   assert((await h.engine.api(changed)).ok);assert.equal(h.engine.one('SELECT armed FROM watch').armed,h.target-500);
   release();await sending;assert.equal(h.posts.length,0);assert.equal(h.engine.budget(Date.now()).attempts,1);
@@ -634,10 +739,9 @@ test('due lock-screen tests precede slow feeds and ordinary sends, with a durabl
   let record;
   for(let i=0;i<9;i++){
     const item=fixture(30+i).record;
-    if(!i){item.quiet=[0,1439];record=item}
+    if(!i)record=item;
     assert((await engine.api(item)).ok);
   }
-  assert(muted({zone:'UTC',quiet:record.quiet},clock),'explicit tests also work during quiet hours');
   for(const feed of ['fissures','oracle','world','field','cetus'])engine.sql('INSERT INTO watch(topic,id,feed) VALUES(?,?,?)','fixture-'+feed,1,feed);
   engine.put('times',Object.fromEntries(['arbitrations','fissures','oracle','world','field','cetus'].map(feed=>[feed,clock-1])));
   const event={scope:'arbitrations',id:'fixture-existing-job',end:clock+3600000,topics:['SolNode25'],
@@ -658,7 +762,7 @@ test('due lock-screen tests precede slow feeds and ordinary sends, with a durabl
   clock+=15001;await engine.run();
   assert.equal(events[0],'test');assert.equal(posts[0].message.tag,queued.tag);
   assert.equal(posts[0].message.end,posts[0].at+60000);
-  assert.equal(posts.filter(p=>p.message.tag===queued.tag).length,1);assert.equal(normal,8);
+  assert.equal(posts.filter(p=>p.message.tag===queued.tag).length,1);assert.equal(normal,9);
   assert(clock>beginning+75000,'the previous ordering exhausted the queued test window');
   const restarted=new Dispatch(s,env);
   assert.deepEqual(await restarted.api({...record,op:'testStatus',scope:'arbitrations',tag:queued.tag}),
@@ -791,6 +895,115 @@ test('test results are authenticated, bounded, durable and isolated from an olde
   assert.deepEqual(await restarted.api(status(expired.tag)),{status:404,code:'subscription'});
   assert.equal(restarted.one('SELECT count(*) n FROM test_results').n,0);assert.equal(s.next,null);
 });
+const outcome=engine=>JSON.parse(engine.one('SELECT event FROM jobs').event).delivery;
+for(const mode of ['last device removed','last watch removed','provider retirement'])
+test('completed job expires without another enrollment after '+mode,async t=>{
+  const h=arbitrationHarness(t),record=h.record(760);
+  assert((await h.engine.api(record)).ok);
+  if(mode==='provider retirement')h.engine.send=async()=>410;
+  h.at(h.target+500);await h.engine.run();
+  const expiry=h.target+3600000;
+  if(mode==='last device removed')assert((await h.engine.api({...record,op:'off'})).ok);
+  if(mode==='last watch removed')assert((await h.engine.api({...record,filters:{arbitrations:[]}})).ok);
+  const device=h.engine.one('SELECT expires FROM devices');
+  assert.equal(!!device,mode==='last watch removed');
+  assert.equal(h.engine.one('SELECT count(*) n FROM watch').n,0);
+  assert.equal(outcome(h.engine).attempted,1);assert.equal(h.s.next,expiry);
+  h.reopen();h.at(expiry-2000);await h.engine.run();
+  assert.equal(outcome(h.engine).attempted,1,'keep the deduplication row until expiry');
+  assert.equal(h.s.next,expiry);
+  h.at(expiry);await h.engine.run();
+  assert.equal(h.engine.one('SELECT count(*) n FROM jobs').n,0);
+  assert.equal(h.reads,1,'no polling for an unwatched feed');
+  assert.equal(h.engine.budget(Date.now()).attempts,1);
+  assert.equal(h.s.next,device?.expires??null,'no recurring job sweep');
+});
+test('filtered and expired devices are counted before claim without spending the daily budget',async t=>{
+  const data=feedFixture('world');
+  const h=timedHarness(t,'world',data.filters,time=>parse('world',data.raw(h.target,h.target+3600000),time));
+  assert((await h.engine.api({...h.record(770),hidden:['e']})).ok);
+  assert((await h.engine.api(h.record(771))).ok);
+  h.engine.sql('UPDATE devices SET expires=? WHERE id=2',h.target);
+  await h.tick(h.target+500);
+  const totals=outcome(h.engine);
+  assert.equal(totals.matched,2);assert.equal(totals.filtered,1);assert.equal(totals.expired,1);
+  assert.equal(totals.claimed,0);assert.equal(totals.attempted,0);
+  h.reopen();await h.tick(h.target+1500);
+  assert.deepEqual(outcome(h.engine),totals);
+  assert.equal(h.engine.budget(Date.now()).attempts,0);assert.equal(h.posts.length,0);
+});
+test('two Cerberus watches at 10 AM Eastern both send after restart despite a stored legacy quiet window',async t=>{
+  const target=Date.UTC(2026,11,14,15);
+  let clock=target-3600000+12000;
+  t.mock.method(Date,'now',()=>clock);
+  // Use the actual schedule parser, alarm, stored preferences and localized renderer.
+  const schedule=Array.from({length:48},(_,i)=>(target/1000+(i-1)*3600)+','+(i===1?'SolNode43':'ClanNode11')).join('\n');
+  let reads=0;
+  t.mock.method(globalThis,'fetch',async()=>{reads++;return new Response(schedule)});
+  const {s,engine,env,posts}=harness();
+  engine.read=poll;
+  for(const n of [0,1]){
+    const record={...fixture(500+n).record,guest:false,filters:{arbitrations:['SolNode43']}};
+    assert((await engine.api(record)).ok);
+  }
+  const saved=JSON.parse(engine.one('SELECT prefs FROM devices WHERE id=2').prefs);
+  engine.sql('UPDATE devices SET prefs=? WHERE id=2',JSON.stringify({...saved,zone:'America/New_York',quiet:[240,0]}));
+  clock=s.next;await engine.run();
+  assert.equal(s.next,target+500);
+  const resumed=new Dispatch(s,env,engine.send,poll);
+  clock=s.next;await resumed.run();
+  assert.equal(reads,1);assert.equal(posts.length,2);assert.notEqual(posts[0].sub.endpoint,posts[1].sub.endpoint);
+  assert.equal(posts[0].msg.body,'Cerberus · Pluto · Interception');
+  assert(!Object.hasOwn(posts[0].msg,'delivery'));
+  assert.deepEqual(outcome(resumed),{v:1,matched:2,filtered:0,expired:0,claimed:2,canceled:0,
+    attempted:2,accepted:2,retired:0,rejected:0,preparation:0,transport:0,unconfirmed:0,failures:{}});
+  clock+=1000;await resumed.run();assert.equal(outcome(resumed).accepted,2);assert.equal(posts.length,2);
+  clock=target+3600000+500;await resumed.run();assert.equal(resumed.one('SELECT count(*) n FROM jobs').n,0);
+});
+test('legacy job outcomes keep only allowlisted categories, including expired, retired and transport failures',async()=>{
+  const {engine}=harness();
+  const responses=[201,404,410,{status:429,reason:'TooManyRequests'},{status:502,reason:'private text'},
+    {status:0,reason:'ProviderTransport'},{status:0,reason:'SenderPrepare'},{status:0,expired:true}];
+  for(let i=0;i<=responses.length;i++)await engine.api(fixture(600+i).record);
+  queuedMission(engine,now);
+  const raw=JSON.parse(engine.one('SELECT event FROM jobs').event);
+  engine.sql('UPDATE jobs SET cursor=1');
+  engine.send=async()=>responses.shift();
+  await engine.drain(now);
+  const {delivery,...event}=JSON.parse(engine.one('SELECT event FROM jobs').event);
+  assert.deepEqual(event,raw);assert.equal(responses.length,0);
+  assert.deepEqual(delivery,{v:1,partial:true,matched:8,filtered:0,expired:1,claimed:8,canceled:0,
+    attempted:6,accepted:1,retired:2,rejected:2,preparation:1,transport:1,unconfirmed:0,
+    failures:{subscription:2,TooManyRequests:1,unavailable:1,ProviderTransport:1,SenderPrepare:1}});
+  assert.equal(engine.budget(now).attempts,8,'an expired or failed send does not refund a conservative claim');
+  assert.equal(engine.one('SELECT count(*) n FROM devices').n,7);
+});
+test('interruption is unconfirmed, cancellation is counted and signing failure cannot look accepted',async()=>{
+  const {engine,posts}=harness();
+  const record=fixture(701).record;
+  await engine.api(record);queuedMission(engine,now);
+  const signer=await engine.key();
+  let entered,release;
+  const ready=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  engine.key=async()=>{entered();await gate;return signer};
+  const pending=engine.drain(now);await ready;
+  const snapshot=outcome(engine);
+  await engine.api({...record,filters:{arbitrations:[]}});
+  release();await pending;
+  assert.equal(snapshot.unconfirmed,1);assert.equal(snapshot.attempted,0);
+  assert.equal(outcome(engine).unconfirmed,0);assert.equal(outcome(engine).canceled,1);
+  assert.equal(posts.length,0);
+  engine.sql('DELETE FROM jobs');
+  await engine.api(record);queuedMission(engine,now);
+  engine.key=async()=>{throw Error('private text')};await engine.drain(now);
+  assert.equal(outcome(engine).preparation,1);assert.equal(outcome(engine).accepted,0);
+  assert.deepEqual(outcome(engine).failures,{SenderPrepare:1});
+});
+test('a payload expiring during preparation reports expiry instead of synthetic provider acceptance',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>assert.fail('expired payload must stay local'));
+  const sent=await deliver(await identity(),fixture(702).record,{tag:'expired',end:Date.now()-1},{details:true});
+  assert.deepEqual(sent,{status:0,expired:true});
+});
 test('indexed delivery, across batches, matching only, stale endpoint removal and daily cap',async()=>{
   const {engine,posts,env,rotate}=harness();
   for(let i=0;i<23;i++){
@@ -806,6 +1019,8 @@ test('indexed delivery, across batches, matching only, stale endpoint removal an
   await engine.run();await engine.run();
   assert.equal(posts.length,14);assert.equal(new Set(posts.map(x=>x.sub.endpoint)).size,14);
   assert(posts.every(x=>!x.sub.endpoint.endsWith('-0')));
+  assert.equal(outcome(engine).retired,14);assert.equal(outcome(engine).claimed,14);
+  assert.equal(outcome(engine).attempted,14);assert.equal(outcome(engine).unconfirmed,0);
 });
 test('accepted delayed tests reserve the last daily slot against ordinary and immediate sends',async t=>{
   let clock=Date.UTC(2026,11,14,12);t.mock.method(Date,'now',()=>clock);
@@ -1009,7 +1224,21 @@ test('Worker failures distinguish pause, limiter and dispatcher using fixed reas
     PUSH:{getByName:()=>({handle:data=>engine.api(data)})}});
   assert.deepEqual(await storage.json(),{code:'unavailable',reason:'Dispatch'});
 });
-test('matches tracker keys, exact objectives, hidden boards, localized alerts and overnight quiet hours',()=>{
+for(const feed of ['world','fissures'])test('legacy device hours cannot mute '+feed+' after an upgrade',async t=>{
+  const data=feedFixture(feed);
+  const h=timedHarness(t,feed,data.filters,time=>parse(feed,data.raw(h.target,h.target+3600000),time));
+  const record=h.record(303);await h.engine.api(record);
+  const prefs=JSON.parse(h.engine.one('SELECT prefs FROM devices').prefs);
+  h.engine.sql('UPDATE devices SET prefs=?',JSON.stringify({...prefs,quiet:[0,1439]}));
+  h.reopen();await h.tick(h.target+500);
+  assert.equal(h.posts.length,1);assert.equal(outcome(h.engine).accepted,1);
+  const armed=h.engine.one('SELECT armed FROM watch').armed;
+  assert((await h.engine.api({...record,quiet:[0,1439]})).ok);
+  assert.equal(h.engine.one('SELECT armed FROM watch').armed,armed);
+  assert.deepEqual(JSON.parse(h.engine.one('SELECT prefs FROM devices').prefs).quiet,[0,0]);
+});
+
+test('matches tracker keys, exact objectives, hidden boards and localized alerts',()=>{
   const {record}=fixture(1);
   const board={board:'z',mission:'SolNode231',tier:'1',task:'ZarimanExterminateFastCompleteChallenge'};
   record.filters.bounties=[board,{board:'e',tier:'1',mission:'CaptureBountyCapTwo'}];
@@ -1032,7 +1261,5 @@ test('matches tracker keys, exact objectives, hidden boards, localized alerts an
     assert.equal(describe(b,{...prefs,hidden:['z']}),null);
     assert.equal(describe(b,{...prefs,filters:{bounties:[{...board,task:''}]}}),null);
   }
-  assert(muted({zone:'UTC',quiet:[1320,420]},Date.UTC(2026,1,1,3)));
-  assert(!muted({zone:'UTC',quiet:[1320,420]},Date.UTC(2026,1,1,7)));
   assert.throws(()=>preferences({...record,filters:{bounties:[{board:'z'}]}}));
 });
