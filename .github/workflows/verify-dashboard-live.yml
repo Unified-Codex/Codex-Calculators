@@ -21,4 +21,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/commits/c02bf9a4a3917d5f108e71a7072e313e19f2f7b6/check-runs" --jq '.check_runs[] | select(.app.slug=="cloudflare-workers-and-pages") | [.name,.status,.conclusion] | @tsv'
-      - run: node check-public-dashboard.mjs
+      - run: node push/build.mjs
+      - run: node check-receipt.mjs --live
