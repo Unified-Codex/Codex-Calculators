@@ -273,3 +273,7 @@ html:not([data-calculator-view="drops"]) #dropsApp{display:none!important}
 #calculatorHome{max-width:760px;min-height:90vh;min-height:90dvh;display:flex;flex-direction:column;justify-content:center;padding-block:28px 50px}
 #calculatorHome .home-shell{width:100%}
 .calc-topline{display:flex;justify-content:flex-end;align-items:center;min-height:44px;margin-bottom:16px}
+
+/* The signed-in frame extends behind the home indicator; overlays still clear it. */
+html[data-account-frame] .version-overlay{padding-bottom:max(18px,var(--codex-safe-bottom))}
+html[data-account-frame] .version-dialog{max-height:min(88dvh,820px,calc(100dvh - max(18px,var(--codex-safe-bottom)) - 18px))}

@@ -1,10 +1,13 @@
 
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+:root{box-sizing:border-box;--codex-device-top:env(safe-area-inset-top,0px);--codex-device-bottom:env(safe-area-inset-bottom,0px);--codex-safe-top:var(--codex-device-top);--codex-safe-bottom:var(--codex-device-bottom);padding-top:var(--codex-safe-top);padding-bottom:var(--codex-safe-bottom);
 --bg:#12111c;--panel:#1b1a29;--panel2:#242238;--line:#34314d;--text:#ece9f7;--mute:#9a96b8;--acc:#b39cff;--pos:#5fe0c0;--neg:#ff7a8a;color-scheme:dark}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#6b4fd8;--pos:#0b8f74;--neg:#c93a4e;color-scheme:light}}
 :root[data-theme="light"]{--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#6b4fd8;--pos:#0b8f74;--neg:#c93a4e;color-scheme:light}
 *,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:var(--codex-safe-top);scroll-padding-bottom:var(--codex-safe-bottom)}
+/* The account header already clears the notch. Paint behind the bottom safe
+   area with the calculator theme instead of a separate shell-colored strip. */
+html[data-account-frame]{--codex-safe-top:0px;--codex-safe-bottom:var(--codex-parent-bottom,0px);background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Chakra Petch",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
 main{position:relative;max-width:860px;margin:0 auto;padding:28px 18px 48px}
 h1{padding-right:92px;font-size:1.7rem;margin:0 0 4px;font-weight:700;letter-spacing:.01em}
@@ -108,7 +111,7 @@ html[lang="ar"] .grade-table .grade-number{text-align:left}
 .cb>.ic{position:absolute;left:10px;top:50%;margin:0;transform:translateY(-50%);width:1.25em;height:1.25em;pointer-events:none}.cb.has input{padding-left:36px}
 .cl li:hover .ic,.cl li.act .ic{background:var(--accfg)}
 
-#storageWarning{position:fixed;inset:auto 1rem max(1rem,env(safe-area-inset-bottom));margin:auto;max-width:32rem;z-index:100000;background:#321c20;color:#fff;border:1px solid #ed945f;padding:.8rem 1rem;border-radius:.6rem;text-align:center;pointer-events:none}
+#storageWarning{position:fixed;inset:auto 1rem max(1rem,var(--codex-safe-bottom));margin:auto;max-width:32rem;z-index:100000;background:#321c20;color:#fff;border:1px solid #ed945f;padding:.8rem 1rem;border-radius:.6rem;text-align:center;pointer-events:none}
 
 .desktop-alert{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin:.7rem 0}
 .desktop-alert label{display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;min-width:0;min-height:36px;overflow-wrap:anywhere;touch-action:manipulation}

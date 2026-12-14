@@ -47,3 +47,11 @@
   #calculatorHome .calc-topline:has(#accountTip){display:grid;grid-template-columns:auto auto minmax(0,1fr) auto}
   #calculatorHome #accountTip+label{justify-self:end}
 }
+
+@media(max-width:620px){
+  #calculatorHome .calc-topline{gap:8px 12px}
+  #calculatorHome .calc-topline .calc-lang-box select{min-height:44px;font-size:16px}
+}
+@media(max-width:360px){
+  #calculatorHome .calc-topline .calc-lang-box{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;white-space:normal}
+}

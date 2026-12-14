@@ -22,9 +22,10 @@ button:disabled{opacity:.55;cursor:wait}
 a{display:block;text-align:center;font-size:.93rem;color:var(--accent);padding:.4rem}
 #notice:empty{display:none}
 #notice,#status[data-risk]{color:#ffcf85}
-/* The outer account shell owns the status-bar and home-indicator safe areas.\n   Only the calculator iframe scrolls; the account controls stay tappable. */
+/* The outer shell owns the top and side safe areas. The calculator paints to
+   the bottom edge and reserves the home-indicator inset inside its scroll area. */
 html:has(#desk:not([hidden])),body:has(#desk:not([hidden])){overflow:hidden;overscroll-behavior:none}
-#desk{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);background:#19212c}
+#desk{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;padding:var(--safe-top) var(--safe-right) 0 var(--safe-left);background:#19212c}
 #bar{flex:none;flex-wrap:wrap;gap:.45rem;padding:6px max(10px,2vw);font-size:.88rem;background:#19212c;border-bottom:1px solid var(--stroke)}
 #status{margin-inline-start:auto;color:var(--accent);font-weight:400;min-width:0;overflow-wrap:anywhere}
 #bar button{flex:none;font-size:.84rem;min-height:38px;padding:6px 10px;touch-action:manipulation}
@@ -33,6 +34,8 @@ iframe{display:block;border:0;width:100%;height:100%}
 iframe[aria-busy=true]{visibility:hidden}
 @media(max-width:610px){#bar strong{display:none}#bar{font-size:.8rem}#bar button{min-height:44px;padding:6px}#status{max-width:45vw}}
 @media(pointer:coarse){#bar button{min-height:44px}}
+@media(max-width:350px){#bar{gap:4px;padding-inline:6px}#bar button{padding-inline:6px}#status{max-width:40vw}}
+@media(max-height:500px) and (orientation:landscape){#bar{padding-block:3px}}
 
 .legal,.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px}
 .legal{border-top:1px solid var(--stroke);margin-top:1rem;padding-top:.6rem}

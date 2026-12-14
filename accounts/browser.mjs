@@ -535,17 +535,20 @@ try {
   assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
   const b=await open(mobile,first);
   await b.frame.locator('#weeklyApp').waitFor({state:'visible'});
+  await b.frame.locator('#weeklyApp [data-calc-back]').click();
   // Exercise notched phones without scrolling the outer wrapper into view.
   // Chromium has no physical cutout; inject the same CSS safe-area values.
   for(const [width,height,top,right,bottom,left] of [
-    [320,568,20,0,0,0],[375,780,47,0,34,0],[430,932,62,0,34,0],[844,390,0,47,21,47]
+    [320,568,20,0,0,0],[360,640,24,0,0,0],[375,780,47,0,34,0],[393,852,59,0,34,0],[430,932,62,0,34,0],[844,390,0,47,21,47],[768,1024,24,0,20,0]
   ]){
     await b.page.setViewportSize({width,height});
     await b.page.evaluate(({top,right,bottom,left})=>{
       for(const [edge,n] of Object.entries({top,right,bottom,left}))
         document.documentElement.style.setProperty('--safe-'+edge,n+'px');
       window.scrollTo(0,100);
+      window.dispatchEvent(new Event('resize'));
     },{top,right,bottom,left});
+    await b.frame.locator('html[data-account-frame][style*="--codex-parent-bottom: '+bottom+'px"]').waitFor({state:'attached'});
     const layout=await b.page.evaluate(({top,right,bottom,left})=>{
       const surface=document.querySelector('#surface').getBoundingClientRect();
       const hit=id=>{
@@ -553,9 +556,20 @@ try {
         return r.top>=top&&r.left>=left&&r.right<=innerWidth-right&&r.bottom<=innerHeight-bottom&&
           r.height>=38&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       };
-      return hit('manage')&&hit('logout')&&scrollY===0&&surface.height>0&&surface.bottom<=innerHeight-bottom;
+      return hit('manage')&&hit('logout')&&scrollY===0&&surface.height>0&&Math.abs(surface.bottom-innerHeight)<=1;
     },{top,right,bottom,left});
     assert(layout,'Account controls must stay in the safe viewport: '+width+'x'+height);
+    assert(await b.frame.locator('html').evaluate((root,{top,bottom,width,height})=>{
+      root.style.setProperty('--codex-device-top',top+'px');
+      root.style.setProperty('--codex-device-bottom',bottom+'px');
+      scrollTo(0,0);
+      const style=getComputedStyle(root),bar=document.querySelector('#calculatorHome .calc-topline');
+      const good=parseFloat(style.paddingTop)===0&&parseFloat(style.paddingBottom)===bottom&&
+        style.backgroundColor===getComputedStyle(document.body).backgroundColor&&root.scrollWidth<=innerWidth+2&&
+        ((width>620&&height>500)||bar.getBoundingClientRect().top<=26);
+      root.style.removeProperty('--codex-device-top');root.style.removeProperty('--codex-device-bottom');
+      return good;
+    },{top,bottom,width,height}),'Safe area is applied only once and hub stays compact');
     const rect=await b.page.locator('#manage').boundingBox();
     await b.page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
     await b.page.locator('#accountDialog').waitFor({state:'visible'});
@@ -565,12 +579,11 @@ try {
     },{top,right,bottom,left}));
     await b.page.locator('#cancelDelete').click();
   }
-  await b.page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.documentElement.style.removeProperty('--safe-'+edge)});
+  await b.page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.documentElement.style.removeProperty('--safe-'+edge);window.dispatchEvent(new Event('resize'))});
   await b.page.setViewportSize({width:375,height:780});
   console.log('Account controls and dialog remain tappable inside portrait and landscape safe areas.');
   assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
   console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
-  await b.frame.locator('#weeklyApp [data-calc-back]').click();
   await b.frame.locator('#versionBtn').click();
   await b.frame.locator('#vcn').filter({hasText:'123,456'}).waitFor();
   await b.frame.locator('#versionClose').click();

@@ -317,3 +317,19 @@ a.upd.patreon svg{fill:currentColor}
 
 /* Long localized headings and counts must fit compact phones. */
 #relicApp .relic-intro h1,#dropsApp .dd-overview>*{overflow-wrap:anywhere;min-width:0}
+
+/* Compact mobile hub without reducing touch targets. Wider and taller screens
+   keep the existing desktop layout and card density. */
+@media(max-width:620px){
+  #calculatorHome{padding-top:18px}
+  html[data-account-frame] #calculatorHome{padding-top:12px}
+  #calculatorHome .calc-topline{margin-bottom:14px}
+}
+@media(max-width:360px){
+  #calculatorHome{padding-inline:10px}
+  #calculatorHome .home-description{margin-bottom:16px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #calculatorHome{padding-top:16px}
+  html[data-account-frame] #calculatorHome{padding-top:12px}
+}

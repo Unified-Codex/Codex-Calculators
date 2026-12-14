@@ -12,9 +12,14 @@ import {keys,valid} from './preferences.mjs';
   history.replaceState(null,'',destination?'#tool='+encodeURIComponent(destination):'#');
   const version=document.querySelector('meta[name="riven-version"]').content;
   parent.postMessage({nonce,version},new URL(location.href).origin,[port2]);
+  function frameInset(value){
+    if(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100)
+      document.documentElement.style.setProperty('--codex-parent-bottom',value+'px');
+  }
   port1.onmessage=async event=>{
     port1.onmessage=null;
-    const {desktop,cachedAssets,...settings}=event.data;
+    const {desktop,cachedAssets,frameBottom,...settings}=event.data;
+    frameInset(frameBottom);
     const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
     if(cachedAssets&&policy.includes("'sha256-")){
       // No access to origin storage, credentials, or arbitrary URLs. A missed
@@ -85,6 +90,7 @@ import {keys,valid} from './preferences.mjs';
       port1.postMessage({claim,scope,events});
     };
     port1.onmessage=({data:message})=>{
+      if(Object.hasOwn(message,'frameBottom')){frameInset(message.frameBottom);return}
       if(message.desktop){window.codexDesktop.receive(message.desktop);return}
       if(message.claim){
         const play=pending.get(message.claim);

@@ -19,7 +19,20 @@ let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=fal
 let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=false;
 let peers,sessionName='',reading=0,refreshAfterSave=false,peerWarning;
 const challenge=crypto.randomUUID(),stale=new Set();
-let desktop;
+let desktop,lastFrameInset;
+// Only a bounded CSS-pixel measurement crosses the private frame channel.
+function frameBottomInset(){
+  const value=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'));
+  return Math.min(100,Math.max(0,Number.isFinite(value)?value:0));
+}
+function sendFrameInset(){
+  if(!active||!port)return;
+  const bottom=frameBottomInset();
+  if(bottom===lastFrameInset)return;
+  lastFrameInset=bottom;port.postMessage({frameBottom:bottom});
+}
+window.addEventListener('resize',sendFrameInset);
+window.visualViewport?.addEventListener('resize',sendFrameInset);
 const holds=new Map(),heard=new Map();
 // Only the outer shell can coordinate tabs. No credentials, saved builds or audio
 // files go through the channel. Scope ephemeral claims to this login.
@@ -269,7 +282,8 @@ function mount(route=target,retry=false) {
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
       schedule();
     };
-    port.postMessage({...prefs,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller});
+    lastFrameInset=frameBottomInset();
+    port.postMessage({...prefs,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);

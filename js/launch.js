@@ -45,6 +45,7 @@
     history.replaceState(history.state,'',url);
   }
   const sandbox=parent!==window&&/^#[a-f0-9-]{36}$/.test(location.hash);
+  if(sandbox)document.documentElement.dataset.accountFrame='1';
   const controls=document.getElementById('accountControls');
   const account=document.getElementById('accountScripts').content;
   const programs=[...document.getElementById('calculatorScripts').content.querySelectorAll('script')];
