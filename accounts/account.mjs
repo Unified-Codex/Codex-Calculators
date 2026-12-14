@@ -276,7 +276,7 @@ function mount(route=target,retry=false,preparing=false) {
         history.replaceState(history.state,'','./?tool='+data.view);
         return;
       }
-      if(data.ready){frame.removeAttribute('aria-busy');return}
+      if(data.ready){frame.removeAttribute('aria-busy');window.codexLaunchComplete();return}
       if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
       if(data.rejected){rejected=true;status(11,true);return}
       if(data.error){status(10,true);return}
@@ -499,7 +499,7 @@ async function boot(){
     if(ticket)channel?.postMessage('login');
     start(data,undefined,releaseFrame);return;
   }
-  discardFrame();entryReady();
+  discardFrame();entryReady();window.codexLaunchComplete();
   if(data.error!==401){$('notice').textContent=words[14];return}
   if(!failed)remember(false);
   const options=await request('options');

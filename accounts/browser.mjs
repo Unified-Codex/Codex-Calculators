@@ -61,7 +61,10 @@ const server=createServer(tls,async(req,res)=>{
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
       res.writeHead(404);res.end();return;
     }
-    transfers.set(file,(transfers.get(file)||0)+1);
+    // An update checks this unversioned worker import independently of tools.
+    // Keep versioned page requests in the measured startup/download counts.
+    const metric=file==='js/catalog-validation.js'&&!new URL(req.url,pages).search?'worker validation import':file;
+    transfers.set(metric,(transfers.get(metric)||0)+1);
     res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream',
       'Access-Control-Allow-Origin':'*'});
     res.end(body);return;
@@ -449,10 +452,16 @@ async function checkUpgrade(context,page,frame){
   const launches=[];
   for(const mode of ['guest','account']){
     const launch=await context.newPage();
+    const failedAssets=[];
+    launch.on('requestfailed',request=>{
+      const url=new URL(request.url());
+      if(url.origin===site&&/\.(js|css)$/.test(url.pathname))failedAssets.push(url.pathname);
+    });
     const timing=measure('fresh launch '+mode);
     await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'});
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
     await content.locator('#ptSolo').waitFor();
+    assert.deepEqual(failedAssets,[],'Update activation must not interrupt startup assets');
     assert.equal(await version(launch),upgrade);
     assert(await launch.locator('#pwaUpdateNotice').isHidden());
     assert.equal(await version(page),original);

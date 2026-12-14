@@ -2,6 +2,12 @@
 (()=>{
   'use strict';
   window.codexApiOrigin='https://codex-accounts.unified-codex.workers.dev';
+  window.codexLaunchReady=false;
+  window.codexLaunchComplete=()=>{
+    if(window.codexLaunchReady)return;
+    window.codexLaunchReady=true;
+    window.dispatchEvent(new Event('codex-launch-ready'));
+  };
   // WebKit's installed-app viewport can disagree with vh/dvh when iOS
   // reserves system chrome. Never size beyond the document's actual viewport.
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||
@@ -81,6 +87,18 @@
     });
   }
   function visible(){document.body.hidden=false}
+  async function toolsReady(){
+    // Keep the existing worker alive until initial tool scripts finish. A new
+    // cached page can otherwise activate its waiting worker mid-download.
+    const busy=()=>document.querySelector('main[id$="App"][aria-busy]');
+    if(busy())await new Promise(resolve=>{
+      const observer=new MutationObserver(()=>{
+        if(!busy()){observer.disconnect();resolve()}
+      });
+      observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-busy']});
+    });
+    window.codexLaunchComplete();
+  }
   async function calculatorStyles(){
     const link=document.getElementById('calculatorStyles').content.querySelector('link');
     const css=await window.codexCachedAsset?.('css/bundle.css');
@@ -111,7 +129,7 @@
         if(source.getAttribute('src').startsWith('./js/generated-home.js')){await styles;visible()}
         await load(source,await jobs[i]);
       }
-      return;
+      return toolsReady();
     }
     const pending=[styles];
     for(const source of programs){
@@ -124,6 +142,7 @@
       }else pending.push(load(source));
     }
     await Promise.all(pending);
+    await toolsReady();
   };
   let resume=false;
   try{resume=parent===window&&localStorage.getItem('codex-account-enabled-v1')==='1'}catch{}

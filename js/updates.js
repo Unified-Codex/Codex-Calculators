@@ -61,7 +61,9 @@ window.codexOffline=async function(prepare){
     const [next,current]=await Promise.all([workerVersion(waiting),workerVersion(active)]);
     // A fresh navigation may have already loaded the new HTML. Activate its
     // verified worker for offline use without reloading any older clients.
-    if(waiting&&waiting===reg.waiting&&next===currentVersion&&current&&compareVersions(next,current)>0){
+    // Wait for startup scripts first: switching controllers during those
+    // requests can cancel a tool download in Chromium.
+    if(window.codexLaunchReady&&waiting&&waiting===reg.waiting&&next===currentVersion&&current&&compareVersions(next,current)>0){
       try{waiting.postMessage({type:'SKIP_WAITING'})}catch{}
     }
     if(waiting===reg.waiting)offer(next);
@@ -135,6 +137,7 @@ window.codexOffline=async function(prepare){
   };
   later.onclick=()=>{deferUntil=Date.now()+30*minute;blocked=false;display()};
   document.addEventListener('codex-language-changed',display);
+  window.addEventListener('codex-launch-ready',()=>void inspect());
   window.addEventListener('offline',display);
   window.addEventListener('online',()=>void check(true));
   function resume(){
