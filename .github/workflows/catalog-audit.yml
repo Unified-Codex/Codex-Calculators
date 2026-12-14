@@ -1,0 +1,63 @@
+name: Isolated catalog rehearsal
+on:
+  push:
+    branches: ['qa/catalog-audit-1012']
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/qa/catalog-audit-1012'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Independent checkouts ensure the equipment job reads the tracked drop table.
+    strategy:
+      fail-fast: false
+      matrix:
+        catalog: [drops, equipment]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
+      - name: Download and validate the official drop tables
+        if: matrix.catalog == 'drops'
+        run: |
+          set -euo pipefail
+          python3 scripts/build_drop_database.py
+          git diff --exit-code --stat HEAD -- . ':!data/drops.json'
+      - name: Download and validate equipment, Rivens and Invigoration frames
+        if: matrix.catalog == 'equipment'
+        run: |
+          set -euo pipefail
+          python3 scripts/build_loadout_catalog.py
+          git diff --exit-code --stat HEAD -- . ':!data/loadouts.json' ':!data/riven-stats-and-weapons.js'
+      - name: Compare to tracked catalogs without committing
+        run: |
+          set -euo pipefail
+          git diff --check HEAD
+          for path in data/drops.json data/loadouts.json data/riven-stats-and-weapons.js; do
+            if git diff --quiet HEAD -- "$path"; then
+              echo "UNCHANGED $path"
+            else
+              echo "CHANGED $path"
+              git diff --numstat HEAD -- "$path"
+            fi
+          done
+          sha256sum data/drops.json data/loadouts.json data/riven-stats-and-weapons.js
+      - run: python3 scripts/test_catalogs.py
+      - run: npm run check
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Build the live-domain package and the legacy test fixture
+        run: |
+          set -euo pipefail
+          node scripts/production.mjs --root
+          node hosting/verify-live.mjs root --manifest
+          mv dist "$RUNNER_TEMP/root"
+          node scripts/production.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Verify same-version refresh, invalid response fallback and offline reopening
+        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-catalog-rollout.mjs
