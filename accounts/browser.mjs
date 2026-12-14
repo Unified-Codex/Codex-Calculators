@@ -404,6 +404,13 @@ async function checkNative(context,mode,root,host){
       // Native notification UI may move focus away from this browser page.
       // Return to the app before testing its real pointer interaction.
       await host.bringToFront();
+      if(root!==host){
+        // New-headless Chromium can route clicks to the opaque iframe element
+        // instead of its contents. A real scroll refreshes its input routing:
+        // https://github.com/microsoft/playwright/issues/33674
+        await popup.hover();
+        await host.mouse.wheel(0,100);
+      }
       const close=popup.getByRole('button',{name:'Dismiss notification',exact:true});
       const bounds=await close.boundingBox();
       const hit=await host.evaluate(box=>{
