@@ -464,7 +464,7 @@ window.codexPreferences.watch(configKey,()=>{
   }
   configOptions();render();
 });
-desktop.bind('arbitrations',visibility);
+desktop.bind('arbitrations',visibility,()=>{if(sound)audio.play(sound,55)});
 configure(false);
 if(armed())visibility();
 })();

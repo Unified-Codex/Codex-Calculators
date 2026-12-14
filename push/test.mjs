@@ -224,14 +224,15 @@ test('delayed lock-screen test survives the page closing, respects limits and ca
   await engine.api(record);await engine.run();
   const test={...record,scope:'arbitrations',op:'test',delay:15};
   assert.equal((await engine.api({...test,delay:1})).status,400);
-  assert.deepEqual(await engine.api(test),{ok:true,delayed:true});
+  const queued=await engine.api(test);
+  assert.equal(queued.ok,true);assert.equal(queued.delayed,true);assert.match(queued.tag,/^push-test-\d+$/);
   const job=engine.one('SELECT * FROM test_jobs');
   assert(job.due>Date.now());assert(s.next<=job.due);
   assert.equal((await engine.api(test)).status,429);
   await engine.run();assert.equal(posts.length,0);
   engine.sql('UPDATE test_jobs SET due=1');
   await engine.run();await engine.run();
-  assert.equal(posts.length,1);assert.match(posts[0].msg.tag,/^push-test-/);
+  assert.equal(posts.length,1);assert.equal(posts[0].msg.tag,queued.tag);
   assert.equal(posts[0].msg.lang,'en');
   assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
   engine.sql('UPDATE devices SET tested=0');await engine.api(test);
@@ -243,6 +244,131 @@ test('delayed lock-screen test survives the page closing, respects limits and ca
   engine.sql('UPDATE devices SET tested=0');await engine.api(test);
   engine.sql('UPDATE test_jobs SET due=1');
   env.PAUSED='yes';await engine.run();assert.equal(posts.length,1);
+});
+test('due lock-screen tests precede slow feeds and ordinary sends, with a durable result',async t=>{
+  let clock=Date.UTC(2026,11,14,12);
+  const beginning=clock;t.mock.method(Date,'now',()=>clock);
+  const {engine,s,env}=harness(),events=[],posts=[];
+  let record;
+  for(let i=0;i<9;i++){
+    const item=fixture(30+i).record;
+    if(!i){item.quiet=[0,1439];record=item}
+    assert((await engine.api(item)).ok);
+  }
+  assert(muted({zone:'UTC',quiet:record.quiet},clock),'explicit tests also work during quiet hours');
+  for(const feed of ['fissures','oracle','world','field','cetus'])engine.sql('INSERT INTO watch VALUES(?,?,?)','fixture-'+feed,1,feed);
+  engine.put('times',Object.fromEntries(['arbitrations','fissures','oracle','world','field','cetus'].map(feed=>[feed,clock-1])));
+  const event={scope:'arbitrations',id:'fixture-existing-job',end:clock+3600000,topics:['SolNode25'],
+    row:{index:model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode25')}};
+  engine.sql('INSERT INTO jobs VALUES(?,?,?,?,?,?)','Z'.repeat(43),JSON.stringify(event),event.end,0,9,clock);
+  let normal=0;
+  engine.send=async(_key,_sub,message)=>{
+    const test=message.tag.startsWith('push-test-');
+    events.push(test?'test':'mission');posts.push({message,at:clock});
+    if(!test&&normal++%4===0)clock+=5900;
+    return 201;
+  };
+  engine.read=async feed=>{
+    events.push(feed);clock+=['fissures','world'].includes(feed)?13900:6900;
+    return {events:[],next:clock+60000};
+  };
+  const queued=await engine.api({...record,op:'test',scope:'arbitrations',delay:15});
+  clock+=15001;await engine.run();
+  assert.equal(events[0],'test');assert.equal(posts[0].message.tag,queued.tag);
+  assert.equal(posts[0].message.end,posts[0].at+60000);
+  assert.equal(posts.filter(p=>p.message.tag===queued.tag).length,1);assert.equal(normal,8);
+  assert(clock>beginning+75000,'the previous ordering exhausted the queued test window');
+  const restarted=new Dispatch(s,env);
+  assert.deepEqual(await restarted.api({...record,op:'testStatus',scope:'arbitrations',tag:queued.tag}),
+    {ok:true,tag:queued.tag,state:'sent'});
+  assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
+});
+test('a test queued during an awaited feed is dispatched before the next feed',async t=>{
+  let clock=now+200000;t.mock.method(Date,'now',()=>clock);
+  const {engine,posts}=harness(),{record}=fixture(40),events=[];
+  await engine.api(record);
+  engine.sql('INSERT INTO watch VALUES(?,?,?)','fixture-fissures',1,'fissures');
+  let entered,resume;
+  const waiting=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>resume=resolve);
+  engine.read=async feed=>{
+    events.push(feed);
+    if(feed==='arbitrations'){entered();await gate}
+    return {events:[],next:clock+60000};
+  };
+  engine.send=async(_key,_sub,msg)=>{events.push('test');posts.push({msg});return 201};
+  const running=engine.run();await waiting;
+  const queued=await engine.api({...record,op:'test',scope:'arbitrations',delay:15});
+  clock+=20000;resume();await running;
+  assert.deepEqual(events,['arbitrations','test','fissures']);
+  assert.equal(posts.length,1);assert.equal(posts[0].msg.tag,queued.tag);
+  assert.equal(posts[0].msg.end,clock+60000);
+});
+test('an interrupted claimed test expires after restart without retrying or idle feed polling',async t=>{
+  let clock=now+250000;t.mock.method(Date,'now',()=>clock);
+  const {engine,s,env,posts,polls}=harness(),{record}=fixture(44);
+  record.filters.arbitrations=[];await engine.api(record);
+  const queued=await engine.api({...record,op:'test',scope:'arbitrations',delay:15}),queuedAt=clock;
+  clock+=15001;
+  engine.key=async()=>{throw Error('simulated interruption after the durable claim')};
+  await assert.rejects(engine.run(),/simulated interruption/);
+  assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
+  assert.equal(s.next,clock+30000);
+  let retries=0;
+  const restarted=new Dispatch(s,env,async()=>{retries++;return 201});
+  clock+=30001;await restarted.run();
+  assert.deepEqual(await restarted.api({...record,op:'testStatus',scope:'arbitrations',tag:queued.tag}),
+    {ok:true,tag:queued.tag,state:'expired'});
+  assert.equal(s.next,queuedAt+600000);
+  clock=queuedAt+600001;await restarted.run();
+  assert.equal(restarted.one('SELECT count(*) n FROM test_results').n,0);
+  assert.equal(retries,0);assert.equal(posts.length,0);assert.equal(polls.length,0);
+});
+test('test results are authenticated, bounded, durable and isolated from an older in-flight test',async t=>{
+  let clock=now+300000;t.mock.method(Date,'now',()=>clock);
+  const {engine,s,env}=harness(),{record}=fixture(41);
+  assert((await engine.api(record)).ok);
+  const test={...record,op:'test',scope:'arbitrations',delay:15};
+  const status=tag=>({...record,op:'testStatus',scope:'arbitrations',tag});
+  let entered,resume,attempts=0;
+  const waiting=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>resume=resolve);
+  engine.send=async()=>{
+    if(!attempts++){entered();await gate;return 201}
+    return {status:403,reason:'BadJwtToken',private:record.endpoint};
+  };
+  const older=await engine.api(test);clock+=15001;
+  const running=engine.run();await waiting;
+  clock+=31000;const queued=await engine.api(test);resume();await running;
+  assert.notEqual(older.tag,queued.tag);
+  assert.deepEqual(await engine.api(status(queued.tag)),{ok:true,tag:queued.tag,state:'queued'});
+  assert.deepEqual(await engine.api(status(older.tag)),{ok:true,tag:older.tag,state:'unknown'});
+  assert.equal(engine.one('SELECT count(*) n FROM test_results').n,1);
+  const foreign={...status(queued.tag),token:fixture(42).record.token};
+  assert.deepEqual(await engine.api(foreign),{status:404,code:'subscription'});
+  assert.deepEqual(await engine.api({...foreign,endpoint:fixture(43).record.endpoint}),{status:404,code:'subscription'});
+  assert.equal((await engine.api({...status(queued.tag),tag:record.endpoint})).status,400);
+  assert.deepEqual(await engine.api({...status(queued.tag),scope:'fissures'}),{ok:true,tag:queued.tag,state:'unknown'});
+  clock+=15001;await engine.run();
+  const restarted=new Dispatch(s,env),failed=await restarted.api(status(queued.tag));
+  assert.deepEqual(failed,{ok:true,tag:queued.tag,state:'failed',code:'vapid',reason:'BadJwtToken'});
+  for(const secret of [record.endpoint,record.token,record.keys.auth,record.keys.p256dh])assert(!JSON.stringify(failed).includes(secret));
+  clock+=600000;
+  assert.deepEqual(await restarted.api(status(queued.tag)),{ok:true,tag:queued.tag,state:'unknown'});
+  assert.equal(restarted.one('SELECT count(*) n FROM test_results').n,0);
+  restarted.send=async()=>201;
+  const immediate=await restarted.api({...test,delay:undefined});
+  assert.deepEqual(immediate,{ok:true,tag:'push-test-'+clock});
+  assert.deepEqual(await restarted.api(status(immediate.tag)),{ok:true,tag:immediate.tag,state:'sent'});
+  clock+=31000;
+  const expired=await restarted.api(test);
+  env.PAUSED='yes';clock+=75001;
+  assert.deepEqual(await restarted.api({...status(expired.tag),token:foreign.token}),{status:404,code:'subscription'});
+  assert.equal(restarted.one('SELECT state FROM test_results').state,'queued','unowned requests do not mutate the result');
+  assert.deepEqual(await restarted.api(status(expired.tag)),{ok:true,tag:expired.tag,state:'expired'});
+  assert.equal(restarted.one('SELECT count(*) n FROM test_jobs').n,0);
+  assert.equal(attempts,2);
+  restarted.sql('UPDATE devices SET expires=1');
+  assert.deepEqual(await restarted.api(status(expired.tag)),{status:404,code:'subscription'});
+  assert.equal(restarted.one('SELECT count(*) n FROM test_results').n,0);assert.equal(s.next,null);
 });
 test('indexed delivery, across batches, matching only, stale endpoint removal and daily cap',async()=>{
   const {engine,posts,env,rotate}=harness();

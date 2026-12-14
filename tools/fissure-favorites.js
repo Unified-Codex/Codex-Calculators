@@ -42,7 +42,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   const desktop=window.codexDesktop;
   const audible=()=>!!(cue&&favorites.size);
   const armed=()=>audible()||!!(favorites.size&&desktop.enabled('fissures'));
-  desktop.bind('fissures',visibility);
+  desktop.bind('fissures',visibility,play);
   function summary(){
     get('Summary').textContent=labels[2]+' · '+labels[3+ids.indexOf(cue)]+(desktop.enabled('fissures')?' · '+document.querySelector('[data-desktop=fissures] span').textContent:'')+(audible()&&!player.ready()?' · '+labels[17]:'');
     get('Preview').disabled=!cue;

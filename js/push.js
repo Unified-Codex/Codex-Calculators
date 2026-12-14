@@ -76,14 +76,120 @@
   }
   function host(login,update,alive){
     const owner=login||'guest';
-    let prepared,working=false,notice='',noticeScope='',failure,stopped=false;
+    let prepared,working=false,notice='',noticeScope='',failure,stopped=false,checking=false,testTimer;
+    let noticeTestTag='',initiatedTag='',previewedTag='',inFlightTest;
     const supported=()=>!!(window.isSecureContext&&navigator.serviceWorker&&window.PushManager&&window.Notification);
     const mine=s=>s?.owner===owner&&!s.pending;
+    const testStates=new Set(['queued','sent','received','displayFailed','service','limit','testExpired','unconfirmed']);
+    const validTag=tag=>typeof tag==='string'&&/^push-test-\d{1,16}$/.test(tag);
+    function testOf(s){
+      const t=s?.test;
+      return mine(s)&&names.includes(t?.scope)&&validTag(t.tag)&&testStates.has(t.state)&&
+        Number.isSafeInteger(t.created)&&t.created<=Date.now()&&Date.now()-t.created<600000&&
+        Number.isInteger(t.checks)&&t.checks>=0&&t.checks<=3?t:null;
+    }
     const snapshot=()=>{
-      const s=read(),own=mine(s);
+      const s=read(),own=mine(s),test=testOf(s),showTest=test&&(!notice||noticeTestTag);
       return {supported:supported(),mobile:mobile(),ios,enabled:own?s.enabled:[],other:!!s&&!own&&!s.pending,
-        quiet:own?s.quiet:[0,0],working,notice,noticeScope,failure,pending:!!s?.pending};
+        quiet:own?s.quiet:[0,0],working,notice:showTest?test.state:notice,noticeScope:showTest?test.scope:noticeScope,
+        failure:showTest?test.failure:failure,pending:!!s?.pending};
     };
+    function saveTest(s,test){
+      const current=read();
+      if(stopped||!alive()||!mine(current)||!same(current,s))return false;
+      // A response from an older test must not overwrite a newer explicit test.
+      if(s.test?.tag&&current.test?.tag!==s.test.tag)return false;
+      const next={...current};
+      if(test)next.test=test;else delete next.test;
+      localStorage.setItem(key,JSON.stringify(next));
+      return true;
+    }
+    const pendingTest=t=>t&&(t.state==='queued'||t.state==='sent')&&t.checks<3;
+    const checkAt=t=>t.created+(t.delayed?[20000,40000,85000]:[8000,25000,60000])[t.checks];
+    function scheduleTest(){
+      clearTimeout(testTimer);
+      const t=testOf(read());
+      if(stopped||!alive()||working||checking||document.hidden||!supported()||!pendingTest(t))return;
+      testTimer=setTimeout(()=>void checkTest(),Math.max(0,checkAt(t)-Date.now()));
+    }
+    function finishTest(s,t,state,detail){
+      const latest=testOf(read());
+      if(latest?.tag===t.tag&&latest.state==='received'&&state!=='received')return false;
+      const next={...t,state,...(detail?{failure:publicFailure(detail)}:{})};
+      if(!detail)delete next.failure;
+      if(!saveTest(s,next))return false;
+      notice=state;noticeScope=t.scope;noticeTestTag=t.tag;failure=next.failure;update();return true;
+    }
+    function receipt(data){
+      const s=read(),t=testOf(s);
+      if(stopped||!alive()||!validTag(data?.tag)||data.guest!==!login||!['submitted','failed'].includes(data.display))return false;
+      if(!t||data.tag!==t.tag){
+        // A fast provider can beat the HTTP response carrying the exact tag.
+        // Hold a bounded set of already-validated receipts for this request;
+        // an older test arriving late must not displace the new test's receipt.
+        const pending=inFlightTest;
+        if(!pending||pending.scope!==data.tool||pending.receipts.has(data.tag)||pending.receipts.size>=3)return false;
+        pending.receipts.add(data.tag);
+        return pending.done.then(()=>receipt(data));
+      }
+      if(data.tool!==t.scope)return false;
+      const submitted=data.display==='submitted';
+      const saved=t.state==='received'||finishTest(s,t,submitted?'received':'displayFailed');
+      scheduleTest();
+      // Other windows may record receipt first, but only the initiating host
+      // owns its one selected-sound preview. Never replay it after a reload.
+      if(!saved||!submitted||initiatedTag!==t.tag||previewedTag===t.tag)return false;
+      previewedTag=t.tag;return true;
+    }
+    async function checkTest(){
+      if(stopped||!alive()||working||checking||document.hidden)return;
+      checking=true;let reschedule=true;
+      try{await serial(async()=>{
+        const s=read(),t=testOf(s);
+        if(stopped||!alive()||working||document.hidden||!pendingTest(t)||checkAt(t)>Date.now())return;
+        const current=()=>{
+          const value=read(),test=testOf(value);
+          return !stopped&&alive()&&same(value,s)&&test?.tag===t.tag&&pendingTest(test)&&!working&&
+            test.checks===t.checks&&test.state===t.state;
+        };
+        try{
+        // Positive-only evidence: a missing entry can simply have been dismissed.
+        // Read only this explicit test, never the user's notification history.
+        const reg=await navigator.serviceWorker.getRegistration();
+        const notifications=await reg?.getNotifications?.({tag:t.tag}).catch(()=>[]);
+        if(!current())return;
+        if(notifications?.some(n=>n.tag===t.tag&&n.data?.tool===t.scope&&n.data?.guest===!login)){
+          finishTest(s,t,'received');return;
+        }
+        let state=t.state,detail;
+        if(state==='queued'){
+          const result=await call({op:'testStatus',scope:t.scope,token:s.token,endpoint:s.endpoint,tag:t.tag});
+          if(!current())return;
+          if(result.tag!==t.tag||!['queued','sent','failed','expired','unknown'].includes(result.state))
+            throw unavailable(undefined,{code:'unavailable'});
+          if(result.state==='failed'){
+            state=result.code==='limit'?'limit':'service';detail=publicFailure(result);
+          }else state=({expired:'testExpired',unknown:'unconfirmed'})[result.state]||result.state;
+        }
+        const next={...t,checks:t.checks+1};
+        if(next.checks===3&&(state==='queued'||state==='sent'))state='unconfirmed';
+        finishTest(s,next,state,detail);
+        }catch(e){
+          if(!current())return;
+          if(e.status===404||e.status===410){
+            if(await turnOff(s,true)&&!stopped&&alive()){
+              notice='expired';noticeScope=t.scope;noticeTestTag='';failure=publicFailure(e);update();
+            }
+          }else finishTest(s,{...t,checks:t.checks+1},e.status===429?'limit':'service',e);
+        }
+      })}catch{
+        // Do not spin a due timer if the lock/storage API itself is unavailable.
+        reschedule=false;
+        const s=read(),t=testOf(s);
+        if(pendingTest(t))try{finishTest(s,t,'unconfirmed')}catch{}
+      }finally{checking=false;if(reschedule)scheduleTest()}
+    }
+    const visible=()=>{if(!document.hidden)scheduleTest();else clearTimeout(testTimer)};
     async function prepare(){
       const reg=await navigator.serviceWorker.getRegistration();
       if(!reg?.active||!reg.pushManager)throw Error('worker');
@@ -104,7 +210,7 @@
       if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','quiet','test','delayedTest'].includes(op)||!alive()||stopped)return;
       if(op==='ready'){
         if(!supported()||!gesture())return;
-        noticeScope=scope;failure=undefined;
+        noticeScope=scope;noticeTestTag='';failure=undefined;
         try{await ready();notice=''}catch(e){failed(e)}
         update();return;
       }
@@ -112,7 +218,7 @@
       const initial=read();
       if(op!=='allOff'&&initial&&!mine(initial))return;
       if(!initial&&op!=='enable')return;
-      working=true;notice='';noticeScope=scope;failure=undefined;update();
+      working=true;notice='';noticeScope=scope;noticeTestTag='';failure=undefined;update();
       try{
         // Ask for permission in the original tap, before awaiting a cross-tab lock.
         if(op==='enable'&&Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){
@@ -130,9 +236,21 @@
             const sub=await reg?.pushManager?.getSubscription();
             if(!alive()||stopped||!same(read(),s))return;
             if(!sub||sub.endpoint!==s.endpoint){if(await turnOff(s))notice='expired';return}
+            clearTimeout(testTimer);
+            saveTest(s,null);
+            const pending={scope,receipts:new Set()};
+            pending.done=new Promise(resolve=>{pending.resolve=resolve});
+            inFlightTest=pending;initiatedTag='';previewedTag='';
             try{
               const result=await call({op:'test',scope,token:s.token,endpoint:s.endpoint,...(op==='delayedTest'?{delay:15}:{})});
-              if(alive()&&!stopped&&same(read(),s))notice=result.delayed===true?'queued':'sent';
+              if(alive()&&!stopped&&same(read(),s)){
+                notice=result.delayed===true?'queued':'sent';
+                if(validTag(result.tag)){
+                  const current=read();
+                  saveTest(current,{scope,tag:result.tag,state:notice,created:Date.now(),checks:0,delayed:result.delayed===true});
+                  noticeTestTag=initiatedTag=result.tag;
+                }
+              }
             }catch(e){
               if(!alive()||stopped||!same(read(),s))return;
               if(e.status!==404&&e.status!==410)throw e;
@@ -141,7 +259,7 @@
               if(!await turnOff(s,true)||!alive()||stopped)return;
               prepared=null;
               notice='expired';failure=publicFailure(e);
-            }
+            }finally{if(inFlightTest===pending)inFlightTest=null;pending.resolve()}
             return;
           }
           if(Notification.permission!=='granted'){await turnOff(s);notice='permission';return}
@@ -166,12 +284,19 @@
             const p=await ready();
             sub=await p.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:p.applicationServerKey});
           }
-          const record={owner,token:s?.token||token(),endpoint:sub.endpoint,quiet,enabled:[...enabled],signature,updated:Date.now()};
+          const record={owner,token:s?.token||token(),endpoint:sub.endpoint,quiet,enabled:[...enabled],signature,updated:Date.now(),
+            ...(testOf(s)&&s.endpoint===sub.endpoint?{test:s.test}:{})};
           if(!alive()||stopped)return;
           if(!s)localStorage.setItem(key,JSON.stringify({...record,pending:true}));
           try{
             await call({op:'save',token:record.token,endpoint:sub.endpoint,keys:sub.toJSON().keys,...settings});
             if(stopped||!alive()){await turnOff(record);return}
+            // A real receipt can arrive while this settings save is in flight.
+            // Keep the newest local result belonging to the same enrollment.
+            const current=read();
+            if(!same(current,s||record))return;
+            delete record.test;
+            if(same(current,record)&&testOf(current)&&enabled.has(current.test.scope))record.test=current.test;
             localStorage.setItem(key,JSON.stringify(record));
           }catch(e){
             if(!s)await turnOff(record).catch(()=>{});
@@ -179,7 +304,7 @@
           }
         });
       }catch(e){failed(e)}
-      finally{working=false;update()}
+      finally{working=false;update();scheduleTest()}
     }
     function cleanup(){
       if(stopped||!alive())return;
@@ -188,8 +313,16 @@
         void serial(()=>!stopped&&alive()?turnOff(s):undefined).catch(()=>{}).finally(()=>update());
     }
     window.addEventListener('online',cleanup);
+    window.addEventListener('pageshow',visible);
+    window.addEventListener('focus',visible);
+    document.addEventListener('visibilitychange',visible);
     queueMicrotask(cleanup);
-    return {handle,snapshot,storageKey:key,stop(){stopped=true;window.removeEventListener('online',cleanup)}};
+    queueMicrotask(scheduleTest);
+    return {handle,snapshot,receipt,storageKey:key,stop(){
+      stopped=true;clearTimeout(testTimer);window.removeEventListener('online',cleanup);
+      window.removeEventListener('pageshow',visible);window.removeEventListener('focus',visible);
+      document.removeEventListener('visibilitychange',visible);
+    }};
   }
   async function logout(login){
     const s=read();

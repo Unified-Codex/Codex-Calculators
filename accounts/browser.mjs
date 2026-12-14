@@ -344,12 +344,44 @@ async function checkNative(context,mode,root,host){
     await box.locator('label span').click();
     await box.locator('button:visible').waitFor();
     assert(await box.locator('input').isChecked());
-    await box.locator('button').click();
-    await host.waitForFunction(async()=>{
-      const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
-      if(!alerts.length)return false;
-      alerts.forEach(a=>a.close());return true;
+    // Count the real selected synthesizer starts without replacing the player.
+    // This also exercises the callback inside the opaque account frame.
+    await root.locator('body').evaluate(()=>{
+      window.codexTestToneStarts=0;
+      const start=OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start=function(...args){window.codexTestToneStarts++;return start.apply(this,args)};
+      window.codexRestoreTestTone=()=>{OscillatorNode.prototype.start=start};
     });
+    const sound=root.locator('#btSound'),priorSound=await sound.inputValue();
+    await sound.selectOption('orokin');
+    const popup=root.locator('.codex-alert-popup');
+    for(const silent of [false,false,true]){
+      if(silent)await sound.selectOption('');
+      const before=await root.locator('body').evaluate(()=>window.codexTestToneStarts);
+      await box.locator('button').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+      await box.locator('button').click();
+      await popup.waitFor();
+      assert.equal(await popup.getAttribute('data-alert-scope'),'bounties');
+      assert(await popup.getByText('Codex Calcs · Test notification',{exact:true}).isVisible());
+      assert(await popup.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
+      }),'The alert popup must fit desktop and mobile viewports');
+      const after=await root.locator('body').evaluate(()=>window.codexTestToneStarts);
+      assert(silent?after===before:after>before,'Local Test respects the chosen cue or Silent');
+      await host.waitForFunction(async()=>{
+        const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
+        return alerts.some(a=>a.renotify===true&&a.silent===true);
+      });
+      await popup.getByRole('button',{name:'Dismiss notification',exact:true}).click();
+      await popup.waitFor({state:'hidden'});
+    }
+    await host.evaluate(async()=>{
+      const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
+      alerts.forEach(a=>a.close());
+    });
+    await sound.selectOption(priorSound);
+    await root.locator('body').evaluate(()=>{window.codexRestoreTestTone();delete window.codexRestoreTestTone;delete window.codexTestToneStarts});
     await box.locator('input').click();
     await box.locator('button').waitFor({state:'hidden'});
     assert(!await box.locator('input').isChecked());

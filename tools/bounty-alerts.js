@@ -9,7 +9,7 @@ window.createBountyAlerts=function($,read,write,key,view,describe){
   const armed=()=>!!cue&&player.ready();
   const desktop=window.codexDesktop;
   const enabled=()=>!!cue||desktop?.enabled('bounties');
-  desktop?.bind('bounties',view);
+  desktop?.bind('bounties',view,play);
   function status(){
     if(!cue)pending.clear();
     preview.disabled=volume.disabled=!cue;

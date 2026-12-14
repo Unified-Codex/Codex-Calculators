@@ -61,6 +61,8 @@ for(const mode of ['reload','no-cache'])assert.equal(await (await navigate(scope
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const pushed=[];let badged=0,cleared=0;
+const windows=[],opened=[],receipts=[];
+sandbox.self.clients={matchAll:async()=>windows,openWindow:async url=>opened.push(url)};
 sandbox.self.navigator={setAppBadge:async()=>badged++,clearAppBadge:async()=>cleared++};
 sandbox.self.registration.showNotification=async(title,options)=>pushed.push({title,...options});
 async function emitPush(changes){
@@ -71,6 +73,7 @@ async function emitPush(changes){
 }
 await emitPush({tool:'https://example.org/'});
 await emitPush({tag:'invalid'});
+await emitPush({tag:'push-test-'+'1'.repeat(65)});
 await emitPush({end:NaN});
 assert.equal(pushed.length,0);
 const lateEnglish='An alert arrived late. Open the tracker for current missions.';
@@ -110,11 +113,55 @@ sandbox.self.navigator.setAppBadge=async()=>{throw Error('Badging unavailable')}
 await emitPush({});
 assert.equal(pushed.pop().body,'Mission','A badge failure must not prevent the notification');
 sandbox.self.navigator.setAppBadge=badge;
+// Receipts contain only the bounded text submitted to the OS and fixed routing
+// fields. Nested frames, unrelated pages and explicit opposite modes get none.
+const client=(id,path,frameType='top-level',visibilityState='visible')=>({
+  id,url:path,frameType,visibilityState,postMessage:receipt=>receipts.push({id,receipt})
+});
+windows.push(
+  {...client('closed',scope),postMessage(){throw Error('Closed window')}},
+  client('guest',scope+'?guest=1&tool=bounties'),client('account',scope+'?account=1&tool=bounties'),
+  client('neutral',scope+'?tool=bounties'),client('hidden',home,'top-level','hidden'),
+  client('nested',scope+'?guest=1','nested'),client('other-page',scope+'privacy.html'),
+  client('other-project','https://example.test/another-project/'),client('other-origin','https://other.test/Codex-Calculators/'),
+  client('invalid-url','invalid')
+);
+const nativeShow=sandbox.self.registration.showNotification;
+for(const guest of [true,false]){
+  receipts.length=0;
+  await emitPush({guest,tag:'push-test-12345',title:'\u0000'+'T'.repeat(120)+'\u202e',body:'\u0000'+'B'.repeat(260),privateValue:'not part of the protocol'});
+  const shown=pushed.pop();
+  assert.deepEqual(receipts.map(r=>r.id),[guest?'guest':'account','neutral','hidden']);
+  for(const {receipt} of receipts){
+    assert.deepEqual(Object.keys(receipt).sort(),['body','display','end','guest','late','receivedAt','tag','title','tool','type']);
+    assert.equal(receipt.type,'CODEX_PUSH_RECEIPT');assert.equal(receipt.display,'submitted');
+    assert.equal(receipt.title,shown.title);assert.equal(receipt.title.length,100);
+    assert.equal(receipt.body,shown.body);assert.equal(receipt.body.length,240);
+    assert.equal(receipt.guest,guest);assert.equal(receipt.late,false);
+    assert(Number.isSafeInteger(receipt.receivedAt));assert.equal(receipt.tag,shown.tag);
+    assert(!JSON.stringify(receipt).includes('not part of the protocol'));
+  }
+}
+receipts.length=0;
+await emitPush({end:Date.now()-1,tag:'push-test-12345'});
+assert.equal(pushed.pop().body,lateEnglish);
+assert(receipts.every(({receipt})=>receipt.late&&receipt.body===lateEnglish));
+receipts.length=0;const badgeBeforeFailure=badged;
+sandbox.self.registration.showNotification=async()=>{throw Error('Private OS failure detail')};
+await assert.rejects(emitPush({tag:'push-test-12345'}),/Notification display failed/);
+assert.equal(receipts.length,3);
+assert(receipts.every(({receipt})=>receipt.display==='failed'));
+assert(!JSON.stringify(receipts).includes('Private OS failure detail'));
+assert.equal(badged,badgeBeforeFailure);
+sandbox.self.registration.showNotification=nativeShow;
+// Local receipt reporting must never suppress or fail a native notification.
+const matching=sandbox.self.clients.matchAll;
+sandbox.self.clients.matchAll=async()=>{throw Error('Clients unavailable')};
+await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().body,'Mission');
+sandbox.self.clients.matchAll=matching;windows.length=0;receipts.length=0;
 console.log('Push received in both modes on all three routes. Late alerts stay visible without unread badges. Malformed alerts rejected.');
 // A notification can only route to the three tracker tools. Reuse a matching
 // window without navigating away from other tools with work in progress.
-const windows=[],opened=[];
-sandbox.self.clients={matchAll:async()=>windows,openWindow:async url=>opened.push(url)};
 async function clickAlert(data){
   let task,closed=false;
   listeners.notificationclick({notification:{data,close(){closed=true}},waitUntil:p=>task=p});

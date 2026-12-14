@@ -122,6 +122,13 @@ html[lang="ar"] .grade-table .grade-number{text-align:left}
 .desktop-alert button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .desktop-alert small{color:var(--muted);overflow-wrap:anywhere}
 .desktop-alert [hidden]{display:none!important}
+.codex-alert-popup{position:fixed;inset-inline-end:16px;bottom:max(16px,var(--codex-safe-bottom));z-index:10000;box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - max(32px,var(--codex-safe-bottom)));overflow:auto;padding:16px;border:1px solid var(--acc);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 40px rgba(0,0,0,.4);overflow-wrap:anywhere}
+.codex-alert-popup[hidden]{display:none!important}
+.codex-alert-popup strong{display:block;font-size:1rem}
+.codex-alert-popup p{margin:8px 0 14px;font-size:.95rem}
+.codex-alert-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.codex-alert-actions button{min-height:44px;max-width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit;font-size:.9rem;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.codex-alert-actions button:hover{border-color:var(--acc)}
 
 details.mission-push{display:block;max-width:100%;min-width:0;margin:.25rem 0 .75rem;font-size:.93rem}
 .mission-push summary{cursor:pointer;overflow-wrap:anywhere;padding:.4rem 0;color:var(--acc)}

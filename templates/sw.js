@@ -167,22 +167,45 @@ const latePushWords={
   ja:'通知の到着が遅れました。現在のミッションはトラッカーで確認してください。',
   ar:'وصل تنبيه متأخرًا. افتح المتتبع للاطلاع على المهام الحالية.'
 };
+const pushText=(value,limit)=>value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,limit);
+async function reportPush(receipt){
+  // This is a local receipt, not analytics or proof that an OS banner appeared.
+  // The Pages host checks the current owner before forwarding to its tool frame.
+  let windows;
+  try{windows=await self.clients.matchAll({type:'window',includeUncontrolled:true})}catch{return}
+  for(const client of windows){
+    try{
+      if(client.frameType==='nested')continue;
+      const url=new URL(client.url),guest=url.searchParams.has('guest');
+      if(!isApp(url)||guest&&!receipt.guest||!guest&&url.searchParams.has('account')&&receipt.guest)continue;
+      // Neutral URLs can be either mode; the host has the authoritative context.
+      client.postMessage(receipt);
+    }catch{/* A window may close between matching and posting. */}
+  }
+}
 // Encrypted pushes contain display text and a built-in route, never an external URL.
 self.addEventListener('push',event=>{
   let data;
   try{data=event.data?.json()}catch{return}
   if(!data||!['arbitrations','bounties','fissures'].includes(data.tool)||
      typeof data.guest!=='boolean'||typeof data.title!=='string'||typeof data.body!=='string'||
+     typeof data.tag!=='string'||data.tag.length>64||
      !/^((codex-[a-zA-Z0-9_-]{43})|(push-test-\d+))$/.test(data.tag)||
      !Number.isSafeInteger(data.end))return;
-  const {tool,guest,tag}=data,late=data.end<=Date.now();
+  const {tool,guest,tag,end}=data,receivedAt=Date.now(),late=end<=receivedAt;
   const lang=typeof data.lang==='string'&&Object.hasOwn(latePushWords,data.lang)?data.lang:'en';
+  const title=pushText(data.title,100)||'Codex Calcs',body=pushText(late?latePushWords[lang]:data.body,240);
   event.waitUntil((async()=>{
     // APNs requires a visible notification for every valid received push. TTL
     // limits delivery on the server; a late wake or clock skew must not be silent.
-    await self.registration.showNotification(data.title.slice(0,100),{
-      body:(late?latePushWords[lang]:data.body).slice(0,240),tag,data:{tool,guest},silent:false,icon:new URL('icon-192.png',self.registration.scope).href
-    });
+    let display='submitted';
+    try{
+      await self.registration.showNotification(title,{
+        body,tag,data:{tool,guest},silent:false,icon:new URL('icon-192.png',self.registration.scope).href
+      });
+    }catch{display='failed'}
+    await reportPush({type:'CODEX_PUSH_RECEIPT',tool,guest,tag,end,receivedAt,display,late,title,body});
+    if(display==='failed')throw Error('Notification display failed');
     // An unread indicator, not an accumulating count. Tests and late alerts don't mark unread.
     if(!late&&tag.startsWith('codex-'))try{await self.navigator?.setAppBadge?.()}catch{}
   })());

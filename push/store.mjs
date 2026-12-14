@@ -2,7 +2,7 @@ import {hash,identity,validate,deliver,failure} from './webpush.mjs';
 import {preferences,poll,describe,muted} from './missions.mjs';
 import model from './generated.mjs';
 
-const DAY=86400000, BATCH=12, LIMIT=2500, MAX_EDITS=24000;
+const DAY=86400000, BATCH=12, LIMIT=2500, MAX_EDITS=24000, TEST_LIFE=600000, TEST_EDITS=10;
 const sources=['arbitrations','fissures','oracle','world','field','cetus'];
 const fail=(status,code,reason)=>({status,...(code?{code}:{}),...(reason?{reason}:{})});
 const json=JSON.stringify;
@@ -26,6 +26,10 @@ export class Dispatch {
     // Explicit lock-screen tests only: one short-lived job per opted-in device.
     this.sql('CREATE TABLE IF NOT EXISTS test_jobs (id INTEGER PRIMARY KEY, scope TEXT, due INTEGER, expires INTEGER)');
     this.sql('CREATE INDEX IF NOT EXISTS test_due ON test_jobs(due)');
+    // One short-lived result per device, available only with its existing secret.
+    this.sql('CREATE TABLE IF NOT EXISTS test_results (id INTEGER PRIMARY KEY, scope TEXT, tag TEXT, state TEXT, deadline INTEGER, expires INTEGER, status INTEGER, reason TEXT)');
+    this.sql('CREATE INDEX IF NOT EXISTS test_result_expiry ON test_results(expires)');
+    this.sql("CREATE INDEX IF NOT EXISTS test_result_pending ON test_results(deadline) WHERE state='queued'");
     // Reuse signing headers after hibernation. Only fixed provider origins and
     // signed server tokens live here; no device endpoints or settings are copied.
     this.authorizationCache={
@@ -67,13 +71,29 @@ export class Dispatch {
   }
   remove(id){
     this.sql('DELETE FROM test_jobs WHERE id=?',id);
+    this.sql('DELETE FROM test_results WHERE id=?',id);
     this.sql('DELETE FROM watch WHERE id=?',id);
     this.sql('DELETE FROM devices WHERE id=?',id);
+  }
+  beginTest(id,scope,tag,deadline,now){
+    this.sql('INSERT OR REPLACE INTO test_results VALUES(?,?,?,?,?,?,?,?)',id,scope,tag,'queued',deadline,now+TEST_LIFE,null,null);
+  }
+  finishTest(id,tag,{status,reason}){
+    const state=status>=200&&status<300?'sent':'failed';
+    this.sql('UPDATE test_results SET state=?,status=?,reason=? WHERE id=? AND tag=?',
+      state,status,failure(status,reason).reason??null,id,tag);
+  }
+  expireTests(now){
+    this.sql("UPDATE test_results SET state='expired',status=NULL,reason=NULL WHERE state='queued' AND deadline<=?",now);
+    this.sql('DELETE FROM test_jobs WHERE expires<=?',now);
+    this.sql('DELETE FROM test_results WHERE expires<=?',now);
   }
   async schedule(){
     const now=Date.now(),expiry=this.one('SELECT expires FROM devices ORDER BY expires LIMIT 1');
     if(!expiry){await this.storage.deleteAlarm();return}
-    let next=expiry.expires;
+    let next=Math.min(expiry.expires,
+      this.one('SELECT expires FROM test_results ORDER BY expires LIMIT 1')?.expires??Infinity,
+      this.one("SELECT deadline FROM test_results WHERE state='queued' ORDER BY deadline LIMIT 1")?.deadline??Infinity);
     const due=this.get('times')||{};
     const budget=this.budget(now);
     if(this.env.PAUSED==='yes')next=Math.min(next,now+3600000);
@@ -88,15 +108,17 @@ export class Dispatch {
   }
   async api(data){
     const now=Date.now();
-    if(this.env.PAUSED==='yes'&&data.op!=='off')return fail(503,'unavailable');
+    if(this.env.PAUSED==='yes'&&!['off','testStatus'].includes(data.op))return fail(503,'unavailable');
     if(data.op==='key')return {publicKey:(await this.key()).publicKey};
-    if(!/^[\w-]{43}$/.test(data.token)||!['save','off','test'].includes(data.op))return fail(400);
+    if(!/^[\w-]{43}$/.test(data.token)||!['save','off','test','testStatus'].includes(data.op))return fail(400);
+    if(data.op==='testStatus'&&(!['fissures','bounties','arbitrations'].includes(data.scope)||
+       typeof data.tag!=='string'||!/^push-test-\d{1,16}$/.test(data.tag)))return fail(400);
     const owner=await hash(data.token);
     if(typeof data.endpoint!=='string'||data.endpoint.length>2048)return fail(400);
     const name=await hash(data.endpoint);
     const find=()=>this.one('SELECT * FROM devices WHERE name=?',name);
     const current=find();
-    if(current&&current.owner!==owner)return fail(403);
+    if(current&&current.owner!==owner)return data.op==='testStatus'?fail(404,'subscription'):fail(403);
     if(data.op==='off'){
       if(current){
         this.storage.transactionSync(()=>this.remove(current.id));
@@ -104,34 +126,53 @@ export class Dispatch {
       }
       return {ok:true};
     }
-    if(data.op==='test'){
+    if(data.op==='test'||data.op==='testStatus'){
       if(!current||current.expires<=now){
         if(current){this.remove(current.id);await this.schedule()}
         return fail(404,'subscription');
+      }
+      if(data.op==='testStatus'){
+        let result=this.one('SELECT * FROM test_results WHERE id=? AND scope=? AND tag=?',current.id,data.scope,data.tag);
+        if(result?.expires<=now){
+          this.sql('DELETE FROM test_results WHERE id=? AND tag=?',current.id,data.tag);
+          result=null;await this.schedule();
+        }else if(result?.state==='queued'&&result.deadline<=now){
+          this.sql("UPDATE test_results SET state='expired',status=NULL,reason=NULL WHERE id=? AND tag=?",current.id,data.tag);
+          this.sql('DELETE FROM test_jobs WHERE id=?',current.id);
+          result={...result,state:'expired'};await this.schedule();
+        }
+        const state=['queued','sent','failed','expired'].includes(result?.state)?result.state:'unknown';
+        return {ok:true,tag:data.tag,state,...(state==='failed'?failure(result.status,result.reason):{})};
       }
       const {guest,lang,filters}=JSON.parse(current.prefs),tool=data.scope;
       if(!Object.hasOwn(filters,tool))return fail(400);
       const budget=this.budget(now);
       if(current.tested+30000>now||budget.attempts>=LIMIT)return fail(429);
       if(data.delay!==undefined&&data.delay!==15)return fail(400);
+      if(budget.edits+TEST_EDITS>MAX_EDITS)return fail(429);
+      const tag='push-test-'+now;
       if(data.delay===15){
-        if(budget.edits+4>MAX_EDITS)return fail(429);
         this.storage.transactionSync(()=>{
-          budget.edits+=4;this.put('budget',budget);
+          budget.edits+=TEST_EDITS;this.put('budget',budget);
           this.sql('UPDATE devices SET tested=? WHERE id=?',now,current.id);
           this.sql('INSERT OR REPLACE INTO test_jobs VALUES(?,?,?,?)',current.id,tool,now+15000,now+75000);
+          this.beginTest(current.id,tool,tag,now+75000,now);
         });
         await this.schedule();
-        return {ok:true,delayed:true};
+        return {ok:true,delayed:true,tag};
       }
       this.storage.transactionSync(()=>{
-        budget.attempts++;this.put('budget',budget);
+        budget.attempts++;budget.edits+=TEST_EDITS;this.put('budget',budget);
         this.sql('UPDATE devices SET tested=? WHERE id=?',now,current.id);
         this.sql('DELETE FROM test_jobs WHERE id=?',current.id);
+        this.beginTest(current.id,tool,tag,now+30000,now);
       });
-      const {status,code,reason}=await this.sendMessage(JSON.parse(current.sub),this.testMessage(tool,{guest,lang},now));
+      await this.schedule();
+      const result=await this.sendMessage(JSON.parse(current.sub),this.testMessage(tool,{guest,lang},now,tag));
+      const {status,code,reason}=result;
       if(status===410||status===404){this.remove(current.id);await this.schedule();return fail(410,'subscription',reason)}
-      return status>=200&&status<300?{ok:true}:fail(!status?503:code==='limit'?429:502,code,reason);
+      this.finishTest(current.id,tag,result);await this.schedule();
+      return status>=200&&status<300?{ok:true,tag}:fail(!status?503:code==='limit'?429:502,code,reason);
     }
     let sub,prefs,topics;
     try{
@@ -157,10 +198,10 @@ export class Dispatch {
     await this.schedule();
     return {ok:true};
   }
-  testMessage(tool,{guest,lang},now){
+  testMessage(tool,{guest,lang},now,tag='push-test-'+now){
     const words=model.codexAlertWords[lang].split('|');
     return {guest,tool,lang,end:now+60000,title:'Codex Calcs · '+words[1],
-      body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],tag:'push-test-'+now};
+      body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],tag};
   }
   async drainTests(now){
     const budget=this.budget(now),limit=Math.min(BATCH,LIMIT-budget.attempts);
@@ -170,11 +211,15 @@ export class Dispatch {
     this.storage.transactionSync(()=>{
       for(const job of jobs){
         this.sql('DELETE FROM test_jobs WHERE id=?',job.id);
-        const row=this.one('SELECT sub,prefs FROM devices WHERE id=? AND expires>?',job.id,now);
+        const row=this.one('SELECT sub,prefs,tested FROM devices WHERE id=? AND expires>?',job.id,now);
         if(!row)continue;
         const prefs=JSON.parse(row.prefs);
         if(!Object.hasOwn(prefs.filters,job.scope))continue;
-        batch.push({id:job.id,scope:job.scope,sub:JSON.parse(row.sub),message:this.testMessage(job.scope,prefs,now)});
+        const tag='push-test-'+row.tested;
+        // A claimed batch has at most three six-second send waves. Persist its
+        // deadline so interruption cannot leave the client waiting indefinitely.
+        this.sql("UPDATE test_results SET deadline=? WHERE id=? AND tag=? AND state='queued'",now+30000,job.id,tag);
+        batch.push({id:job.id,scope:job.scope,sub:JSON.parse(row.sub),message:this.testMessage(job.scope,prefs,now,tag)});
       }
       budget.attempts+=batch.length;
       if(batch.length)this.put('budget',budget);
@@ -185,8 +230,9 @@ export class Dispatch {
       await Promise.all(batch.slice(pos,pos+4).map(async({id,scope,sub,message})=>{
         const row=this.one('SELECT prefs FROM devices WHERE id=? AND expires>?',id,Date.now());
         if(!row||!Object.hasOwn(JSON.parse(row.prefs).filters,scope))return;
-        const {status}=await this.sendMessage(sub,message,key);
-        if(status===404||status===410)this.remove(id);
+        const result=await this.sendMessage(sub,message,key);
+        if(result.status===404||result.status===410)this.remove(id);
+        else this.finishTest(id,message.tag,result);
       }));
     }
   }
@@ -252,9 +298,14 @@ export class Dispatch {
     try{
       for(const row of this.sql('SELECT id FROM devices WHERE expires<=? LIMIT 16',now))this.remove(row.id);
       this.sql('DELETE FROM jobs WHERE expires<=?',now);
-      this.sql('DELETE FROM test_jobs WHERE expires<=?',now);
+      this.expireTests(now);
       if(this.env.PAUSED==='yes'||this.budget(now).attempts>=LIMIT)return;
-      for(const feed of sources)await this.capture(feed,now);
+      await this.drainTests(Date.now());
+      for(const feed of sources){
+        await this.capture(feed,Date.now());
+        // A test may be queued while a feed request is awaiting its response.
+        await this.drainTests(Date.now());
+      }
       await this.drain(Date.now());
       await this.drainTests(Date.now());
     }finally{await this.schedule()}

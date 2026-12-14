@@ -15,7 +15,7 @@ export default {
   async fetch(req,env){
     const path=new URL(req.url).pathname;
     const reply=(status,data={})=>Response.json(data,{status,headers});
-    if(path==='/health'&&req.method==='GET')return reply(200,{version:2,enabled:env.PAUSED!=='yes',delayedTests:true});
+    if(path==='/health'&&req.method==='GET')return reply(200,{version:3,enabled:env.PAUSED!=='yes',delayedTests:true,testStatus:true});
     if(path!=='/v1'||req.headers.get('origin')!==origin)return reply(403);
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(!['GET','POST'].includes(req.method))return reply(405);
@@ -25,7 +25,7 @@ export default {
       if(req.method==='POST'){
         if(req.headers.get('content-type')!=='application/json')return reply(400);
         data=await readJSON(req);
-        if(!data||!['save','off','test'].includes(data.op))return reply(400);
+        if(!data||!['save','off','test','testStatus'].includes(data.op))return reply(400);
       }
       const result=await env.PUSH.getByName('missions-v1').handle(data);
       return reply(result.status||200,result);

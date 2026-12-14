@@ -16,8 +16,11 @@ const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {
 function harness(login=''){
   const initial={owner:login||'guest',token:'x'.repeat(43),endpoint,quiet:[240,0],
     enabled:['bounties','arbitrations'],signature:'fixture',updated:Date.now()};
-  const storage=new Map([[storageKey,JSON.stringify(initial)]]),events=new Map();
-  const state={alive:true,calls:[],unsubscribes:0,subscriptions:0,prompts:0,badges:0};
+  const storage=new Map([[storageKey,JSON.stringify(initial)]]),events=new Map(),docEvents=new Map(),timers=new Map();
+  let timerID=0;
+  const state={alive:true,calls:[],unsubscribes:0,subscriptions:0,prompts:0,badges:0,
+    now:Date.now(),notifications:[],notificationReads:[]};
+  class Clock extends Date{constructor(...args){super(...(args.length?args:[state.now]))}static now(){return state.now}}
   const record=()=>JSON.parse(storage.get(storageKey)||'null');
   const store=value=>value?storage.set(storageKey,JSON.stringify(value)):storage.delete(storageKey);
   const subscription=url=>({endpoint:url,toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}}),
@@ -43,11 +46,15 @@ function harness(login=''){
   const navigator={userAgent:'iPhone',platform:'iPhone',maxTouchPoints:5,userActivation:{isActive:true},
     clearAppBadge:async()=>{state.badges++},
     locks:{request(name,fn){assert.equal(name,storageKey);const result=lock.then(fn);lock=result.catch(()=>{});return result}},
-    serviceWorker:{getRegistration:async()=>({active:{},pushManager:manager})}};
-  const document={hidden:false,documentElement:{lang:'en'},addEventListener(){}};
+    serviceWorker:{getRegistration:async()=>({active:{},pushManager:manager,
+      getNotifications:async({tag})=>{state.notificationReads.push(tag);return state.notifications.filter(n=>n.tag===tag)}})}};
+  const document={hidden:false,documentElement:{lang:'en'},
+    addEventListener(name,fn){if(!docEvents.has(name))docEvents.set(name,new Set());docEvents.get(name).add(fn)},
+    removeEventListener(name,fn){docEvents.get(name)?.delete(fn)}};
   const context=vm.createContext({window:win,parent:win,document,navigator,Notification:notifications,
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
-    crypto:webcrypto,Response,AbortSignal,TextEncoder,Uint8Array,Intl,queueMicrotask,atob,btoa,setTimeout,clearTimeout,
+    crypto:webcrypto,Response,AbortSignal,TextEncoder,Uint8Array,Intl,queueMicrotask,atob,btoa,Date:Clock,
+    setTimeout(fn,delay=0){const id=++timerID;timers.set(id,{fn,at:state.now+delay});return id},clearTimeout:id=>timers.delete(id),
     fetch:async(url,options)=>{
       assert.equal(url,'https://codex-alerts.unified-codex.workers.dev/v1');
       assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
@@ -60,10 +67,21 @@ function harness(login=''){
   });
   vm.runInContext(source,context);
   const host=win.codexPush.host(login,()=>{},()=>state.alive);
-  return {state,host,win,context,document,navigator,notifications,initial,record,store,subscription,
+  const idle=async()=>{await new Promise(setImmediate);await new Promise(setImmediate)};
+  return {state,host,win,context,document,navigator,notifications,initial,record,store,subscription,timers,
     snapshot:()=>plain(host.snapshot()),ops:()=>state.calls.map(call=>call.op),
-    async idle(){await new Promise(setImmediate);await lock;await new Promise(setImmediate)},
-    online(){for(const fn of events.get('online')||[])fn()}
+    idle,online(){for(const fn of events.get('online')||[])fn()},
+    focus(){for(const fn of events.get('focus')||[])fn()},
+    visibility(hidden){document.hidden=hidden;for(const fn of docEvents.get('visibilitychange')||[])fn()},
+    async advance(ms){
+      state.now+=ms;
+      for(let n=0;n<20;n++){
+        const next=[...timers].find(([,timer])=>timer.at<=state.now);
+        if(!next)return;
+        timers.delete(next[0]);next[1].fn();await idle();
+      }
+      assert.fail('unbounded explicit-test timer');
+    }
   };
 }
 
@@ -259,12 +277,12 @@ test('unsubscribe false clears absent/replaced subscriptions but keeps a matchin
   assert.equal(h.state.subscriptions,0,'cleanup must never silently enroll again');
 });
 
-test('all supported languages render recovery/service/permission messages and sanitize diagnostics',async()=>{
+test('all supported languages render recovery and device-receipt messages and sanitize diagnostics',async()=>{
   const h=harness();await h.idle();
   const {receive,status,summary}=controlsHarness(h);
   const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'];
   const seen=new Map();
-  for(const notice of ['expired','service','permission'])for(const locale of locales){
+  for(const notice of ['expired','service','permission','sent','received','displayFailed','testExpired','unconfirmed'])for(const locale of locales){
     receive({supported:true,enabled:notice==='service'?['bounties']:[],quiet:[240,0],
       notice,noticeScope:'bounties',failure:{code:'vapid',reason:'BadJwtToken'}},locale);
     assert.equal(status.hidden,false);assert(status.textContent.endsWith('(vapid: BadJwtToken)'));
@@ -338,4 +356,165 @@ test('quiet dialog preserves custom ranges, rejects invalid drafts and saves Off
   await h.host.handle(ui.requests[1]);ui.receive();
   assert.deepEqual(h.record().quiet,[0,0]);assert.equal(ui.quiet.textContent,'Quiet hours · Off');
   assert.deepEqual(h.ops(),['save','save']);
+});
+
+test('remote acceptance alone does not claim device receipt; exact submitted receipt does',async()=>{
+  for(const login of ['','signed-in-fixture']){
+    const h=harness(login);await h.idle();const tag='push-test-'+h.state.now;
+    h.state.respond=()=>Response.json({ok:true,tag});
+    await h.host.handle({scope:'bounties',op:'test'});
+    assert.equal(h.snapshot().notice,'sent');assert.equal(h.record().test.tag,tag);
+    const receipt={tag,tool:'bounties',guest:!login,display:'submitted'};
+    for(const changed of [{tag:tag+'1'},{tool:'arbitrations'},{guest:!!login},{display:'invented'}]){
+      assert.equal(h.host.receipt({...receipt,...changed}),false);
+      assert.equal(h.snapshot().notice,'sent');
+    }
+    assert.equal(h.host.receipt({...receipt,display:'failed'}),false);
+    assert.equal(h.snapshot().notice,'displayFailed');
+    assert.equal(h.host.receipt(receipt),true);
+    assert.equal(h.snapshot().notice,'received');assert.equal(h.record().test.state,'received');
+    assert.equal(h.host.receipt(receipt),false,'one receipt must not replay sound');
+    await h.advance(90000);
+    assert.deepEqual(h.ops(),['test']);assert.equal(h.state.notificationReads.length,0);
+    const exposed=JSON.stringify(h.snapshot());
+    assert(!exposed.includes(endpoint));assert(!exposed.includes(h.initial.token));assert(!exposed.includes(tag));
+    h.host.stop();
+  }
+});
+
+test('locked delayed test resumes once and a matching native notification confirms receipt',async()=>{
+  const h=harness('signed-in-fixture');await h.idle();const tag='push-test-'+h.state.now;
+  h.state.respond=()=>Response.json({ok:true,delayed:true,tag});
+  await h.host.handle({scope:'bounties',op:'delayedTest'});
+  h.visibility(true);await h.advance(45000);
+  assert.deepEqual(h.ops(),['test']);assert.equal(h.state.notificationReads.length,0);
+  h.state.notifications=[{tag,data:{tool:'bounties',guest:false}}];
+  h.visibility(false);h.focus();h.focus();await h.advance(0);
+  assert.equal(h.snapshot().notice,'received');assert.deepEqual(h.state.notificationReads,[tag]);
+  assert.deepEqual(h.ops(),['test'],'positive local evidence needs no status request');
+  const next=h.win.codexPush.host('signed-in-fixture',()=>{},()=>true);
+  assert.equal(next.snapshot().notice,'received','a reload retains only the short-lived local result');
+  next.stop();h.host.stop();
+});
+
+test('delayed-test provider failure is read on return with safe diagnostics and no resend',async()=>{
+  const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+  h.state.respond=data=>Response.json(data.op==='test'?{ok:true,delayed:true,tag}:
+    {ok:true,tag,state:'failed',code:'vapid',reason:'BadJwtToken',private:endpoint});
+  await h.host.handle({scope:'bounties',op:'delayedTest'});
+  h.visibility(true);await h.advance(45000);h.visibility(false);await h.advance(0);
+  assert.deepEqual(h.ops(),['test','testStatus']);assert.equal(h.state.calls.at(-1).tag,tag);
+  assert.equal(h.snapshot().notice,'service');assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),'vapid: BadJwtToken');
+  assert.equal(h.record().enabled.length,2);assert.equal(h.state.unsubscribes,0);
+  assert(!JSON.stringify(h.record().test).includes(endpoint));
+  await h.advance(600000);h.focus();await h.advance(0);
+  assert.deepEqual(h.ops(),['test','testStatus'],'no idle polling or automatic resend');h.host.stop();
+});
+
+test('unknown or expired delayed outcomes do not claim native delivery or retire enrollment',async()=>{
+  for(const state of ['expired','unknown']){
+    const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+    h.state.respond=data=>Response.json(data.op==='test'?{ok:true,delayed:true,tag}:{ok:true,tag,state});
+    await h.host.handle({scope:'bounties',op:'delayedTest'});await h.advance(20000);
+    assert.equal(h.snapshot().notice,state==='expired'?'testExpired':'unconfirmed');
+    assert.deepEqual(h.ops(),['test','testStatus']);assert.equal(h.state.unsubscribes,0);h.host.stop();
+  }
+});
+
+test('explicit test observation is bounded and never queries notification history',async()=>{
+  const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+  h.state.respond=data=>Response.json(data.op==='test'?{ok:true,delayed:true,tag}:{ok:true,tag,state:'queued'});
+  await h.host.handle({scope:'bounties',op:'delayedTest'});
+  for(const ms of [20000,20000,45000])await h.advance(ms);
+  assert.equal(h.snapshot().notice,'unconfirmed');assert.deepEqual(h.state.notificationReads,[tag,tag,tag]);
+  assert.deepEqual(h.ops(),['test','testStatus','testStatus','testStatus']);
+  await h.advance(500000);h.focus();await h.advance(0);
+  assert.equal(h.state.calls.length,4);assert.equal(h.timers.size,0);h.host.stop();
+});
+
+test('stale test-status replies cannot overwrite a new profile, test or stopped host',async()=>{
+  for(const changed of ['owner','test','stop']){
+    const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+    const entered=deferred(),response=deferred();
+    h.state.respond=data=>data.op==='test'?Response.json({ok:true,delayed:true,tag}):
+      (entered.resolve(),response.promise);
+    await h.host.handle({scope:'bounties',op:'delayedTest'});
+    await h.advance(20000);await entered.promise;
+    const replacement=changed==='owner'?{...h.initial,owner:'other',token:'y'.repeat(43)}:
+      {...h.record(),test:{...h.record().test,tag:tag+'1'}};
+    if(changed==='stop')h.host.stop();else h.store(replacement);
+    response.resolve(Response.json({ok:true,tag,state:'failed',code:'vapid'}));await h.idle();
+    assert.notEqual(h.snapshot().notice,'service');
+    if(changed!=='stop')assert.deepEqual(h.record(),replacement);
+    assert.equal(h.state.unsubscribes,0);h.host.stop();
+  }
+});
+
+test('a receipt faster than the test API waits for its exact tag without losing preview',async()=>{
+  const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+  const entered=deferred(),response=deferred();
+  h.state.respond=()=>{entered.resolve();return response.promise};
+  const request=h.host.handle({scope:'bounties',op:'test'});await entered.promise;
+  const receipt={tag,tool:'bounties',guest:true,display:'submitted'};
+  const old=h.host.receipt({...receipt,tag:'push-test-'+(h.state.now-40000)});
+  const arrived=h.host.receipt(receipt);
+  assert.equal(typeof arrived.then,'function');assert.notEqual(h.snapshot().notice,'received');
+  response.resolve(Response.json({ok:true,tag}));await request;
+  assert.equal(await old,false);assert.equal(await arrived,true);
+  assert.equal(h.snapshot().notice,'received');assert.equal(h.host.receipt(receipt),false);h.host.stop();
+});
+
+test('a sibling receipt updates shared status without consuming the initiating preview',async()=>{
+  const h=harness('account-fixture');await h.idle();const tag='push-test-'+h.state.now;
+  h.state.respond=()=>Response.json({ok:true,tag});
+  await h.host.handle({scope:'bounties',op:'test'});
+  const sibling=h.win.codexPush.host('account-fixture',()=>{},()=>true);
+  const receipt={tag,tool:'bounties',guest:false,display:'submitted'};
+  assert.equal(sibling.receipt(receipt),false);
+  assert.equal(h.snapshot().notice,'received','stale local sent text must not mask shared receipt');
+  assert.equal(h.host.receipt(receipt),true);assert.equal(h.host.receipt(receipt),false);
+  assert.equal(h.host.receipt({...receipt,display:'failed'}),false);
+  assert.equal(h.snapshot().notice,'received','late failure must not downgrade confirmed receipt');
+  sibling.stop();h.host.stop();
+});
+
+test('settings saved during a receipt preserve the latest local test result',async()=>{
+  const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+  h.state.respond=()=>Response.json({ok:true,tag});
+  await h.host.handle({scope:'bounties',op:'test'});
+  const entered=deferred(),response=deferred();
+  h.state.respond=data=>{assert.equal(data.op,'save');entered.resolve();return response.promise};
+  const saving=h.host.handle({scope:'bounties',op:'sync',lang:'en',filters:{bounties:[],arbitrations:[]}});
+  await entered.promise;
+  assert.equal(h.host.receipt({tag,tool:'bounties',guest:true,display:'submitted'}),true);
+  response.resolve(Response.json({ok:true}));await saving;
+  assert.equal(h.record().test.state,'received');assert.equal(h.snapshot().notice,'received');h.host.stop();
+});
+
+test('concurrent observers share one bounded check slot and cannot rewind its result',async()=>{
+  const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+  const entered=deferred(),response=deferred();
+  h.state.respond=data=>data.op==='test'?Response.json({ok:true,delayed:true,tag}):(entered.resolve(),response.promise);
+  await h.host.handle({scope:'bounties',op:'delayedTest'});
+  const sibling=h.win.codexPush.host('',()=>{},()=>true);await h.idle();
+  await h.advance(20000);await entered.promise;
+  assert.deepEqual(h.ops(),['test','testStatus']);
+  response.resolve(Response.json({ok:true,tag,state:'sent'}));await h.idle();
+  assert.equal(h.record().test.checks,1);assert.equal(h.record().test.state,'sent');
+  assert.deepEqual(h.ops(),['test','testStatus'],'sibling must not reuse the completed observation slot');
+  sibling.stop();h.host.stop();
+});
+
+test('renewed native subscriptions persist the new endpoint without carrying the old test',async()=>{
+  for(const replacement of [true,false]){
+    const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+    h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag}):undefined;
+    await h.host.handle({scope:'bounties',op:'test'});
+    h.state.native=replacement?h.subscription(endpoint+'-renewed'):null;
+    await h.host.handle({scope:'bounties',op:replacement?'sync':'enable',lang:'en',filters:{bounties:[],arbitrations:[]}});
+    assert.equal(h.record().endpoint,h.state.native.endpoint);
+    assert.notEqual(h.record().endpoint,endpoint);assert.equal(h.record().test,undefined);
+    assert.equal(h.state.calls.at(-1).endpoint,h.state.native.endpoint);
+    assert.equal(h.state.subscriptions,replacement?0:1);h.host.stop();
+  }
 });

@@ -261,13 +261,15 @@ export default async function sitewide(ctx,url,account=false){
   await at(home,'#arbNow .ar-star').click();
   await wait(async()=> (await notices()).some(n=>n.data.tool==='arbitrations'),'silent desktop arbitration');
   assert.equal(await total(),before,'desktop only played a tone');
+  // Account peers load their own public schedule. Finish the synthetic feed
+  // before changing favorites so the bundled real schedule cannot race it.
+  await wait(async()=> (await Promise.all(tabs.map(p=>get(p,'codex-arbitrations-v1-schedule')))).every(v=>v?.start===hour),'arbitration schedule not loaded in peer');
   await at(home,'#arbNow .ar-star').click();
   await at(home,'#arbFavorite').fill('Terrorem');
   await at(home,'#arbFavorite').press('Enter');
   await at(home,'#arbNext .ar-tone select').selectOption('surge');
   await at(home,'#arbitrationsApp [data-calc-back]').click();
   await wait(async()=> (await Promise.all(tabs.map(p=>get(p,'codex-arbitrations-v1')))).every(v=>v?.tones?.some(([id,tone])=>id==='SolNode711'&&tone==='surge')),'arbitration override did not sync');
-  await wait(async()=> (await Promise.all(tabs.map(p=>get(p,'codex-arbitrations-v1-schedule')))).every(v=>v?.start===hour),'arbitration schedule not loaded in peer');
   const start=await total();
   await Promise.all(tabs.map(p=>at(p,'body').evaluate((_,epoch)=>{Date.now=()=>epoch},(hour+3601)*1000)));
   await wait(async()=>await total()>=start+5,'missed hourly arbitration from another tool');
