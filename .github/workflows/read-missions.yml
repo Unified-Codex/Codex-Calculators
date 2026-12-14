@@ -4,6 +4,7 @@ on:
     branches: ['qa/rotation-recovery-1013']
 permissions:
   contents: read
+  checks: read
 jobs:
   live-sample:
     runs-on: ubuntu-24.04
@@ -15,6 +16,11 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 22
+      - name: Inspect service build check results for the approved commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/c02bf9a4a3917d5f108e71a7072e313e19f2f7b6/check-runs" --jq '.check_runs[] | [.app.slug,.name,.status,.conclusion] | @tsv'
       - run: node push/build.mjs
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -25,4 +31,4 @@ jobs:
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
       - run: node scripts/build.mjs
-      - run: node verify-missions.mjs
+      - run: LIVE=yes node verify-missions.mjs

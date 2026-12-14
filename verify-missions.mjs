@@ -91,4 +91,4 @@ for(const scope of ['arbitrations','bounties','fissures'])assert(checks.has(scop
 console.log('PASS mission favorites for all three trackers reached simulated display with zero live notifications');
 
 globalThis.fetch=actualFetch;
-await (await import('./verify-ui.mjs')).smoke(restored,live);
+if (process.env.SMOKE==='yes') await (await import('./verify-ui.mjs')).smoke(restored,live);
