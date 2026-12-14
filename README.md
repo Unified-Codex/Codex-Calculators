@@ -2,6 +2,10 @@
 
 [Open the Warframe tools](https://unified-codex.github.io/Codex-Calculators/). This is a community project unaffiliated with Digital Extremes. Warframe and its assets belong to their respective owners.
 
+## Unified Tools migration candidate
+
+The original address remains available. See the [migration checkpoint](docs/migration/README.md), [player guide](docs/migration/PLAYERS.md) and [release and recovery checklist](docs/migration/RUNBOOK.md). The new address needs separate launch approval. Both build targets use this same app. Keep all site-relative paths and the existing scheduled catalog jobs.
+
 ## Develop
 
 Use Node 22 or newer. Run `npm run check` to build the local site and validate registration, translations, math and both data catalogs. Serve the project root on localhost, for example with `python3 -m http.server 8000`. Use `node scripts/context.mjs drops` to locate a tool. See [AGENTS.md](AGENTS.md) for tests and releases.
