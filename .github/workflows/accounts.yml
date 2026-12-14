@@ -11,7 +11,7 @@ permissions:
 jobs:
   accounts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -26,7 +26,7 @@ jobs:
       - name: Check alert transport in the deployed Worker runtime
         run: node push/runtime-check.mjs
       - run: npx playwright install --with-deps chromium
-      - run: xvfb-run -a node accounts/browser.mjs
+      - run: xvfb-run -a -s "-screen 0 4096x2400x24" node accounts/browser.mjs
         env:
           CODEX_NATIVE_HEADED: "1"
       - name: Validate the isolated Worker bundle without deploying
