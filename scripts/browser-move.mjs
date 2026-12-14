@@ -82,6 +82,7 @@ async function populate(page){
     'codex-hidden-tools-v1':'["coin"]'});
   await openTool(page,oldSite,'home');
   await page.press('[data-drag-tool=dashboard]','ArrowRight');
+  await settle(page,'codex-tool-order-v2');
   await openTool(page,oldSite,'riven');
   await rank(page).selectOption('4');
   await page.click('#saveSetupBtn');
@@ -94,10 +95,13 @@ async function populate(page){
   await page.click('#weekly-check-conclave');
   await settle(page,weekly);
   await page.click('[data-w-hide=clem]');
+  await settle(page,'codex-calcs-weekly-hidden-v1');
   await openTool(page,oldSite,'teshin');
   await page.locator('#teshinPurchased').check();
+  await settle(page,honors);
   await openTool(page,oldSite,'relic');
   await page.fill('#relicRuns','9');
+  await settle(page,'codex-calcs-relic-settings-v1');
   await openTool(page,oldSite,'circuit');
   await page.click('[data-circuit-path=normal]');
   await page.locator('#circuitWeekCards .circuit-star').first().click();
@@ -106,6 +110,7 @@ async function populate(page){
   await page.locator('#lrRefresh:enabled').waitFor();
   await page.locator('#lrModifierChoices input[value=no-companion]').press('Space');
   await page.click('#lrRollAll');
+  await settle(page,'codex-loadout-settings-v1');
   for(const [tool,key,selector] of stars){
     await openTool(page,oldSite,tool);
     if(key===arb){
@@ -131,12 +136,15 @@ async function populate(page){
     if(key===bt){
       await page.selectOption('#btSound','orokin',{force:true});
       await page.click('#btBoards section[data-board=z] .bt-hide');
+      await settle(page,bt+'-hidden');
+      await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)||'[]').includes('z'),bt+'-hidden');
     }
   }
   await openTool(page,oldSite,'dashboard');
   await page.click('#dashEdit');
   await page.locator('#dashOrder [data-panel=weekly] input').uncheck();
   await page.click('#dashDone');
+  await settle(page,'codex-dashboard-v1');
   const data=await snapshot(page);
   assert.deepEqual(keys.filter(key=>!Object.hasOwn(data,key)),[],'Missing preference fixtures');
   const {week,counts}=JSON.parse(data[weekly]);
