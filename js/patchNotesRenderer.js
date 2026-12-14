@@ -9,8 +9,8 @@
 // Classify every historical release automatically, including legacy "4.15"-style
 // micro versions, which belong beneath their 4.1 minor release.
 function patchLevel(version){
-  if(/^\d+\.0$/.test(version))return 'major';
-  if(/^\d+\.[1-9]$/.test(version))return 'minor';
+  if(/^\d+\.0(?:\.0)?$/.test(version))return 'major';
+  if(/^\d+\.(?:[1-9]|[1-9]\d*\.0)$/.test(version))return 'minor';
   return 'micro';
 }
 function patchParent(version){
@@ -35,8 +35,16 @@ function patchCard(note,showParent=false){
   const label=rivenUi(tier==='major'?'Major':tier==='minor'?'Minor':'Micro');
   const tierBadge=`<span class="patch-level">${label}</span>`;
   const parent=showParent&&tier==='micro'?patchParent(note.version):null;
+  const launch=note.version==='10.0.0';
+  const crest=launch?`<svg class="launch-star" viewBox="0 0 88 72" fill="none" stroke="currentColor" aria-hidden="true">
+    <ellipse cx="44" cy="36" rx="40" ry="11" transform="rotate(-30 44 36)" opacity=".64"/>
+    <circle cx="44" cy="36" r="23" opacity=".54" stroke-dasharray="45 7 13 7"/>
+    <path d="M44 4 49 27 62 18 53 31 74 36 53 41 62 54 49 45 44 68 39 45 26 54 35 41 14 36 35 31 26 18 39 27Z" fill="#382914"/>
+    <path fill="currentColor" stroke="none" d="M44 9 47 33 68 36 47 39 44 63 41 39 20 36 41 33Z"/>
+    <circle cx="13" cy="55" r="2" fill="currentColor"/><path d="M73 11v10m-5-5h10M12 19v6m-3-3h6"/>
+  </svg>`:'';
   const translatedSummary=note.translations?.[rivenLang()]||translatedPatchSummary(note.version);const localized=rivenLang()!=='en'&&translatedSummary;const patchBody=localized?`<p>${translatedSummary}</p><details class="patch-original"><summary>${rivenUi("English details")}</summary><p>${note.content}</p></details>`:`<p>${note.content}</p>`;
-  return `<section class="patch-note ${tier}" aria-label="${rivenUi('Version')} ${note.version}, ${label}"><h3>${rivenUi('Version')} ${note.version}${tierBadge}</h3>${parent?`<small class="patch-context">${rivenUi("Part of Minor")} ${parent}</small>`:''}${patchBody}</section>`;
+  return `<section class="patch-note ${tier}${tier==='minor'?' chapter':''}${launch?' launch':''}" aria-label="${rivenUi('Version')} ${note.version}, ${label}">${crest}<h3>${rivenUi('Version')} ${note.version}${tierBadge}</h3>${parent&&patchLevel(parent)!=='major'?`<small class="patch-context">${rivenUi("Part of Minor")} ${parent}</small>`:''}${patchBody}</section>`;
 }
 function patchGroups(){
   const groups=[];
@@ -45,7 +53,8 @@ function patchGroups(){
     if(patchLevel(note.version)==='micro')continue;
     const group={note,micros:[]};
     groups.push(group);
-    parentMap.set(note.version,group);
+    // Accept both 9.0 and 9.6.0 as parents without changing their displayed versions.
+    parentMap.set(note.version.replace(/^(\d+\.\d+)\.0$/,'$1'),group);
   }
   for(const note of PATCH_NOTES){
     if(patchLevel(note.version)!=='micro')continue;
