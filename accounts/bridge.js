@@ -91,7 +91,13 @@ import {keys,valid} from './preferences.mjs';
     };
     port1.onmessage=({data:message})=>{
       if(message.feedbackClosed===true){
-        document.getElementById('feedbackOpen')?.focus({preventScroll:true});
+        // Firefox can still be restoring focus to the frame after it was inert.
+        // Don't override a new keyboard or pointer selection in the meantime.
+        const button=document.getElementById('feedbackOpen');
+        button?.focus({preventScroll:true});
+        requestAnimationFrame(()=>{
+          if(document.hasFocus()&&document.activeElement===document.body)button?.focus({preventScroll:true});
+        });
         return;
       }
       if(Object.hasOwn(message,'rewardBuild')){

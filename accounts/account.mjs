@@ -349,7 +349,10 @@ function mount(route=target,retry=false,preparing=false) {
           document.body.append($('accountFeedback').content.cloneNode(true));
           feedback=codexFeedbackDialog(()=>{
             desk.inert=false;
-            if(source===port&&active&&!signingOut)source.postMessage({feedbackClosed:true});
+            if(source===port&&active&&!signingOut){
+              frame.focus({preventScroll:true});
+              source.postMessage({feedbackClosed:true});
+            }
           },feedbackVerification);
         }
         desk.inert=true;
