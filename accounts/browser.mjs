@@ -390,7 +390,10 @@ async function checkNative(context,mode,root,host){
       assert(silent?after===before:after>before,'Local Test respects the chosen cue or Silent');
       await host.waitForFunction(async()=>{
         const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
-        return alerts.some(a=>a.renotify===true&&a.silent===true);
+        if(!alerts.some(a=>a.renotify===true&&a.silent===true))return false;
+        // Inspect the native surface, then clear this test's banner before
+        // clicking the separate in-app popup in the same screen corner.
+        alerts.forEach(a=>a.close());return true;
       });
       // Native notification UI may move focus away from this browser page.
       // Return to the app before testing its real pointer interaction.
