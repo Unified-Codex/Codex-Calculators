@@ -23,7 +23,7 @@ for(const host of [root,pages]){
  for(let i=0;i<20&&!match;i++){
    const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID+'-'+i,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
    console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
-   match=version.includes('CODEX_VERSION = "10.0.3"');
+   match=version.includes('CODEX_VERSION = "10.1.0"');
    if(!match)await new Promise(r=>setTimeout(r,7500));
  }
  assert(match,'version at '+host);
@@ -93,6 +93,9 @@ async function focusFire(page,app,viewport){
   else await button.click();
   const popup=app.locator('#ddChance');
   await popup.waitFor();
+  assert.equal(await popup.locator('#ddChanceNote').textContent(),'');
+  assert(await popup.locator('#ddChanceNote').isHidden());
+  assert.deepEqual(await popup.locator('.dd-odds-factor').allTextContents(),['2×','2×','4×']);
   assert.deepEqual(await popup.locator('#ddChanceMath strong').allTextContents(),['3.00%','0.54%','0.0162%']);
   assert.deepEqual(await popup.locator('.dd-odds-percent').allTextContents(),['0.0162%','0.0324%','0.0324%','0.0648%']);
   assert.deepEqual((await popup.locator('.dd-odds-ratio').allTextContents()).map(s=>s.replace(/\s+/g,' ')),['6,173','3,086','3,086','1,543'].map(n=>'≈ 1 in '+n+' kills'));
@@ -105,18 +108,21 @@ async function focusFire(page,app,viewport){
 }
 async function site(page,base,viewport){
   await go(page,base+'?tool=home');
-  await page.locator('#moveToUnified').waitFor();
-  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.0.3');
+
+  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.0');
   await welcome(page);
-  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.0.3');
-  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.0.3');
+  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.0');
+  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.0');
   assert.equal(await page.locator('[data-open-calculator]').count(),17);
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height]),
     [viewport.width,viewport.height,viewport.width,viewport.height]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await checkToolIcons(page);
   await page.click('#versionBtn');
-  const launch=page.locator('#patchNotesList .launch.major').first();
+  assert.equal(await page.locator('#moveToUnified, a[href*="move.html"]').count(),0);
+  assert.match(await page.locator('#patchNotesList h3').first().innerText(),/10\.1\.0/);
+  await page.click('#olderNotesToggle');
+  const launch=page.locator('#olderPatchNotes .launch.major').first();
   await launch.waitFor();
   assert.equal(await launch.locator('.patch-level').textContent(),'Major');
   assert.match(await launch.locator('h3').textContent(),/10\.0\.0/);
@@ -241,6 +247,30 @@ async function relay(page){
     if(to.includes('riven'))await riven(page);
   }
 }
+async function links(page,viewport){
+  for(const [link,to] of [
+    ['?tool=weekly&state=discard&code=discard#finish=discard','?tool=weekly'],
+    ['?tool=riven&state=discard'+fragment+'&finish=discard','?tool=riven'+fragment],
+    ['account.html?tool=weekly&code=discard#finish=discard','?account=1&tool=weekly'],
+    ['move.html?next=discard#finish=discard',''],
+    ['?tool=drops&guest=1','?tool=drops&guest=1']
+  ]){
+    await page.goto(pages+link,{waitUntil:'commit'});
+    await page.waitForURL(root+to,{waitUntil:'domcontentloaded'});
+    assert.equal(page.url(),root+to);
+    if(to.includes('riven'))await riven(page);
+    if(to.startsWith('?account')) await page.locator('#google').waitFor();
+    if(to.includes('drops')){
+      await welcome(page);
+      await focusFire(page,page,viewport);
+    }
+    if(to==='?tool=weekly')await page.locator('#weeklyPulseCount').waitFor();
+  }
+  await go(page,pages+'stop-alerts.html');
+  await page.locator('#legacy-stop').waitFor();
+  assert.equal(await page.locator('[data-open-calculator]').count(),0);
+  assert.equal(await page.locator('a').first().getAttribute('href'),root);
+}
 async function offline(base,viewport){
   const ctx=await profile(viewport,true);
   try{
@@ -269,16 +299,22 @@ async function check(label,fn){
 }
 try{
   console.log('Public static assets. Account picker and signed-in frame use local fixtures. No OAuth, push or provider checks.');
+  for (const url of [root+'move.html',pages+'data/drops.json',pages+'js/push.js']) {
+    const res=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+    assert.equal(res.status,404,'retired app file '+url);
+    console.log('PASS no app file at',url);
+  }
   for(const viewport of viewports){
     const ctx=await profile(viewport);
     try{
       const page=await ctx.newPage();
-      for(const base of bases)await check(viewport.width+' '+base+' hub, picker UI, Arbitration controls, legacy R4',()=>site(page,base,viewport));
-      for(const base of bases)await check(viewport.width+' '+base+' all 17 icons in simulated account and forced colors',()=>icons(viewport,base));
+      for(const base of [root])await check(viewport.width+' '+base+' hub, picker UI, Arbitration controls, legacy R4',()=>site(page,base,viewport));
+      for(const base of [root])await check(viewport.width+' '+base+' all 17 icons in simulated account and forced colors',()=>icons(viewport,base));
+      await check(viewport.width+' legacy links, setup, account, credential filtering and separate opt-out',()=>links(page,viewport));
       await check(viewport.width+' www setup and authentication filtering',()=>relay(page));
     }finally{await ctx.close()}
   }
   for(const scope of ['arbitrations','fissures','bounties'])await check('signed-in button in '+scope,()=>enrollment(viewports[2],scope));
-  for(const base of bases)await check('3840 '+base+' offline Weekly and exact drops',()=>offline(base,viewports[2]));
+  for(const base of [root])await check('3840 '+base+' offline Weekly and exact drops',()=>offline(base,viewports[2]));
 }finally{clearTimeout(timer);await browser.close()}
 if(failures.length)throw Error('Failed public checks: '+failures.join(', '));

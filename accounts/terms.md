@@ -1,12 +1,12 @@
 # Codex Calcs · Terms of Service
 
-Last updated December 12, 2026
+Last updated December 14, 2026
 
 Unified Codex maintains Codex Calcs as a free, unofficial community resource. It is independent of Digital Extremes. Warframe and its associated names and artwork belong to their respective owners.
 
 ## Using Codex Calcs
 
-All tools are available as a guest. Signing in with Google or Discord is optional and lets you sync supported settings across devices. Use your own account and sign out on shared devices. The [Privacy Policy](privacy.md) describes what we store and how to delete your account.
+You can use every tool without signing in. Signing in with Google or Discord is optional and lets you sync supported settings across devices. Use your own account and sign out on shared devices. The [Privacy Policy](privacy.md) describes what we store and how to delete your account.
 
 ## Your settings and submissions
 

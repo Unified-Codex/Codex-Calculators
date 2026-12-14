@@ -34,7 +34,7 @@ function pinScripts(){
   const hashes=[];
   for(const ref of files){
     const name=ref.split('?')[0].slice(2);
-    if(!name.endsWith('.js')||['version.js','js/move.js','js/move-store.js','js/generated-profile.js','js/generated-bridge.js','js/generated-launch.js'].includes(name))continue;
+    if(!name.endsWith('.js')||['version.js','js/generated-profile.js','js/generated-bridge.js','js/generated-launch.js'].includes(name))continue;
     const source=fs.readFileSync(path.join('dist',name),'utf8');
     hashes.push("'sha256-"+createHash('sha256').update(source).digest('base64')+"'");
   }
@@ -67,6 +67,5 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
 // even for same-host artwork. Scope this to the published WebP icons only.
 if(target==='root')fs.writeFileSync('dist/_headers',
   '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
-  '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n'+
-  '/move.html\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n');
+  '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n');
 console.log(target,'production bytes',before,'=>',after);

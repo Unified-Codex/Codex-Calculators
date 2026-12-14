@@ -163,10 +163,9 @@ async function assets(page,site){
 
 async function links(page,site,manifest){
   await page.goto(site.url+'?tool=home');
-  await page.locator('#moveToUnified').waitFor();
+  await page.locator('#accountLink').waitFor();
   await checkTitle(page,site,'home');
-  assert.equal(await page.locator('#moveToUnified').count(),1);
-  assert.equal(await page.locator('#moveToUnified').evaluate(a=>a.href),site.url+'move.html');
+  assert.equal(await page.locator('#moveToUnified, a[href$="move.html"]').count(),0);
   assert.equal(await page.locator('#accountLink').evaluate(a=>a.href),site.url+'?account=1');
   const policies=['privacy.html','terms.html'].map(file=>site.url+file);
   assert.deepEqual(await page.locator('.codex-policies a').evaluateAll(links=>links.map(a=>a.href)),policies);
@@ -210,9 +209,6 @@ async function offline(ctx,page,site,targets){
         await page.locator('#'+id+'App:not([aria-busy]) [data-calc-back]').waitFor();
         assert.equal(await page.locator('[data-tool-retry]').count(),0,id+' could not open offline');
       }
-      if(url.endsWith('move.html')){
-        assert(await page.evaluate(()=>typeof window.codexMoveStore?.exportFile==='function'));
-      }
       if(/\/(privacy|terms)\.html$/.test(url)){
         assert.equal(await page.locator('header a').evaluate(a=>a.href),site.url);
         assert.deepEqual(await page.locator('.legal a').evaluateAll(links=>links.slice(0,2).map(a=>a.href)),
@@ -242,33 +238,20 @@ async function exercise(ctx,sites,viewport,prior,recovery){
   await checkDisplay(page,viewport);
   await waitForCatalogs(page);
   if(viewport.width===393)assert.equal(await page.locator('html').getAttribute('data-ios-standalone'),'1');
-  await save(page,'Before move',4);
+  await save(page,'Before update',4);
   const snapshot=await page.evaluate(()=>setupSnapshot());
   const fragment='#setup='+Buffer.from(JSON.stringify(snapshot)).toString('base64url');
   const previous=await read(page);
   await update(page,legacy,legacy.build);
   assert.deepEqual(await read(page),previous);
-  // Keep the unmodified production HTML and worker digests. These two loopback
-  // hosts cannot pair. Exercise the file engine separately from the trusted
-  // pair and popup checks in browser-move.mjs.
-  await offline(ctx,page,legacy,[legacy.url+'move.html']);
-  const file=await page.evaluate(()=>window.codexMoveStore.exportFile());
   // First visit to the root is only the hub. No other tool is used before
   // reopening installed shortcuts offline. The origins must share no storage.
   await page.goto(root.url+'?tool=home');
   await waitForCatalogs(page);
   assert.deepEqual(await read(page),[null,null,null]);
   const manifest=await assets(page,root);
-  await offline(ctx,page,root,[...manifest.shortcuts.map(item=>new URL(item.url,root.url).href),root.url+'move.html']);
-  const changed=await page.evaluate(async file=>{
-    const store=window.codexMoveStore,plan=store.preview(file);
-    const choices=Object.fromEntries(plan.rows.filter(r=>r.status==='conflict').map(r=>[r.key,'keep']));
-    return (await store.apply(plan,choices)).changed;
-  },file);
-  assert(changed>0);
-  await page.reload();
-  assert(await page.evaluate(()=>window.codexMoveStore.verify().restored.includes('Saved Rivens')));
-  assert.deepEqual((await read(page))[0],previous[0]);
+  await offline(ctx,page,root,manifest.shortcuts.map(item=>new URL(item.url,root.url).href));
+  assert.equal((await read(page))[0],null,'No local setups should cross origins');
   const expected=new Map();
   for(const site of sites){
     await page.goto(site.url+'?tool=home');
@@ -278,14 +261,14 @@ async function exercise(ctx,sites,viewport,prior,recovery){
     await rank(page).waitFor();
     assert.deepEqual(await page.evaluate(()=>setupSnapshot()),snapshot);
     assert.equal(new URL(page.url()).hash,fragment);
-    assert.deepEqual((await read(page))[0],previous[0]);
+    assert.deepEqual((await read(page))[0],site===root?null:previous[0]);
     await page.locator('#rivenApp [data-calc-back]').click();
     await page.locator('#calculatorHome').waitFor();
     assert.equal(page.url(),site.url+'?from=guide');
     await offline(ctx,page,site,['privacy.html','terms.html'].map(name=>site.url+name));
     await page.goto(site.url+'?tool=riven');
     const value=site===root?7:2;
-    await save(page,'After move',value);
+    await save(page,'After update',value);
     await page.goto(site.url+'?tool=weekly');
     await page.locator('[data-w-id=netracells][data-w-change="1"]').click();
     await page.locator('#weeklyPulseCount').filter({hasText:'1 / 5'}).waitFor();
@@ -302,7 +285,7 @@ async function exercise(ctx,sites,viewport,prior,recovery){
     await page.locator('#weeklyPulseCount').filter({hasText:'1 / 5'}).waitFor();
     await offline(ctx,page,site,[site.url+'?tool=riven']);
     await page.locator('#loadSetupBtn').click();
-    await page.locator('#setupDialogContent .saved-load').filter({hasText:'After move'}).click();
+    await page.locator('#setupDialogContent .saved-load').filter({hasText:'After update'}).click();
     assert.equal(await rank(page).inputValue(),String(value));
     assert.deepEqual(await read(page),saved);
     assert.deepEqual([...site.missing],[]);

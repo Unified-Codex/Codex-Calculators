@@ -20,6 +20,10 @@ const all=[...new Set([...files,...lazy,'js/generated-riven.js','js/generated-no
 for(const p of all)new vm.Script(read(p),{filename:p});
 new vm.Script(files.map(read).join('\n;\n'),{filename:'shared globals'});
 const source=all.map(read).join('\n');
+// Guest tools still run locally. Retired transfer code must stay out of both builds.
+assert.doesNotMatch(html+'\n'+source,/\b(?:moveToUnified|moveGuest|codexMoveStore|codex-guest-move-v1)\b|\.\/move\.html/);
+for(const name of JSON.parse(read('build-assets.json')).assets)
+  assert(!['move.html','js/move-store.js','js/move.js','css/move.css'].includes(name),'Retired guest transfer asset: '+name);
 // The account picker starts before calculator translations are mounted.
 const toolsSource=all.filter(p=>p!=='js/generated-profile.js').map(read).join('\n');
 assert((toolsSource.match(/navigator\.language/g)||[]).length<=2,'Use codexResolvedLanguage');
@@ -477,7 +481,7 @@ for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');
   assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);
   const oddsLabels=context.window.codexDropChanceLabels[lang].split('|');
-  assert(oddsLabels.length===18&&oddsLabels.every(Boolean)&&[6,7,8,17].every(i=>oddsLabels[i].includes('{n}')),lang);
+  assert(oddsLabels.length===16&&oddsLabels.every(Boolean)&&[6,7,8,15].every(i=>oddsLabels[i].includes('{n}')),lang);
 }
 run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;

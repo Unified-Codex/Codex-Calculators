@@ -1,10 +1,10 @@
 # Codex Calculators
 
-Read this first, including when using the GitHub connector without a checkout. The public sites are https://unified-tools.com/ and https://unified-codex.github.io/Codex-Calculators/. Verify main, the successful Pages deployment, hosting/unified-tools, the active Cloudflare builds and both public version.js files before editing. The dates and hashes in the migration record are historical. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve the existing site and unrelated edits.
+Read this first, including when using the GitHub connector without a checkout. The only app is https://unified-tools.com/. GitHub Pages forwards old bookmarks and hosts an optional stop-alerts.html utility. Verify main, hosting/unified-tools, the active Cloudflare builds, the release checks and the public redirects before editing. Deployment records are historical. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve unrelated edits.
 
-## Verify both storage modes and both build targets
+## Verify the application and legacy links
 
-GitHub Pages remains live. The Cloudflare root is built from the same shell and tools. The account Worker serves the API, OAuth redirects and legacy install metadata. Read docs/migration/README.md and RUNBOOK.md before changing hosting. Keep dual-host, guest and signed-in checks on codex/** branches, from mobile through native 4K. Run the release, account and migration workflows. Only promote the tested revision after approval. A staging build never authorizes a production release or DNS change.
+The account Worker serves the API, OAuth redirects and legacy install metadata. Read docs/migration/README.md and docs/migration/RUNBOOK.md before changing hosting. Exercise signed-out and signed-in modes on codex/** branches from mobile through native 4K. Test old bookmarks, the retirement worker and device-specific opt-out. Run the release, account and migration workflows. Only promote the tested revision after approval. A staging build never authorizes a production release or DNS change.
 
 Preserve the opaque signed-in frame. Only validated settings and fixed public catalogs cross its private channel. Keep account credentials, raw storage, feedback, custom audio and live snapshots out of cloud preferences. Test overlapping edits, stale tabs, duplicate alerts and sign-out. Portau opens in the current view. Its multiplayer channel uses portau-link.html. Share static caches across modes. Never cache account responses or add idle account polling.
 
@@ -26,10 +26,10 @@ Preserve the opaque signed-in frame. Only validated settings and fixed public ca
 | Release, patch history, offline updates | version.js, data/patchNotesData.js, js/offline.js, templates/sw.js |
 | Scheduled checks | scripts/watch_patches.py (two hours, read only), scripts/build_drop_database.py and scripts/build_loadout_catalog.py (four hours), scripts/check-refresh.sh and their workflows |
 | Build, tests and deployment | scripts/{build,check,browser,production,release}.mjs and .github/workflows/verify-translations.yml |
-| Guest move and recovery | move.html, js/move-store.js, js/move.js, css/move.css and scripts/{check-move-store,browser-move}.mjs |
-| Signed-in move, conflicts, alerts and hosting | accounts/{account,identity,routes,move-text}.mjs, js/{push-controls,desktop}.js, hosting/, feedback/, .github/workflows/migration.yml |
+| Pages redirects, old worker and optional alert shutdown | hosting/{build-redirect,check-redirect,browser-redirect}.mjs, hosting/retire-sw.js, stop-alerts.html, js/legacy-alerts.js, css/legacy-alerts.css |
+| Account sync, conflicts, alerts and hosting | accounts/{account,identity,routes}.mjs, js/{push-controls,desktop}.js, hosting/, feedback/, .github/workflows/migration.yml |
 
-Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build outputs, along with css/bundle.css, build-assets.json and dist/. Rebuild them. Skip data/drops.json, data/loadouts.json, embedded artwork and generated files in routine searches. Keep full file contents, large patches and logs out of chat. Print short matches or summaries. For large GitHub responses filter inside the tool before returning text. Current source in GitHub takes precedence over old ZIPs.
+Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build outputs, along with css/bundle.css, build-assets.json, dist/ and redirect-dist/. Rebuild them. Skip data/drops.json, data/loadouts.json, embedded artwork and generated files in routine searches. Keep full file contents, large patches and logs out of chat. Print short matches or summaries. For large GitHub responses filter inside the tool before returning text. Current source in GitHub takes precedence over old ZIPs.
 
 ## Keep routine changes focused
 
@@ -65,8 +65,8 @@ Arbitration Tracker is independent of Fissures. Use tools/arbitrations.js for UI
 ## Release workflow
 
 1. Start on current main. Use node scripts/context.mjs <tool> for a focused file list. Read tools.json and the relevant source only. Data validators and packing live in scripts/catalog.mjs. The browser decoder is js/drop-codec.js. Shared formulas are in js/calculator-math.js.
-2. Use Node 22+. Run node scripts/release.mjs patch, minor or an explicit higher version once per site release. With the GitHub connector, edit version.js directly. Keep CODEX_VERSION increasing for cached clients. Update CODEX_DISPLAY_VERSION for the public release and use CODEX_VERSION as releaseOrder when the public version uses different numbering. Commit source only. Pages builds the generated files.
+2. Use Node 22+. Run node scripts/release.mjs patch, minor or an explicit higher version once per site release. With the GitHub connector, edit version.js directly. Keep CODEX_VERSION increasing for cached clients. Update CODEX_DISPLAY_VERSION for the public release and use CODEX_VERSION as releaseOrder when the public version uses different numbering. Commit source only. The release workflow builds the generated files.
 3. Run npm run check (no dependencies). For browser coverage use npm ci, npx playwright install --with-deps chromium, npm test and npm run production. For Python tests install beautifulsoup4==4.14.3 and run python3 scripts/test_catalogs.py.
 4. Push a release/<short-name> or codex/<short-name> candidate. For the GitHub connector create a tree based on current main, commit it and use non-forced ref updates with expected_sha. Query Actions with event push. Check verify and inspect only short excerpts on failure. No generated-file bot commit is required.
-5. For authorized releases fast-forward main only to the tested SHA. If main moved, integrate its changes and retest. Never force-push. Confirm the main publish job and public version. Check affected tools, update behavior and icons. Report any gaps.
-6. Scheduled catalog updates stage a temporary candidate ref. The shared release workflow tests that exact commit once, fast-forwards main, and deploys its tested artifact. Concurrent main updates are retried against current main on the next poll. The four-hour release schedule also retries publication after a deploy failure. No ZIP unless requested.
+5. For authorized releases fast-forward main only to the tested SHA. If main moved, integrate its changes and retest. Never force-push. Confirm deploy-root verified the Cloudflare app and then publish verified the Pages redirect. Check affected tools, update behavior and icons. Report any gaps.
+6. Scheduled catalog updates stage a temporary candidate ref. The shared release workflow tests that exact commit once, fast-forwards main, and uses the same Cloudflare-first release order. Concurrent main updates are retried against current main on the next poll. The four-hour release schedule also retries publication after a deploy failure. No ZIP unless requested.

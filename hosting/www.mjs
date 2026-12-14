@@ -3,7 +3,7 @@
 export function publicDestination(input){
   const from=new URL(input),to=new URL('https://unified-tools.com/');
   const path=from.pathname.replace(/^\/Codex-Calculators\//,'/');
-  if(['/index.html','/move.html','/privacy.html','/terms.html'].includes(path))to.pathname=path;
+  if(['/index.html','/privacy.html','/terms.html'].includes(path))to.pathname=path;
   if(path==='/account.html')to.searchParams.set('account','1');
   const tool=from.searchParams.get('tool');
   if(/^[a-z][a-z0-9-]{0,48}$/.test(tool||''))to.searchParams.set('tool',tool);
