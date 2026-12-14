@@ -351,13 +351,25 @@ async function checkNative(context,mode,root,host){
       const start=OscillatorNode.prototype.start;
       OscillatorNode.prototype.start=function(...args){window.codexTestToneStarts++;return start.apply(this,args)};
       window.codexRestoreTestTone=()=>{OscillatorNode.prototype.start=start};
-      const receive=window.codexDesktop.receive,events=[];
+      const receive=window.codexDesktop.receive,events=[],clicks=[];
       window.codexTestPopupEvents=events;
+      window.codexTestPopupClicks=clicks;
+      const capture=event=>{
+        const target=event.target.closest?.('.codex-alert-popup');
+        if(!target)return;
+        const row={type:event.type,control:event.target.textContent?.slice(0,40),focused:document.hasFocus()};
+        clicks.push(row);if(clicks.length>12)clicks.shift();
+        queueMicrotask(()=>{row.hidden=target.hidden});
+      };
+      for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,capture,true);
       window.codexDesktop.receive=function(state){
         if(state.popup){events.push({tag:state.popup.tag,title:state.popup.title,body:state.popup.body});if(events.length>6)events.shift()}
         return receive(state);
       };
-      window.codexRestoreTestPopup=()=>{window.codexDesktop.receive=receive};
+      window.codexRestoreTestPopup=()=>{
+        window.codexDesktop.receive=receive;
+        for(const type of ['pointerdown','pointerup','click'])document.removeEventListener(type,capture,true);
+      };
     });
     const sound=root.locator('#btSound'),priorSound=await sound.inputValue();
     await sound.selectOption('orokin');
@@ -380,12 +392,17 @@ async function checkNative(context,mode,root,host){
         const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
         return alerts.some(a=>a.renotify===true&&a.silent===true);
       });
+      // Native notification UI may move focus away from this browser page.
+      // Return to the app before testing its real pointer interaction.
+      await host.bringToFront();
       await popup.getByRole('button',{name:'Dismiss notification',exact:true}).click();
       try{await popup.waitFor({state:'hidden'})}
       catch(error){
         console.log('Popup dismissal',mode,silent,await popup.evaluate(el=>({hidden:el.hidden,
           title:el.querySelector('strong')?.textContent,body:el.querySelector('p')?.textContent,
-          active:document.activeElement?.textContent?.slice(0,80),events:window.codexTestPopupEvents})));
+          active:document.activeElement?.textContent?.slice(0,80),focused:document.hasFocus(),visibility:document.visibilityState,
+          events:window.codexTestPopupEvents,clicks:window.codexTestPopupClicks})),
+          await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState})));
         throw error;
       }
     }
@@ -397,7 +414,7 @@ async function checkNative(context,mode,root,host){
     await root.locator('body').evaluate(()=>{
       window.codexRestoreTestTone();window.codexRestoreTestPopup();
       delete window.codexRestoreTestTone;delete window.codexTestToneStarts;
-      delete window.codexRestoreTestPopup;delete window.codexTestPopupEvents;
+      delete window.codexRestoreTestPopup;delete window.codexTestPopupEvents;delete window.codexTestPopupClicks;
     });
     await box.locator('input').click();
     await box.locator('button').waitFor({state:'hidden'});
