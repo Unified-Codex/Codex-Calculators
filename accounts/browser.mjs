@@ -587,6 +587,15 @@ async function checkUpgrade(context,page,frame){
   await checkNative(context,'guest-probe',probe,probe);
   const state=()=>({probeClosed:probe.isClosed(),guestClosed:guest.isClosed(),pages:context.pages().length,
     connected:context.browser()?.isConnected()??null});
+  // Keep the initiating probe alive until a full update resolves and its
+  // registration is idle. The guest still verifies this again after close.
+  const probeRegistration=await upgradeStep('probe service worker ready',()=>probe.evaluateHandle(()=>navigator.serviceWorker.ready),state);
+  await upgradeStep('probe service worker update',()=>probeRegistration.evaluate(async reg=>{await reg.update()}),state);
+  await upgradeStep('release probe worker handle',()=>probeRegistration.dispose(),state);
+  await upgradeStep('probe idle registration',()=>probe.waitForFunction(async()=>{
+    const reg=await navigator.serviceWorker.getRegistration();
+    return reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting;
+  }),state);
   await upgradeStep('close guest probe',()=>probe.close(),state);
   // Finish startup update jobs before publishing new fixture bytes. Otherwise
   // an old worker manifest can import the new version and fail installation.
