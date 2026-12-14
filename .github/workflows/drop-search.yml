@@ -1,0 +1,35 @@
+name: Drop Database browser checks
+on:
+  push:
+    branches: ['qa/drop-controls-1013']
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: firefox
+            os: ubuntu-24.04
+          - engine: webkit
+            os: macos-15-intel
+          - engine: msedge
+            os: windows-2025
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - if: runner.os == 'Linux'
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - if: runner.os == 'macOS'
+        run: npx playwright install ${{ matrix.engine }}
+      # The Windows runner ships with the stable Microsoft Edge channel.
+      - run: node scripts/build.mjs && node scripts/production.mjs
+      - run: node scripts/browser.mjs --dist --tool drops --engine ${{ matrix.engine }}
