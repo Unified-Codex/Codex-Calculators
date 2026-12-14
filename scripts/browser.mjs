@@ -36,7 +36,7 @@ const server=http.createServer((req,res)=>{
     res.end(JSON.stringify({error:'offline fixture'}));return;
   }
   // The release job writes the real aggregate after both browser runs.
-  if(url.pathname===prefix+'data/visits.json'){
+  if(['visits','site-summary'].some(name=>url.pathname===prefix+'data/'+name+'.json')){
     res.setHeader('Content-Type','application/json');
     res.end(JSON.stringify({count:123456,time:Date.now()}));return;
   }
@@ -253,6 +253,7 @@ try {
     }),'Account fits beside Themes at '+width);
     assert.equal(accountRequests,0,'Guest browsing sends no account requests');
     await $('#versionBtn').click();await $('#versionPopup').waitFor({state:'visible'});
+    await wait(()=>document.querySelector('#vcn').textContent==='123,456');
     await $('#vc + #ac').waitFor({state:'visible'});
     assert.equal(await $('#ac').getAttribute('title'),'Total Accounts Created');
     assert.equal(await $('#ac b').innerText(),'42');

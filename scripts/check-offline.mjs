@@ -19,7 +19,7 @@ const sandbox=vm.createContext({
 for(const file of ['js/catalog-validation.js','templates/sw.js']){
   vm.runInContext(read(file).replace("/*INDEX_HASH*/'dev'",JSON.stringify(hashBytes('known good'))),sandbox);
 }
-listeners.fetch({request:new Request(scope+'data/visits.json'),respondWith(){assert.fail('Visit snapshots must bypass cache-first handling')}});
+for(const name of ['visits','site-summary'])listeners.fetch({request:new Request(scope+'data/'+name+'.json'),respondWith(){assert.fail('Visit snapshots must bypass cache-first handling')}});
 assert.equal(parseTotal('123,456'),123456);
 assert.equal(parseTotal('123 456'),123456);
 for(const value of ['12,34','-1','',0,1.5,null,'9007199254740992'])assert.throws(()=>parseTotal(value));

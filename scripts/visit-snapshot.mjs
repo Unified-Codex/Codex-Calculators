@@ -34,6 +34,7 @@ export async function snapshot(get=read){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const total=await snapshot();
-  await writeFile('dist/data/visits.json',JSON.stringify(total)+'\n');
+  const body=JSON.stringify(total)+'\n';
+  await Promise.all(['visits','site-summary'].map(name=>writeFile('dist/data/'+name+'.json',body)));
   console.log('Public visit snapshot:',total.count,new Date(total.time).toISOString());
 }

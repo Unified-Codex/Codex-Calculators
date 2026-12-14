@@ -4,7 +4,36 @@
   window.codexApiOrigin='https://codex-accounts.unified-codex.workers.dev';
   // Both storage modes use this same public request path and Pages cache.
   // Only an explicit refresh should bypass a fresh, validated catalog.
+  // A fixed first-party aggregate, not a tracking request. Signed-in frames
+  // use the existing public-resource bridge so opaque-origin CORS cannot block it.
+  const totalKey='riven-calculator-public-views-v1';
+  const validTotal=data=>Number.isSafeInteger(data?.count)&&data.count>0&&Number.isSafeInteger(data.time)&&data.time>0&&data.time<=Date.now()+300000;
+  let publicTotal;
+  try{const saved=JSON.parse(localStorage.getItem(totalKey));if(validTotal(saved))publicTotal=saved}catch{}
+  let totalCheck=0,totalJob;
+  const totalResponse=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+  async function siteSummary(signal){
+    if(publicTotal&&(!navigator.onLine||Date.now()-totalCheck<3600000))return totalResponse(publicTotal);
+    if(!totalJob)totalJob=(async()=>{
+      try{
+        const response=await fetch('./data/site-summary.json',{signal:AbortSignal.timeout(6500),credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-cache'});
+        if(!response.ok)throw Error('Summary unavailable');
+        const data=await response.json();
+        if(!validTotal(data))throw Error('Invalid summary');
+        if(!publicTotal||data.time>=publicTotal.time){
+          publicTotal={count:data.count,time:data.time};
+          try{localStorage.setItem(totalKey,JSON.stringify(publicTotal))}catch{}
+        }
+        totalCheck=Date.now();
+      }catch{if(!publicTotal)throw Error('Summary unavailable')}
+      return publicTotal;
+    })().finally(()=>{totalJob=null});
+    const data=await totalJob;
+    if(signal?.aborted)throw signal.reason;
+    return totalResponse(data);
+  }
   window.codexPublicCatalog=(name,refresh,signal)=>{
+    if(name==='summary')return siteSummary(signal);
     if(!['drops','loadouts'].includes(name))throw Error('Unknown catalog');
     return fetch('./data/'+name+'.json',{signal,credentials:'omit',redirect:'error',
       headers:refresh?{'X-Codex-Refresh':'1'}:{},cache:refresh?'reload':'default'});

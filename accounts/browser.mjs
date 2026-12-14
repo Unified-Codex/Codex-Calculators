@@ -40,6 +40,12 @@ const server=createServer(tls,async(req,res)=>{
     if(!path.startsWith('/Codex-Calculators/')||!/^[\w./-]+$/.test(file)||file.includes('..')){
       res.writeHead(404);res.end();return;
     }
+    if(file==='data/site-summary.json'){
+      // No CORS header: a direct request from an opaque frame cannot read this.
+      transfers.set(file,(transfers.get(file)||0)+1);
+      res.writeHead(200,{'Content-Type':'application/json'});
+      res.end(JSON.stringify({count:123456,time:Date.now()}));return;
+    }
     const types={js:'text/javascript',css:'text/css',json:'application/json',html:'text/html',png:'image/png',svg:'image/svg+xml',woff2:'font/woff2'};
     let body;
     try{
@@ -135,7 +141,7 @@ async function open(context,id,provider='google',route=''){
       (await context.cookies()).map(c=>c.name));
     throw error;
   }
-  assert.equal(await page.evaluate(()=>document.cookie==='' && localStorage.length===1 && localStorage.getItem('codex-account-enabled-v1')==='1' && !sessionStorage.getItem('codex-sign-in-proof')),true);
+  assert.equal(await page.evaluate(()=>document.cookie==='' && Object.keys(localStorage).every(k=>['codex-account-enabled-v1','riven-calculator-public-views-v1'].includes(k)) && localStorage.getItem('codex-account-enabled-v1')==='1' && !sessionStorage.getItem('codex-sign-in-proof')),true);
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
   const frame=page.frameLocator('iframe[title="Codex Calcs"]');
   assert.equal(await frame.locator('body').evaluate(async()=>{
@@ -514,6 +520,7 @@ try {
   const a=await open(desktop,first);
   await home(a.frame);
   await a.frame.locator('#versionBtn').click();
+  await a.frame.locator('#vcn').filter({hasText:'123,456'}).waitFor();
   await a.frame.locator('#ac').waitFor({state:'visible'});
   assert.equal(await a.frame.locator('#ac b').innerText(),'1');
   await a.frame.locator('#versionClose').click();
@@ -561,6 +568,10 @@ try {
   await b.page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.documentElement.style.removeProperty('--safe-'+edge)});
   await b.page.setViewportSize({width:375,height:780});
   console.log('Account controls and dialog remain tappable inside portrait and landscape safe areas.');
+  await b.frame.locator('#versionBtn').click();
+  await b.frame.locator('#vcn').filter({hasText:'123,456'}).waitFor();
+  await b.frame.locator('#versionClose').click();
+  console.log('Public visit count loaded in signed-in desktop and mobile without frame CORS access.');
   assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
   console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
   await b.frame.locator('#weeklyApp [data-calc-back]').click();

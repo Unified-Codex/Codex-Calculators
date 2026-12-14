@@ -21,12 +21,12 @@
   }
   async function refresh(){
     if(shown)render(shown);
-    if(inFlight||!navigator.onLine||Date.now()-lastCheck<HOUR)return;
+    if(inFlight||(!navigator.onLine&&shown)||Date.now()-lastCheck<HOUR)return;
     inFlight=true;
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),8000);
     try{
-      const response=await fetch('./data/visits.json',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache',signal:controller.signal});
+      const response=await window.codexPublicCatalog('summary',false,controller.signal);
       if(!response.ok)return;
       const data=await response.json();
       if(!render(data))return;

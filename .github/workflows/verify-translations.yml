@@ -122,7 +122,9 @@ jobs:
               curl -fsSL "${SITE%/}/?check=$GITHUB_SHA-$attempt" -o "$RUNNER_TEMP/public.html"
               if grep -Fq "version.js?v=$expected\"" "$RUNNER_TEMP/public.html" &&
                  curl -fsSL "${SITE%/}/data/visits.json?check=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/visits.json" &&
-                 echo "$VISITS_SHA  $RUNNER_TEMP/visits.json" | sha256sum -c -; then exit 0; fi
+                 echo "$VISITS_SHA  $RUNNER_TEMP/visits.json" | sha256sum -c - &&
+                 curl -fsSL "${SITE%/}/data/site-summary.json?check=$GITHUB_RUN_ID-$attempt" -o "$RUNNER_TEMP/site-summary.json" &&
+                 echo "$VISITS_SHA  $RUNNER_TEMP/site-summary.json" | sha256sum -c -; then exit 0; fi
             fi
             sleep 6
           done
