@@ -23,7 +23,7 @@ The public Tools page, version source and [successful deployment](https://github
 
 ## Controlled evidence
 
-- Baseline and candidate used the same source build process, Windows Chrome, Node 24.24.0, 1440 × 900, localhost gzip, no HTTP cache, external traffic blocked. Run `node scripts/audit-startup.mjs <built-directory>` from this checkout for each tree. Five fresh profiles per tree, one warm reload each. Timing measures the hub readiness probe. Install traffic includes deferred catalogs and service worker installation. Bytes count response bodies served locally. These timings vary with other work on the host and cannot predict public network latency.
+- Baseline and candidate used the same source build process, Windows Chrome, Node 24.24.0, 1440 × 900, localhost gzip, no HTTP cache, external traffic blocked. Run `node scripts/audit-startup.mjs <built-directory>` from this checkout for each tree. Nine fresh profiles per tree, one warm reload each. Timing measures the hub readiness probe. Install traffic includes deferred catalogs and service worker installation. Bytes count response bodies served locally. These timings vary with other work on the host and cannot predict public network latency.
 - The geometry sweep covered 18 views, 11 languages and eight sizes from 320 × 568 through 5120 × 1440, 1,584 observations per build. Arabic handle overlaps fell from 136 to zero. Fissure picker overruns fell from 22 to zero. Neither build had page overflow above two pixels. Small internal scroll extents remained in 258 observations without established clipping. Touch emulation, focus checks and direct links supplement the suite. Native accessibility and physical iPhone behavior require separate checks.
 - Model checks covered 8,514 Riven grades, 22,752 layout and rank cases, and an independent 71,910 single-stat code round trips. A seeded 4,000-trial Kuva simulation averaged 12,400,956 against a model estimate of 12,484,349. Melee Duplicate matched 298,149 independent cases. Relic matched 240 combinations. Nightwave crossed both New York daylight changes. The test assumptions and uncertainty limits are in the checklist.
 - Catalog checks covered 494 equipment families, 45 Genesis entries, grouped drops and offline use. Portau model tests ran 150 bot games. A dropped response recovered the saved seat without replaying a command. Removing the idle countdown reduced menu and solo ticks from four to zero over 2.1 seconds. Feedback no longer wakes every second with the dialog closed.
@@ -34,17 +34,17 @@ The public Tools page, version source and [successful deployment](https://github
 
 | Hub measure | 9.5.11 | 9.6.0 |
 | --- | ---: | ---: |
-| Median cold ready | 153 ms | 181 ms |
-| Median warm ready | 76 ms | 80 ms |
-| Median install requests / gzip bytes | 144 / 2,166,249 | 144 / 2,174,266 |
+| Median cold ready | 154 ms | 179 ms |
+| Median warm ready | 76 ms | 83 ms |
+| Median install requests / gzip bytes | 144 / 2,166,249 | 144 / 2,174,483 |
 | Median repeat requests / gzip bytes | 2 / 25,958 | 2 / 25,955 |
 | Catalog downloads, install / repeat | 2 / 0 | 2 / 0 |
 | Six seconds idle, local / external requests | 4 / 0 | 4 / 0 |
 | Listeners after warm-up / 32 further switches | 359 / 359 | 361 / 361 |
 | DOM nodes after warm-up / 32 further switches | 5,892 / 5,892 | 5,892 / 5,892 |
-| JS heap bytes after GC, warm-up / final | 3,481,128 / 3,609,700 | 3,481,220 / 3,612,772 |
+| JS heap bytes after GC, warm-up / final | 3,433,416 / 3,591,524 | 3,441,028 / 3,599,476 |
 
-The install grew by 8,017 compressed bytes (0.37%). There was no measured startup speedup. The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
+The install grew by 8,234 compressed bytes (0.38%). There was no measured startup speedup. The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
 
 For Worker measurements run `node push/build.mjs` in each checkout and `node scripts/audit-alerts.mjs ../baseline .` from the candidate. One synthetic profile watches all three trackers for six simulated hours. Statement counts are distinct from billable rows.
 
@@ -56,6 +56,14 @@ For Worker measurements run `node push/build.mjs` in each checkout and `node scr
 | Continually incomplete provider | 4 world reads, 0 Bounty sends | 36 world reads, 0 Bounty sends |
 
 Recovery trades additional requests during provider damage for fewer missed rotations. Backoff limits ongoing retries. Aggregate dispatch outcomes cost one update per claimed batch. Only temporary counts are needed to distinguish skipped jobs, cancellations, unsuccessful sends and provider acceptance. They cannot identify a person or prove receipt.
+
+## Integration and recovery rehearsal
+
+The first integrated build at [dd3c2e1](https://github.com/Unified-Codex/Codex-Calculators/commit/dd3c2e11367a5e33dc66be967c1a67d5128dd100) passed [Portau multiplayer](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126223) and [Firefox, WebKit and Edge coin checks](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126226). The [first integrated account job](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126238) stopped during the guest upgrade probe. Its subscription stub existed in one window while other tabs in that profile could read the same local registration. With two sibling tabs, the missing subscription produced an immediate opt-out in the isolated test. Sharing one simulated subscription restored the original confirmation with siblings both visible and hidden. Separately, headed Chromium sometimes dropped a pointer event in an inactive frame. Use concurrent keyboard activation for that signed-in step and keep pointer coverage for guests.
+
+The [revised application and Worker source](https://github.com/Unified-Codex/Codex-Calculators/commit/f05a7c6fa432d7001079ec6388c82761bd922b4b) also guards against a temporarily unavailable service worker during startup. The combined Node checks include 73 dispatcher and transport cases, 48 client push cases, 16 desktop cases and 24 account cases. Use branch checks for the final commit including the rehearsal script and documentation.
+
+**Local recovery rehearsal passed at 1440 and 393 pixels.** Build the candidate. In a separate disposable checkout of 6d3f057, set both fields in `version.js` to a higher test-only version (9.6.1 in this rehearsal) and run `node scripts/build.mjs`. From the candidate run `node scripts/audit-rollback.mjs . ../recovery-preview` with the path to that built checkout. The script creates a fresh guest browser on loopback, saves an R4 setup, one weekly pulse and an Arbitration favorite, then offers the prior app logic through the real service worker update flow. It compares all three saves before and after the change, disconnects and opens the setup and weekly progress again. The temporary recovery build is never published. This covers browser recovery on the existing path. It does not exercise a live Worker rollback, provider login or a transfer between sites.
 
 ## Release checkpoint and recovery
 
