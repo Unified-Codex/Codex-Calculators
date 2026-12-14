@@ -79,9 +79,10 @@ export function parse(feed,raw,now){
   return {events,next:Math.max(now+30000,Math.min(...ends)+3000)};
 }
 async function fetchFeed(url){
-  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(7000),
+  // Keep this compatible with the deployed Worker and reject every redirect.
+  const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(7000),
     headers:{'User-Agent':'CodexCalcs/9.4 (+https://unified-codex.github.io/Codex-Calculators/)'}});
-  if(!response.ok)throw Error('feed');
+  if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('feed')}
   return response;
 }
 export async function poll(feed,now,schedule){

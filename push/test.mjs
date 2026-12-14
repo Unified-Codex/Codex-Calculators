@@ -6,7 +6,7 @@ import {createECDH,createDecipheriv,hkdfSync,randomBytes,createPublicKey,verify}
 import {readFileSync} from 'node:fs';
 import {readJSON} from './http.mjs';
 const {Dispatch}=await import('./store.mjs');
-const {muted,describe,parse,preferences}=await import('./missions.mjs');
+const {muted,describe,parse,preferences,poll}=await import('./missions.mjs');
 const {identity,deliver,validate,encode,decode,destination}=await import('./webpush.mjs');
 const {default:model}=await import('./generated.mjs');
 const now=Date.now();
@@ -18,6 +18,12 @@ const fixture=i=>{
     zone:'UTC',lang:'en',guest:true,filters:{arbitrations:['SolNode25']},quiet:[0,0]};
   return {record,peer};
 };
+function cancelableResponse(status,body,cancel,headers={}){
+  return new Response(new ReadableStream({
+    start(controller){controller.enqueue(new TextEncoder().encode(JSON.stringify(body)));controller.close()},
+    cancel
+  }),{status,headers});
+}
 function harness(){
   const db=new DatabaseSync(':memory:');
   const s={sql:{exec:(q,...args)=>db.prepare(q).all(...args)},setAlarm(t){this.next=t},deleteAlarm(){this.next=null},
@@ -48,7 +54,7 @@ test('encrypted Web Push round trip, ES256 VAPID scope, TTL and no redirects',as
   const key=await identity();
   const msg={body:'Mission · 試験',tag:'codex-123',end:now+120000};
   t.mock.method(globalThis,'fetch',async(url,{headers,body,redirect})=>{
-    assert.equal(redirect,'error');
+    assert.equal(redirect,'manual');
     assert.equal(url,record.endpoint);
     assert(+headers.TTL<=120&&+headers.TTL>0);
     const [header,payload,signature]=headers.Authorization.slice(8).split(',')[0].split('.');
@@ -65,6 +71,57 @@ test('encrypted Web Push round trip, ES256 VAPID scope, TTL and no redirects',as
     return new Response(null,{status:201});
   });
   assert.equal(await deliver(key,await validate(record),msg),201);
+});
+test('push redirects cancel unread bodies without following, resending or trusting redirect reasons',async t=>{
+  const {record}=fixture(26),key=await identity(),message={body:'Test',tag:'codex-redirect',end:Date.now()+60000};
+  let status,cancelled=0;
+  const requests=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    requests.push(url);
+    assert.equal(options.method,'POST');assert.equal(options.redirect,'manual');
+    return cancelableResponse(status,{reason:'BadJwtToken'},()=>cancelled++,
+      {Location:'https://unapproved.invalid/do-not-forward'});
+  });
+  for(status of [301,302,303,307,308])for(const details of [false,true]){
+    requests.length=0;cancelled=0;
+    const result=await deliver(key,record,message,{details});
+    assert.deepEqual(result,details?{status,code:'provider'}:status);
+    assert.deepEqual(requests,[record.endpoint],'A redirect must never trigger a follow-up request or retry');
+    assert.equal(cancelled,1,'The unread redirect body must be released');
+  }
+});
+test('failed mission feeds cancel their bodies before requesting only the fixed fallback',async t=>{
+  const primary='https://api.warframestat.us/pc/fissures';
+  const fallback='https://codex-accounts.unified-codex.workers.dev/api/rotations';
+  const clock=Date.now(),fissure={node:'Hepit (Void)',tier:'Lith',missionType:'Capture',id:'redirect-fixture',
+    isStorm:false,isHard:false,activation:new Date(clock-5000).toISOString(),expiry:new Date(clock+600000).toISOString()};
+  let status;
+  const requests=[],cancelled=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    requests.push(url);assert.equal(options.redirect,'manual');
+    if(url===primary)return cancelableResponse(status,{fissures:[fissure]},()=>cancelled.push(url),
+      {Location:'https://unapproved.invalid/mission-feed'});
+    assert.equal(url,fallback);assert.deepEqual(cancelled,[primary],'Release the rejected feed before starting its fallback');
+    return Response.json({fissures:[fissure]});
+  });
+  for(status of [301,302,303,307,308,503]){
+    requests.length=0;cancelled.length=0;
+    const result=await poll('fissures',clock);
+    assert.equal(result.events.length,1);assert.equal(result.events[0].id,fissure.id);
+    assert.deepEqual(requests,[primary,fallback]);assert.deepEqual(cancelled,[primary]);
+  }
+});
+test('redirecting primary and fallback feeds are both discarded without following or retrying',async t=>{
+  const requests=[],cancelled=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    requests.push(url);assert.equal(options.redirect,'manual');
+    return cancelableResponse(requests.length===1?302:307,{fissures:[]},()=>cancelled.push(url),
+      {Location:'https://unapproved.invalid/mission-feed'});
+  });
+  await assert.rejects(poll('fissures',Date.now()),/feed/);
+  assert.deepEqual(requests,['https://api.warframestat.us/pc/fissures',
+    'https://codex-accounts.unified-codex.workers.dev/api/rotations']);
+  assert.deepEqual(cancelled,requests);
 });
 test('only browser push service endpoints, never arbitrary URLs',()=>{
   for(const u of ['http://example.com','https://localhost/any','https://fcm.googleapis.com.evil.invalid/fcm/send/123412341234',
@@ -151,6 +208,7 @@ test('provider failures expose only bounded, allowlisted support reasons',{timeo
   let response;
   t.mock.method(globalThis,'fetch',async()=>new Response(response.body,{status:response.status}));
   const cases=[
+    ...[301,302,303,307,308].map(status=>[status,{reason:'BadJwtToken'},'provider']),
     [403,{reason:'VapidPkHashMismatch',endpoint:record.endpoint},'vapid','VapidPkHashMismatch'],
     [400,{reason:'BadJwtToken'},'vapid','BadJwtToken'],
     [400,{reason:'BadWebPushRequest'},'payload','BadWebPushRequest'],
@@ -197,6 +255,7 @@ test('provider rejection preserves enrollment; expired endpoints retire it and s
   const {engine,env,s}=harness(),{record}=fixture(22),test={...record,op:'test',scope:'arbitrations'};
   assert((await engine.api(record)).ok);
   for(const [provider,expected] of [
+    ...[301,302,303,307,308].map(status=>[{status},{status:502,code:'provider'}]),
     [{status:403,reason:'BadJwtToken'},{status:502,code:'vapid',reason:'BadJwtToken'}],
     [{status:503,reason:'ServiceUnavailable'},{status:502,code:'unavailable',reason:'ServiceUnavailable'}],
     [{status:400,code:'subscription',reason:record.endpoint},{status:502,code:'provider'}],

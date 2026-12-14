@@ -123,11 +123,17 @@ export async function deliver(identity,sub,message,{cache,details=false}={}){
     const [body,auth]=await Promise.all([encrypt(sub.keys,message),authorization(aud,identity,cache)]);
     const ttl=Math.min(300,Math.floor((message.end-Date.now())/1000));
     if(ttl<=0)return details?{status:204}:204;
-    const options={method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+    // This Worker's compatibility date supports manual, not error. Never
+    // follow a redirect with the VAPID header or encrypted subscription data.
+    const options={method:'POST',redirect:'manual',signal:AbortSignal.timeout(6000),
       headers:{Authorization:auth,'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',
         TTL:String(ttl),Urgency:'high',Topic:message.tag.slice(-32)},body};
     reason='ProviderTransport';
     const res=await fetch(sub.endpoint,options);
+    if(res.status>=300&&res.status<400){
+      await res.body?.cancel().catch(()=>{});
+      return details?{status:res.status,code:'provider'}:res.status;
+    }
     let result={status:res.status};
     if(details&&!(res.status>=200&&res.status<300))result={...result,...failure(res.status,await providerReason(res))};
     else await res.body?.cancel().catch(()=>{});

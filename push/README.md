@@ -8,7 +8,13 @@ The GitHub Pages shell owns enrollment. The separate Cloudflare Worker `codex-al
 2. On an individual device, expand **Alerts while closed** and choose **Stop all push alerts**. Existing local desktop and sound settings are independent. Removing the last tracker also unsubscribes. If offline, reopen while connected to finish removal.
 3. To remove the release, pause first. Revert only the feature changes in Git, advance the cache version beyond the published version, run both workflows and publish. Leave the service paused for expiry or roll it back independently. No account migrations or save resets are required.
 
+## Native transport check
+
+Run `node push/runtime-check.mjs` from the repository root. This uses pinned `workerd` with the deployed compatibility settings, production encryption and mission parsing, and native `fetch`. A local bound service supplies feed fixtures and verifies disposable encrypted push requests; public network access is denied. It checks successful delivery, rejected redirects and the fixed mission-feed fallback. This check also runs in the account workflow so Node fetch mocks cannot hide Worker incompatibilities.
+
 ## Delivery and limits
+
+Provider and mission-feed requests use `redirect: 'manual'`, which is supported by the deployed Worker compatibility date. Redirect responses are rejected and their bodies canceled; no `Location` destination receives a follow-up request. Push redirects are reported as provider failures without reading a purported provider reason. Do not replace this with browser-only request behavior without exercising the native runtime transport check: `redirect: 'error'` requires the `fetch_redirect_error` compatibility flag before 2026-12-22 and otherwise fails before any request is sent.
 
 Only changing favorites, enrollment, explicit tests and their bounded result checks, and weekly renewals on opening the site call this API. Reopen devices after changing synced favorites elsewhere. Each browser supports one push profile at a time. Device quiet times use the phone's local time zone, with identical start and end meaning no quiet period. Turning on push for a tracker gives it ownership of banners on that device to prevent duplication. Sound previews remain local. Expire records after 90 days without renewal.
 

@@ -23,6 +23,8 @@ jobs:
       - run: node scripts/build.mjs && node accounts/build.mjs
       - run: node --test accounts/test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check alert transport in the deployed Worker runtime
+        run: node push/runtime-check.mjs
       - run: npx playwright install --with-deps chromium
       - run: xvfb-run -a node accounts/browser.mjs
         env:
