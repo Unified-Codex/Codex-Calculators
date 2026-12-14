@@ -134,6 +134,7 @@
       "js/catalog-validation.js",
       "js/drop-codec.js",
       "js/drop-hotfix.js",
+        "tools/drop-odds.js",
       "tools/drops.js"
     ],
     "styles": [
