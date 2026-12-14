@@ -1,7 +1,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById('bt'+id);
-  const {validRow,preferences,combine,order,world,oracle,match,alertMatch,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
+  const {validRow,preferences,combine,order,world,missingWorld,mergeWorld,oracle,match,alertMatch,fold,field,cetus,permanent,priority,eligible}=window.bountyBoards;
   const {nodes,tasks,missions,labels}=window.bountyCatalog;
   const fields=['Board','Tier','Mission','Task'];
   const sources=[
@@ -369,7 +369,9 @@
   }
   function status(){
     const stamp=Math.max(...feeds.map(x=>x.stamp));
-    const status=busy?w[16]:[failed?w[18]:'',cached&&rows.length?w[19]:'',stamp&&rows.length?w[25]+' '+window.codexTime.format(stamp,{hour:'numeric',minute:'2-digit'},lang):''].filter(Boolean).join(' · ');
+    const missing=failed?missingWorld(feeds[0].rows).filter(b=>!hidden.has(b)):[];
+    const status=busy?w[16]:[failed?w[18]:'',missing.length?w[5]+' 1–5 · '+missing.map(boardName).join(', '):'',
+      cached&&rows.length?w[19]:'',stamp&&rows.length?w[25]+' '+window.codexTime.format(stamp,{hour:'numeric',minute:'2-digit'},lang):''].filter(Boolean).join(' · ');
     $('Status').textContent=status;$('Refresh').disabled=busy;clocks();
   }
   function clocks(){
@@ -397,33 +399,46 @@
     if(busy||!active())return;
     busy=true;status();
     const changed=new Set();
+    let backup;
     const results=await Promise.allSettled(sources.map(async([url,parse],i)=>{
       const controller=new AbortController(),stop=setTimeout(()=>controller.abort(),12000);
+      const damaged=new Set();
+      let incoming=[];
       try{
-        const damaged=new Set();
-        let incoming,backupTime;
-        try{
-          const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-          if(!reply.ok)throw Error();
-          incoming=parse(await reply.json(),Date.now(),damaged);
-          if(!incoming.length)throw Error('No current rotation');
-        }catch(error){
-          if(i!==0)throw error;
-          const backup=await window.codexRotations();
-          backupTime=backup.time;
-          incoming=parse(backup.syndicateMissions,Date.now(),damaged);
-        }
-        const now=Date.now(),stamp=Math.min(backupTime??now,now);
-        if(!incoming.length||!incoming.every(validRow))throw Error('Invalid bounty data');
-        if(backupTime!==undefined&&stamp<feeds[i].stamp&&feeds[i].rows.some(r=>r.end>now))throw Error('Older backup');
-        const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now,damaged);
-        for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
-          const content=list=>JSON.stringify(list.filter(r=>r.board===board));
-          if(content(rows)!==content(feeds[i].rows))changed.add(board);
-        }
-        feeds[i]={stamp,rows};write('-boards-'+i,feeds[i]);
-        return incomplete;
+        const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+        if(!reply.ok)throw Error();
+        incoming=parse(await reply.json(),Date.now(),damaged);
+        if(parse===world)incoming=incoming.filter(validRow);
+      }catch(error){
+        if(parse!==world&&parse!==cetus)throw error;
       }finally{clearTimeout(stop)}
+      let stamp=Date.now();
+      if((parse===world&&missingWorld(incoming,stamp).length)||(parse===cetus&&!incoming.length)){
+        // Both requests share one attempt, even if a slow primary fails after
+        // the other request's fallback already failed.
+        const other=await (backup??=window.codexRotations()).catch(()=>null);
+        if(other){
+          const now=Date.now(),older=other.time<feeds[i].stamp;
+          const saved=feeds[i].rows.filter(r=>r.end>now);
+          if(!incoming.length)stamp=Math.max(saved.length?feeds[i].stamp:0,Math.min(other.time,now));
+          if(parse===world){
+            // An older snapshot can fill a gap, never replace a saved slot
+            // or displace a newer rotation on the same board.
+            const extra=world(other.syndicateMissions,now).filter(r=>validRow(r)&&(!older||
+              !saved.some(p=>p.board===r.board&&((p.boardEnd??p.end)!==(r.boardEnd??r.end)||p.tier===r.tier))));
+            incoming=mergeWorld(incoming,extra,now);
+          }else if(!older||!saved.length)incoming=cetus(other.cetusCycle,now);
+        }
+      }
+      const now=Date.now();
+      if(!incoming.length||!incoming.every(validRow))throw Error('Invalid bounty data');
+      const {rows,incomplete}=combine(parse,incoming,feeds[i].rows,now,damaged);
+      for(const board of new Set([...rows,...feeds[i].rows].map(r=>r.board))){
+        const content=list=>JSON.stringify(list.filter(r=>r.board===board));
+        if(content(rows)!==content(feeds[i].rows))changed.add(board);
+      }
+      feeds[i]={stamp,rows};write('-boards-'+i,feeds[i]);
+      return incomplete;
     }));
     busy=false;
     failed=results.some(x=>x.status==='rejected'||x.value);

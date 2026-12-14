@@ -137,4 +137,52 @@ export default async function fissures({$,page,wait,overflow}){
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
   assert.match(await $('#fxStatus').textContent(),/Last known/);
   assert.equal(await $('#fxRows article').count(),5);
+
+  // A successful HTTP response with a single surviving mission must not
+  // displace a healthier rotation or prevent recovery on the next refresh.
+  await modes.first().click();
+  await $('#fxSearch').fill('');
+  const now=Date.now(),date=offset=>new Date(now+offset).toISOString();
+  const old=Array.from({length:36},(_,i)=>({...expired,id:'gone-'+i,activation:date(-900000),expiry:date(-300000)}));
+  const current=Array.from({length:25},(_,i)=>({...expired,id:'live-'+i,node:'Live '+i+' (Earth)',
+    activation:date(-300000),expiry:date(600000)}));
+  const mixed=[...old,current[0]];
+  const refresh=async json=>{
+    await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
+      headers:{'access-control-allow-origin':'*'},json}),{times:1});
+    await $('#fxRefresh').click();
+    await wait(()=>!document.querySelector('#fxRefresh').disabled);
+  };
+  // Isolate the shared 30-second cache from the other tracker tests.
+  const recovery=await page.evaluateHandle(()=>{
+    const original=window.codexRotations;
+    const fixture={calls:0,reply:null,restore(){window.codexRotations=original}};
+    window.codexRotations=async()=>{
+      fixture.calls++;
+      if(!fixture.reply)throw Error('Offline');
+      return fixture.reply;
+    };
+    return fixture;
+  });
+  try{
+    await refresh([]);
+    assert.equal(await $('#fxRows article').count(),0);
+    await refresh([...old.map(row=>({...row,expiry:date(-5000)})),current[1]]);
+    assert.equal(await $('#fxRows article').count(),1);
+    await refresh([current[1]]);
+    assert.equal(await recovery.evaluate(f=>f.calls),0,'Healthy, empty and just-expired rotations avoid backup calls');
+    await refresh(mixed);
+    assert.equal(await recovery.evaluate(f=>f.calls),1);
+    assert.match(await $('#fxStatus').textContent(),/Last known/);
+    assert.equal(await $('#fxRows article').count(),2,'Keep the remaining live row and still-live previous mission');
+    await recovery.evaluate((f,rows)=>{f.reply={time:Date.now()-120000,fissures:rows}},current);
+    await refresh(mixed);
+    assert.equal(await $('#fxRows article').count(),1,'An older mirror cannot replace the confirmed snapshot');
+    assert.match(await $('#fxRows').innerText(),/Live 1/);
+    await recovery.evaluate(f=>{f.reply.time=Date.now()});
+    await refresh(mixed);
+    assert.equal(await recovery.evaluate(f=>f.calls),3);
+    assert.match(await $('#fxStatus').textContent(),/Backup feed/);
+    assert.equal(await $('#fxRows article').count(),25,'One card per current mission, including the surviving primary ID');
+  }finally{await recovery.evaluate(f=>f.restore());await recovery.dispose()}
 }

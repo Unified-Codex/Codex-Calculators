@@ -95,8 +95,8 @@ export default {async fetch(request){
     }).join('\n'));
     const timing={activation:new Date(target).toISOString(),expiry:new Date(target+3600000).toISOString()};
     return Response.json(alarmFeed==='fissures'?[{...timing,id:'native-first-fissure',node:'Hepit (Void)',tier:'Lith',
-      missionType:'Capture',isStorm:false,isHard:false}]:[{...timing,id:'CetusSyndicate',jobs:[
-      {id:'CaptureBountyCapTwo'+(target+3600000),type:'Capture',enemyLevels:[5,15]}]}]);
+      missionType:'Capture',isStorm:false,isHard:false}]:['Cetus','Solaris','Entrati'].map(board=>({
+      ...timing,id:board+'Syndicate',jobs:[{id:'CaptureBountyCapTwo'+(target+3600000),type:'Capture',enemyLevels:[5,15]}]})));
   }
   const primary=request.url==='https://api.warframestat.us/pc/fissures';
   const backup=request.url==='https://codex-accounts.unified-codex.workers.dev/api/rotations';
@@ -105,7 +105,7 @@ export default {async fetch(request){
     assert((await request.arrayBuffer()).byteLength===0,'feed request carried a body');
     stats[primary?'primary':'backup']++;
     if(mode==='all-redirect'||mode==='primary-redirect'&&primary)return redirect(302);
-    return Response.json(primary?fissures():{fissures:fissures()});
+    return Response.json(primary?fissures():{time:Date.now(),fissures:fissures()});
   }
   stats.unknown++;
   return new Response('unrecognized local fixture destination',{status:403});

@@ -459,25 +459,117 @@ assert.equal(await vm.runInContext("serveRewards().then(r=>r.text())",activeWork
 // A provider that repeatedly publishes one expired cycle must back off.
 {
   const start=Date.UTC(2026,11,11),hits=[];
-  let now=start;
+  let now=start,backup,backups=0;
   const time=delta=>new Date(start+delta).toISOString();
   const cycles={cetus:'day',cambion:'fass',duviri:'joy',zariman:'corpus',vallis:'cold'};
   const browser={codexPreferences:{readJSON:(key,fallback)=>fallback,watch(){}},addEventListener(){},
-    arbitrationSchedule:{watch:()=>null},codexFissureModel:{snapshot:()=>null,observe:()=>({rows:[],time:now})},
-    bountyBoards:{order:[],world:()=>[],cetus:()=>[],validRow:()=>true}};
-  const world={...Object.fromEntries(Object.entries(cycles).map(([key,state])=>[key+'Cycle',
+    arbitrationSchedule:{watch:()=>null},dispatchEvent(){},codexTauFissures:new Map(),bountyCatalog:{missions:{}}};
+  let world={...Object.fromEntries(Object.entries(cycles).map(([key,state])=>[key+'Cycle',
     {state,expiry:time(key==='duviri'?-1000:600000)}])),fissures:[]};
-  vm.runInNewContext(read('tools/dashboard-data.js'),{
+  world.cetusCycle.isDay=true;
+  const context=vm.createContext({
     window:browser,Date:class extends Date{static now(){return now}},
-    AbortController,setTimeout,clearTimeout,navigator:{onLine:true},localStorage:{setItem(){}},
+    AbortController,AbortSignal,Event,setTimeout,clearTimeout,navigator:{onLine:true},localStorage:{setItem(){}},
     fetch:async url=>{
+      if(url.endsWith('/api/rotations')){backups++;return Response.json(backup)}
       if(!url.endsWith('/pc'))return new Response(null,{status:503});
       hits.push((now-start)/1000);
-      return Response.json({...world,timestamp:new Date(now).toISOString()});
+      return Response.json({timestamp:new Date(now).toISOString(),...world});
     }
   });
+  for(const file of ['js/rotations.js','tools/fissure-model.js','tools/bounty-boards.js','tools/dashboard-data.js'])
+    vm.runInContext(read(file),context);
   const feed=browser.createDashboardFeed(()=>{});
   feed.selectFeeds({order:['cycles'],hidden:[]});
   for(let seconds=0;seconds<120;seconds++){now=start+seconds*1000;await feed.refresh()}
   assert.deepEqual(hits,[0,15,75]);
+  assert.equal(backups,0,'An unrelated partial panel cannot trigger a rotation request');
+
+  // One surviving fissure and one ordinary board cannot mask a stalled rotation.
+  // All three repairs share a single request, even during a second refresh.
+  now=start+150000;
+  const mission=(id,end=900000)=>({id,node:id,tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
+    activation:time(-600000),expiry:time(end)});
+  const board=(name,type=name)=>({id:name+'Syndicate',activation:time(0),expiry:time(900000),
+    jobs:[{type,enemyLevels:[5,15]}]});
+  world={fissures:[mission('survivor'),...[1,2,3,4].map(i=>mission('expired'+i,0))],
+    syndicateMissions:[board('Cetus','primary')],cetusCycle:{state:'night',isDay:false,expiry:time(0)},
+    news:[{message:'current'}]};
+  backup={time:now-1000,fissures:[mission('recovered')],syndicateMissions:[board('Cetus'),board('Solaris'),board('Entrati')],
+    cetusCycle:{isDay:true,activation:time(0),expiry:time(6000000)}};
+  const second=browser.createDashboardFeed(()=>{}),s=second.state;
+  second.selectFeeds({order:['cycles','bounties','fissures','news'],hidden:[]});
+  await Promise.all([second.refresh(true),second.refresh(true)]);
+  assert.equal(backups,1);
+  assert.deepEqual(Array.from(s.missions,m=>m.id).sort(),['recovered','survivor']);
+  assert.deepEqual(Array.from(s.boards[0],r=>r.title).sort(),['Entrati','Solaris','primary']);
+  assert.equal(s.world.cetusCycle.state,'day');
+  assert.equal(s.boards[3][0].clock,true);
+  assert.equal(s.world.news[0].message,'current');
+  assert.equal(s.time,now);
+  const savedWorld=s.time;
+  now+=60000;
+  world={timestamp:time(-3600000),fissures:[mission('stale')]};
+  backup={time:now-120000,fissures:[mission('older')],syndicateMissions:[board('Cetus','older')],
+    cetusCycle:{isDay:false,expiry:time(7000000)}};
+  await second.refresh(true);
+  assert.equal(backups,2);
+  assert.equal(s.time,savedWorld);
+  assert(!s.missions.some(m=>m.id==='older'));
+  assert(!s.boards[0].some(r=>r.title==='older'));
+  assert.equal(s.world.cetusCycle.state,'day');
+  now+=60000;
+  world={fissures:[],syndicateMissions:[board('Cetus','newer')]};
+  backup={time:now-180000,fissures:[],syndicateMissions:[board('Solaris','older')]};
+  await second.refresh(true);
+  assert(s.boards[0].some(r=>r.title==='Solaris'),'Older backup replaced a retained board');
+
+  // A clock-only layout can recover without making the entire world look fresh.
+  now+=60000;
+  world={timestamp:time(-3600000),fissures:[]};
+  backup={time:now,fissures:[],syndicateMissions:[],cetusCycle:{isDay:false,expiry:time(900000)}};
+  const clocks=browser.createDashboardFeed(()=>{});
+  clocks.selectFeeds({order:['cycles'],hidden:[]});
+  await clocks.refresh();
+  assert.equal(backups,4);
+  assert.equal(clocks.state.world.cetusCycle.state,'night');
+  assert.equal(clocks.state.boards[3].length,2);
+  assert.equal(clocks.state.time,0);
+  assert(clocks.status().cached&&clocks.status().failed);
+
+  // The Cetus phase flips 53 seconds before its Narmer job moves to Solaris.
+  // Both the world feed and a backup-only Dashboard must check each transition.
+  for(const fallback of [false,true]){
+    const base=start+(fallback?720000:420000),iso=ms=>new Date(base+ms).toISOString();
+    const jobs=['Cetus','Solaris','Entrati'].map(name=>({...board(name),activation:iso(-60000),expiry:iso(3000000)}));
+    jobs[0].jobs.push({type:'For the Unum (Narmer)',timeBound:'day',expiry:iso(93000),enemyLevels:[50,70]});
+    jobs[1].jobs.push({type:'Crush the Cult (Narmer)',timeBound:'night',expiry:iso(3000000),enemyLevels:[50,70]});
+    now=base;
+    const timed=browser.createDashboardFeed(()=>{}),state=timed.state,before=backups;
+    timed.selectFeeds({order:['bounties','cycles'],hidden:[]});
+    hits.length=0;
+    for(let sec=0;sec<=100;sec++){
+      now=base+sec*1000;
+      const day=sec<40;
+      const data={fissures:[],syndicateMissions:jobs,cetusCycle:{isDay:day,state:day?'day':'night',expiry:iso(day?40000:3000000)}};
+      world=fallback?{timestamp:iso(-3600000),fissures:[]}:data;
+      // A previously newer clock that has already ended cannot block a live one.
+      backup={...data,time:!day&&sec<93?base-1000:now};
+      await timed.refresh();
+      if(sec===41){
+        assert.equal(state.world.cetusCycle.state,'night');
+        assert.equal(state.boards[3].length,2);
+        assert.equal(state.boards[0].find(r=>r.tier==='N')?.board,'e');
+      }
+    }
+    assert.deepEqual(hits.map(t=>t-hits[0]),[0,41,94]);
+    assert.equal(backups-before,fallback?3:0);
+    assert.equal(state.boards[0].find(r=>r.tier==='N')?.board,'v');
+    // A retained expired row surviving a provider outage cannot cause rapid retries.
+    state.boards[0].push({board:'e',end:now-1,retained:true});
+    world={timestamp:iso(-3600000),fissures:[]};
+    backup={time:now,fissures:[],syndicateMissions:[]};
+    for(let sec=101;sec<=215;sec++){now=base+sec*1000;await timed.refresh()}
+    assert.deepEqual(hits.map(t=>t-hits[0]),[0,41,94,154,214]);
+  }
 }

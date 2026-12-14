@@ -310,7 +310,6 @@ window.codexPacks.zh = {
     "No matching results. Try another search or category.": "没有找到结果。请更换搜索词或类别。",
     "Clear search": "清除搜索",
     "Search and filter drop tables": "搜索和筛选掉落表",
-    "Reward category filter": "奖励类别筛选",
     "Database summary": "数据库概览",
     "Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.": "随机生成整套配装或单独重选某一栏。排除未拥有的装备，并试试可选挑战。",
     "Challenges are optional honor rules—not automatic mod checks. Surprise rolls exactly one eligible challenge. Choosing a weapon-only mode disables the other weapon slots.": "挑战限制由玩家自行遵守，网站不会自动检查MOD。随机挑战每次只选一个符合条件的限制。单武器模式会禁用其他武器栏。",

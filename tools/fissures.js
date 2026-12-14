@@ -13,7 +13,7 @@
   const terms=window.codexMissionTerms,en=terms.en.split('|');
   let vocabulary=new Map();
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
-  const {group,isTau,TAU,live,observe,snapshot,snapshotKey}=window.codexFissureModel;
+  const {group,isTau,TAU,live,staleRotation,recoverRotation,observe,snapshot,snapshotKey}=window.codexFissureModel;
   let backup=false;
   const missing=()=>!updated||(!missions.length?failed:!missions.some(m=>live(m,Date.now())));
   function status(){
@@ -99,21 +99,28 @@
     pending=controller;status();
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
-      let data;
+      let data,stale;
       try{
         const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
         if(!response.ok)throw Error('Feed unavailable');
         const raw=await response.json();
         if(controller!==pending)return;
-        data=observe(raw,started);
-      }catch{
+        if(staleRotation(raw))stale=raw;
+        else data=observe(raw,started);
+      }catch{/* A failed or invalid primary also gets one backup attempt. */}
+      if(!data){
         if(controller!==pending)return;
-        const other=await window.codexRotations();
-        if(controller!==pending)return;
-        if(!other.fissures.length)throw Error('Missing backup fissures');
-        // The fallback can be several minutes old. Its fetch time must not
-        // outrank a newer observation from the Dashboard or another tab.
-        data=observe(other.fissures,Math.min(other.time,started),true);
+        try{
+          const other=await window.codexRotations();
+          if(controller!==pending)return;
+          // The fallback can be several minutes old. Its fetch time must not
+          // outrank a newer observation from the Dashboard or another tab.
+          data=observe(recoverRotation(stale,other.fissures),Math.min(other.time,started),true);
+        }catch(error){
+          if(controller!==pending)return;
+          if(!stale)throw error;
+          data=observe(stale,started);
+        }
       }
       backup=data.backup;
       missions=data.rows;received=data.fresh;failed=data.partial;

@@ -57,20 +57,42 @@ window.createDashboardFeed=paint=>{
     const {world,time,missions,boards,boardTimes,incursions}=state;
     try{localStorage.setItem(key,JSON.stringify({world,time,missions,boards,boardTimes,incursions}))}catch{}
   }
-  function merge(i,parse,data,stamp=Date.now()){
-    const now=Date.now(),damaged=new Set(),fresh=parse(data,now,damaged);
+  function merge(i,parse,data,stamp=Date.now(),primary){
+    const now=Date.now(),damaged=new Set();
+    let fresh=parse(data,now,damaged);
     if(!fresh.length||!fresh.every(boards.validRow))throw Error('No current rotation');
     restoreTrackerBoard(i);
-    if(stamp<state.boardTimes[i])return false;
+    if(primary){
+      // A slightly earlier mirror may fill missing boards, never replace
+      // confirmed jobs from this response or a newer tracker snapshot.
+      const confirmed=boards.world(primary,now);
+      if(confirmed.length){
+        if(stamp<state.boardTimes[i]){
+          const saved=state.boards[i].filter(r=>r.end>now);
+          fresh=fresh.filter(r=>!saved.some(p=>p.board===r.board&&
+            ((p.boardEnd??p.end)!==(r.boardEnd??r.end)||p.tier===r.tier)));
+        }
+        fresh=boards.mergeWorld(confirmed,fresh,now);
+        stamp=Math.max(stamp,state.time);
+      }
+    }
+    if(stamp<state.boardTimes[i]&&state.boards[i].some(r=>r.end>now))return null;
     const result=boards.combine(parse,fresh,state.boards[i],now,damaged);
     state.boards[i]=result.rows;state.boardTimes[i]=stamp;
     return result.incomplete;
+  }
+  function observeMissions(raw,stamp,backup=false){
+    const observed=fx.observe(raw,stamp,backup);
+    state.missions=observed.rows;state.missionTime=observed.time;
+    return observed.partial;
   }
   function world(data){
     const stamp=Date.parse(data?.timestamp);
     if(!Number.isFinite(stamp)||stamp>Date.now()+5*minute||stamp<Date.now()-30*minute||
        stamp<state.time||!Array.isArray(data.fissures)&&!data.cetusCycle)throw Error('Invalid world state');
     let partial=false;
+    const stale=Date.now()-stamp>5*minute;
+    const missing={fissures:stale||fx.staleRotation(data.fissures),boards:stale,cetus:stale};
     const next={...state.world};
     delete next.earthCycle; // Earth follows Cetus since Update 38.5.
     for(const name of ['alerts','events','invasions','news','dailyDeals','archimedeas']){
@@ -83,8 +105,9 @@ window.createDashboardFeed=paint=>{
       if(name.endsWith('Cycle')&&(!Number.isFinite(Date.parse(value?.expiry))||
          (name==='vallisCycle'?(!['warm','cold'].includes(value?.state)&&typeof value?.isWarm!=='boolean'):
           !window.dashboardCyclePhases[name.slice(0,-5)]?.some(([phase])=>phase===String(value?.state||'').trim().toLowerCase()))||
-         Date.parse(value.activation)>Date.now()||
+         Date.parse(value.activation)>Date.now()||stamp<next[name]?.observed||
          Date.parse(value.expiry)<Date.parse(next[name]?.expiry))){
+        if(name==='cetusCycle')missing.cetus=true;
         partial=true;
         continue;
       }
@@ -95,15 +118,16 @@ window.createDashboardFeed=paint=>{
     if(next.nightwave)delete next.nightwave.possibleChallenges;
     if(next.voidTrader)delete next.voidTrader.schedule;
     if(next.duviriCycle)delete next.duviriCycle.choices;
-    try{
-      const observed=fx.observe(data.fissures,stamp);
-      state.missions=observed.rows;state.missionTime=observed.time;partial||=observed.partial;
-    }catch{partial=true}
-    for(const [i,parser,part] of [[0,boards.world,data.syndicateMissions],[3,boards.cetus,data.cetusCycle]]){
-      try{if(merge(i,parser,part,stamp))partial=true}catch{partial=true}
+    // A stranded mission in an expired rotation must not supersede the tracker's
+    // last good snapshot before the independent feed has had a chance to respond.
+    if(!missing.fissures){
+      try{missing.fissures=observeMissions(data.fissures,stamp)}catch{missing.fissures=true}
+    }
+    for(const [id,i,parser,part] of [['boards',0,boards.world,data.syndicateMissions],['cetus',3,boards.cetus,data.cetusCycle]]){
+      try{if(merge(i,parser,part,stamp))missing[id]=true}catch{missing[id]=true}
     }
     state.time=stamp;state.world=next;
-    return partial;
+    return {partial:partial||Object.values(missing).some(Boolean),missing};
   }
   function incursions(text){
     const start=Math.floor(Date.now()/day)*day;
@@ -121,7 +145,7 @@ window.createDashboardFeed=paint=>{
   };
   const due={world:0,oracle:0,field:0,arbitration:(state.schedule?.checked||0)*1000+360*minute,incursions:state.incursions?.end||0};
   const pending=new Map();
-  let wanted=new Set(),lastExpired,dirty=false,needFissures=false,needBoards=false;
+  let wanted=new Set(),lastExpired=0,dirty=false,needFissures=false,needBoards=false,needCetus=false;
   function flush(){
     state.busy=!!pending.size;
     if(!state.busy&&dirty){store();dirty=false}
@@ -151,6 +175,7 @@ window.createDashboardFeed=paint=>{
     if(bountyBoards.some(b=>['z','c','h'].includes(b)))next.add('oracle');
     needFissures=shown.has('fissures')||!!(shown.has('favorites')&&prefs.readJSON('codex-fissure-favorites-v1',{}).nodes?.length);
     needBoards=bountyBoards.some(b=>['e','v','d','t'].includes(b));
+    needCetus=shown.has('cycles')||bountyBoards.includes('e');
     wanted=next;
     for(const name of pending.keys())if(!wanted.has(name))cancel(name);
     flush();
@@ -163,18 +188,56 @@ window.createDashboardFeed=paint=>{
       cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-state.time>5*minute,
       failed:names.some(k=>state.failed.has(k))};
   }
-  async function recover(task){
-    if(!needFissures&&!needBoards)return;
-    const other=await window.codexRotations();
+  async function recover(task,missing={fissures:true,boards:true,cetus:true},primary){
+    const missions=needFissures&&missing.fissures,board=needBoards&&missing.boards,cetus=needCetus&&missing.cetus;
+    if(!missions&&!board&&!cetus)return;
+    const started=Date.now();
+    const other=await window.codexRotations().catch(()=>null);
     if(task!==pending.get('world'))return;
-    if(needFissures&&other.fissures.length){
-      const observed=fx.observe(other.fissures,other.time,true);
-      state.missions=observed.rows;state.missionTime=observed.time;dirty=true;
+    if(!other){
+      if(missions&&primary)observeMissions(primary.fissures,state.time);
+      return;
     }
-    if(needBoards&&other.syndicateMissions.length){
-      merge(0,boards.world,other.syndicateMissions,other.time);
+    const stamp=Math.min(started,other.time);
+    // A damaged backup section must not prevent other panels from recovering.
+    if(missions){
+      try{
+        observeMissions(fx.recoverRotation(primary?.fissures,other.fissures),stamp,true);
+        dirty=true;
+      }catch{
+        if(primary)try{observeMissions(primary.fissures,state.time)}catch{}
+      }
+    }
+    if(board&&other.syndicateMissions.length){
+      try{merge(0,boards.world,other.syndicateMissions,stamp,primary?.syndicateMissions);dirty=true}catch{}
+    }
+    if(cetus&&other.cetusCycle){
+      const cycle=other.cetusCycle,prior=state.world.cetusCycle;
+      if(Date.parse(prior?.expiry)>Date.now()&&
+         (stamp<prior.observed||Date.parse(cycle.expiry)<Date.parse(prior.expiry)))return;
+      // Only an explicit live clock can create hunts. Estimated phases remain display-only.
+      if(merge(3,boards.cetus,cycle,stamp)===null)return;
+      state.world.cetusCycle={...cycle,state:cycle.isDay?'day':'night',observed:stamp};
       dirty=true;
     }
+  }
+  function scheduleWorld(){
+    // Schedule after recovery. A timed job (notably Narmer) can change between
+    // the Cetus clock transition and the end of its parent bounty board.
+    const now=Date.now();
+    let next=now+(state.failed.has('world')?minute:2*minute),expired=lastExpired;
+    function consider(end){
+      if(end>now)next=Math.min(next,end+1000);
+      else if(end>expired)expired=end;
+    }
+    for(const [key,value] of Object.entries(state.world))if(key.endsWith('Cycle'))consider(Date.parse(value?.expiry));
+    for(const [i,needed] of [[0,needBoards],[3,needCetus]]){
+      if(needed)for(const row of state.boards[i])if(!row.retained||row.end>now)consider(row.end);
+    }
+    // One short retry for a newly expired transition, even if a stale feed
+    // keeps advertising it or alternates between two past expirations.
+    due.world=expired>lastExpired?now+15000:Math.max(now+15000,next);
+    lastExpired=expired;
   }
   async function refresh(force=false){
     if(!navigator.onLine)return;
@@ -190,7 +253,7 @@ window.createDashboardFeed=paint=>{
         if(!response.ok)throw Error();
         const payload=await (text?response.text():response.json());
         if(pending.get(name)!==task)return;
-        const incomplete=parse(payload);
+        const result=parse(payload),incomplete=name==='world'?result.partial:result;
         dirty=true;
         if(incomplete)state.failed.add(name);else state.failed.delete(name);
         const now=Date.now();
@@ -198,17 +261,11 @@ window.createDashboardFeed=paint=>{
         if(name==='incursions')due[name]=state.incursions.end;
         else if(name==='arbitration')due[name]=now+360*minute;
         else if(name==='world'){
-          const ends=Object.entries(state.world).filter(([k])=>k.endsWith('Cycle')).map(([,v])=>Date.parse(v.expiry));
-          const expired=Math.max(...ends.filter(t=>t<=now));
-          const retry=Number.isFinite(expired)&&expired!==lastExpired;
-          lastExpired=expired;
-          const soon=Math.min(now+(retry?15000:2*minute),...ends.filter(t=>t>now).map(t=>t+1000));
-          due[name]=Math.max(now+15000,soon);
+          if(incomplete)await recover(task,result.missing,payload).catch(()=>{});
+        }else{
+          due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
+          if(incomplete)due[name]=Math.min(due[name],now+minute);
         }
-        else due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
-        if(incomplete)due[name]=Math.min(due[name],now+minute);
-        if(name==='world'&&incomplete&&((needFissures&&!state.missions.some(m=>fx.live(m,now)))||
-           (needBoards&&!state.boards[0].some(m=>m.end>now))))await recover(task).catch(()=>{});
       }catch{
         if(pending.get(name)!==task)return;
         state.failed.add(name);due[name]=Date.now()+minute;
@@ -216,6 +273,7 @@ window.createDashboardFeed=paint=>{
       }finally{
         clearTimeout(timeout);
         if(pending.get(name)===task){
+          if(name==='world')scheduleWorld();
           pending.delete(name);flush();
           paint();
         }

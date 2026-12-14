@@ -23,8 +23,10 @@ export async function installFeeds(ctx,arbitrationTime=Date.now){
     board('Cetus',[{id:'CaptureBountyCapTwo'+bountyExpiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500,500],uniqueName:'/TierATableARewards'},
       {id:'RescueBountyResc'+bountyExpiry,type:'Search and Rescue',enemyLevels:[100,100]},
       {id:'AttritionBountyExt'+bountyExpiry,type:'For the Unum (Narmer)',enemyLevels:[50,70]}]),
-    board('Solaris',[{id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
-    board('Entrati',[{type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
+    board('Solaris',[{id:'VenusIntelJobRecovery'+bountyExpiry,type:'Recovery',enemyLevels:[5,15]},
+      {id:'NarmerVenusCullJobExterminate'+bountyExpiry,type:'Crush the Cult (Narmer)',enemyLevels:[50,70]}]),
+    board('Entrati',[{id:'DeimosKeyPiecesBounty'+bountyExpiry,type:'Key Pieces',enemyLevels:[15,25]},
+      {type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]),
     ...['SteelMeridian','Arbiters','CephalonSuda','Perrin','RedVeil','NewLoka'].map(k=>board(k,[],['Everest (Earth)']))
   ];
   await ctx.route('https://api.warframestat.us/pc/syndicateMissions',route=>bountyRoute(route,syndicates()));

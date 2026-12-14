@@ -203,6 +203,45 @@ assert.equal(bt.cetus({expiry:new Date(expiry).toISOString(),isDay:false},expiry
   for(const value of [null,0,-1,NaN,Infinity,start+.5,String(start),end,end+1])
     assert(!bt.validRow({...row,start:value}),'Cached activation must be a positive integer before expiry');
 }
+// Both Narmer jobs are published for a rotation. Only the explicit Cetus
+// cutoff identifies the changeover, regardless of feed order.
+{
+  const iso=t=>new Date(t).toISOString();
+  const start=Date.now()-60000,dusk=start+5998873,end=start+8998873;
+  const board=(id,timeBound,until)=>({id:id+'Syndicate',activation:iso(start),expiry:iso(end),jobs:[
+    {type:'Regular',enemyLevels:[5,15]},{type:'Narmer',enemyLevels:[50,70],timeBound,expiry:iso(until)}
+  ]});
+  const plains=board('Cetus','day',dusk),vallis=board('Solaris','night',end);
+  const source=[vallis,plains],special=rows=>rows.filter(r=>r.tier==='N');
+  const active=(data,t)=>special(bt.world(data,t)).map(r=>r.board).join();
+  assert.equal(active(source,start),'e');
+  assert.equal(active([plains],dusk-1),'e');
+  assert.equal(active(source,dusk-1),'e');
+  assert.equal(active(source,dusk),'v');
+  assert.equal(active(source,end-1),'v');
+  assert.equal(active(source,end),'');
+  assert.equal(active([vallis],dusk),'','A night job alone cannot establish dusk');
+  assert.equal(active([{...plains,activation:iso(start-1)},vallis],dusk),'');
+  assert.equal(active([plains,{...vallis,activation:undefined}],dusk),'');
+  assert.equal(active([plains,board('Solaris','night',end-1)],dusk),'');
+  assert.equal(active([plains,board('Cetus','day',dusk-1),vallis],dusk),'','Ambiguous cutoff');
+  const damaged=structuredClone(source);
+  damaged[1].jobs[1].expiry='invalid';
+  assert.equal(active(damaged,dusk),'');
+  const legacy=structuredClone(source);
+  for(const b of legacy)delete b.jobs[1].timeBound;
+  assert.equal(active(legacy,dusk),'v,e');
+  for(const now of [dusk-1,dusk]){
+    const fresh=bt.mergeWorld([],bt.world(source,now),now);
+    assert.equal(fresh.length,3,'A special offer may end before the regular jobs');
+    assert.equal(Math.min(...fresh.map(r=>r.end)),now<dusk?dusk:end);
+    const [job]=special(fresh);
+    if(now<dusk)assert.equal(job.start,start);
+    else assert(!Object.hasOwn(job,'start'),'Visibility is not proof of a first-scan activation');
+    const merged=bt.combine(bt.world,fresh,bt.world(legacy,now),now,new Set());
+    assert.equal(special(merged.rows).length,1,'The old cache must not restore the inactive Narmer');
+  }
+}
 for(const job of bt.permanent.filter(r=>r.board==='n'))for(const sp of [true,false])
   assert(context.window.bountyRewards[context.window.bountyPayouts.source(job,sp)]);
 assert.equal(bt.world(dailySample,expiry).length,0);

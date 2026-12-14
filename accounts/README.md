@@ -2,6 +2,12 @@
 
 [Unified Tools](https://unified-tools.com/) hosts the account controls, Privacy Policy and Terms of Service. The codex-accounts Worker handles authentication, sync, public fallback data and legacy routes. The Supabase project, verified users and settings rows remain in place.
 
+## Public mission recovery
+
+The trackers and the alert dispatcher share `GET /api/rotations`. This route accepts no query parameters. It sends only fixed public requests and never forwards player cookies, account details, subscriptions or favorites. The response contains an allowlist of fields for active fissures, bounty boards and the Cetus phase. Edge locations can reuse it for 45 seconds.
+
+The Worker checks WarframeStat and Tenno Tools in parallel. If the world state is stale or incomplete, it also checks the English global feed from [Warframe Nexus](https://github.com/zjm960929/warframe-nexus). The alternate must identify the official game feed as its source and pass both timestamp checks. When sources fail, each tracker can still use confirmed, unexpired records. A field offer or a Tau clock cannot substitute for a regular bounty board.
+
 ## Security boundary
 
 - The outer page owns the account controls. Browser API requests require an exact client origin, JSON POST and a custom header. Only `https://unified-codex.github.io` and `https://unified-tools.com` are production client origins. Keep every project under each hostname trusted. Leave `PAGES` and `ROOT_SITE` unset in production. The loopback fixture supplies its own pair. Never authorize preview origins against real accounts. The Worker rate limits requests and disables HTTP caching for account data. The signed-in parent runs no analytics or other third-party scripts.
