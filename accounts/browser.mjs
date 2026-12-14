@@ -528,6 +528,39 @@ try {
   assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
   const b=await open(mobile,first);
   await b.frame.locator('#weeklyApp').waitFor({state:'visible'});
+  // Exercise notched phones without scrolling the outer wrapper into view.
+  // Chromium has no physical cutout; inject the same CSS safe-area values.
+  for(const [width,height,top,right,bottom,left] of [
+    [320,568,20,0,0,0],[375,780,47,0,34,0],[430,932,62,0,34,0],[844,390,0,47,21,47]
+  ]){
+    await b.page.setViewportSize({width,height});
+    await b.page.evaluate(({top,right,bottom,left})=>{
+      for(const [edge,n] of Object.entries({top,right,bottom,left}))
+        document.documentElement.style.setProperty('--safe-'+edge,n+'px');
+      window.scrollTo(0,100);
+    },{top,right,bottom,left});
+    const layout=await b.page.evaluate(({top,right,bottom,left})=>{
+      const surface=document.querySelector('#surface').getBoundingClientRect();
+      const hit=id=>{
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        return r.top>=top&&r.left>=left&&r.right<=innerWidth-right&&r.bottom<=innerHeight-bottom&&
+          r.height>=38&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      };
+      return hit('manage')&&hit('logout')&&scrollY===0&&surface.height>0&&surface.bottom<=innerHeight-bottom;
+    },{top,right,bottom,left});
+    assert(layout,'Account controls must stay in the safe viewport: '+width+'x'+height);
+    const rect=await b.page.locator('#manage').boundingBox();
+    await b.page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+    await b.page.locator('#accountDialog').waitFor({state:'visible'});
+    assert(await b.page.locator('#accountDialog').evaluate((el,{top,right,bottom,left})=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=top&&r.left>=left&&r.right<=innerWidth-right&&r.bottom<=innerHeight-bottom;
+    },{top,right,bottom,left}));
+    await b.page.locator('#cancelDelete').click();
+  }
+  await b.page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.documentElement.style.removeProperty('--safe-'+edge)});
+  await b.page.setViewportSize({width:375,height:780});
+  console.log('Account controls and dialog remain tappable inside portrait and landscape safe areas.');
   assert.equal(await b.frame.locator('html').getAttribute('data-pal'),'gold');
   console.log('Desktop to mobile theme and default page restored, opaque frame denied API access.');
   await b.frame.locator('#weeklyApp [data-calc-back]').click();
