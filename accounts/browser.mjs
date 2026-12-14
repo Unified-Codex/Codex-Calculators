@@ -356,10 +356,10 @@ async function checkNative(context,mode,root,host){
       window.codexTestPopupClicks=clicks;
       const capture=event=>{
         const target=event.target.closest?.('.codex-alert-popup');
-        if(!target)return;
-        const row={type:event.type,control:event.target.textContent?.slice(0,40),focused:document.hasFocus()};
+        const row={type:event.type,tag:event.target.tagName,id:event.target.id,
+          class:event.target.getAttribute?.('class')?.slice(0,80),x:event.clientX,y:event.clientY,focused:document.hasFocus()};
         clicks.push(row);if(clicks.length>12)clicks.shift();
-        queueMicrotask(()=>{row.hidden=target.hidden});
+        if(target)queueMicrotask(()=>{row.hidden=target.hidden});
       };
       for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,capture,true);
       window.codexDesktop.receive=function(state){
@@ -370,6 +370,12 @@ async function checkNative(context,mode,root,host){
         window.codexDesktop.receive=receive;
         for(const type of ['pointerdown','pointerup','click'])document.removeEventListener(type,capture,true);
       };
+    });
+    if(root!==host)await host.evaluate(()=>{
+      const events=[];window.codexTestHostClicks=events;
+      const capture=e=>{events.push({type:e.type,tag:e.target.tagName,id:e.target.id,x:e.clientX,y:e.clientY});if(events.length>12)events.shift()};
+      for(const type of ['pointerdown','pointerup','click'])document.addEventListener(type,capture,true);
+      window.codexRestoreHostClicks=()=>{for(const type of ['pointerdown','pointerup','click'])document.removeEventListener(type,capture,true)};
     });
     const sound=root.locator('#btSound'),priorSound=await sound.inputValue();
     await sound.selectOption('orokin');
@@ -398,14 +404,30 @@ async function checkNative(context,mode,root,host){
       // Native notification UI may move focus away from this browser page.
       // Return to the app before testing its real pointer interaction.
       await host.bringToFront();
-      await popup.getByRole('button',{name:'Dismiss notification',exact:true}).click();
+      const close=popup.getByRole('button',{name:'Dismiss notification',exact:true});
+      const bounds=await close.boundingBox();
+      const hit=await host.evaluate(box=>{
+        const frame=document.querySelector('iframe[title="Codex Calcs"]');
+        const r=frame?.getBoundingClientRect();
+        return {bounds:box,frame:r?{x:r.x,y:r.y,width:r.width,height:r.height}:null,
+          surfaceInert:document.querySelector('#surface')?.inert,
+          modal:[...document.querySelectorAll('dialog:modal')].map(e=>e.id),
+          atPoint:box?document.elementsFromPoint(box.x+box.width/2,box.y+box.height/2).slice(0,5).map(e=>({tag:e.tagName,id:e.id})):[]};
+      },bounds);
+      hit.inner=await close.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        return {rect:{x:r.x,y:r.y,width:r.width,height:r.height},viewport:[innerWidth,innerHeight],
+          atPoint:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,5).map(e=>({tag:e.tagName,id:e.id,class:e.getAttribute('class')}))};
+      });
+      await close.click();
       try{await popup.waitFor({state:'hidden'})}
       catch(error){
         console.log('Popup dismissal',mode,silent,await popup.evaluate(el=>({hidden:el.hidden,
           title:el.querySelector('strong')?.textContent,body:el.querySelector('p')?.textContent,
           active:document.activeElement?.textContent?.slice(0,80),focused:document.hasFocus(),visibility:document.visibilityState,
           events:window.codexTestPopupEvents,clicks:window.codexTestPopupClicks})),
-          await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState})));
+          await host.evaluate(()=>({focused:document.hasFocus(),visibility:document.visibilityState,clicks:window.codexTestHostClicks})),hit);
+        console.log('Popup screenshot jpeg',(await host.screenshot({type:'jpeg',quality:50})).toString('base64'));
         throw error;
       }
     }
@@ -419,6 +441,7 @@ async function checkNative(context,mode,root,host){
       delete window.codexRestoreTestTone;delete window.codexTestToneStarts;
       delete window.codexRestoreTestPopup;delete window.codexTestPopupEvents;delete window.codexTestPopupClicks;
     });
+    if(root!==host)await host.evaluate(()=>{window.codexRestoreHostClicks();delete window.codexRestoreHostClicks;delete window.codexTestHostClicks});
     await box.locator('input').click();
     await box.locator('button').waitFor({state:'hidden'});
     assert(!await box.locator('input').isChecked());
