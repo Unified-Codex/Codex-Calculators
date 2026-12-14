@@ -1,29 +1,49 @@
 // Original synthesized cues. No samples, external requests or microphone access.
 window.createFissureAudio=function(enabled=()=>false){
-  let ctx,output,active,custom;
+  let ctx,output,active,custom,resuming,primed=false,serial=0;
   async function decode(file){
     if(!unlock())throw Error();
     const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
     if(!buffer.duration||buffer.duration>12)throw Error('Invalid duration');
     return buffer;
   }
-  function unlock(){
+  function unlock(gesture=navigator.userActivation?.isActive===true){
     try{
-      if(!ctx){
+      if(!ctx||ctx.state==='closed'){
+        stop();
         ctx=new (window.AudioContext||window.webkitAudioContext)();
         output=ctx.createGain();output.connect(ctx.destination);
+        primed=false;resuming=null;
       }
-      if(ctx.state!=='running')ctx.resume().catch(()=>{});
+      // WebKit can require a source to start synchronously during a real tap.
+      if(gesture&&!primed){
+        try{
+          const source=ctx.createBufferSource();
+          source.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+          source.connect(ctx.destination);source.onended=()=>source.disconnect();
+          source.start();primed=true;
+        }catch{}
+      }
+      // iOS also reports "interrupted" after app switches or screen locks.
+      if(ctx.state!=='running')resuming=Promise.resolve(ctx.resume()).catch(()=>{});
     }catch{return false}
     return true;
   }
   // An interaction anywhere on the calculator can unlock an enabled cue.
   function enable(event){
-    if(event.isTrusted&&enabled()&&ctx?.state!=='running')unlock();
+    if(event.isTrusted&&enabled()&&(!primed||ctx?.state!=='running'))unlock(true);
   }
-  for(const event of ['click','keydown','touchend'])document.addEventListener(event,enable,true);
+  for(const event of ['click','keydown','pointerup','touchend'])document.addEventListener(event,enable,true);
   if(navigator.userActivation?.hasBeenActive)queueMicrotask(()=>{if(enabled())unlock()});
+  // Recover previously enabled audio on return, without polling or starting new contexts.
+  function recover(){
+    if(!document.hidden&&ctx&&ctx.state!=='running'&&enabled())unlock(false);
+  }
+  document.addEventListener('visibilitychange',recover);
+  window.addEventListener('pageshow',recover);
+  window.addEventListener('focus',recover);
   function stop(){
+    serial++;
     if(active){active.disconnect();active=null}
   }
   function volume(value){
@@ -31,7 +51,18 @@ window.createFissureAudio=function(enabled=()=>false){
   }
   function play(id,value){
     if(!id||!unlock())return false;
-    stop();volume(value);
+    stop();
+    if(ctx.state==='running')return startCue(id,value);
+    // Wait for the actual resume rather than scheduling sound into a blocked context.
+    // Discard stale previews and any cue superseded by another selection or stop.
+    const context=ctx,request=serial,deadline=Date.now()+2500;
+    resuming?.then(()=>{
+      if(ctx===context&&serial===request&&ctx.state==='running'&&!document.hidden&&Date.now()<=deadline)startCue(id,value);
+    }).catch(()=>{});
+    return true;
+  }
+  function startCue(id,value){
+    volume(value);
     const bus=active=ctx.createGain();bus.connect(output);
     const start=ctx.currentTime+.015;
     function tone(delay,hz,to,length,level,attack=.008,wave='sine'){
