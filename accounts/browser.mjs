@@ -1,4 +1,5 @@
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
+import {checkDisplay,functionalViewports} from '../scripts/browser/widescreen.mjs';
 import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
 import {chromium} from 'playwright';
 import {fake} from './fixture.mjs';
@@ -12,8 +13,10 @@ import {X509Certificate,createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const {env,rows,authorize}=fake();
-const first=random();
+let env,rows,authorize;
+const desktopSize=functionalViewports.find(size=>size.width===1440);
+const uhd=functionalViewports.find(size=>size.width===3840);
+const phone={width:393,height:870};
 // Exercise real browser cookie, CORS and sandbox behavior without a public server.
 const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
@@ -107,8 +110,8 @@ const server=createServer(tls,async(req,res)=>{
   res.end(Buffer.from(await output.arrayBuffer()));
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const origin=env.ORIGIN='https://127.0.0.1:'+server.address().port;
-const pages=env.PAGES='https://localhost:'+server.address().port+'/Codex-Calculators/';
+const origin='https://127.0.0.1:'+server.address().port;
+const pages='https://localhost:'+server.address().port+'/Codex-Calculators/';
 const site=new URL(pages).origin;
 // Trust this ephemeral loopback key for service worker requests as well as pages.
 const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'});
@@ -117,7 +120,7 @@ const args=['--ignore-certificate-errors-spki-list='+pin];
 const browser=await chromium.launch({args});
 const issues=[];
 async function setup(size,existing) {
-  const context=existing||await browser.newContext({viewport:size});
+  const context=existing||await browser.newContext({viewport:size,screen:size});
   if(!production){
     await context.route(url=>url.origin!==origin&&url.origin!==site,route=>route.abort());
     await installLobbies(context,site);
@@ -203,13 +206,15 @@ async function checkStartup(context,width){
       assert(await page.locator('#desk').isHidden());
       assert(await frame.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools));
       assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+      // The DOM removal and Chromium's separate frame detach event can arrive in either order.
+      const detached=status!==200&&page.waitForEvent('framedetached',{predicate:removed=>removed===frame});
       await release();release=null;
       if(status===200){
         await page.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
         await page.frameLocator('iframe[title="Codex Calcs"]').locator('#calculatorHome').waitFor();
         assert.equal(page.frames().find(f=>f!==page.mainFrame()),frame,'Reuse the prepared frame');
       }else{
-        await page.locator('iframe[title="Codex Calcs"]').waitFor({state:'detached'});
+        await Promise.all([detached,page.locator('iframe[title="Codex Calcs"]').waitFor({state:'detached'})]);
         assert(frame.isDetached(),'Failed authentication must discard the prepared frame');
         assert(await page.locator('#entry:not([aria-busy])').isVisible());
         assert.equal(await page.locator('#title').innerText(),'Sign in');
@@ -388,7 +393,7 @@ async function checkActions(context,width){
   await returned.page.close();
   // An expired deletion request must also retire alerts, but never a guest's
   // subscription on the same browser. Use the fixture session and push sink.
-  const own=width===1440,owner=own?'codex-alerts-'+createHash('sha256').update(binding).digest('hex'):'guest';
+  const own=width!==393,owner=own?'codex-alerts-'+createHash('sha256').update(binding).digest('hex'):'guest';
   const before=pushActions.length;
   await page.evaluate(record=>localStorage.setItem('codex-mission-push-v1',JSON.stringify(record)),{
     owner,token:random(),endpoint:'https://web.push.apple.com/synthetic-only',enabled:['bounties']});
@@ -417,6 +422,7 @@ function measure(label){
   };
 }
 async function checkNative(context,mode,root,host){
+    await checkDisplay(host,host.viewportSize());
     const box=root.locator('[data-desktop="bounties"]');
     await host.bringToFront();
     await context.grantPermissions(['notifications'],{origin:site});
@@ -531,7 +537,7 @@ async function checkNative(context,mode,root,host){
     await box.locator('button').waitFor({state:'hidden'});
     assert(!await box.locator('input').isChecked());
     await checkPush(mode,root,host);
-    console.log('Native toggle and service worker notification passed',mode);
+    console.log('Native toggle and service worker notification passed',mode,host.viewportSize());
 }
 async function checkPush(mode,root,host){
   // Chrome's OS permission and service worker are real. No external push provider is contacted.
@@ -653,12 +659,15 @@ function waitForIdleWorker(page){
     return true;
   });
 }
-async function checkUpgrade(context,page,frame){
+async function checkUpgrade(context,page,frame,viewport){
   upgradePhase='guest setup';upgradePhaseStarted=Date.now();
   const guest=await context.newPage(),later=await context.newPage();
-  await guest.setViewportSize({width:1440,height:900});
+  // Keep the original mixed mobile/desktop update. In the UHD run all tabs stay at 4K.
+  const guestSize=viewport.width===phone.width?desktopSize:viewport;
+  if(guestSize!==viewport)await guest.setViewportSize(guestSize);
   for(const tab of [guest,later]){
     await tab.goto(pages+'?guest=1&tool=portau');
+    await checkDisplay(tab,tab===guest?guestSize:viewport);
     await tab.locator('#ptSolo').waitFor();
     assert(await tab.locator('#pwaUpdateNotice').isHidden());
   }
@@ -668,6 +677,7 @@ async function checkUpgrade(context,page,frame){
   const probe=await context.newPage();
   await probe.goto(pages+'?guest=1&tool=bounties',{waitUntil:'commit'});
   await probe.locator('#bountiesApp:not([aria-busy])').waitFor();
+  await checkDisplay(probe,viewport);
   for(const id of ['shareWelcomeClose','accountTipClose']){
     const close=probe.locator('#'+id);
     if(await close.isVisible())await close.click();
@@ -710,7 +720,7 @@ async function checkUpgrade(context,page,frame){
   install();
   await later.locator('#pwaUpdateLater').click();
   assert(await later.locator('#pwaUpdateNotice').isHidden());
-  console.log('New release prompted signed-in mobile and guest desktop and mobile tabs. Later affected only its tab.');
+  console.log('New release prompted signed-in and guest tabs. Later affected only its tab.',viewport,guestSize);
   const saveURL=origin+'/api/save';
   pauseSave=true;
   await frame.locator('body').evaluate(()=>window.codexMemory.setItem('codex-timezone-preference-v1','Europe/Paris'));
@@ -731,6 +741,7 @@ async function checkUpgrade(context,page,frame){
     });
     const timing=measure('fresh launch '+mode);
     await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'});
+    await checkDisplay(launch,viewport);
     const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
     await content.locator('#ptSolo').waitFor();
     assert.deepEqual(failedAssets,[],'Update activation must not interrupt startup assets');
@@ -743,13 +754,19 @@ async function checkUpgrade(context,page,frame){
       // registration.active can still point to the previous activated worker.
       await waitForCheck(launch,'Guest controller v'+upgrade,async version=>{
         const worker=navigator.serviceWorker.controller;
-        if(worker?.state!=='activated')return 'controller '+(worker?.state||'missing');
+        async function diagnostic(reply){
+          const reg=await navigator.serviceWorker.getRegistration();
+          return JSON.stringify({reply,controller:worker?.state||'missing',sameController:worker===navigator.serviceWorker.controller,
+            active:reg?.active?.state||null,waiting:reg?.waiting?.state||null,installing:reg?.installing?.state||null,
+            launchReady:window.codexLaunchReady??null,meta:document.querySelector('meta[name="riven-version"]')?.content});
+        }
+        if(worker?.state!=='activated')return diagnostic('not activated');
         const channel=new MessageChannel();
         return new Promise(resolve=>{
-          const timer=setTimeout(()=>finish('no version reply'),500);
+          const timer=setTimeout(()=>finish(diagnostic('no version reply')),500);
           function finish(ok){clearTimeout(timer);channel.port1.close();resolve(ok)}
           channel.port1.onmessage=e=>finish(e.data?.version==='v'+version&&worker===navigator.serviceWorker.controller
-            ?true:'wrong controller or version');
+            ?true:diagnostic(e.data?.version??'missing version'));
           worker.postMessage({type:'GET_VERSION'},[channel.port2]);
         });
       },{arg:upgrade});
@@ -816,18 +833,18 @@ async function checkUpgrade(context,page,frame){
   console.log('Old guest tab accepted the already active release. The deferred tab was not reloaded.');
 }
 // Use a real temporary browser profile. Closing a tab alone doesn't exercise cookie persistence.
-async function checkRestart(){
+async function checkRestart(viewport){
   const profile=mkdtempSync(join(tmpdir(),'codex-restart-'));
-  const viewport={width:393,height:870};
   let ctx;
   async function restart(){
     await ctx?.close();
-    ctx=await chromium.launchPersistentContext(profile,{args,viewport});
+    ctx=await chromium.launchPersistentContext(profile,{args,viewport,screen:viewport});
     await setup(viewport,ctx);
   }
   try{
     await restart();
     const first=await open(ctx,random(),'google','/?tool=home');
+    await checkDisplay(first.page,viewport);
     await first.frame.locator('#calculatorHome').waitFor();
     const cookie=(await ctx.cookies()).find(c=>c.name==='__Host-codex-pages');
     assert(cookie?.secure&&cookie.httpOnly);
@@ -835,6 +852,7 @@ async function checkRestart(){
     assert(remaining>399*86400&&remaining<=400*86400+1,'Expected a 400-day remembered sign-in');
     await restart();
     const resumed=await open(ctx,null,'google','/?tool=portau');
+    await checkDisplay(resumed.page,viewport);
     await resumed.frame.locator('#ptSolo').waitFor();
     console.log('Remembered sign-in restored Portau after restarting Chromium.');
     // Simulate the previous release's handshake without intercepting navigations
@@ -853,24 +871,30 @@ async function checkRestart(){
     await restart();
     const guest=await ctx.newPage();
     await guest.goto(pages+'?tool=home');
+    await checkDisplay(guest,viewport);
     await guest.locator('#calculatorHome').waitFor();
     assert.equal(await guest.locator('#desk').count(),0);
     assert.equal((await ctx.cookies()).some(c=>c.name===cookie.name),false);
     assert.equal(await guest.evaluate(()=>localStorage.getItem('codex-account-enabled-v1')),null);
-    console.log('Remembered sign-in survived a full browser restart. Manual logout survived the next restart.');
+    console.log('Remembered sign-in survived a full browser restart. Manual logout survived the next restart.',viewport);
   }finally{
     await ctx?.close();
     rmSync(profile,{recursive:true,force:true});
   }
 }
-try {
-  const desktop=await setup({width:1440,height:900});
+async function checkProfiles(size){
+  // Each display starts with an empty account fixture, including the registration count.
+  ({env,rows,authorize}=fake());
+  Object.assign(env,{ORIGIN:origin,PAGES:pages});
+  const first=random();
+  const desktop=await setup(size);
   const mobile=await setup({width:375,height:780});
   // Exercise the installed iOS sizing branch with the normal browser fixture.
   await mobile.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true,configurable:true}));
   const a=await open(desktop,first);
+  await checkDisplay(a.page,size);
   await home(a.frame);
-  await checkStartup(desktop,1440);
+  await checkStartup(desktop,size.width);
   await a.frame.locator('#versionBtn').click();
   await a.frame.locator('#vcn').filter({hasText:'123,456'}).waitFor();
   await a.frame.locator('#ac').waitFor({state:'visible'});
@@ -1041,22 +1065,14 @@ try {
   assert.equal((await desktop.cookies()).length,0);
   assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
   console.log('Confirmed removal of the disposable profile left the other user intact.');
-  for(const width of [1440,393]){
-    const syncTabs=await setup({width,height:900});
-    const actions=await setup({width,height:900});
-    await checkActions(actions,width);
-    await actions.close();
-    const seeded=await open(syncTabs,random());
-    await seeded.page.close();
-    await sitewide(syncTabs,pages,true);
-    await syncTabs.close();
-  }
-  await checkRestart();
-  production=true;
-  execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
+  await desktop.close();await mobile.close();
+}
+async function checkCached(viewport){
+  upgrade='';pauseSave=false;
+  upgradePhase='setup';upgradePhaseStarted=0;
+  console.log('Production upgrade and native alerts',viewport);
   // Use full Chromium for the web notification API. The headless shell
   // reports denied even after its Permissions API returns granted.
-  const viewport={width:393,height:870};
   const cached=await setup(viewport,await chromium.launchPersistentContext('',{
     // Keep production traffic on loopback without CDP interception across
     // worker replacement. The HTTPS fixture counts real network transfers.
@@ -1064,12 +1080,13 @@ try {
     // CI uses a normal Chrome window under Xvfb. New-headless Chromium can
     // swallow OOPIF clicks (microsoft/playwright#33674); preserve real input
     // and the isolated frame rather than synthesizing DOM click events.
-    viewport,channel:'chromium',headless:process.env.CODEX_NATIVE_HEADED!=='1',
+    viewport,screen:viewport,channel:'chromium',headless:process.env.CODEX_NATIVE_HEADED!=='1',
     ignoreDefaultArgs:['--disable-notifications']
   }));
 
   transfers.clear();
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
+  await checkDisplay(page,viewport);
   const files=['data/drops.json','data/loadouts.json'];
   const counts=()=>files.map(f=>transfers.get(f)||0);
   try{await waitForCatalogs(page)}
@@ -1096,6 +1113,7 @@ try {
   await cached.setOffline(true);
   const offline=await cached.newPage();
   await offline.goto(pages+'?tool=drops');
+  await checkDisplay(offline,viewport);
   assert.equal(await offline.evaluate(()=>navigator.onLine),false);
   await offline.locator('#ddSearch').fill('Calda Toroid');
   await offline.locator('#ddResults').filter({hasText:'Calda Toroid'}).waitFor();
@@ -1129,7 +1147,7 @@ try {
   const progress=setInterval(()=>console.log('Upgrade progress',transfers.get('/api/load'),transfers.get('/api/save'),transfers.get('index.html'),upgradeProgress(),issues.slice(-2)),12000);
   upgradeDeadline=setTimeout(()=>{console.error('Upgrade test exceeded 100s',upgradeProgress(),issues.slice(-3));process.exit(1)},100000);
   let upgraded=false;
-  try{await checkUpgrade(cached,page,frame);upgraded=true}
+  try{await checkUpgrade(cached,page,frame,viewport);upgraded=true}
   catch(error){console.log('Upgrade stopped',String(error).slice(0,580),upgradeProgress(),issues.slice(-3));throw error}
   finally{
     clearInterval(progress);
@@ -1157,6 +1175,25 @@ try {
   console.log('Sign-out cleared the private session. No account save remained in storage or the public caches.');
   console.log('Production signed-in and offline guest searches shared a single download of each catalog.');
   await cached.close();
+}
+try {
+  for(const size of [desktopSize,uhd])await checkProfiles(size);
+  for(const size of functionalViewports){
+    console.log('Signed-in actions and tab sync',size);
+    const actions=await setup(size);
+    await checkActions(actions,size.width);
+    await actions.close();
+    const syncTabs=await setup(size);
+    const seeded=await open(syncTabs,random());
+    await checkDisplay(seeded.page,size);
+    await seeded.page.close();
+    await sitewide(syncTabs,pages,true);
+    await syncTabs.close();
+  }
+  for(const size of [phone,uhd])await checkRestart(size);
+  production=true;
+  execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
+  for(const size of [phone,uhd])await checkCached(size);
   assert.deepEqual(issues,[]);
 } finally {
   console.log('Browser errors',issues.slice(0,5));

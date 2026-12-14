@@ -6,6 +6,7 @@ import {gzipSync} from 'node:zlib';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {waitForCatalogs} from './browser/wait.mjs';
+import {functionalViewports,checkDisplay} from './browser/widescreen.mjs';
 const dir=path.resolve(process.argv[2]||'.');
 const prefix='/Codex-Calculators/';
 const types={js:'text/javascript',css:'text/css',html:'text/html',json:'application/json',png:'image/png',webp:'image/webp'};
@@ -32,8 +33,8 @@ function stats(){
   const totals={requests:requests.length,gzipBytes:requests.reduce((sum,r)=>sum+r.bytes,0),catalogs:requests.filter(r=>/^data\/(drops|loadouts)\.json$/.test(r.file)).length};
   requests.length=0;return totals;
 }
-async function sample(i){
-  const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce',locale:'en-US'});
+async function sample(i,viewport){
+  const ctx=await browser.newContext({viewport,screen:viewport,reducedMotion:'reduce',locale:'en-US'});
   const external=new Map();
   await ctx.route('https://**',route=>{const host=new URL(route.request().url()).hostname;external.set(host,(external.get(host)||0)+1);return route.abort()});
   const page=await ctx.newPage();
@@ -50,6 +51,7 @@ async function sample(i){
   }
   stats();
   const cold=await launch();
+  await checkDisplay(page,viewport);
   await waitForCatalogs(page);
   await page.waitForTimeout(500);
   const install=stats();
@@ -57,7 +59,7 @@ async function sample(i){
   const warm=await launch();
   await page.waitForTimeout(750);
   const repeat=stats();assert.equal(repeat.catalogs,0);
-  const row={cold,warm,install,repeat};
+  const row={...viewport,cold,warm,install,repeat};
   if(i===0){
     external.clear();
     await page.waitForTimeout(6000);row.idle6s={...stats(),external:[...external]};
@@ -76,5 +78,7 @@ async function sample(i){
   await ctx.close();console.log(JSON.stringify(row));
 }
 try{
-  for(let i=0;i<Number(process.argv[3]||5);i++)await sample(i);
+  for(const viewport of functionalViewports){
+    for(let i=0;i<Number(process.argv[3]||5);i++)await sample(i,viewport);
+  }
 }finally{await browser.close();server.close()}

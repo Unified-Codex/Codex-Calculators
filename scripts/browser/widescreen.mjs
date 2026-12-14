@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import {installFeeds} from './feeds.mjs';
 
+// The functional suite starts each display at its native size. The layout
+// suite also resizes live pages and exercises scaled and ultrawide screens.
+export const functionalViewports=[
+  {width:1440,height:900},{width:393,height:900},{width:3840,height:2160}
+];
+export async function checkDisplay(page,{width,height},dpr=1){
+  assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height,devicePixelRatio]),
+    [width,height,width,height,dpr],'Viewport, screen and display scale');
+}
+
 const displays=[
   {dpr:1,sizes:[[2560,1080],[3440,1440],[3840,2160],[5120,1440]]},
   {dpr:1.5,sizes:[[2560,1440]]},
@@ -29,7 +39,7 @@ async function boardLayout(page){
   return columns;
 }
 
-async function checkLayout(page,id,width,dpr){
+async function checkLayout(page,id,width){
   await settled(page);
   const root=id==='home'?'#calculatorHome':'#'+id+'App';
   const metrics=await page.locator(root).evaluate(main=>{
@@ -40,9 +50,8 @@ async function checkLayout(page,id,width,dpr){
       main.id==='circuitApp'?grid('#circuitWeekCards'):main.id==='loadoutApp'?grid('#lrSlotGrid'):null;
     return {width:box.width,center:(box.left+box.right)/2,viewport:document.documentElement.clientWidth,
       overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-      font:parseFloat(getComputedStyle(document.documentElement).fontSize),columns,dpr:devicePixelRatio};
+      font:parseFloat(getComputedStyle(document.documentElement).fontSize),columns};
   });
-  assert.equal(metrics.dpr,dpr);
   assert(metrics.overflow<=2,'Page scrolls horizontally by '+metrics.overflow+'px');
   assert(Math.abs(metrics.center-metrics.viewport/2)<2,'Content is off center');
   assert(metrics.font>16&&metrics.font<=24,'Unexpected large-screen type size '+metrics.font);
@@ -72,8 +81,9 @@ async function checkLayout(page,id,width,dpr){
 }
 export default async function widescreen(browser,url,ids){
   for(const {dpr,sizes} of displays){
+    const viewport={width:sizes[0][0],height:sizes[0][1]};
     const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',locale:'en-US',
-      viewport:{width:sizes[0][0],height:sizes[0][1]},deviceScaleFactor:dpr});
+      viewport,screen:viewport,deviceScaleFactor:dpr});
     let where='';
     try{
       await context.route('https://**',r=>r.abort());
@@ -97,7 +107,8 @@ export default async function widescreen(browser,url,ids){
         for(const [width,height] of sizes){
           where=id+' at '+width+'x'+height+' ('+dpr+'x)';
           await page.setViewportSize({width,height});
-          await checkLayout(page,id,width,dpr);
+          await checkDisplay(page,{width,height},dpr);
+          await checkLayout(page,id,width);
         }
       }
       assert.deepEqual(errors,[]);

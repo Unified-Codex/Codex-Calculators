@@ -44,7 +44,21 @@ The public Tools page, version source and [successful deployment](https://github
 | DOM nodes after warm-up / 32 further switches | 5,892 / 5,892 | 5,892 / 5,892 |
 | JS heap bytes after GC, warm-up / final | 3,433,416 / 3,591,524 | 3,441,028 / 3,599,476 |
 
-The install grew by 8,234 compressed bytes (0.38%). There was no measured startup speedup. The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
+The install grew by 8,234 compressed bytes (0.38%). The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
+
+### Display coverage through 4K
+
+The shared functional suite now tests 393 × 900, 1440 × 900 and **3840 × 2160**, checking the browser viewport, screen size and pixel ratio. Run it against both source and production. The wide-layout sweep adds live resizing, ultrawide screens through 5120 × 1440 and 4K equivalents at 150% and 200% scaling. The account suite includes desktop and phone profiles plus a 4K restart, multi-tab synchronization and update tests. These are browser fixtures. Physical monitor, device notification and touch behavior require separate evidence.
+
+The expanded startup sweep used another five fresh profiles per size and build. Timings varied in both directions. The 4K gain was smaller than the variation across samples. Median request and byte counts matched the table at all sizes. No idle external requests or listener growth appeared after the switches.
+
+| CSS pixels | 9.5.11 cold / warm | 9.6.0 cold / warm |
+| --- | ---: | ---: |
+| 393 × 900 | 118 / 61 ms | 160 / 87 ms |
+| 1440 × 900 | 128 / 68 ms | 142 / 74 ms |
+| 3840 × 2160 | 204 / 119 ms | 187 / 107 ms |
+
+In additional Chrome fixtures at each size, new Fissure and Bounty matches without push produced two fallback banners with tags verified against the Worker parsers. Removing both favorites before the delay or receiving successful push receipts produced zero fallback banners. The timers and notification surfaces in that comparison were simulated.
 
 For Worker measurements run `node push/build.mjs` in each checkout and `node scripts/audit-alerts.mjs ../baseline .` from the candidate. One synthetic profile watches all three trackers for six simulated hours. Statement counts are distinct from billable rows.
 
@@ -63,7 +77,7 @@ The first integrated build at [dd3c2e1](https://github.com/Unified-Codex/Codex-C
 
 The [revised application and Worker source](https://github.com/Unified-Codex/Codex-Calculators/commit/f05a7c6fa432d7001079ec6388c82761bd922b4b) also guards against a temporarily unavailable service worker during startup. The combined Node checks include 73 dispatcher and transport cases, 48 client push cases, 16 desktop cases and 24 account cases. Use branch checks for the final commit including the rehearsal script and documentation.
 
-**Local recovery rehearsal passed at 1440 and 393 pixels.** Build the candidate. In a separate disposable checkout of 6d3f057, set both fields in `version.js` to a higher test-only version (9.6.1 in this rehearsal) and run `node scripts/build.mjs`. From the candidate run `node scripts/audit-rollback.mjs . ../recovery-preview` with the path to that built checkout. The script creates a fresh guest browser on loopback, saves an R4 setup, one weekly pulse and an Arbitration favorite, then offers the prior app logic through the real service worker update flow. It compares all three saves before and after the change, disconnects and opens the setup and weekly progress again. The temporary recovery build is never published. This covers browser recovery on the existing path. It does not exercise a live Worker rollback, provider login or a transfer between sites.
+**Local recovery rehearsal passed at 393 × 900, 1440 × 900 and 3840 × 2160.** Build the candidate. In a separate disposable checkout of 6d3f057, set both fields in `version.js` to a higher test-only version (9.6.1 in this rehearsal) and run `node scripts/build.mjs`. From the candidate run `node scripts/audit-rollback.mjs . ../recovery-preview` with the path to that built checkout. The script creates a fresh guest browser on loopback, saves an R4 setup, one weekly pulse and an Arbitration favorite, then offers the prior app logic through the real service worker update flow. It compares all three saves before and after the change, disconnects and opens the setup and weekly progress again. The temporary recovery build is never published. This covers browser recovery on the existing path. It does not exercise a live Worker rollback, provider login or a transfer between sites.
 
 ## Release checkpoint and recovery
 

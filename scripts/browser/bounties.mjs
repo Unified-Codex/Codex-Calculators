@@ -16,7 +16,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
       return {x,top:top-origin,bottom:bottom-origin};
     });
   });
-  const columns=width>=1072?2:1;
+  const columns=width===3840?4:width>=1072?2:1;
   const checkGaps=rects=>rects.slice(columns).forEach((rect,i)=>{
     assert.equal(rect.x,rects[i].x);
     assert(Math.abs(rect.top-rects[i].bottom-16)<1,'Unexpected gap between bounty boards');
@@ -32,7 +32,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await $('#btSearch').fill('');
   checkGaps(expanded);
   assert(expanded[columns].top>before[columns].top);
-  if(columns===2)assert.equal(expanded[3].top,before[3].top);
+  for(let i=columns+1;i<2*columns;i++)assert.equal(expanded[i].top,before[i].top);
   await rewards.click();
   const closed=await boardRects();
   checkGaps(closed);

@@ -6,6 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {waitForCatalogs} from './browser/wait.mjs';
+import {functionalViewports,checkDisplay} from './browser/widescreen.mjs';
 
 assert.equal(process.argv.length,4,'Usage: node scripts/audit-rollback.mjs <candidate> <recovery>');
 const [candidate,recovery]=process.argv.slice(2).map(dir=>path.resolve(dir));
@@ -33,9 +34,10 @@ const url='http://127.0.0.1:'+server.address().port+prefix+'?guest=1&tool=';
 let browser;
 try{
   browser=await chromium.launch();
-  for(const width of [1440,393]){
+  for(const viewport of functionalViewports){
     root=candidate;
-    const ctx=await browser.newContext({viewport:{width,height:900},hasTouch:width===393,isMobile:width===393,reducedMotion:'reduce',locale:'en-US'});
+    const {width,height}=viewport;
+    const ctx=await browser.newContext({viewport,screen:viewport,hasTouch:width===393,isMobile:width===393,reducedMotion:'reduce',locale:'en-US'});
     await ctx.route('https://**',route=>route.abort());
     const errors=[],page=await ctx.newPage();
     page.setDefaultTimeout(15000);
@@ -51,6 +53,7 @@ try{
       'riven-calculator-saved-setups-v1','codex-calcs-weekly-tracker-v1','codex-arbitrations-v1'
     ].map(k=>JSON.parse(localStorage.getItem(k))));
     await page.goto(url+'riven');
+    await checkDisplay(page,viewport);
     await waitForCatalogs(page);
     assert.equal(await label(),beforeVersion);
     const rank=page.getByRole('combobox',{name:'Riven rank',exact:true});
@@ -85,7 +88,7 @@ try{
     assert.equal(await label(),afterVersion);
     assert.deepEqual(await read(),before);
     assert.deepEqual(errors,[]);
-    console.log(width+'px guest recovered from '+beforeVersion+' to '+afterVersion+', retained three saves and reopened offline');
+    console.log(width+'x'+height+' guest recovered from '+beforeVersion+' to '+afterVersion+', retained three saves and reopened offline');
     await ctx.close();
   }
 }finally{await browser?.close();server.close()}

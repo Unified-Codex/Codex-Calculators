@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {installFeeds,testClip} from './feeds.mjs';
+import {checkDisplay} from './widescreen.mjs';
 
 // An independent origin profile keeps this exercise out of the normal feed counters.
-export default async function preferences(browser,url){
-  const ctx=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+export default async function preferences(browser,url,viewport){
+  const ctx=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce'});
   try{
     await ctx.route('https://**',route=>route.abort());
     await installFeeds(ctx);
@@ -14,6 +15,7 @@ export default async function preferences(browser,url){
       tab.on('pageerror',err=>errors.push(err.message));
     }
     const [a,b]=tabs;
+    for(const tab of tabs)await checkDisplay(tab,viewport);
     const open=async(tab,id)=>{
       await tab.goto(url+'?tool='+id);
       await tab.waitForFunction(id=>!document.getElementById(id+'App').hasAttribute('aria-busy'),id);

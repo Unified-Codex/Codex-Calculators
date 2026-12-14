@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {installFeeds} from './feeds.mjs';
+import {checkDisplay} from './widescreen.mjs';
 
 export default async function startup(browser,url,width){
-  const ctx=await browser.newContext({viewport:{width,height:850},serviceWorkers:'block',reducedMotion:'reduce',locale:'en-US'});
+  const viewport={width,height:width===3840?2160:850};
+  const ctx=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce',locale:'en-US'});
   const order=['dashboard','riven','weekly','fissures','arbitrations','bounties','drops','teshin','circuit','gunco','nightwave','loadout','relic','coin','duplicate','invigorations','portau'];
   try{
     await ctx.route('https://**',r=>r.abort());
@@ -19,6 +21,7 @@ export default async function startup(browser,url,width){
     };
     await page.goto(url);
     await tour.waitFor();
+    await checkDisplay(page,viewport);
     assert(await $('#dashDefault').isChecked());
     assert(await $('#dashIntro [data-calc-back]').isVisible());
     assert((await $('#dashIntroMessage').innerText()).includes('Back to Tools'));
@@ -35,9 +38,11 @@ export default async function startup(browser,url,width){
     assert(Math.abs((await $('#accountTip').evaluate(el=>parseFloat(getComputedStyle(el,'::before').left)))+box.x-link.x-link.width/2)<4);
     await $('#accountTipClose').click();
     assert.deepEqual(await cards(),order);
-    const sizes=width===1440?[1100,1280,1440,1920]:[360,393];
+    const sizes=width===3840?[3840]:width===1440?[1100,1280,1440,1920]:[360,393];
     for(const w of sizes){
-      await page.setViewportSize({width:w,height:850});
+      const size={width:w,height:viewport.height};
+      await page.setViewportSize(size);
+      await checkDisplay(page,size);
       const rows=await $('.calc-choice-item').evaluateAll(nodes=>{
         const counts=new Map();
         for(const node of nodes){
@@ -46,9 +51,9 @@ export default async function startup(browser,url,width){
         }
         return [...counts.values()];
       });
-      assert.deepEqual(rows,w>=1100?[5,5,5,2]:Array(order.length).fill(1));
+      assert.deepEqual(rows,w>=2176?[6,6,5]:w>=1100?[5,5,5,2]:Array(order.length).fill(1));
     }
-    await page.setViewportSize({width,height:850});
+    await page.setViewportSize(viewport);
     await page.reload();await ready();
     await $('.dash-shard-art').waitFor();
     await page.waitForFunction(()=>!document.getElementById('dashRefresh').disabled);

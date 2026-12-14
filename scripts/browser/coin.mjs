@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkDisplay} from './widescreen.mjs';
 
 export default async function coin({$,page,wait}){
   const outcomes=await page.evaluate(async()=>{
@@ -68,7 +69,8 @@ async function flipTo(page,side,button='#coinFlipOnce'){
 }
 
 async function checkSpin(original){
-  const ctx=await original.context().browser().newContext({viewport:original.viewportSize(),
+  const viewport=original.viewportSize();
+  const ctx=await original.context().browser().newContext({viewport,screen:viewport,
     locale:'en-US',reducedMotion:'no-preference',serviceWorkers:'block'});
   try{
     await ctx.route('https://**',route=>route.abort());
@@ -76,6 +78,7 @@ async function checkSpin(original){
     const url=new URL(original.url());
     url.searchParams.set('tool','coin');
     await page.goto(url.href);
+    await checkDisplay(page,viewport);
     const disc=page.locator('#coinDisc'),quick=page.locator('#coinQuickMode');
     await page.locator('#coinApp:not([aria-busy])').waitFor();
     const welcome=page.locator('#shareWelcomeClose');

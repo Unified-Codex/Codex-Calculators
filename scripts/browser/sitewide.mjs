@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {installFeeds} from './feeds.mjs';
+import {checkDisplay} from './widescreen.mjs';
 
 export async function installLobbies(context,site){
   const host='codex-portau.unified-codex.workers.dev';
@@ -120,6 +121,7 @@ export default async function sitewide(ctx,url,account=false){
   }]));
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
+  await checkDisplay(home,home.viewportSize());
   if(account)await home.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);

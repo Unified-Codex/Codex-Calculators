@@ -1,4 +1,11 @@
 import assert from 'node:assert/strict';
+import {checkDisplay} from './widescreen.mjs';
+
+async function checkLayout(page,display){
+  await checkDisplay(page,display);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),
+    'Portau fits the page at '+display.width+'x'+display.height);
+}
 
 async function checkResult(page,opponent){
   const dialog=page.locator('#ptResultDialog');
@@ -6,7 +13,8 @@ async function checkResult(page,opponent){
   assert(await dialog.evaluate(el=>el.matches(':modal')));
   assert(await dialog.evaluate(el=>{
     const box=el.getBoundingClientRect();
-    return box.left>=0&&box.right<=document.documentElement.clientWidth&&el.scrollWidth===el.clientWidth;
+    return box.left>=0&&box.right<=document.documentElement.clientWidth&&box.top>=0&&box.bottom<=innerHeight&&
+      el.scrollWidth===el.clientWidth&&el.scrollHeight===el.clientHeight;
   }),'The full scorecard and its actions fit the viewport');
   const scores=await dialog.locator('dd').allTextContents();
   assert.deepEqual(scores,[await page.locator('#ptMyScore').innerText(),await page.locator('#ptOtherScore').innerText()]);
@@ -29,8 +37,10 @@ async function checkCardLayout(page){
   await page.locator('#ptBoard button:enabled').first().click();
   await page.locator('#ptBoard .pt-joker').first().waitFor();
   try{
-    for(const width of [320,393,768,1440,2048,2560]){
-      await page.setViewportSize({width,height:original.height});
+    for(const width of [320,393,768,1440,2048,2560,3840]){
+      const height=width===3840?2160:900;
+      await page.setViewportSize({width,height});
+      await checkLayout(page,{width,height});
       const layout=await page.evaluate(async()=>{
         await document.fonts.ready;
         const board=document.querySelector('#ptBoard');
@@ -47,24 +57,28 @@ async function checkCardLayout(page){
         }).map(el=>el.textContent);
         const joker=board.querySelector('.pt-joker'),face=joker.getBoundingClientRect();
         const slot=joker.parentElement,box=slot.getBoundingClientRect();
+        const rect=board.getBoundingClientRect();
         return {misplaced,columns:cells.filter(el=>el.offsetTop===cells[0].offsetTop).length,
           verticallyCentered:Math.abs(face.top+face.height/2-box.top-box.height/2)<=2,
           clearCaption:slot.querySelector('small').getBoundingClientRect().bottom<=face.top,
-          boardWidth:board.clientWidth,viewport:document.documentElement.clientWidth,
-          overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+          boardWidth:rect.width,center:rect.left+rect.width/2,viewport:document.documentElement.clientWidth,
+          rem:parseFloat(getComputedStyle(document.documentElement).fontSize)};
       });
       assert.deepEqual(layout.misplaced,[],'Card text at '+width+'px');
       assert(layout.verticallyCentered&&layout.clearCaption,'Joker alignment at '+width+'px');
-      assert(layout.overflow<=2,'Page overflow at '+width+'px');
+      assert(Math.abs(layout.center-layout.viewport/2)<=2,'Board centering at '+width+'px');
       if(width>=1440){
         assert.equal(layout.columns,13);
-        assert(layout.boardWidth>=.88*layout.viewport,'Desktop board width at '+width+'px');
+        // The game surface caps its width at 150rem on large displays.
+        const available=width===3840?Math.min(layout.viewport,150*layout.rem):layout.viewport;
+        assert(layout.boardWidth>=.88*available,'Desktop board width at '+width+'px');
       }else assert(layout.columns<13);
     }
   }finally{await page.setViewportSize(original)}
 }
 
 export default async function portau({page,ctx,$}){
+  const display=page.viewportSize();
   const rules=$('#ptRules'),dialog=$('#ptRulesDialog');
   await rules.click();
   await dialog.waitFor();
@@ -131,8 +145,10 @@ export default async function portau({page,ctx,$}){
     }
     await join(guest);await guest.locator('#ptTable').waitFor();await $('#ptTable').waitFor();
     await join(third);await third.getByText('Lobby is full.',{exact:true}).waitFor();
+    await Promise.all([page,guest,third].map(p=>checkLayout(p,display)));
     await page.reload();
     await $('#ptTable').waitFor();
+    await checkLayout(page,display);
     assert((await $('#ptRoomName').innerText()).includes(code));
     for(let i=0;!await $('#ptAgain').isVisible();i++){
       assert(i<150);
@@ -168,6 +184,7 @@ export default async function portau({page,ctx,$}){
     await invited.click();
     for(const p of [page,guest]){
       await p.waitForFunction(()=>document.getElementById('ptRoomName').textContent.includes('Round 2'));
+      await checkLayout(p,display);
       assert(await p.locator('#ptResultDialog').isHidden());
       assert((await p.locator('#ptRoomName').innerText()).includes(code));
       assert.equal(await p.locator('#ptMyScore').innerText(),'0');

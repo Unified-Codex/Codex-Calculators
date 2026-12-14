@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {installFeeds} from './feeds.mjs';
+import {checkDisplay} from './widescreen.mjs';
 
-export default async function recovery(browser,url){
-  const ctx=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce'});
+export default async function recovery(browser,url,viewport){
+  const ctx=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce'});
   try{
     await ctx.route('https://**',route=>route.abort());
     await installFeeds(ctx);
     const page=await ctx.newPage(),errors=[];
+    await checkDisplay(page,viewport);
     page.setDefaultTimeout(8000);
     page.on('pageerror',e=>errors.push(e.message));
     const open=async id=>{

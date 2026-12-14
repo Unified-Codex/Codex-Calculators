@@ -1,5 +1,5 @@
 import sitewide from './browser/sitewide.mjs';
-import widescreen,{wideWidths} from './browser/widescreen.mjs';
+import widescreen,{checkDisplay,functionalViewports,wideWidths} from './browser/widescreen.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
@@ -61,15 +61,18 @@ let browser;
 try {
   browser = await browserType.launch(edge?{channel:'msedge'}:{});
   if(!values.wide&&!values.tool){
-    for(const width of [1440,393]){
-      const tabs=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+    for(const viewport of functionalViewports){
+      const tabs=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce'});
       await tabs.route('https://**',r=>r.abort());
+      console.log(mode,'sitewide',viewport.width+'x'+viewport.height);
       try{await sitewide(tabs,url)}finally{await tabs.close()}
     }
   }
-  for(const width of values.wide?[]:[1440,393]){
+  for(const viewport of values.wide?[]:functionalViewports){
+    const {width,height}=viewport;
+    const colorScheme=width===393?'light':'dark';
     let stage = 'setup';
-    const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:width===1440?'dark':'light',locale:'en-US',reducedMotion:'reduce'});
+    const ctx=await browser.newContext({viewport,screen:viewport,colorScheme,locale:'en-US',reducedMotion:'reduce'});
     await ctx.tracing.start({screenshots:true,snapshots:true});
     try{
     const page=await ctx.newPage(),errors=[];
@@ -88,6 +91,7 @@ try {
     stage = 'homepage';
     // Start directly on the tool grid to keep feed request counts isolated.
     await page.goto(url+'?tool=home');
+    await checkDisplay(page,viewport);
     const $=s=>page.locator(s);
     const wait=async fn=>{
       try{await page.waitForFunction(fn)}
@@ -118,7 +122,7 @@ try {
       assert(labels.some(text=>text.startsWith('(UTC-10:00) Honolulu')));
     };
     if (!values.tool) {
-    assert.equal(await $('html').getAttribute('data-pal'),width===1440?'wally':'lotus');
+    assert.equal(await $('html').getAttribute('data-pal'),colorScheme==='dark'?'wally':'lotus');
     stage='manual theme priority';
     const paletteState=()=>page.evaluate(()=>{
       const root=document.documentElement,style=getComputedStyle(root);
@@ -141,7 +145,7 @@ try {
         assert.deepEqual(await paletteState(),selected,'Theme lost on reload for '+(id||'Tenno Void'));
       }
     }
-    await page.emulateMedia({colorScheme:width===1440?'dark':'light'});
+    await page.emulateMedia({colorScheme});
     await $('#tb').click();await $('#tl [data-k="gold"]').click();
     const zoneInput=$('#codexTimezoneSearch');
     await zoneInput.click();
@@ -339,6 +343,7 @@ try {
     };
     for(const id of targets){
       stage = id;
+      await checkDisplay(page,viewport);
       if(id==='drops')assert.equal(dropRequests,0,'Catalog fetched before opening Drops');
       if(id==='fissures')assert.equal(feeds.fissures(),0);
       if(id==='bounties')assert.equal(feeds.bounties(),0);
@@ -430,14 +435,14 @@ try {
     await wait(()=>document.querySelector('#dashStatus').classList.contains('stale'));
     assert.equal(await $('#dashGrid .dash-card').count(),20);
     }
-    if(!values.tool&&width===1440){
+    if(!values.tool&&width>=1440){
       stage='cross-tab preferences and shared links';
-      await preferences(browser,url);
+      await preferences(browser,url,viewport);
       stage='tracker recovery';
-      await recovery(browser,url);
+      await recovery(browser,url,viewport);
     }
     assert.equal(errors.length, 0, errors.slice(0, 3).join(' | '));
-    console.log(mode + ' ' + width + 'px · ' + (values.tool || targets.length + ' tools') + ' passed');
+    console.log(mode + ' ' + width + 'x' + height + ' · ' + (values.tool || targets.length + ' tools') + ' passed');
     }catch(error){
       const trace = 'test-results/trace-' + mode + '-' + (values.tool || 'full') + '-' + width + '.zip';
       fs.mkdirSync('test-results',{recursive:true});
@@ -460,5 +465,6 @@ try {
 }
 if (values.metrics) {
   console.log(JSON.stringify({mode, target: values.tool || 'all', toolCount: targets.length,
-    viewports: [...(values.wide?[]:[1440,393]),...(values.wide||!values.tool?wideWidths:[])], elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
+    viewports: [...new Set([...(values.wide?[]:functionalViewports.map(v=>v.width)),...(values.wide||!values.tool?wideWidths:[])])],
+    elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));
 }
