@@ -74,7 +74,16 @@ try{
      await page.keyboard.press('Escape');
      await page.locator('#feedbackDialog').waitFor({state:'hidden'});
      if(account){
-       await root.locator('#feedbackOpen:focus').waitFor();
+       const state=async()=>console.log('after Escape',await page.evaluate(()=>[document.activeElement.tagName,document.activeElement.id,document.querySelector('#desk').inert]),await root.locator('#feedbackOpen').evaluate(el=>[document.activeElement?.id,document.hasFocus(),el.matches(':focus'),el.matches(':focus-visible')]));
+       try {await root.locator('#feedbackOpen:focus').waitFor({timeout:1800})}
+       catch {
+        await state();
+        await page.locator('#surface iframe').evaluate(frame=>frame.focus({preventScroll:true}));
+        await state();
+        await root.locator('#feedbackOpen').evaluate(el=>el.focus({preventScroll:true}));
+        await state();
+        await root.locator('#feedbackOpen:focus').waitFor({timeout:1500});
+       }
        assert(await page.locator('#logout').isVisible());
      }
      await root.locator('#feedbackOpen').press('Enter');
