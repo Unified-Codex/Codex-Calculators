@@ -42,7 +42,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   const desktop=window.codexDesktop;
   const audible=()=>!!(cue&&favorites.size);
   const armed=()=>audible()||!!(favorites.size&&desktop.enabled('fissures'));
-  desktop.bind('fissures',visibility,play);
+  desktop.bind('fissures',visibility,()=>play(true));
   function summary(){
     get('Summary').textContent=labels[2]+' · '+labels[3+ids.indexOf(cue)]+(desktop.enabled('fissures')?' · '+document.querySelector('[data-desktop=fissures] span').textContent:'')+(audible()&&!player.ready()?' · '+labels[17]:'');
     get('Preview').disabled=!cue;
@@ -54,9 +54,9 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
     if(!cue)return;
     player.unlock();setTimeout(summary,150);
   };
-  function play(){
+  function play(preview=false){
     if(!cue)return;
-    if(!player.play(cue,Number(volume.value))){feedback(17);return}
+    if(!(preview&&player.preview?player.preview:player.play)(cue,Number(volume.value))){feedback(17);return}
     setTimeout(()=>{if(!player.ready())feedback(17);summary()},250);
   }
   let pendingAudio=false;
@@ -141,10 +141,10 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   search.addEventListener('input',render);
   saved.addEventListener('click',()=>{only=!only;search.value='';render()});
   sound.addEventListener('change',()=>{
-    cue=sound.value;player.stop();feedback(-1);unlock();if(!window.codexMemory||cue!=='custom')persist({sound:cue});summary();visibility();play();
+    cue=sound.value;player.stop();feedback(-1);unlock();if(!window.codexMemory||cue!=='custom')persist({sound:cue});summary();visibility();play(true);
   });
   volume.addEventListener('input',()=>{player.volume(Number(volume.value));persist({volume:volume.value})});
-  get('Preview').addEventListener('click',()=>{feedback(-1);unlock();play()});
+  get('Preview').addEventListener('click',()=>{feedback(-1);unlock();play(true)});
   get('File').addEventListener('change',async e=>{
     const file=e.target.files[0];if(!file)return;
     const request=++clipRequest;
@@ -158,7 +158,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
       clipRevision=crypto.randomUUID();
       player.clip(buffer);custom=file;cue='custom';
       if(!window.codexMemory)persist({sound:cue,clipRevision});
-      options();feedback(-1);play();visibility();
+      options();feedback(-1);play(true);visibility();
     }catch{if(request===clipRequest)feedback(18)}finally{if(request===clipRequest)clipLoading=false}
   });
   get('Delete').addEventListener('click',async()=>{

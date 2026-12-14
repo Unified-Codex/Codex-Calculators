@@ -31,29 +31,61 @@
   const codes=new Set(['subscription','vapid','payload','provider','unavailable','limit']);
   const reasons=new Set(['BadTtl','BadUrgency','BadWebPushRequest','BadWebPushTopic','VapidPkHashMismatch',
     'IdleTimeout','BadAuthorizationHeader','BadJwtToken','BadVapidPublicKey','BadPath','MethodNotAllowed',
-    'PayloadTooLarge','TooManyRequests','InternalServerError','ServiceUnavailable','Shutdown']);
+    'PayloadTooLarge','TooManyRequests','InternalServerError','ServiceUnavailable','Shutdown',
+    'ClientNetwork','ClientResponse','ServicePaused','ApiLimiter','Dispatch','DispatchOverloaded','SenderPrepare','ProviderTransport']);
+  const limitReasons=['api','cooldown','delivery','edits','devices'];
+  const limitWords={
+    en:'Too many requests from this connection.|A test was just requested on this device.|The alert service has reached its daily delivery limit.|The alert service has reached its daily settings limit.|The alert service has reached its device limit.|Try again after {time}.',
+    es:'Demasiadas solicitudes desde esta conexión.|Se acaba de solicitar una prueba en este dispositivo.|El servicio de alertas alcanzó su límite diario de envíos.|El servicio de alertas alcanzó su límite diario de cambios de ajustes.|El servicio de alertas alcanzó su límite de dispositivos.|Inténtalo de nuevo después de las {time}.',
+    pt:'Muitas solicitações desta conexão.|Um teste acabou de ser solicitado neste dispositivo.|O serviço de alertas atingiu o limite diário de envios.|O serviço de alertas atingiu o limite diário de alterações de configurações.|O serviço de alertas atingiu o limite de dispositivos.|Tente novamente após {time}.',
+    fr:'Trop de demandes depuis cette connexion.|Un test vient d’être demandé sur cet appareil.|Le service d’alertes a atteint sa limite quotidienne d’envois.|Le service d’alertes a atteint sa limite quotidienne de modifications des réglages.|Le service d’alertes a atteint sa limite d’appareils.|Réessayez après {time}.',
+    ru:'Слишком много запросов с этого подключения.|На этом устройстве только что запрошен тест.|Сервис оповещений достиг дневного лимита отправок.|Сервис оповещений достиг дневного лимита изменений настроек.|Сервис оповещений достиг лимита устройств.|Повторите после {time}.',
+    de:'Zu viele Anfragen über diese Verbindung.|Auf diesem Gerät wurde gerade ein Test angefordert.|Der Hinweisdienst hat sein tägliches Sendelimit erreicht.|Der Hinweisdienst hat sein tägliches Limit für Einstellungsänderungen erreicht.|Der Hinweisdienst hat sein Gerätelimit erreicht.|Versuche es nach {time} erneut.',
+    it:'Troppe richieste da questa connessione.|È appena stato richiesto un test su questo dispositivo.|Il servizio di avvisi ha raggiunto il limite giornaliero di invii.|Il servizio di avvisi ha raggiunto il limite giornaliero di modifiche alle impostazioni.|Il servizio di avvisi ha raggiunto il limite di dispositivi.|Riprova dopo le {time}.',
+    pl:'Zbyt wiele żądań z tego połączenia.|Na tym urządzeniu właśnie zażądano testu.|Usługa alertów osiągnęła dzienny limit wysyłania.|Usługa alertów osiągnęła dzienny limit zmian ustawień.|Usługa alertów osiągnęła limit urządzeń.|Spróbuj ponownie po {time}.',
+    zh:'此连接的请求过多。|此设备刚刚请求了测试。|提醒服务已达到每日发送上限。|提醒服务已达到每日设置修改上限。|提醒服务已达到设备数量上限。|请在 {time} 后重试。',
+    ja:'この接続からのリクエストが多すぎます。|この端末ではテストをリクエストしたばかりです。|通知サービスの1日の送信上限に達しました。|通知サービスの1日の設定変更上限に達しました。|通知サービスの端末数の上限に達しました。|{time} 以降に再度お試しください。',
+    ar:'طلبات كثيرة من هذا الاتصال.|طُلب اختبار للتو على هذا الجهاز.|بلغت خدمة التنبيهات حد الإرسال اليومي.|بلغت خدمة التنبيهات الحد اليومي لتغييرات الإعدادات.|بلغت خدمة التنبيهات الحد الأقصى للأجهزة.|حاول مجددًا بعد {time}.'
+  };
   // Diagnostic identifiers are fixed public values, never a provider response,
   // subscription URL or device secret. Sanitize again before rendering them.
-  const publicFailure=e=>({
-    ...(Number.isInteger(e?.status)&&e.status>=400&&e.status<=599?{status:e.status}:{}),
-    ...(codes.has(e?.code)?{code:e.code}:{}),...(reasons.has(e?.reason)?{reason:e.reason}:{})
-  });
+  const publicFailure=e=>{
+    const internal=e?.code==='limit'&&limitReasons.includes(e.reason);
+    return {
+      ...(Number.isInteger(e?.status)&&e.status>=400&&e.status<=599?{status:e.status}:{}),
+      ...(codes.has(e?.code)?{code:e.code}:{}),...((reasons.has(e?.reason)||internal)?{reason:e.reason}:{}),
+      ...(internal&&Number.isInteger(e.retryAfter)&&e.retryAfter>0&&e.retryAfter<=86400?{retryAfter:e.retryAfter}:{}),
+      ...(internal&&Number.isSafeInteger(e.retryAt)&&e.retryAt>0&&e.retryAt<=Date.now()+86400000?{retryAt:e.retryAt}:{})
+    };
+  };
   function errorDetail(error){
     const {status,code,reason}=publicFailure(error);
-    return [code||status&&'HTTP '+status,reason].filter(Boolean).join(': ');
+    if(code==='limit'&&limitReasons.includes(reason))return '';
+    return [code,status&&'HTTP '+status,reason].filter(Boolean).join(' · ');
   }
-  const unavailable=(status,body)=>Object.assign(Error('Push unavailable'),
-    {service:true,...publicFailure({...body,status})});
+  function limitMessage(error,locale){
+    const {code,reason,retryAt}=publicFailure(error),index=limitReasons.indexOf(reason);
+    if(code!=='limit'||index<0)return '';
+    const words=(limitWords[locale]||limitWords.en).split('|');
+    const time=retryAt?new Intl.DateTimeFormat(Object.hasOwn(limitWords,locale)?locale:'en',
+      {timeStyle:'medium'}).format(retryAt):'';
+    return words[index]+(time?' '+words[5].replace('{time}',time):'');
+  }
+  const unavailable=(status,body)=>{
+    const detail=publicFailure({...body,status});
+    if(detail.retryAfter)detail.retryAt=Date.now()+detail.retryAfter*1000;
+    return Object.assign(Error('Push unavailable'),{service:true,...detail});
+  };
   async function call(data){
     const init={cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)};
     if(data)Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),keepalive:data.op==='off'});
     let res;
-    try{res=await fetch(api,init)}catch{throw unavailable(undefined,{code:'unavailable'})}
+    try{res=await fetch(api,init)}catch{throw unavailable(undefined,{code:'unavailable',reason:'ClientNetwork'})}
     if(!res.ok){
       let body;try{body=await res.json()}catch{}
       throw unavailable(res.status,body);
     }
-    try{return await res.json()}catch{throw unavailable(undefined,{code:'unavailable'})}
+    try{return await res.json()}catch{throw unavailable(undefined,{code:'unavailable',reason:'ClientResponse'})}
   }
   function serial(fn){return navigator.locks?navigator.locks.request(key,fn):fn()}
   const same=(a,b)=>a?.token===b?.token&&a?.endpoint===b?.endpoint&&a?.owner===b?.owner;
@@ -76,7 +108,7 @@
   }
   function host(login,update,alive){
     const owner=login||'guest';
-    let prepared,working=false,notice='',noticeScope='',failure,stopped=false,checking=false,testTimer;
+    let prepared,working=false,notice='',noticeScope='',failure,failedOp='',stopped=false,checking=false,testTimer,syncResult;
     let noticeTestTag='',initiatedTag='',previewedTag='',inFlightTest;
     const supported=()=>!!(window.isSecureContext&&navigator.serviceWorker&&window.PushManager&&window.Notification);
     const mine=s=>s?.owner===owner&&!s.pending;
@@ -92,7 +124,7 @@
       const s=read(),own=mine(s),test=testOf(s),showTest=test&&(!notice||noticeTestTag);
       return {supported:supported(),mobile:mobile(),ios,enabled:own?s.enabled:[],other:!!s&&!own&&!s.pending,
         quiet:own?s.quiet:[0,0],working,notice:showTest?test.state:notice,noticeScope:showTest?test.scope:noticeScope,
-        failure:showTest?test.failure:failure,pending:!!s?.pending};
+        failure:showTest?test.failure:failure,pending:!!s?.pending,syncResult};
     };
     function saveTest(s,test){
       const current=read();
@@ -208,17 +240,24 @@
     async function handle(req){
       const {scope,op}=req;
       if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','quiet','test','delayedTest'].includes(op)||!alive()||stopped)return;
+      const syncId=op==='sync'&&Number.isInteger(req.syncId)&&req.syncId>0&&req.syncId<=1e9?req.syncId:0;
+      const rejected=()=>{if(syncId){syncResult={id:syncId,ok:false};update()}};
       if(op==='ready'){
         if(!supported()||!gesture())return;
         noticeScope=scope;noticeTestTag='';failure=undefined;
         try{await ready();notice=''}catch(e){failed(e)}
         update();return;
       }
-      if(working||op!=='sync'&&!gesture())return;
+      if(working||op!=='sync'&&!gesture()){rejected();return}
       const initial=read();
-      if(op!=='allOff'&&initial&&!mine(initial))return;
-      if(!initial&&op!=='enable')return;
-      working=true;notice='';noticeScope=scope;noticeTestTag='';failure=undefined;update();
+      if(op!=='allOff'&&initial&&!mine(initial)){rejected();return}
+      if(!initial&&op!=='enable'){rejected();return}
+      let syncOk=false;
+      working=true;
+      // A foreground reconciliation must not erase the result of an explicit
+      // test, particularly a limit or provider failure the user needs to read.
+      if(op!=='sync'){notice='';noticeScope=scope;noticeTestTag='';failure=undefined;failedOp=''}
+      update();
       try{
         // Ask for permission in the original tap, before awaiting a cross-tab lock.
         if(op==='enable'&&Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){
@@ -279,7 +318,7 @@
           const reg=await navigator.serviceWorker.getRegistration();
           let sub=await reg?.pushManager?.getSubscription();
           if(op==='sync'&&!sub){await turnOff(s);notice='expired';return}
-          if(op==='sync'&&s.signature===signature&&s.endpoint===sub.endpoint&&Date.now()-s.updated<7*86400000)return;
+          if(op==='sync'&&s.signature===signature&&s.endpoint===sub.endpoint&&Date.now()-s.updated<7*86400000){syncOk=true;return}
           if(!sub){
             const p=await ready();
             sub=await p.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:p.applicationServerKey});
@@ -298,13 +337,19 @@
             delete record.test;
             if(same(current,record)&&testOf(current)&&enabled.has(current.test.scope))record.test=current.test;
             localStorage.setItem(key,JSON.stringify(record));
+            syncOk=true;
           }catch(e){
             if(!s)await turnOff(record).catch(()=>{});
             throw e;
           }
         });
-      }catch(e){failed(e)}
-      finally{working=false;update();scheduleTest()}
+      }catch(e){failedOp=op;noticeScope=scope;noticeTestTag='';failed(e)}
+      finally{
+        working=false;
+        if(syncId)syncResult={id:syncId,ok:syncOk};
+        if(op==='sync'&&syncOk&&failedOp==='sync'){notice='';failure=undefined;failedOp=''}
+        update();scheduleTest();
+      }
     }
     function cleanup(){
       if(stopped||!alive())return;
@@ -328,5 +373,5 @@
     const s=read();
     if(s&&login&&s.owner===login)await serial(()=>turnOff(s)).catch(()=>{});
   }
-  window.codexPush={host,logout,sanitize,names,errorDetail};
+  window.codexPush={host,logout,sanitize,names,errorDetail,limitMessage};
 })();

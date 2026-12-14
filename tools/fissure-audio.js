@@ -1,7 +1,9 @@
 // Original synthesized cues. No samples, external requests or microphone access.
 window.createFissureAudio=function(enabled=()=>false){
-  let ctx,output,active,custom,resuming,primed=false,serial=0,media,mediaURL,fallbackReady=false;
+  let ctx,output,active,custom,resuming,primed=false,serial=0,media,mediaURL,fallbackReady=false,mediaMode=false;
   const touch=navigator.maxTouchPoints>0;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||navigator.platform==='MacIntel'&&touch;
+  const foregroundOnly=ios||/Android/.test(navigator.userAgent||'');
   async function decode(file){
     if(!unlock())throw Error();
     const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
@@ -32,13 +34,17 @@ window.createFissureAudio=function(enabled=()=>false){
   }
   // An interaction anywhere on the calculator can unlock an enabled cue.
   function enable(event){
+    if(ios&&mediaMode)return;
     if(event.isTrusted&&enabled()&&((touch&&!primed)||ctx?.state!=='running'))unlock(true);
   }
   for(const event of touch?['click','keydown','pointerup','touchend']:['click','keydown','touchend'])document.addEventListener(event,enable,true);
   if(navigator.userActivation?.hasBeenActive)queueMicrotask(()=>{if(enabled())unlock()});
   // Recover previously enabled audio on return, without polling or starting new contexts.
   function recover(){
-    if(!document.hidden&&ctx&&ctx.state!=='running'&&enabled())unlock(false);
+    // Mobile can keep reporting "running" while its output is suppressed.
+    // Cancel pending starts on hide instead of consuming an unheard occurrence.
+    if(foregroundOnly&&document.hidden){stop();return}
+    if(!document.hidden&&!(ios&&mediaMode)&&ctx&&ctx.state!=='running'&&enabled())unlock(false);
   }
   if(touch){
     document.addEventListener('visibilitychange',recover);
@@ -54,8 +60,35 @@ window.createFissureAudio=function(enabled=()=>false){
   function volume(value){
     if(output)output.gain.setTargetAtTime((value/100)**1.5*.48,ctx.currentTime,.012);
   }
-  function play(id,value){
+  function playMedia(id,value,request,declined){
+    try{
+      media??=new window.Audio();
+      mediaURL=URL.createObjectURL(waveFile(id,value));
+      media.src=mediaURL;
+      Promise.resolve(media.play()).then(()=>{
+        if(serial!==request)return;
+        if(foregroundOnly&&document.hidden){stop();return}
+        fallbackReady=true;if(ios)mediaMode=true;
+      },()=>{
+        if(serial!==request)return;
+        fallbackReady=false;declined?.();
+      });
+      return true;
+    }catch{fallbackReady=false;return false}
+  }
+  function play(id,value,preview=false){
     if(!id)return false;
+    if(foregroundOnly&&document.hidden){stop();return false}
+    // An explicit iOS preview uses ordinary media playback. Once that element
+    // succeeds, foreground alerts reuse it; a running Web Audio context alone
+    // cannot tell us whether its ambient output is audible on the phone.
+    if(ios&&(preview||mediaMode)){
+      stop();
+      if(!window.Audio||!fallbackReady&&(!preview||navigator.userActivation?.isActive!==true))return false;
+      mediaMode=true;
+      // A denied preview stays unready. Never follow it with a second engine.
+      return playMedia(id,value,serial);
+    }
     const available=unlock();
     stop();
     if(available&&(!touch||ctx.state==='running'))return startCue(id,value);
@@ -72,18 +105,7 @@ window.createFissureAudio=function(enabled=()=>false){
       }).catch(()=>{});
     }
     if(!document.hidden&&window.Audio&&(fallbackReady||navigator.userActivation?.isActive===true)){
-      try{
-        media??=new window.Audio();
-        mediaURL=URL.createObjectURL(waveFile(id,value));
-        media.src=mediaURL;
-        Promise.resolve(media.play()).then(()=>{
-          if(serial===request)fallbackReady=true;
-        },()=>{
-          if(serial!==request)return;
-          fallbackReady=false;resumeCue();
-        });
-        return true;
-      }catch{fallbackReady=false}
+      if(playMedia(id,value,request,resumeCue))return true;
     }
     resumeCue();
     return available;
@@ -126,7 +148,7 @@ window.createFissureAudio=function(enabled=()=>false){
       tone(.3,740,740,.8,.38);tone(.36,988,994,1,.22);tone(.48,1480,1450,.64,.09);
     }
   }
-  // Tiny mono WAV, built only if mobile Web Audio is blocked. No sample download,
+  // Tiny mono WAV for iOS previews or a blocked mobile context. No sample download,
   // background playback loop, external URL or additional service request.
   function waveFile(id,value){
     const rate=16000,list=[];
@@ -159,5 +181,7 @@ window.createFissureAudio=function(enabled=()=>false){
     for(let i=0;i<length;i++)view.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,pcm[i]*gain))*32767),true);
     return new Blob([bytes],{type:'audio/wav'});
   }
-  return {decode,clip:b=>{custom=b},unlock,play,stop,volume,ready:()=>ctx?.state==='running'||(touch&&fallbackReady&&!document.hidden)};
+  return {decode,clip:b=>{custom=b},unlock,play,preview:(id,value)=>play(id,value,true),stop,volume,
+    ready:()=>(!foregroundOnly||!document.hidden)&&(ios&&mediaMode?fallbackReady:
+      ctx?.state==='running'||(touch&&fallbackReady&&!document.hidden))};
 };

@@ -66,7 +66,7 @@ function harness(login=''){
     }
   });
   vm.runInContext(source,context);
-  const host=win.codexPush.host(login,()=>{},()=>state.alive);
+  const host=win.codexPush.host(login,()=>state.update?.(),()=>state.alive);
   const idle=async()=>{await new Promise(setImmediate);await new Promise(setImmediate)};
   return {state,host,win,context,document,navigator,notifications,initial,record,store,subscription,timers,
     snapshot:()=>plain(host.snapshot()),ops:()=>state.calls.map(call=>call.op),
@@ -113,8 +113,8 @@ function controlsHarness(h){
   h.win.codexPreferences={readJSON:()=>null};
   vm.runInContext(controls,h.context);
   const requests=[],post=request=>requests.push(plain(request));
-  // Seed a known empty model so these tests do not schedule the independent
-  // first-render favorite synchronization timer.
+  // Direct UI checks capture requests; synchronization only runs when a test
+  // explicitly advances the synthetic clock.
   h.win.codexPushControls.receive({enabled:[]},post);
   const box=new Element('div'),render=h.win.codexPushControls.bind(box,'bounties');
   const panel=box.next,dialog=h.document.body.children.find(el=>el.dataset.pushQuiet==='bounties');
@@ -133,6 +133,211 @@ function controlsHarness(h){
   return {panel,dialog,quiet,useQuiet,from,to,cancel,save,status,invalid,times,
     summary:panel.children[0],requests,receive,render};
 }
+
+// Connect the real calculator controls to the real host, like the private frame
+// channel, while keeping subscriptions, API responses and time synthetic.
+function connectedControls(h,prefs){
+  const ui=controlsHarness(h),requests=[],jobs=new Set();
+  h.win.codexPreferences.readJSON=key=>prefs.get(key)||null;
+  const post=request=>{
+    requests.push(plain(request));
+    const job=h.host.handle(request);jobs.add(job);
+    void job.then(()=>jobs.delete(job),()=>jobs.delete(job));
+  };
+  const receive=(next=h.snapshot())=>{
+    h.win.codexPushControls.receive(next,post);
+    ui.render('en',['Desktop','Test','Permission','','','','','','','','Local error']);
+  };
+  h.state.update=()=>receive();receive();
+  return {...ui,requests,receive,
+    change(key,value){prefs.set(key,value);h.win.codexPushControls.changed()},
+    async settle(){
+      await h.idle();
+      for(let n=0;n<5&&jobs.size;n++){await Promise.all([...jobs]);await h.idle()}
+      assert.equal(jobs.size,0,'control requests must settle');
+    }
+  };
+}
+
+const fissureKey='codex-fissure-favorites-v1';
+const fissureFavorite=node=>({mode:0,node});
+
+test('failed favorite saves stay pending and recover on foreground or online without idle retries',async()=>{
+  for(const status of [429,503,'network']){
+    const h=harness();await h.idle();
+    h.store({...h.initial,enabled:['fissures'],quiet:[0,0]});
+    const first={nodes:[fissureFavorite('Hepit (Void)')]};
+    const latest={nodes:[...first.nodes,fissureFavorite('Ukko (Void)')]};
+    const ui=connectedControls(h,new Map([[fissureKey,first]]));
+    await h.advance(801);await ui.settle();
+    const signature=h.record().signature;
+    h.state.calls.length=0;ui.requests.length=0;
+    h.state.respond=()=>{
+      if(status==='network')throw Error('private transport detail');
+      return Response.json(status===429?{code:'limit',reason:'api',retryAfter:60}:{code:'unavailable'},{status});
+    };
+    ui.change(fissureKey,latest);await h.advance(801);await ui.settle();
+    assert.deepEqual(h.ops(),['save']);assert.equal(h.record().signature,signature);
+    assert.deepEqual(h.snapshot().enabled,['fissures']);assert.equal(h.snapshot().syncResult.ok,false);
+    for(let n=0;n<5;n++)ui.receive();
+    if(status===429){
+      h.focus();await h.advance(801);await ui.settle();
+      assert.deepEqual(h.ops(),['save'],'foreground must respect the API retry deadline');
+    }
+    await h.advance(60000);await ui.settle();
+    assert.deepEqual(h.ops(),['save'],'a failed save must not create an idle retry loop');
+    h.state.respond=undefined;
+    if(status==='network')h.online();else h.focus();
+    await h.advance(801);await ui.settle();
+    assert.deepEqual(h.ops(),['save','save']);
+    assert.deepEqual(h.state.calls.at(-1).filters.fissures,latest.nodes);
+    assert.notEqual(h.record().signature,signature);assert.equal(h.snapshot().syncResult.ok,true);
+    assert.equal(h.snapshot().notice,'','recovery clears its own synchronization failure');
+    for(let n=0;n<10;n++)ui.receive();
+    await h.advance(300000);await ui.settle();
+    assert.deepEqual(h.ops(),['save','save'],'successful acknowledgement must end synchronization');
+    assert(!ui.requests.some(r=>r.op==='test'||r.op==='delayedTest'));
+    h.host.stop();
+  }
+});
+
+test('favorites changed during first enrollment reconcile for guest and account owners',async()=>{
+  for(const login of ['','codex-alerts-fixture']){
+    const h=harness(login);await h.idle();h.store(null);
+    const first={nodes:[fissureFavorite('Hepit (Void)')]},latest={nodes:[...first.nodes,fissureFavorite('Ukko (Void)')]};
+    const ui=connectedControls(h,new Map([[fissureKey,first]])),entered=deferred(),response=deferred();
+    h.state.respond=data=>{assert.equal(data.op,'save');entered.resolve();return response.promise};
+    const enrolling=h.host.handle({scope:'fissures',op:'enable',lang:'en',filters:{fissures:first.nodes}});
+    await entered.promise;assert.equal(h.snapshot().working,true);
+    ui.change(fissureKey,latest);
+    response.resolve(Response.json({ok:true}));await enrolling;
+    h.state.respond=undefined;await h.advance(801);await ui.settle();
+    assert.deepEqual(h.ops(),['save','save']);
+    assert.deepEqual(h.state.calls.at(-1).filters.fissures,latest.nodes);
+    assert.equal(h.state.calls.at(-1).guest,!login);assert.deepEqual(h.snapshot().enabled,['fissures']);
+    assert.equal(ui.requests.length,1);assert.equal(ui.requests[0].op,'sync');
+    assert.deepEqual(h.snapshot().syncResult,{id:ui.requests[0].syncId,ok:true});
+    await h.advance(60000);await ui.settle();assert.deepEqual(h.ops(),['save','save']);h.host.stop();
+  }
+});
+
+test('an acknowledgement covers only the favorite revision actually saved',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['fissures']});
+  const nodes=[fissureFavorite('Hepit (Void)')],ui=connectedControls(h,new Map([[fissureKey,{nodes}]]));
+  await h.advance(801);await ui.settle();
+  const entered=deferred(),response=deferred();
+  h.state.respond=()=>{entered.resolve();return response.promise};
+  ui.change(fissureKey,{nodes:[...nodes,fissureFavorite('Ukko (Void)')]});
+  await h.advance(801);await entered.promise;
+  const sending=ui.requests.at(-1).syncId;
+  const latest={nodes:[...nodes,fissureFavorite('Ukko (Void)'),fissureFavorite('Teshub (Void)')]};
+  ui.change(fissureKey,latest);
+  ui.receive({...h.snapshot(),syncResult:{id:sending-1,ok:true}});
+  response.resolve(Response.json({ok:true}));await ui.settle();
+  h.state.respond=undefined;await h.advance(801);await ui.settle();
+  assert.equal(h.state.calls.filter(r=>r.op==='save').length,3);
+  assert.deepEqual(h.state.calls.at(-1).filters.fissures,latest.nodes);
+  assert(h.snapshot().syncResult.id>sending);assert.equal(h.snapshot().syncResult.ok,true);
+  await h.advance(60000);await ui.settle();assert.equal(h.state.calls.length,3);h.host.stop();
+});
+
+test('a sync rejected during another action retries once after that action finishes',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['fissures']});
+  const first={nodes:[fissureFavorite('Hepit (Void)')]},latest={nodes:[...first.nodes,fissureFavorite('Ukko (Void)')]};
+  const ui=connectedControls(h,new Map([[fissureKey,first]]));await h.advance(801);await ui.settle();
+  const entered=deferred(),response=deferred();
+  h.state.respond=()=>{entered.resolve();return response.promise};
+  // A channel message can reach the host before its busy snapshot reaches the
+  // calculator. Drop only that first update to exercise the real rejection.
+  const update=h.state.update;h.state.update=()=>{h.state.update=update};
+  const quiet=h.host.handle({scope:'fissures',op:'quiet',lang:'en',quiet:[0,0],filters:{fissures:first.nodes}});
+  await entered.promise;ui.change(fissureKey,latest);await h.advance(801);await ui.settle();
+  assert.equal(h.snapshot().syncResult.ok,false);assert.equal(h.snapshot().working,true);
+  response.resolve(Response.json({ok:true}));await quiet;h.state.respond=undefined;
+  await h.advance(801);await ui.settle();
+  assert.deepEqual(h.state.calls.at(-1).filters.fissures,latest.nodes);
+  assert.equal(h.state.calls.length,3);assert.equal(h.snapshot().syncResult.ok,true);
+  await h.advance(60000);await ui.settle();assert.equal(h.state.calls.length,3);h.host.stop();
+});
+
+test('foreground reconciliation accepts a fresh signature without a network save',async()=>{
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['fissures']});
+  const ui=connectedControls(h,new Map([[fissureKey,{nodes:[fissureFavorite('Hepit (Void)')]}]]));
+  await h.advance(801);await ui.settle();
+  const first=h.snapshot().syncResult.id;
+  h.focus();h.visibility(true);h.visibility(false);await h.advance(801);await ui.settle();
+  assert.deepEqual(h.ops(),['save']);assert(h.snapshot().syncResult.id>first);assert.equal(h.snapshot().syncResult.ok,true);
+  for(let n=0;n<10;n++)ui.receive();
+  await h.advance(60000);await ui.settle();assert.deepEqual(h.ops(),['save']);h.host.stop();
+});
+
+test('synchronization acknowledges only bounded request IDs and keeps explicit test failures visible',async()=>{
+  const h=harness();await h.idle();
+  const sync={scope:'bounties',op:'sync',lang:'en',filters:{bounties:[],arbitrations:[]}};
+  await h.host.handle({...sync,syncId:1});
+  assert.deepEqual(h.snapshot().syncResult,{id:1,ok:true});
+  for(const syncId of [0,-1,1.5,1e9+1,Infinity,'1',endpoint]){
+    await h.host.handle({...sync,syncId});
+    assert.deepEqual(h.snapshot().syncResult,{id:1,ok:true});
+  }
+  h.state.respond=()=>Response.json({code:'limit',reason:'delivery',retryAfter:3600},{status:429});
+  await h.host.handle({scope:'bounties',op:'test'});
+  const failure=h.snapshot().failure;
+  assert.equal(h.snapshot().notice,'limit');
+  h.state.respond=undefined;
+  await h.host.handle({...sync,syncId:2});
+  assert.deepEqual(h.ops(),['save','test'],'an unchanged signature must not call save');
+  assert.deepEqual(h.snapshot().syncResult,{id:2,ok:true});
+  assert.equal(h.snapshot().notice,'limit');assert.deepEqual(h.snapshot().failure,failure);
+  await h.host.handle({...sync,syncId:3,filters:{bounties:[],arbitrations:['SolNode25']}});
+  assert.deepEqual(h.ops(),['save','test','save']);
+  assert.equal(h.snapshot().notice,'limit');assert.deepEqual(h.snapshot().failure,failure);
+  assert.deepEqual(h.snapshot().syncResult,{id:3,ok:true});h.host.stop();
+});
+
+test('fixed rate limits render distinct localized messages with bounded private-safe retry details',async()=>{
+  const h=harness();await h.idle();const ui=controlsHarness(h);
+  const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'],english=new Set();
+  for(const reason of ['api','cooldown','delivery','edits','devices']){
+    h.state.respond=()=>Response.json({code:'limit',reason,retryAfter:60,endpoint,token:h.initial.token},{status:429});
+    await h.host.handle({scope:'bounties',op:'test'});
+    const snapshot=h.snapshot();
+    assert.deepEqual(snapshot.failure,{status:429,code:'limit',reason,retryAfter:60,retryAt:h.state.now+60000});
+    assert.equal(h.win.codexPush.errorDetail(snapshot.failure),'');
+    let en;
+    for(const locale of locales){
+      ui.receive(snapshot,locale);
+      const expected=h.win.codexPush.limitMessage(snapshot.failure,locale);
+      assert.equal(ui.status.textContent,expected);assert.equal(ui.status.hidden,false);
+      const time=new Intl.DateTimeFormat(locale,{timeStyle:'medium'}).format(h.state.now+60000);
+      assert(expected.includes(time));assert(!expected.includes('undefined'));
+      assert(!expected.includes(endpoint));assert(!expected.includes(h.initial.token));
+      if(locale==='en'){en=expected;english.add(expected)}else assert.notEqual(expected,en);
+    }
+    assert.equal(h.win.codexPush.limitMessage(snapshot.failure,'unknown-locale'),en);
+    assert(!JSON.stringify(snapshot).includes(endpoint));assert(!JSON.stringify(snapshot).includes(h.initial.token));
+  }
+  assert.equal(english.size,5,'each fixed limit must describe its actual cause');
+  for(const retryAfter of [1,86400,0,-1,86401,Infinity,'60',endpoint]){
+    h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAfter},{status:429});
+    await h.host.handle({scope:'bounties',op:'test'});
+    const detail=h.snapshot().failure,valid=Number.isInteger(retryAfter)&&retryAfter>0&&retryAfter<=86400;
+    assert.equal(detail.retryAfter,valid?retryAfter:undefined);
+    assert.equal(detail.retryAt,valid?h.state.now+retryAfter*1000:undefined);
+  }
+  for(const retryAt of [0,-1,h.state.now+86400001,Infinity,'60',endpoint,{url:endpoint}]){
+    h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAt},{status:429});
+    await h.host.handle({scope:'bounties',op:'test'});
+    assert.deepEqual(h.snapshot().failure,{status:429,code:'limit',reason:'api'});
+    assert.equal(h.win.codexPush.limitMessage(h.snapshot().failure,'en'),'Too many requests from this connection.');
+  }
+  h.state.respond=()=>Response.json({code:'limit',reason:endpoint,retryAfter:60,body:h.initial.token},{status:429});
+  await h.host.handle({scope:'bounties',op:'test'});
+  assert.deepEqual(h.snapshot().failure,{status:429,code:'limit'});
+  assert.equal(h.win.codexPush.limitMessage(h.snapshot().failure,'en'),'');
+  ui.receive();assert(!/minute/i.test(ui.status.textContent),'unknown limits cannot promise a one-minute recovery');
+  assert(!ui.status.textContent.includes(endpoint));h.host.stop();
+});
 
 test('explicit immediate and delayed tests use current enrollment and bypass device quiet hours',async()=>{
   for(const op of ['test','delayedTest']){
@@ -165,12 +370,12 @@ test('404 and 410 retire the whole enrollment and require explicit opt-in withou
 
 test('service failures preserve enrollment and expose only fixed public diagnostics',async()=>{
   const cases=[
-    [502,{code:'vapid',reason:'BadJwtToken'},'service','vapid: BadJwtToken'],
-    [502,{code:'vapid',reason:'VapidPkHashMismatch'},'service','vapid: VapidPkHashMismatch'],
-    [502,{code:'payload',reason:'BadWebPushRequest'},'service','payload: BadWebPushRequest'],
-    [502,{code:'provider'},'service','provider'],
-    [503,{code:'unavailable',reason:'ServiceUnavailable'},'service','unavailable: ServiceUnavailable'],
-    [429,{code:'limit',reason:'TooManyRequests'},'limit','limit: TooManyRequests'],
+    [502,{code:'vapid',reason:'BadJwtToken'},'service','vapid · HTTP 502 · BadJwtToken'],
+    [502,{code:'vapid',reason:'VapidPkHashMismatch'},'service','vapid · HTTP 502 · VapidPkHashMismatch'],
+    [502,{code:'payload',reason:'BadWebPushRequest'},'service','payload · HTTP 502 · BadWebPushRequest'],
+    [502,{code:'provider'},'service','provider · HTTP 502'],
+    [503,{code:'unavailable',reason:'ServiceUnavailable'},'service','unavailable · HTTP 503 · ServiceUnavailable'],
+    [429,{code:'limit',reason:'TooManyRequests'},'limit','limit · HTTP 429 · TooManyRequests'],
     [403,{},'service','HTTP 403'],
     [502,{code:endpoint,reason:'BadJwtToken '+endpoint,body:'x'.repeat(43)},'service','HTTP 502']
   ];
@@ -184,14 +389,57 @@ test('service failures preserve enrollment and expose only fixed public diagnost
     assert.equal(h.state.subscriptions+h.state.unsubscribes,0);
     const snapshot=JSON.stringify(h.snapshot());
     assert(!snapshot.includes(endpoint));assert(!snapshot.includes(h.initial.token));
+    h.host.stop();
   }
   for(const malformed of [false,true]){
     const h=harness();await h.idle();
-    h.state.respond=()=>{if(malformed)return new Response('not JSON');throw new TypeError('network detail must stay private')};
+    const privateMessage='private transport detail '+endpoint+' '+h.initial.token;
+    h.state.respond=()=>{if(malformed)return new Response(privateMessage);throw new TypeError(privateMessage)};
     await h.host.handle({scope:'bounties',op:'test'});
     assert.equal(h.snapshot().notice,'service');assert.deepEqual(h.record(),h.initial);
     assert.deepEqual(h.ops(),['test']);assert.equal(h.state.unsubscribes,0);
-    assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),'unavailable');
+    const reason=malformed?'ClientResponse':'ClientNetwork';
+    assert.deepEqual(h.snapshot().failure,{code:'unavailable',reason});
+    assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),'unavailable · '+reason);
+    const exposed=JSON.stringify(h.snapshot());
+    assert(!exposed.includes(endpoint));assert(!exposed.includes(h.initial.token));assert(!exposed.includes('private transport detail'));
+    await h.advance(600000);h.focus();await h.advance(0);
+    assert.deepEqual(h.ops(),['test'],'classified failures must not automatically resend');h.host.stop();
+  }
+  const h=harness();await h.idle();
+  h.state.respond=()=>new Response(endpoint+' '+h.initial.token,{status:502});
+  await h.host.handle({scope:'bounties',op:'test'});
+  assert.deepEqual(h.snapshot().failure,{status:502},'non-JSON HTTP failures retain their actual status');
+  assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),'HTTP 502');
+  assert.deepEqual(h.record(),h.initial);assert.deepEqual(h.ops(),['test']);h.host.stop();
+});
+
+test('fixed failure stages cross the host boundary without private text or unrelated retry metadata',async()=>{
+  const stages=['ClientNetwork','ClientResponse','ServicePaused','ApiLimiter','Dispatch','DispatchOverloaded','SenderPrepare','ProviderTransport'];
+  for(const reason of stages){
+    const h=harness();await h.idle();const ui=controlsHarness(h);
+    h.state.respond=()=>Response.json({code:'unavailable',reason,endpoint,token:h.initial.token,
+      message:'private upstream body',retryAfter:60,retryAt:h.state.now+60000},{status:503});
+    await h.host.handle({scope:'bounties',op:'test'});
+    const failure={status:503,code:'unavailable',reason};
+    assert.deepEqual(h.snapshot().failure,failure);
+    const detail='unavailable · HTTP 503 · '+reason;
+    assert.equal(h.win.codexPush.errorDetail(failure),detail);
+    assert.equal(h.win.codexPush.limitMessage(failure,'en'),'');
+    ui.receive();assert(ui.status.textContent.endsWith('('+detail+')'));
+    const exposed=JSON.stringify(h.snapshot())+ui.status.textContent;
+    assert(!exposed.includes(endpoint));assert(!exposed.includes(h.initial.token));assert(!exposed.includes('private upstream body'));
+    assert.deepEqual(h.record(),h.initial);assert.deepEqual(h.ops(),['test']);
+    assert.equal(h.state.subscriptions+h.state.unsubscribes+h.state.prompts,0);h.host.stop();
+  }
+  for(const reason of [endpoint,'ClientNetwork '+endpoint,'private upstream body',{message:endpoint},['ClientNetwork'],null]){
+    const h=harness();await h.idle();
+    h.state.respond=()=>Response.json({code:endpoint,reason,status:200,message:h.initial.token,
+      retryAfter:60,retryAt:h.state.now+60000},{status:502});
+    await h.host.handle({scope:'bounties',op:'test'});
+    assert.deepEqual(h.snapshot().failure,{status:502});
+    assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),'HTTP 502');
+    assert.deepEqual(h.record(),h.initial);assert.deepEqual(h.ops(),['test']);h.host.stop();
   }
 });
 
@@ -285,7 +533,7 @@ test('all supported languages render recovery and device-receipt messages and sa
   for(const notice of ['expired','service','permission','sent','received','displayFailed','testExpired','unconfirmed'])for(const locale of locales){
     receive({supported:true,enabled:notice==='service'?['bounties']:[],quiet:[240,0],
       notice,noticeScope:'bounties',failure:{code:'vapid',reason:'BadJwtToken'}},locale);
-    assert.equal(status.hidden,false);assert(status.textContent.endsWith('(vapid: BadJwtToken)'));
+    assert.equal(status.hidden,false);assert(status.textContent.endsWith('(vapid · BadJwtToken)'));
     assert(!status.textContent.includes('undefined'));assert(status.textContent.length>35);
     if(locale==='en')seen.set(notice,status.textContent);
     else assert.notEqual(status.textContent,seen.get(notice),locale+' needs its own message');
@@ -398,17 +646,21 @@ test('locked delayed test resumes once and a matching native notification confir
 });
 
 test('delayed-test provider failure is read on return with safe diagnostics and no resend',async()=>{
-  const h=harness();await h.idle();const tag='push-test-'+h.state.now;
-  h.state.respond=data=>Response.json(data.op==='test'?{ok:true,delayed:true,tag}:
-    {ok:true,tag,state:'failed',code:'vapid',reason:'BadJwtToken',private:endpoint});
-  await h.host.handle({scope:'bounties',op:'delayedTest'});
-  h.visibility(true);await h.advance(45000);h.visibility(false);await h.advance(0);
-  assert.deepEqual(h.ops(),['test','testStatus']);assert.equal(h.state.calls.at(-1).tag,tag);
-  assert.equal(h.snapshot().notice,'service');assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),'vapid: BadJwtToken');
-  assert.equal(h.record().enabled.length,2);assert.equal(h.state.unsubscribes,0);
-  assert(!JSON.stringify(h.record().test).includes(endpoint));
-  await h.advance(600000);h.focus();await h.advance(0);
-  assert.deepEqual(h.ops(),['test','testStatus'],'no idle polling or automatic resend');h.host.stop();
+  for(const [code,reason] of [['vapid','BadJwtToken'],['unavailable','ProviderTransport']]){
+    const h=harness();await h.idle();const tag='push-test-'+h.state.now;
+    h.state.respond=data=>Response.json(data.op==='test'?{ok:true,delayed:true,tag}:
+      {ok:true,tag,state:'failed',code,reason,private:endpoint,token:h.initial.token,retryAfter:60});
+    await h.host.handle({scope:'bounties',op:'delayedTest'});
+    h.visibility(true);await h.advance(45000);h.visibility(false);await h.advance(0);
+    assert.deepEqual(h.ops(),['test','testStatus']);assert.equal(h.state.calls.at(-1).tag,tag);
+    assert.equal(h.snapshot().notice,'service');assert.deepEqual(h.snapshot().failure,{code,reason});
+    assert.equal(h.win.codexPush.errorDetail(h.snapshot().failure),code+' · '+reason);
+    assert.equal(h.record().enabled.length,2);assert.equal(h.state.unsubscribes,0);
+    const saved=JSON.stringify(h.record().test);
+    assert(!saved.includes(endpoint));assert(!saved.includes(h.initial.token));
+    await h.advance(600000);h.focus();await h.advance(0);
+    assert.deepEqual(h.ops(),['test','testStatus'],'no idle polling or automatic resend');h.host.stop();
+  }
 });
 
 test('unknown or expired delayed outcomes do not claim native delivery or retire enrollment',async()=>{

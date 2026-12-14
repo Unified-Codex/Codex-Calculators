@@ -24,6 +24,7 @@ const desktop=window.codexDesktop;
 const audible=()=>[...favorites].some(toneFor);
 const armed=()=>audible()||!!(favorites.size&&desktop.enabled('arbitrations'));
 const audio=window.createFissureAudio(audible);
+const previewAudio=(cue,volume=55)=>(audio.preview||audio.play)(cue,volume);
 let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
 const configKey=key+'-configs';
 const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);
@@ -246,11 +247,11 @@ function upcoming(t){
     select.add(new Option(words[36]+' · '+choices().find(([v])=>v===sound)?.[1],'default'));
     for(const [id,label] of choices())select.add(new Option(label,id));
     select.value=tones.get(n.id)??'default';
-    const preview=button(words[12],words[12]+' · '+n.node,()=>audio.play(toneFor(n.id),55));
+    const preview=button(words[12],words[12]+' · '+n.node,()=>previewAudio(toneFor(n.id)));
     preview.disabled=!toneFor(n.id);
     select.onchange=()=>{
       if(select.value==='default')tones.delete(n.id);else tones.set(n.id,select.value);
-      preview.disabled=!toneFor(n.id);audio.stop();if(!preview.disabled)audio.play(toneFor(n.id),55);save();
+      preview.disabled=!toneFor(n.id);audio.stop();if(!preview.disabled)previewAudio(toneFor(n.id));save();
     };
     const copy=missionCopy(r,n);
     controls.append(label,select,preview);card.append(controls,copy);next.append(card);
@@ -301,7 +302,7 @@ function notify(current){
   if(heard()===current.key){lastAlert=current.key;return}
   const end=(current.epoch+3600)*1000;
   window.codexAlerts.once('arbitrations',[[current.key,end]],()=>{
-    if(end<=Date.now()||lastAlert===current.key||heard()===current.key||!favorites.has(current.id)||!toneFor(current.id))return;
+    if(end<=Date.now()||lastAlert===current.key||heard()===current.key||!favorites.has(current.id)||!toneFor(current.id)||!audio.ready())return;
     lastAlert=current.key;audio.play(toneFor(current.id),55);
     try{localStorage.setItem(key+'-heard',lastAlert)}catch{}
   });
@@ -423,8 +424,8 @@ $('Matches').onkeydown=e=>{
   if(e.key==='ArrowUp'){e.preventDefault();(e.target.previousElementSibling||$('Favorite')).focus()}
 };
 
-on('Audio',()=>{sound=$('Audio').value;$('Test').disabled=!sound;audio.stop();if(sound)audio.play(sound,55);save();upcoming(now());countdown()});
-$('Test').onclick=()=>{if(sound)audio.play(sound,55)};
+on('Audio',()=>{sound=$('Audio').value;$('Test').disabled=!sound;audio.stop();if(sound)previewAudio(sound);save();upcoming(now());countdown()});
+$('Test').onclick=()=>{if(sound)previewAudio(sound)};
 for(const field of ['Days','View','Exclude','From','Until'])on(field,change);
 $('Search').oninput=()=>{
     limit=48;save();
@@ -464,7 +465,7 @@ window.codexPreferences.watch(configKey,()=>{
   }
   configOptions();render();
 });
-desktop.bind('arbitrations',visibility,()=>{if(sound)audio.play(sound,55)});
+desktop.bind('arbitrations',visibility,()=>{if(sound)previewAudio(sound)});
 configure(false);
 if(armed())visibility();
 })();

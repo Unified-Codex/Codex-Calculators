@@ -88,6 +88,8 @@ const reasons={
   BadPath:'provider',MethodNotAllowed:'payload',PayloadTooLarge:'payload',TooManyRequests:'limit',
   IdleTimeout:'unavailable',InternalServerError:'unavailable',ServiceUnavailable:'unavailable',Shutdown:'unavailable'
 };
+// These reasons describe our own send boundary, not a provider response body.
+const senderReasons=new Set(['SenderPrepare','ProviderTransport']);
 async function providerReason(res){
   const reader=res.body?.getReader();
   if(!reader)return;
@@ -107,6 +109,7 @@ async function providerReason(res){
   finally{await reader.cancel().catch(()=>{})}
 }
 export function failure(status,reason){
+  if(status===0)return {code:'unavailable',...(senderReasons.has(reason)?{reason}:{})};
   const known=typeof reason==='string'&&Object.hasOwn(reasons,reason);
   const code=status===404||status===410?'subscription':status===429?'limit':
     known?reasons[reason]:status===401||status===403?'vapid':status===413?'payload':
@@ -114,20 +117,23 @@ export function failure(status,reason){
   return {code,...(known?{reason}:{})};
 }
 export async function deliver(identity,sub,message,{cache,details=false}={}){
+  let reason='SenderPrepare';
   try{
     const aud=destination(sub.endpoint);
     const [body,auth]=await Promise.all([encrypt(sub.keys,message),authorization(aud,identity,cache)]);
     const ttl=Math.min(300,Math.floor((message.end-Date.now())/1000));
     if(ttl<=0)return details?{status:204}:204;
-    const res=await fetch(sub.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+    const options={method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
       headers:{Authorization:auth,'Content-Type':'application/octet-stream','Content-Encoding':'aes128gcm',
-        TTL:String(ttl),Urgency:'high',Topic:message.tag.slice(-32)},body});
+        TTL:String(ttl),Urgency:'high',Topic:message.tag.slice(-32)},body};
+    reason='ProviderTransport';
+    const res=await fetch(sub.endpoint,options);
     let result={status:res.status};
     if(details&&!(res.status>=200&&res.status<300))result={...result,...failure(res.status,await providerReason(res))};
     else await res.body?.cancel().catch(()=>{});
     return details?result:res.status;
   }catch(error){
     if(!details)throw error;
-    return {status:0,code:'unavailable'};
+    return {status:0,...failure(0,reason)};
   }
 }

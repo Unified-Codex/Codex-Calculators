@@ -9,18 +9,18 @@ window.createBountyAlerts=function($,read,write,key,view,describe){
   const armed=()=>!!cue&&player.ready();
   const desktop=window.codexDesktop;
   const enabled=()=>!!cue||desktop?.enabled('bounties');
-  desktop?.bind('bounties',view,play);
+  desktop?.bind('bounties',view,()=>play(true));
   function status(){
     if(!cue)pending.clear();
     preview.disabled=volume.disabled=!cue;
     $('AudioNote').textContent=cue&&!armed()?unlock:note;
   }
-  function play(){
-    if(cue)player.play(cue,Number(volume.value));
+  function play(preview=false){
+    if(cue)(preview&&player.preview?player.preview:player.play)(cue,Number(volume.value));
     status();setTimeout(status,300);
   }
-  sound.onchange=()=>{player.stop();cue=sound.value;save();play();view()};
-  preview.onclick=play;
+  sound.onchange=()=>{player.stop();cue=sound.value;save();play(true);view()};
+  preview.onclick=()=>play(true);
   volume.oninput=()=>player.volume(Number(volume.value));
   volume.onchange=save;
   function translate(lang){

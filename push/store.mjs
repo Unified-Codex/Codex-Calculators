@@ -5,6 +5,7 @@ import model from './generated.mjs';
 const DAY=86400000, BATCH=12, LIMIT=2500, MAX_EDITS=24000, TEST_LIFE=600000, TEST_EDITS=10;
 const sources=['arbitrations','fissures','oracle','world','field','cetus'];
 const fail=(status,code,reason)=>({status,...(code?{code}:{}),...(reason?{reason}:{})});
+const limited=(reason,seconds)=>({...fail(429,'limit',reason),retryAfter:Math.min(86400,Math.max(1,Math.ceil(seconds)))});
 const json=JSON.stringify;
 
 // One private, hibernatable object. No login binding, account database or API credentials.
@@ -61,13 +62,19 @@ export class Dispatch {
     try{
       const result=await this.send(key||await this.key(),sub,message,{cache:this.authorizationCache,details:true});
       const status=typeof result==='number'?result:result?.status;
-      if(!Number.isInteger(status)||status<0||status>599)return {status:0,...failure(0)};
-      return status>=200&&status<300?{status}:{status,...failure(status,result?.reason)};
-    }catch{return {status:0,...failure(0)}}
+      if(!Number.isInteger(status)||status<0||status>599)return {status:0,...failure(0,'SenderPrepare')};
+      const detail=failure(status,result?.reason);
+      return status>=200&&status<300?{status}:{status,...detail,...(!status&&!detail.reason?{reason:'SenderPrepare'}:{})};
+    }catch{return {status:0,...failure(0,'SenderPrepare')}}
   }
   budget(now){
     const day=Math.floor(now/DAY),value=this.get('budget');
     return value?.day===day?value:{day,attempts:0,edits:0};
+  }
+  reserved(now,except=0){
+    // An accepted delayed test owns one delivery slot until it is claimed,
+    // replaced, cancelled or expired. Reservations also survive midnight.
+    return this.one('SELECT count(*) AS n FROM test_jobs AS t JOIN devices AS d ON d.id=t.id WHERE t.expires>? AND d.expires>? AND t.id<>?',now,now,except).n;
   }
   remove(id){
     this.sql('DELETE FROM test_jobs WHERE id=?',id);
@@ -97,18 +104,20 @@ export class Dispatch {
     const due=this.get('times')||{};
     const budget=this.budget(now);
     if(this.env.PAUSED==='yes')next=Math.min(next,now+3600000);
-    else if(budget.attempts>=LIMIT)next=Math.min(next,(budget.day+1)*DAY+1000);
     else{
-      for(const feed of sources)if(this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))
-        next=Math.min(next,due[feed]||now);
-      next=Math.min(next,this.one('SELECT due FROM jobs WHERE due>0 ORDER BY due LIMIT 1')?.due??Infinity,
-        this.one('SELECT due FROM test_jobs ORDER BY due LIMIT 1')?.due??Infinity);
+      if(budget.attempts<LIMIT)
+        next=Math.min(next,this.one('SELECT due FROM test_jobs WHERE expires>? ORDER BY due LIMIT 1',now)?.due??Infinity);
+      if(budget.attempts+this.reserved(now)>=LIMIT)next=Math.min(next,(budget.day+1)*DAY+1000);
+      else{
+        for(const feed of sources)if(this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))
+          next=Math.min(next,due[feed]||now);
+        next=Math.min(next,this.one('SELECT due FROM jobs WHERE due>0 ORDER BY due LIMIT 1')?.due??Infinity);
+      }
     }
     await this.storage.setAlarm(Math.max(now+1000,next));
   }
   async api(data){
-    const now=Date.now();
-    if(this.env.PAUSED==='yes'&&!['off','testStatus'].includes(data.op))return fail(503,'unavailable');
+    if(this.env.PAUSED==='yes'&&!['off','testStatus'].includes(data.op))return fail(503,'unavailable','ServicePaused');
     if(data.op==='key')return {publicKey:(await this.key()).publicKey};
     if(!/^[\w-]{43}$/.test(data.token)||!['save','off','test','testStatus'].includes(data.op))return fail(400);
     if(data.op==='testStatus'&&(!['fissures','bounties','arbitrations'].includes(data.scope)||
@@ -116,6 +125,7 @@ export class Dispatch {
     const owner=await hash(data.token);
     if(typeof data.endpoint!=='string'||data.endpoint.length>2048)return fail(400);
     const name=await hash(data.endpoint);
+    let now=Date.now();
     const find=()=>this.one('SELECT * FROM devices WHERE name=?',name);
     const current=find();
     if(current&&current.owner!==owner)return data.op==='testStatus'?fail(404,'subscription'):fail(403);
@@ -147,9 +157,11 @@ export class Dispatch {
       const {guest,lang,filters}=JSON.parse(current.prefs),tool=data.scope;
       if(!Object.hasOwn(filters,tool))return fail(400);
       const budget=this.budget(now);
-      if(current.tested+30000>now||budget.attempts>=LIMIT)return fail(429);
+      if(current.tested+30000>now)return limited('cooldown',(current.tested+30000-now)/1000);
+      // Replacing this device's queued test reuses its reserved slot.
+      if(budget.attempts+this.reserved(now,current.id)>=LIMIT)return limited('delivery',((budget.day+1)*DAY-now)/1000);
       if(data.delay!==undefined&&data.delay!==15)return fail(400);
-      if(budget.edits+TEST_EDITS>MAX_EDITS)return fail(429);
+      if(budget.edits+TEST_EDITS>MAX_EDITS)return limited('edits',((budget.day+1)*DAY-now)/1000);
       const tag='push-test-'+now;
       if(data.delay===15){
         this.storage.transactionSync(()=>{
@@ -180,6 +192,9 @@ export class Dispatch {
       sub=await validate({endpoint:data.endpoint,keys:data.keys});
     }catch{return fail(400)}
     if(!Object.keys(prefs.filters).length)return fail(400);
+    // Crypto validation can cross midnight while another request updates the
+    // new day's counters. Never replace those with a pre-await day snapshot.
+    now=Date.now();
     const saved=find();
     if(saved?.owner!==current?.owner||saved?.id!==current?.id)return fail(409);
     const budget=this.budget(now);
@@ -187,7 +202,9 @@ export class Dispatch {
     const old=new Set(previous.map(row=>row.topic));
     const gone=[...old].filter(t=>!topics.has(t)),added=[...topics].filter(([t])=>!old.has(t));
     budget.edits+=6+4*(gone.length+added.length);
-    if(budget.edits>MAX_EDITS||(!saved&&this.one('SELECT count(*) AS n FROM devices').n>=1000))return fail(429);
+    if(budget.edits>MAX_EDITS)return limited('edits',((budget.day+1)*DAY-now)/1000);
+    if(!saved&&this.one('SELECT count(*) AS n FROM devices').n>=1000)
+      return limited('devices',(this.one('SELECT expires FROM devices ORDER BY expires LIMIT 1').expires-now)/1000);
     this.storage.transactionSync(()=>{
       this.put('budget',budget);
       const {id}=this.one('INSERT INTO devices(name,owner,sub,prefs,expires) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET sub=excluded.sub,prefs=excluded.prefs,expires=excluded.expires RETURNING id',
@@ -204,7 +221,7 @@ export class Dispatch {
       body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],tag};
   }
   async drainTests(now){
-    const budget=this.budget(now),limit=Math.min(BATCH,LIMIT-budget.attempts);
+    const budget=this.budget(now),limit=Math.max(0,Math.min(BATCH,LIMIT-budget.attempts));
     if(!limit)return;
     const jobs=this.sql('SELECT * FROM test_jobs WHERE due<=? AND expires>? ORDER BY due LIMIT ?',now,now,limit);
     const batch=[];
@@ -225,12 +242,13 @@ export class Dispatch {
       if(batch.length)this.put('budget',budget);
     });
     if(!batch.length)return;
-    const key=await this.key();
+    let key,preparation;
+    try{key=await this.key()}catch{preparation={status:0,...failure(0,'SenderPrepare')}}
     for(let pos=0;pos<batch.length;pos+=4){
       await Promise.all(batch.slice(pos,pos+4).map(async({id,scope,sub,message})=>{
         const row=this.one('SELECT prefs FROM devices WHERE id=? AND expires>?',id,Date.now());
         if(!row||!Object.hasOwn(JSON.parse(row.prefs).filters,scope))return;
-        const result=await this.sendMessage(sub,message,key);
+        const result=preparation||await this.sendMessage(sub,message,key);
         if(result.status===404||result.status===410)this.remove(id);
         else this.finishTest(id,message.tag,result);
       }));
@@ -262,7 +280,7 @@ export class Dispatch {
     const job=this.one('SELECT * FROM jobs WHERE due>0 AND due<=? ORDER BY due LIMIT 1',now);
     if(!job)return;
     const event=JSON.parse(job.event),budget=this.budget(now);
-    const limit=Math.min(BATCH,LIMIT-budget.attempts);
+    const limit=Math.max(0,Math.min(BATCH,LIMIT-budget.attempts-this.reserved(now)));
     if(!limit)return;
     const list=this.sql('SELECT DISTINCT id FROM watch WHERE topic IN (?,?) AND id>? AND id<=? ORDER BY id LIMIT ?',
       event.topics[0],event.topics[1]??event.topics[0],job.cursor,job.ceiling,limit);

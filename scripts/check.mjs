@@ -179,7 +179,8 @@ for(const [i,name] of arcana.entries()){
   const doc={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
   const win={AudioContext:Audio,addEventListener:(name,fn)=>windowEvents.set(name,fn)};
   let wave,mediaPlays=0,revoked=0;
-  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator:{maxTouchPoints:5,userActivation:{isActive:true}},
+  const navigator={maxTouchPoints:5,userAgent:'Mozilla/5.0 (iPhone)',userActivation:{isActive:true}};
+  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator,
     Blob,URL:{createObjectURL(blob){wave=blob;return 'blob:test'},revokeObjectURL(){revoked++}}});
   const player=win.createFissureAudio(()=>enabled);
   events.get('touchend')({isTrusted:false});
@@ -199,6 +200,17 @@ for(const [i,name] of arcana.entries()){
   assert(!player.ready());
   doc.hidden=false;events.get('visibilitychange')();
   context.finish();assert(player.ready());
+  doc.hidden=true;events.get('visibilitychange')();
+  assert.equal(context.state,'running');assert(!player.ready(),'A hidden mobile context is not evidence of audible playback');
+  assert.equal(player.play('void',55),false);assert.equal(starts,count);
+  doc.hidden=false;events.get('visibilitychange')();assert(player.ready());
+  context.state='interrupted';player.play('void',55);
+  const lateResume=context.finish;
+  doc.hidden=true;events.get('visibilitychange')();
+  doc.hidden=false;events.get('visibilitychange')();
+  lateResume();context.finish();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(starts,count,'A cue cancelled on hide must not replay when an older resume settles');
+  assert.equal(player.play('',55),false);assert.equal(starts,count,'Silent does not schedule a cue');
   enabled=false;context.state='interrupted';
   const previous=context.finish;windowEvents.get('pageshow')();
   assert.equal(context.finish,previous);
@@ -212,6 +224,118 @@ for(const [i,name] of arcana.entries()){
   context.finish();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(starts,count,'Do not play Web Audio after the media fallback succeeds');
   fallback.stop();assert.equal(revoked,1);
+}
+// A real tracker must retain hidden mobile occurrences, discard expired ones,
+// and play one cue for the still-live batch after returning to the foreground.
+for(const [userAgent,platform,mobile] of [
+  ['Mozilla/5.0 (iPhone)','iPhone',true],['Mozilla/5.0 (Linux; Android 15)','Linux',true],
+  ['Mozilla/5.0 (Macintosh)','MacIntel',true],['Mozilla/5.0 (Windows NT 10.0)','Win32',false]
+]){
+  let clock=Date.now(),starts=0;
+  const events=new Map(),store=new Map([['-audio',{sound:'void',volume:55}]]),fields=new Map();
+  const param=()=>({setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const node=()=>({connect(){},disconnect(){},gain:param(),frequency:param(),start(){},stop(){}});
+  class Audio {
+    constructor(){this.state='running';this.sampleRate=44100;this.currentTime=0;this.destination={};}
+    createGain(){return node()}createBuffer(){return {}}createBufferSource(){return node()}
+    createOscillator(){return {...node(),start(){starts++}}}
+  }
+  const document={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
+  const window={AudioContext:Audio,addEventListener(){},codexPreferences:{watch(){}}};
+  const ctx=vm.createContext({window,document,navigator:{maxTouchPoints:5,userAgent,platform,userActivation:{isActive:true}},
+    Date:class extends Date{static now(){return clock}},setTimeout(){}});
+  vm.runInContext(read('tools/fissure-audio.js'),ctx);vm.runInContext(read('tools/bounty-alerts.js'),ctx);
+  const get=id=>{if(!fields.has(id))fields.set(id,{});return fields.get(id)};
+  const alerts=window.createBountyAlerts(get,(key,fallback)=>store.get(key)??fallback,(key,value)=>store.set(key,value),
+    'fixture',()=>{},()=> 'Mission');
+  events.get('touchend')({isTrusted:true});
+  document.hidden=true;events.get('visibilitychange')();
+  const rows=['expired','live-one','live-two'].map((mission,i)=>({board:'z',tier:'1',mission,taskKey:'',end:clock+(i?300000:1000)}));
+  alerts.observe(rows,()=>true,true);
+  if(!mobile){assert.equal(starts,5,'A touch-capable desktop keeps its existing background audio');continue}
+  assert.equal(starts,0);assert(!store.has('-heard'),'Hidden playback must not consume the occurrence ledger');
+  clock+=2000;document.hidden=false;events.get('visibilitychange')();alerts.flush();
+  assert.equal(starts,5,'One selected Void cue for the live batch, not a burst of missed cues');
+  const heard=Object.keys(store.get('-heard'));
+  assert.equal(heard.length,2);assert(heard.every(id=>!id.includes('expired')));
+  alerts.flush();assert.equal(starts,5,'Foreground recovery must not replay an already heard batch');
+}
+// The actual Preview button must use normal iOS media playback even when the
+// ambient Web Audio context says running. Only a successful play primes reuse.
+{
+  let context,player,mediaPlays=0,oscillators=0,result='resolve',settle,remotePreview;
+  const events=new Map(),fields=new Map(),waves=[];
+  const param=()=>({setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const node=()=>({connect(){},disconnect(){},gain:param(),frequency:param(),start(){},stop(){}});
+  class AudioContext {
+    constructor(){context=this;this.state='running';this.sampleRate=44100;this.currentTime=0;this.destination={};}
+    createGain(){return node()}createBuffer(){return {}}createBufferSource(){return node()}
+    createOscillator(){return {...node(),start(){oscillators++}}}
+  }
+  class Audio {
+    play(){
+      mediaPlays++;
+      return result==='reject'?Promise.reject(Object.assign(Error('Autoplay denied'),{name:'NotAllowedError'})):
+        result==='pending'?new Promise(resolve=>settle=resolve):Promise.resolve();
+    }
+    pause(){}
+  }
+  const navigator={maxTouchPoints:5,userAgent:'Mozilla/5.0 (iPhone)',userActivation:{isActive:true}};
+  const document={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
+  const window={AudioContext,Audio,addEventListener(){},codexPreferences:{watch(){}},
+    codexDesktop:{bind(_scope,_view,preview){remotePreview=preview}}};
+  const ctx=vm.createContext({window,document,navigator,Blob,
+    URL:{createObjectURL(blob){waves.push(blob);return 'blob:fixture-'+waves.length},revokeObjectURL(){}},setTimeout(){}});
+  vm.runInContext(read('tools/fissure-audio.js'),ctx);
+  const create=window.createFissureAudio;window.createFissureAudio=(...args)=>(player=create(...args));
+  vm.runInContext(read('tools/bounty-alerts.js'),ctx);
+  const get=id=>{if(!fields.has(id))fields.set(id,{});return fields.get(id)};
+  window.createBountyAlerts(get,()=>({sound:'void',volume:37}),()=>{},'fixture',()=>{},()=> 'Mission');
+  player.unlock();assert.equal(context.state,'running');
+  navigator.userActivation.isActive=false;
+  remotePreview();assert.equal(mediaPlays,0,'An asynchronous receipt cannot prime unapproved media');
+  navigator.userActivation.isActive=true;
+  fields.get('Preview').onclick();
+  assert.equal(mediaPlays,1,'Preview invokes HTMLAudio.play synchronously during the tap');
+  assert.equal(oscillators,0);assert(!player.ready(),'A pending play is not successful priming');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(player.ready());assert.equal(waves[0].type,'audio/wav');
+  const wav=new Uint8Array(await waves[0].arrayBuffer());
+  assert.equal(String.fromCharCode(...wav.slice(0,4)),'RIFF');assert(wav.length>44);
+  navigator.userActivation.isActive=false;
+  assert(player.play('sonar',55));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mediaPlays,2,'Foreground automatic cues reuse the successfully primed media element');
+  result='reject';assert(player.play('void',55));await new Promise(resolve=>setImmediate(resolve));
+  assert(!player.ready());assert.equal(oscillators,0,'Denied media must not launch a second Web Audio engine');
+  remotePreview();assert.equal(mediaPlays,3,'A receipt after denial cannot restore activation');
+  navigator.userActivation.isActive=true;result='pending';fields.get('Preview').onclick();
+  document.hidden=true;events.get('visibilitychange')();
+  assert.equal(player.preview('void',55),false);assert.equal(player.play('void',55),false);
+  document.hidden=false;events.get('visibilitychange')();settle();await new Promise(resolve=>setImmediate(resolve));
+  assert(!player.ready(),'A cancelled late play cannot prime media after returning');assert.equal(mediaPlays,4);
+  result='resolve';fields.get('Preview').onclick();await new Promise(resolve=>setImmediate(resolve));
+  navigator.userActivation.isActive=false;remotePreview();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mediaPlays,6,'A receipt may reuse an already primed element');assert.equal(oscillators,0);
+  fields.get('Sound').value='';fields.get('Sound').onchange();fields.get('Preview').onclick();
+  assert.equal(mediaPlays,6,'Selecting Silent never invokes media playback');
+}
+// An Arbitration claim may settle after the phone was hidden. Recheck the
+// actual player before consuming its local heard marker or starting a cue.
+{
+  const source=read('tools/arbitrations.js'),store=new Map(),document={hidden:false};
+  let callback,plays=0;
+  const key='arbitration-fixture',current={id:'node',key:'current',epoch:Math.floor(Date.now()/1000)};
+  const ctx={document,Date,lastAlert:'',favorites:new Set(['node']),key,
+    toneFor:()=> 'void',heard:()=>store.get(key+'-heard')||'',desktop:{enabled:()=>false},
+    audio:{ready:()=>!document.hidden,play:()=>{plays++;return true}},
+    localStorage:{setItem:(name,value)=>store.set(name,value)},
+    window:{codexAlerts:{once(_scope,_items,fn){callback=fn}}}};
+  vm.runInNewContext(source.slice(source.indexOf('function notify(current){'),source.indexOf('\nfunction render(){')),ctx);
+  ctx.notify(current);document.hidden=true;callback();
+  assert.equal(plays,0);assert.equal(ctx.lastAlert,'');assert.equal(store.size,0);
+  document.hidden=false;ctx.notify({...current,key:'next'});callback();callback();
+  assert.equal(plays,1,'A current foreground callback plays once even if invoked again');
+  assert.equal(store.get(key+'-heard'),'next');
 }
 // Matching Tent C must alert once even when the identical Tent A row arrived first.
 let sounds=0;

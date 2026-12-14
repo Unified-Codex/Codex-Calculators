@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {DatabaseSync} from 'node:sqlite';
 import {createECDH,createDecipheriv,hkdfSync,randomBytes,createPublicKey,verify} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {readJSON} from './http.mjs';
 const {Dispatch}=await import('./store.mjs');
 const {muted,describe,parse,preferences}=await import('./missions.mjs');
@@ -26,6 +27,21 @@ function harness(){
   const engine=new Dispatch(s,env,async(k,sub,msg)=>{posts.push({sub,msg});return env.status??201},
     async(feed,t)=>{polls.push(feed);return parse(feed,{[hour]:index},t)});
   return {engine,posts,polls,s,env,rotate(){index=model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode25');engine.put('times',{arbitrations:now-1})}};
+}
+async function workerFixture(){
+  // Exercise the real fetch handler. Only Cloudflare's base class is replaced;
+  // bindings and storage are disposable fixtures, never production services.
+  const source=readFileSync(new URL('./worker.mjs',import.meta.url),'utf8')
+    .replace("import {DurableObject} from 'cloudflare:workers';",'class DurableObject {}')
+    .replace("from './store.mjs'","from '"+new URL('./store.mjs',import.meta.url).href+"'")
+    .replace("from './http.mjs'","from '"+new URL('./http.mjs',import.meta.url).href+"'");
+  return (await import('data:text/javascript,'+encodeURIComponent(source))).default;
+}
+function queuedMission(engine,clock){
+  const event={scope:'arbitrations',id:'rate-budget-fixture',end:clock+3600000,topics:['SolNode25'],
+    row:{index:model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode25')}};
+  engine.sql('INSERT INTO jobs VALUES(?,?,?,?,?,?)','R'.repeat(43),JSON.stringify(event),event.end,0,
+    engine.one('SELECT max(id) AS id FROM devices').id,clock);
 }
 test('encrypted Web Push round trip, ES256 VAPID scope, TTL and no redirects',async t=>{
   const {peer,record}=fixture(0);
@@ -112,14 +128,14 @@ test('origin churn cannot evict a young JWT from either bounded authorization ca
     }
     const original=sent[initial].header;
     assert.equal(sent.length-initial,20);
-    assert.deepEqual(await send(20),{status:0,code:'unavailable'});
+    assert.deepEqual(await send(20),{status:0,code:'unavailable',reason:'SenderPrepare'});
     assert.equal(sent.length-initial,20,'A full cache must refuse before contacting a new provider origin');
     if(persistent)engine=new Dispatch(s,env);
     assert.equal((await send(0)).status,201);
     assert.equal(sent.at(-1).header,original,'Existing origin must retain its original JWT after churn and restart');
     clock=beginning+3599000;
     const before=sent.length;
-    assert.deepEqual(await send(20),{status:0,code:'unavailable'});
+    assert.deepEqual(await send(20),{status:0,code:'unavailable',reason:'SenderPrepare'});
     assert.equal(sent.length,before);
     assert.equal((await send(0)).status,201);assert.equal(sent.at(-1).header,original);
     clock=beginning+3600000;
@@ -143,6 +159,8 @@ test('provider failures expose only bounded, allowlisted support reasons',{timeo
     [410,{reason:'Unregistered'},'subscription'],
     [404,{reason:record.endpoint},'subscription'],
     [400,{reason:record.endpoint},'provider'],
+    [503,{reason:'SenderPrepare'},'unavailable'],
+    [503,{reason:'ProviderTransport'},'unavailable'],
     [400,{reason:'BadJwtToken',padding:'x'.repeat(1024)},'provider'],
     [500,'not JSON '+record.token,'unavailable']
   ];
@@ -153,6 +171,27 @@ test('provider failures expose only bounded, allowlisted support reasons',{timeo
   // Existing standalone callers can still request the numeric provider status.
   response={body:'{}',status:403};
   assert.equal(await deliver(key,record,message),403);
+});
+test('sender diagnostics separate preparation from provider transport without leaking secrets or retrying',async t=>{
+  const {record}=fixture(25),key=await identity(),message={body:'Test',tag:'push-test-'+now,end:Date.now()+60000};
+  const privateError=Error([record.endpoint,record.token,record.keys.auth,record.keys.p256dh].join(' '));
+  let fetches=0;
+  t.mock.method(globalThis,'fetch',async()=>{fetches++;throw privateError});
+  const cache={get(){throw privateError}};
+  const prepare=await deliver(key,record,message,{cache,details:true});
+  assert.deepEqual(prepare,{status:0,code:'unavailable',reason:'SenderPrepare'});
+  assert.equal(fetches,0,'Preparation failure never contacts a provider');
+  const transport=await deliver(key,record,message,{details:true});
+  assert.deepEqual(transport,{status:0,code:'unavailable',reason:'ProviderTransport'});
+  assert.equal(fetches,1,'A transport failure is not retried');
+  const {engine}=harness();
+  engine.key=async()=>{throw privateError};
+  let sends=0;engine.send=async()=>{sends++;return 201};
+  const signing=await engine.sendMessage(record,message);
+  assert.deepEqual(signing,prepare);assert.equal(sends,0);
+  for(const result of [prepare,transport,signing])
+    for(const secret of [record.endpoint,record.token,record.keys.auth,record.keys.p256dh])
+      assert(!JSON.stringify(result).includes(secret));
 });
 test('provider rejection preserves enrollment; expired endpoints retire it and stop its alarm',async()=>{
   const {engine,env,s}=harness(),{record}=fixture(22),test={...record,op:'test',scope:'arbitrations'};
@@ -173,7 +212,7 @@ test('provider rejection preserves enrollment; expired endpoints retire it and s
   assert.equal(engine.one('SELECT count(*) n FROM watch').n,0);assert.equal(s.next,null);
   assert((await engine.api(record)).ok);
   engine.send=async()=>{throw Error('Private transport detail '+record.endpoint)};
-  assert.deepEqual(await engine.api(test),{status:503,code:'unavailable'});
+  assert.deepEqual(await engine.api(test),{status:503,code:'unavailable',reason:'SenderPrepare'});
   assert.equal(engine.one('SELECT count(*) n FROM devices').n,1);
   engine.sql('UPDATE devices SET expires=1');
   assert.deepEqual(await engine.api(test),{status:404,code:'subscription'});
@@ -309,7 +348,7 @@ test('an interrupted claimed test expires after restart without retrying or idle
   record.filters.arbitrations=[];await engine.api(record);
   const queued=await engine.api({...record,op:'test',scope:'arbitrations',delay:15}),queuedAt=clock;
   clock+=15001;
-  engine.key=async()=>{throw Error('simulated interruption after the durable claim')};
+  engine.sendMessage=async()=>{throw Error('simulated interruption after the durable claim')};
   await assert.rejects(engine.run(),/simulated interruption/);
   assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
   assert.equal(s.next,clock+30000);
@@ -322,6 +361,45 @@ test('an interrupted claimed test expires after restart without retrying or idle
   clock=queuedAt+600001;await restarted.run();
   assert.equal(restarted.one('SELECT count(*) n FROM test_results').n,0);
   assert.equal(retries,0);assert.equal(posts.length,0);assert.equal(polls.length,0);
+});
+test('immediate and delayed tests retain only fixed sender diagnostics across restart',async t=>{
+  let clock=now+275000;t.mock.method(Date,'now',()=>clock);
+  for(const [input,expected] of [['SenderPrepare','SenderPrepare'],['ProviderTransport','ProviderTransport'],
+    ['untrusted private error','SenderPrepare'],['BadJwtToken','SenderPrepare']]){
+    const {engine,s,env}=harness(),{record}=fixture(45);
+    record.filters.arbitrations=[];await engine.api(record);
+    let sends=0;
+    engine.send=async()=>{sends++;return {status:0,reason:input,endpoint:record.endpoint,token:record.token}};
+    const request={...record,op:'test',scope:'arbitrations'};
+    assert.deepEqual(await engine.api(request),{status:503,code:'unavailable',reason:expected});
+    const immediateTag='push-test-'+clock;
+    const check=tag=>({...record,op:'testStatus',scope:'arbitrations',tag});
+    const immediate=await engine.api(check(immediateTag));
+    assert.deepEqual(immediate,{ok:true,tag:immediateTag,state:'failed',code:'unavailable',reason:expected});
+    clock+=31000;
+    const queued=await engine.api({...request,delay:15});
+    clock+=15000;await engine.run();
+    const restarted=new Dispatch(s,env),delayed=await restarted.api(check(queued.tag));
+    assert.deepEqual(delayed,{ok:true,tag:queued.tag,state:'failed',code:'unavailable',reason:expected});
+    assert.equal(sends,2);assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
+    const persisted=engine.one('SELECT status,reason FROM test_results');
+    assert.deepEqual({...persisted},{status:0,reason:expected});
+    for(const result of [immediate,delayed,persisted])
+      for(const secret of [record.endpoint,record.token,record.keys.auth,record.keys.p256dh])
+        assert(!JSON.stringify(result).includes(secret));
+    clock+=30001;await engine.run();assert.equal(sends,2,'Observed failures do not resend a test');
+  }
+  const {engine,s,env,posts}=harness(),{record}=fixture(46);
+  record.filters.arbitrations=[];await engine.api(record);
+  const queued=await engine.api({...record,op:'test',scope:'arbitrations',delay:15});
+  let keyCalls=0;
+  engine.key=async()=>{keyCalls++;throw Error('Private signing failure '+record.token)};
+  clock+=15000;await engine.run();
+  const restarted=new Dispatch(s,env);
+  assert.deepEqual(await restarted.api({...record,op:'testStatus',scope:'arbitrations',tag:queued.tag}),
+    {ok:true,tag:queued.tag,state:'failed',code:'unavailable',reason:'SenderPrepare'});
+  assert.equal(keyCalls,1);assert.equal(posts.length,0);
+  assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
 });
 test('test results are authenticated, bounded, durable and isolated from an older in-flight test',async t=>{
   let clock=now+300000;t.mock.method(Date,'now',()=>clock);
@@ -385,6 +463,208 @@ test('indexed delivery, across batches, matching only, stale endpoint removal an
   await engine.run();await engine.run();
   assert.equal(posts.length,14);assert.equal(new Set(posts.map(x=>x.sub.endpoint)).size,14);
   assert(posts.every(x=>!x.sub.endpoint.endsWith('-0')));
+});
+test('accepted delayed tests reserve the last daily slot against ordinary and immediate sends',async t=>{
+  let clock=Date.UTC(2026,11,14,12);t.mock.method(Date,'now',()=>clock);
+  const {engine,posts,s}=harness(),first=fixture(70).record,second=fixture(71).record;
+  await engine.api(first);await engine.api(second);
+  engine.put('times',{arbitrations:clock+3600000});
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:2499,edits:0});
+  const queued=await engine.api({...first,op:'test',scope:'arbitrations',delay:15});
+  assert.equal(queued.ok,true);assert.equal(engine.budget(clock).attempts,2499);
+  assert.equal(engine.reserved(clock),1);
+  assert.deepEqual(await engine.api({...second,op:'test',scope:'arbitrations'}),
+    {status:429,code:'limit',reason:'delivery',retryAfter:43200});
+  queuedMission(engine,clock);await engine.drain(clock);await engine.schedule();
+  assert.equal(posts.length,0);assert.equal(engine.one('SELECT cursor FROM jobs').cursor,0);
+  assert.equal(s.next,clock+15000,'A reservation waits for its test, not a one-second ordinary-job loop');
+  clock+=15000;await engine.run();
+  assert.equal(posts.length,1);assert.equal(posts[0].msg.tag,queued.tag);
+  assert.equal(engine.reserved(clock),0);assert.equal(engine.budget(clock).attempts,2500);
+  assert.deepEqual(await engine.api({...first,op:'testStatus',scope:'arbitrations',tag:queued.tag}),
+    {ok:true,tag:queued.tag,state:'sent'});
+  await engine.drain(clock);assert.equal(posts.length,1);
+});
+test('concurrent immediate and delayed tests cannot overbook the shared daily cap',async t=>{
+  let clock=Date.UTC(2026,11,14,12);t.mock.method(Date,'now',()=>clock);
+  const {engine,posts}=harness(),records=Array.from({length:18},(_,i)=>fixture(80+i).record);
+  for(const record of records)await engine.api(record);
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:2490,edits:0});
+  const results=await Promise.all(records.map((record,i)=>engine.api({...record,op:'test',scope:'arbitrations',...(i%2?{delay:15}:{})})));
+  assert.equal(results.filter(result=>result.ok).length,10);
+  assert.equal(results.filter(result=>result.status===429&&result.reason==='delivery').length,8);
+  assert.equal(engine.budget(clock).attempts+engine.reserved(clock),2500);
+  clock+=15000;await engine.drainTests(clock);
+  assert.equal(engine.budget(clock).attempts,2500);assert.equal(engine.reserved(clock),0);
+  assert.equal(posts.length,10);assert.equal(new Set(posts.map(post=>post.sub.endpoint)).size,10);
+});
+test('test reservations survive the UTC reset without being counted twice',async t=>{
+  let clock=Date.UTC(2026,11,14,23,59,50);t.mock.method(Date,'now',()=>clock);
+  const {engine,posts}=harness(),first=fixture(100).record,second=fixture(101).record;
+  await engine.api(first);await engine.api(second);
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:2499,edits:23990});
+  const queued=await engine.api({...first,op:'test',scope:'arbitrations',delay:15});
+  assert.equal(queued.ok,true);assert.equal(engine.budget(clock).edits,24000);
+  clock+=10000;
+  assert.deepEqual(engine.budget(clock),{day:Math.floor(clock/86400000),attempts:0,edits:0});
+  assert.equal(engine.reserved(clock),1);
+  // Other deliveries use the new day's allowance while this test still waits.
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:2499,edits:0});
+  assert.deepEqual(await engine.api({...second,op:'test',scope:'arbitrations'}),
+    {status:429,code:'limit',reason:'delivery',retryAfter:86400});
+  clock+=5000;await engine.drainTests(clock);
+  assert.equal(posts.length,1);assert.equal(posts[0].msg.tag,queued.tag);
+  assert.equal(engine.budget(clock).attempts,2500);assert.equal(engine.reserved(clock),0);
+  clock=Date.UTC(2026,11,16);await engine.schedule();
+  assert.equal((await engine.api({...second,op:'test',scope:'arbitrations'})).ok,true);
+  assert.equal(engine.budget(clock).attempts,1);
+});
+test('requests crossing midnight during crypto validation cannot reset newer budget counters',async t=>{
+  const midnight=Date.UTC(2026,11,15);let clock=midnight-1;
+  t.mock.method(Date,'now',()=>clock);
+  const {engine}=harness(),record=fixture(107).record;
+  await engine.api(record);
+  const digest=crypto.subtle.digest.bind(crypto.subtle),importKey=crypto.subtle.importKey.bind(crypto.subtle);
+  let phase='test';
+  t.mock.method(crypto.subtle,'digest',async(...args)=>{
+    const result=await digest(...args);
+    if(phase==='test'){
+      phase='';clock=midnight;
+      engine.put('budget',{day:Math.floor(clock/86400000),attempts:2500,edits:0});
+    }
+    return result;
+  });
+  assert.deepEqual(await engine.api({...record,op:'test',scope:'arbitrations'}),
+    {status:429,code:'limit',reason:'delivery',retryAfter:86400});
+  assert.equal(engine.budget(clock).attempts,2500);
+  clock=midnight-1;phase='save';
+  t.mock.method(crypto.subtle,'importKey',async(...args)=>{
+    const result=await importKey(...args);
+    if(phase==='save'){
+      phase='';clock=midnight;
+      engine.put('budget',{day:Math.floor(clock/86400000),attempts:0,edits:24000});
+    }
+    return result;
+  });
+  assert.deepEqual(await engine.api(record),{status:429,code:'limit',reason:'edits',retryAfter:86400});
+  assert.equal(engine.budget(clock).edits,24000);
+});
+test('replacement reuses a test reservation and immediate replacement claims it once',async t=>{
+  let clock=Date.UTC(2026,11,14,12);t.mock.method(Date,'now',()=>clock);
+  const {engine,posts}=harness(),record=fixture(102).record;
+  await engine.api(record);engine.put('budget',{day:Math.floor(clock/86400000),attempts:2499,edits:0});
+  const request={...record,op:'test',scope:'arbitrations',delay:15};
+  const first=await engine.api(request);clock+=30000;
+  const second=await engine.api(request);
+  assert(first.ok&&second.ok);assert.notEqual(first.tag,second.tag);
+  assert.equal(engine.reserved(clock),1);assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,1);
+  assert.equal(engine.budget(clock).attempts,2499);
+  clock+=30000;
+  const immediate=await engine.api({...request,delay:undefined});
+  assert.equal(immediate.ok,true);assert.equal(engine.reserved(clock),0);
+  assert.equal(engine.budget(clock).attempts,2500);assert.equal(posts.length,1);
+  assert.equal(posts[0].msg.tag,immediate.tag);await engine.drainTests(clock);assert.equal(posts.length,1);
+});
+test('opt-out and expiry release unsent reservations without spending an attempt',async t=>{
+  let clock=Date.UTC(2026,11,14,12);t.mock.method(Date,'now',()=>clock);
+  for(const cancel of ['off','expiry']){
+    const {engine,posts}=harness(),first=fixture(103).record,second=fixture(104).record;
+    await engine.api(first);await engine.api(second);
+    engine.put('budget',{day:Math.floor(clock/86400000),attempts:2499,edits:0});
+    const queued=await engine.api({...first,op:'test',scope:'arbitrations',delay:15});assert(queued.ok);
+    if(cancel==='off')assert((await engine.api({...first,op:'off'})).ok);else clock+=75000;
+    assert.equal(engine.reserved(clock),0);assert.equal(engine.budget(clock).attempts,2499);
+    const immediate=await engine.api({...second,op:'test',scope:'arbitrations'});
+    assert.equal(immediate.ok,true);assert.equal(posts.length,1);assert.equal(posts[0].msg.tag,immediate.tag);
+    engine.expireTests(clock);await engine.drainTests(clock);
+    assert.equal(posts.length,1);assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
+    assert.equal(engine.budget(clock).attempts,2500);
+  }
+});
+test('internal cooldown, delivery, edits and device limits return bounded public retry guidance',async t=>{
+  let clock=Date.UTC(2026,11,14,12);t.mock.method(Date,'now',()=>clock);
+  const {engine}=harness(),record=fixture(105).record,request={...record,op:'test',scope:'arbitrations'};
+  await engine.api(record);assert((await engine.api(request)).ok);
+  assert.deepEqual(await engine.api(request),{status:429,code:'limit',reason:'cooldown',retryAfter:30});
+  clock+=29901;
+  assert.deepEqual(await engine.api(request),{status:429,code:'limit',reason:'cooldown',retryAfter:1});
+  clock=Date.UTC(2026,11,14,12,1);engine.sql('UPDATE devices SET tested=0');
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:2500,edits:0});
+  assert.deepEqual(await engine.api(request),{status:429,code:'limit',reason:'delivery',retryAfter:43140});
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:0,edits:24000});
+  for(const input of [request,record])assert.deepEqual(await engine.api(input),
+    {status:429,code:'limit',reason:'edits',retryAfter:43140});
+  const before=engine.budget(clock);
+  await engine.api({op:'key'});
+  await engine.api({...record,op:'testStatus',scope:'arbitrations',tag:'push-test-'+clock});
+  assert.deepEqual(engine.budget(clock),before,'Read APIs do not spend daily delivery or edit allowance');
+  engine.put('budget',{day:Math.floor(clock/86400000),attempts:0,edits:0});
+  for(let i=1;i<1000;i++)engine.sql('INSERT INTO devices(name,owner,sub,prefs,expires) SELECT ?,owner,sub,prefs,expires FROM devices WHERE id=1','capacity-fixture-'+i);
+  const fresh=fixture(106).record;
+  assert.deepEqual(await engine.api(fresh),{status:429,code:'limit',reason:'devices',retryAfter:86400});
+  engine.sql('UPDATE devices SET expires=? WHERE id=1',clock+61000);
+  const response=await engine.api(fresh);
+  assert.deepEqual(response,{status:429,code:'limit',reason:'devices',retryAfter:61});
+  for(const secret of [record.endpoint,record.token,record.keys.auth,record.keys.p256dh])assert(!JSON.stringify(response).includes(secret));
+});
+test('API read, write and opt-out buckets are independent and expose only bounded Retry-After',async()=>{
+  const worker=await workerFixture();
+  const counts=new Map(),handled=[];
+  const env={ENROLL:{limit:async({key})=>{const n=counts.get(key)||0;if(n>=20)return {success:false};counts.set(key,n+1);return {success:true}}},
+    PUSH:{getByName:name=>{assert.equal(name,'missions-v1');return {handle:async data=>{handled.push(data.op);return {ok:true}}}}}};
+  const headers={origin:'https://unified-codex.github.io','CF-Connecting-IP':'192.0.2.10'};
+  const request=op=>new Request('https://fixture.invalid/v1',op==='key'?{headers}:
+    {method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({op})});
+  for(let i=0;i<20;i++)assert.equal((await worker.fetch(request(i%2?'key':'testStatus'),env)).status,200);
+  const blocked=await worker.fetch(request('testStatus'),env);
+  assert.equal(blocked.status,429);assert.equal(blocked.headers.get('Retry-After'),'60');
+  assert.equal(blocked.headers.get('Access-Control-Expose-Headers'),'Retry-After');
+  assert.deepEqual(await blocked.json(),{status:429,code:'limit',reason:'api',retryAfter:60});
+  assert.equal((await worker.fetch(request('test'),env)).status,200);
+  for(let i=1;i<20;i++)assert.equal((await worker.fetch(request('save'),env)).status,200);
+  assert.equal((await worker.fetch(request('save'),env)).status,429);
+  for(let i=0;i<20;i++)assert.equal((await worker.fetch(request('off'),env)).status,200);
+  assert.equal((await worker.fetch(request('off'),env)).status,429,'Opt-out remains bounded independently');
+  assert.deepEqual(Object.fromEntries(counts),{'read:192.0.2.10':20,'write:192.0.2.10':20,'off:192.0.2.10':20});
+  assert.equal(handled.length,60);
+  const pass={ENROLL:{limit:async()=>({success:true})},PUSH:{getByName:()=>({handle:async()=>({status:429,code:'limit',reason:'edits',retryAfter:43200})})}};
+  assert.equal((await worker.fetch(request('save'),pass)).headers.get('Retry-After'),'43200');
+  for(const retryAfter of [0,86401,1.5,'60']){
+    pass.PUSH.getByName=()=>({handle:async()=>({status:429,code:'limit',reason:'edits',retryAfter})});
+    assert.equal((await worker.fetch(request('save'),pass)).headers.get('Retry-After'),null);
+  }
+});
+test('Worker failures distinguish pause, limiter and dispatcher using fixed reasons only',async()=>{
+  const worker=await workerFixture(),{record}=fixture(107);
+  const request=()=>new Request('https://fixture.invalid/v1',{headers:{origin:'https://unified-codex.github.io'}});
+  const secrets=[record.endpoint,record.token,record.keys.auth,record.keys.p256dh];
+  const privateError=overloaded=>Object.assign(Error(secrets.join(' ')),{overloaded});
+  const cases=[
+    ['ApiLimiter',{ENROLL:{limit:async()=>{throw privateError(true)}}}],
+    ['ApiLimiter',{ENROLL:{limit:async()=>undefined}}],
+    ['Dispatch',{PUSH:{getByName:()=>{throw privateError(false)}}}],
+    ['Dispatch',{PUSH:{getByName:()=>({handle:async()=>{throw privateError('true')}})}}],
+    ['DispatchOverloaded',{PUSH:{getByName:()=>({handle:async()=>{throw privateError(true)}})}}]
+  ];
+  for(const [reason,override] of cases){
+    let calls=0;
+    const env={ENROLL:{limit:async()=>({success:true})},PUSH:{getByName:()=>({handle:async()=>{calls++;return {ok:true}}})},...override};
+    const response=await worker.fetch(request(),env),body=await response.json();
+    assert.equal(response.status,503);assert.deepEqual(body,{code:'unavailable',reason});
+    assert.equal(response.headers.get('Retry-After'),null);
+    for(const secret of secrets)assert(!JSON.stringify(body).includes(secret));
+    if(reason==='ApiLimiter')assert.equal(calls,0,'Failed admission never dispatches or retries');
+  }
+  const {engine,env}=harness();env.PAUSED='yes';
+  const paused=await worker.fetch(request(),{ENROLL:{limit:async()=>({success:true})},
+    PUSH:{getByName:()=>({handle:data=>engine.api(data)})}});
+  assert.equal(paused.status,503);
+  assert.deepEqual(await paused.json(),{status:503,code:'unavailable',reason:'ServicePaused'});
+  env.PAUSED='no';
+  engine.sql=()=>{throw privateError(false)};
+  const storage=await worker.fetch(request(),{ENROLL:{limit:async()=>({success:true})},
+    PUSH:{getByName:()=>({handle:data=>engine.api(data)})}});
+  assert.deepEqual(await storage.json(),{code:'unavailable',reason:'Dispatch'});
 });
 test('matches tracker keys, exact objectives, hidden boards, localized alerts and overnight quiet hours',()=>{
   const {record}=fixture(1);

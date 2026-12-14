@@ -526,18 +526,24 @@ async function checkPush(mode,root,host){
     await panel.getByText(/BadJwtToken/).waitFor();
     assert(await panel.getByText('Disable for this tracker').isVisible());
     assert.equal(actions.filter(a=>a.op==='test').length,3,'No automatic notification retry');
+    pushFailure={status:429,code:'limit',reason:'delivery',retryAfter:3600};
+    await click(panel.getByRole('button',{name:'Lock-screen test (15 s)'}));
+    await panel.getByText(/daily delivery limit/).waitFor();
+    assert(await panel.getByText(/Try again after/).isVisible(),'Show the actual retry time in both modes');
+    assert(await panel.getByText('Disable for this tracker').isVisible(),'A temporary limit preserves enrollment');
+    assert.equal(actions.filter(a=>a.op==='test').length,4,'A limit never triggers another test');
     pushFailure={status:410,code:'subscription'};
     await click(panel.getByRole('button',{name:'Test notification'}));
     await panel.getByText('Enable on this device').waitFor();
     assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
-    assert.equal(actions.filter(a=>a.op==='test').length,4);
+    assert.equal(actions.filter(a=>a.op==='test').length,5);
   }finally{pushFailure=undefined}
   await click(panel.getByRole('button',{name:'Enable on this device'}));
   await panel.getByText('Disable for this tracker').waitFor();
   await click(panel.getByRole('button',{name:'Stop all push alerts'}));
   try{await panel.getByText('Enable on this device').waitFor()}
   catch(error){console.log('After stop',await panel.innerText(),actions.map(a=>a.op));throw error}
-  assert.equal(actions.filter(a=>a.op==='test').length,4);
+  assert.equal(actions.filter(a=>a.op==='test').length,5);
   assert.equal(actions.filter(a=>a.op==='off').length,1);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
   console.log('Push opt-in, test failures, recovery and removal passed',mode);
