@@ -2,7 +2,7 @@
   "dashboard": {
     "title": "Live Dashboard",
     "description": "See active missions, world cycles, favorite rotations and weekly progress in one place.",
-    "pageTitle": "Live Dashboard | Codex Calcs",
+    "pageTitle": "Live Dashboard | Unified Tools",
     "scripts": [
       "i18n/tools/dashboard.js",
       "i18n/tools/fissure-missions.js",
@@ -63,7 +63,7 @@
   "weekly": {
     "title": "Weekly Tracker",
     "description": "Check off Warframe weeklies, track shared Search Pulses, and automatically start fresh after each weekly reset.",
-    "pageTitle": "Weekly Tracker | Codex Calcs",
+    "pageTitle": "Weekly Tracker | Unified Tools",
     "scripts": [
       "data/weekly.js",
       "i18n/tools/weekly.js",
@@ -73,7 +73,7 @@
   "fissures": {
     "title": "Void Fissures",
     "description": "Track active fissures and Railjack Void Storms by difficulty, relic tier and time left.",
-    "pageTitle": "Void Fissures | Codex Calcs",
+    "pageTitle": "Void Fissures | Unified Tools",
     "scripts": [
       "i18n/tools/fissure-missions.js",
       "i18n/tools/fissure-favorites.js",
@@ -88,7 +88,7 @@
   "arbitrations": {
     "title": "Arbitration Tracker",
     "description": "Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
-    "pageTitle": "Arbitration Tracker | Codex Calcs",
+    "pageTitle": "Arbitration Tracker | Unified Tools",
     "scripts": [
       "data/arbitrations.js",
       "tools/arbitration-schedule.js",
@@ -102,7 +102,7 @@
   "bounties": {
     "title": "Bounty Tracker",
     "description": "Track bounty rotations and favorite missions by syndicate, tier and bonus objective.",
-    "pageTitle": "Bounty Tracker | Codex Calcs",
+    "pageTitle": "Bounty Tracker | Unified Tools",
     "scripts": [
       "data/bounties.js",
       "data/fornax.js",
@@ -127,7 +127,7 @@
   "drops": {
     "title": "Drop Database",
     "description": "Search official Warframe item, mission, relic, bounty and enemy drop rates.",
-    "pageTitle": "Drop Database | Codex Calcs",
+    "pageTitle": "Drop Database | Unified Tools",
     "scripts": [
       "data/fornax.js",
       "i18n/tools/drops.js",
@@ -144,7 +144,7 @@
   "teshin": {
     "title": "Steel Path Honors",
     "description": "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.",
-    "pageTitle": "Steel Path Honors | Codex Calcs",
+    "pageTitle": "Steel Path Honors | Unified Tools",
     "scripts": [
       "data/incarnon.js",
       "i18n/tools/teshin.js",
@@ -158,7 +158,7 @@
   "circuit": {
     "title": "Circuit Calendar",
     "description": "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.",
-    "pageTitle": "Circuit Rotation Calendar | Codex Calcs",
+    "pageTitle": "Circuit Rotation Calendar | Unified Tools",
     "scripts": [
       "data/incarnon.js",
       "i18n/tools/circuit.js",
@@ -169,7 +169,7 @@
   "gunco": {
     "title": "Galvanized Gunco Chart",
     "description": "Search weapon GunCO effects, damage interactions, and melee stance values.",
-    "pageTitle": "Galvanized Gunco Chart | Codex Calcs",
+    "pageTitle": "Galvanized Gunco Chart | Unified Tools",
     "scripts": [
       "data/riven-stats-and-weapons.js",
       "data/guncoData.js",
@@ -183,13 +183,13 @@
   "nightwave": {
     "title": "Nightwave Rank ETA",
     "description": "Estimate when you'll reach your target Nightwave rank.",
-    "pageTitle": "Nightwave Rank ETA | Codex Calcs",
+    "pageTitle": "Nightwave Rank ETA | Unified Tools",
     "scripts": []
   },
   "loadout": {
     "title": "Loadout Randomizer",
     "description": "Roll random Warframes, weapons, companions and Archguns with equipment exclusions and optional challenges.",
-    "pageTitle": "Loadout Randomizer | Codex Calcs",
+    "pageTitle": "Loadout Randomizer | Unified Tools",
     "scripts": [
       "data/incarnon.js",
       "js/catalog-validation.js",
@@ -205,7 +205,7 @@
   "relic": {
     "title": "Relic Probability",
     "description": "Calculate rare drop odds and compare Radshares with relic staggering.",
-    "pageTitle": "Relic Probability | Codex Calcs",
+    "pageTitle": "Relic Probability | Unified Tools",
     "scripts": [
       "i18n/tools/relic.js",
       "js/calculator-math.js",
@@ -215,7 +215,7 @@
   "coin": {
     "title": "Coin Toss",
     "description": "Lotus or Natah. Flip once or ten times.",
-    "pageTitle": "Coin Toss | Codex Calcs",
+    "pageTitle": "Coin Toss | Unified Tools",
     "scripts": [
       "i18n/tools/coin.js",
       "tools/coin.js"
@@ -235,7 +235,7 @@
   "invigorations": {
     "title": "Helminth Invigorations",
     "description": "Predict this week’s and next week’s Warframes and buffs.",
-    "pageTitle": "Helminth Invigorations | Codex Calcs",
+    "pageTitle": "Helminth Invigorations | Unified Tools",
     "scripts": [
       "data/invigorations.js",
       "i18n/tools/invigorations.js",
@@ -249,7 +249,7 @@
   "portau": {
     "title": "Portau",
     "description": "Play Portau solo or challenge a friend with a lobby code.",
-    "pageTitle": "Portau | Codex Calcs",
+    "pageTitle": "Portau | Unified Tools",
     "scripts": [
       "i18n/tools/portau.js",
       "tools/portau-model.js",

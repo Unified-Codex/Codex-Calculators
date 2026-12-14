@@ -37,12 +37,12 @@
     const isiOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     const isAndroid=/Android/.test(ua);
     const steps=isiOS
-      ? ['Open Codex Calcs in a browser that supports Add to Home Screen (Safari is a reliable choice).',
+      ? ['Open Unified Tools in a browser that supports Add to Home Screen (Safari is a reliable choice).',
          'Tap Share, then choose Add to Home Screen.',
          'Enable Open as Web App if the option appears, then tap Add.',
-         'Launch Codex Calcs from your Home Screen.']
+         'Launch Unified Tools from your Home Screen.']
       : isAndroid
-      ? ['Open Codex Calcs in Chrome or another browser that supports installing web apps.',
+      ? ['Open Unified Tools in Chrome or another browser that supports installing web apps.',
          'Open the browser menu (⋮) and select Install app or Add to Home screen.',
          'Confirm installation, then launch the calculator from your Home Screen.']
       : ['Open this page in a browser that supports installing websites as apps.',

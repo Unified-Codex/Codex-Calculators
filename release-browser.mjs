@@ -23,7 +23,7 @@ for(const host of [root,pages]){
  for(let i=0;i<20&&!match;i++){
    const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID+'-'+i,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
    console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
-   match=version.includes('CODEX_VERSION = "10.1.1"');
+   match=version.includes('CODEX_VERSION = "10.1.2"');
    if(!match)await new Promise(r=>setTimeout(r,7500));
  }
  assert(match,'version at '+host);
@@ -106,13 +106,41 @@ async function focusFire(page,app,viewport){
   assert.equal(await button.locator('strong').textContent(),'0.0162%');
   console.log('PASS',viewport.width,'real Focus Fire default, individual boosts and 4x combined on '+page.url().split('?')[0]);
 }
+async function publicBrand(){
+ const read=(url,headers={})=>fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',...headers},redirect:'error',signal:AbortSignal.timeout(20000)});
+ const checks=[];
+ for(const url of [root,root+'?tool=weekly',root+'?v=10.1.2',www,pages]){
+  const res=await read(url);
+  const html=await res.text();
+  const meta=(key)=>html.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"','i'))?.[1];
+  console.log('Preview',url,res.status,meta('og:title'),meta('og:url'),meta('og:image'),'body bytes',Buffer.byteLength(html),'cache',res.headers.get('cache-control'));
+  checks.push(()=>{assert.equal(res.status,200);assert.equal(meta('og:title'),'Unified Tools',url);assert.equal(meta('twitter:title'),'Unified Tools',url);assert.equal(meta('og:url'),root,url);assert.equal(meta('og:image'),root+'icon-512.png',url);assert(meta('og:description')?.includes('relic odds'));});
+  if(url===root){
+   checks.push(()=>{assert.equal(meta('apple-mobile-web-app-title'),'Unified Tools');assert.equal(meta('riven-version'),'10.1.2');});
+   if(res.headers.has('etag')){
+    const r=await read(url,{'If-None-Match':res.headers.get('etag')});
+    console.log('Conditional root response',r.status);
+    if(r.status!==304)assert.equal(await r.text(),html);
+   }
+  }
+ }
+ const m=await (await read(root+'manifest.json')).json();
+ console.log('Installed names',m.name,m.short_name);
+ assert.equal(m.name,'Unified Tools');assert.equal(m.short_name,'Unified Tools');
+ const photo=await read(root+'icon-512.png'),bytes=Buffer.from(await photo.arrayBuffer());
+ console.log('Icon',photo.status,photo.headers.get('content-type'),bytes.length,bytes.readUInt32BE(16),bytes.readUInt32BE(20));
+ assert.equal(photo.status,200);assert.match(photo.headers.get('content-type'),/image\/png/i);
+ assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[512,512]);
+ for(const test of checks)test();
+}
 async function site(page,base,viewport){
   await go(page,base+'?tool=home');
 
-  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.1');
+  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.1.2');
   await welcome(page);
-  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.1');
-  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.1');
+  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.1.2');
+  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.1.2');
   assert.equal(await page.locator('[data-open-calculator]').count(),17);
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height]),
     [viewport.width,viewport.height,viewport.width,viewport.height]);
@@ -129,7 +157,7 @@ async function site(page,base,viewport){
   assert.equal(await launch.locator('.launch-url').getAttribute('href'),root);
   assert.doesNotMatch(await page.locator('#versionPopup').textContent(),/guest saves|restore guest|guest transfer/i);
   await page.click('#versionClose');
-  assert.equal(await page.title(),base===root?'Unified Tools':'Codex Calcs | Warframe Tools & Circuit Calendar');
+  assert.equal(await page.title(),'Unified Tools');
   await go(page,base+'?account=1&tool=weekly');
   for(const p of ['google','discord']){
     await page.locator('#'+p).waitFor();
@@ -198,6 +226,7 @@ async function icons(viewport,base){
     await f.locator('.choice-icon-mask').first().waitFor();
     assert.equal(await f.locator('html').evaluate(()=>self.origin),'null');
     if(base===root)assert.equal(await p.title(),'Unified Tools');
+    assert.equal((await p.locator('#bar strong').first().textContent()).trim(),'Unified Tools');
     await checkToolIcons(p,f);
     await signedInFeedback(p,f,viewport);
     await f.locator('[data-open-calculator="drops"]').click();
@@ -345,6 +374,7 @@ async function check(label,fn){
 }
 try{
   console.log('Public static assets. Account picker and signed-in frame use local fixtures. No OAuth, push or provider checks.');
+  await check('Raw social metadata, icon, cache and installed name',publicBrand);
   for (const url of [root+'move.html',pages+'data/drops.json',pages+'js/push.js']) {
     const res=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(20000)});
     assert.equal(res.status,404,'retired app file '+url);

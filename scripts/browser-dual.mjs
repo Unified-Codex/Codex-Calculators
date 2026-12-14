@@ -28,7 +28,7 @@ const tools=JSON.parse(fs.readFileSync(path.join(repo,'tools.json'),'utf8'));
 const ids=Object.keys(tools);
 const branded=site=>site.prefix==='/'&&rootCandidate!==candidate&&site.dir===rootCandidate;
 async function checkTitle(page,site,id){
-  const title=id==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':tools[id].pageTitle;
+  const title=id==='home'?'Unified Tools':tools[id].pageTitle;
   assert.equal(await page.title(),branded(site)?'Unified Tools':title,site.prefix+' '+id+' tab title');
 }
 const oldPath='/Codex-Calculators/';

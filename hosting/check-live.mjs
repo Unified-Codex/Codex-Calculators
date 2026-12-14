@@ -1,6 +1,41 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {confirm,manifest} from './verify-live.mjs';
+import site from './site.mjs';
+
+test('root forwards only public shell validators and returns the asset response',async()=>{
+  const root='https://unified-tools.com/';
+  const modified='Mon, 14 Dec 2026 12:00:00 GMT';
+  const etag='"current"';
+  async function get(method,validators={}){
+    const request=new Request(root+'?account=1&code=private',{method,headers:{
+      authorization:'Bearer private',cookie:'session=private',origin:'https://example.org',
+      'x-test':'private',...validators
+    }});
+    return site.fetch(request,{ASSETS:{async fetch(asset){
+      assert.equal(asset.url,root+'index.html');
+      assert.equal(asset.method,method);
+      assert.deepEqual(Object.fromEntries(asset.headers),validators);
+      const fresh=asset.headers.get('if-none-match')===etag;
+      return new Response(fresh||method==='HEAD'?null:'current shell',{
+        status:fresh?304:200,headers:{etag,'last-modified':modified}
+      });
+    }}});
+  }
+  const first=await get('GET');
+  assert.equal(first.status,200);
+  assert.equal(await first.text(),'current shell');
+  const validators={'if-none-match':first.headers.get('etag'),'if-modified-since':first.headers.get('last-modified')};
+  for(const method of ['GET','HEAD']){
+    const fresh=await get(method,validators);
+    assert.equal(fresh.status,304);
+    assert.equal(fresh.headers.get('etag'),etag);
+    assert.equal(fresh.body,null);
+  }
+  const stale=await get('GET',{'if-none-match':'"previous"'});
+  assert.equal(stale.status,200);
+  assert.equal(await stale.text(),'current shell');
+});
 
 function fixture(target,changes={}){
   const root=target==='root';

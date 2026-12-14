@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,copyFileSync,mkdirSync,rmSync} from 'node:fs'
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {publicDestination} from './www.mjs';
+import {social} from './social.mjs';
 import '../js/alert-tools.js';
 
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
@@ -25,6 +26,7 @@ const html=`<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-${hash}'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unified Tools</title>
+${social}
 <script>${script}</script>
 </head>
 <body><a href="https://unified-tools.com/" rel="noreferrer">Open Unified Tools</a></body>

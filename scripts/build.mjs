@@ -5,6 +5,7 @@ import {buildLocales,languages,localeFile} from './locales.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {shell} from './shell.mjs';
+import {social} from '../hosting/social.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -95,7 +96,7 @@ output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('css/u
 for(const name of ['privacy.html','terms.html']){
   output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
 }
-let html = fill(template('shell'),{version,account:read('accounts/account.html'),'view:home':fill(template('home'),{cards}),views});
+let html = fill(template('shell'),{version,social,account:read('accounts/account.html'),'view:home':fill(template('home'),{cards}),views});
 // Preserve cascade order and relative image paths. All local styles live in css/.
 const styles=[];
 html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{

@@ -1,8 +1,8 @@
-# Codex Calcs · Privacy Policy
+# Unified Tools · Privacy Policy
 
 Last updated December 14, 2026
 
-Codex Calcs is a free collection of Warframe tools maintained by Unified Codex.
+Unified Tools is a free collection of Warframe tools maintained by Unified Codex.
 
 ## 1. Using the tools
 
@@ -20,7 +20,7 @@ When you choose Google or Discord, the provider sends our authentication service
 
 ## 3. What syncs
 
-Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Codex Calcs account. Custom audio, feedback and Portau games are separate from account sync.
+Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Unified Tools account. Custom audio, feedback and Portau games are separate from account sync.
 
 ## 4. How data is used
 
@@ -46,6 +46,6 @@ The site uses HTTPS for account requests. The account server handles authenticat
 
 ## 9. Managing and deleting your data
 
-Your account and synced settings are retained until you delete the account. You can change synced preferences in the tools and update profile information with Google or Discord. To delete your Codex Calcs account, sign in, open **Account**, type **DELETE** and choose **Delete account**. If prompted, sign out and sign back in first. Confirm within ten minutes of signing in.
+Your account and synced settings are retained until you delete the account. You can change synced preferences in the tools and update profile information with Google or Discord. To delete your Unified Tools account, sign in, open **Account**, type **DELETE** and choose **Delete account**. If prompted, sign out and sign back in first. Confirm within ten minutes of signing in.
 
 Deletion removes your account record and synced settings and invalidates its sessions. Your Google or Discord account, local browser settings and previously submitted feedback remain unchanged. To remove local settings, clear this site’s data in your browser. The lifetime signup count retains only a number. Operational logs, expired session records and backup copies may remain until their respective retention periods end. Signing in again creates a new account.

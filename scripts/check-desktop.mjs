@@ -138,7 +138,7 @@ test('all registered tools retain their explicit titles and guest/account routes
       const before=h.state.native.length;
       await h.host.handle(request);await h.host.handle(request);
       assert.equal(h.state.native.length,before+1);
-      assert.equal(h.state.native.at(-1).title,'Codex Calcs · '+title);
+      assert.equal(h.state.native.at(-1).title,'Unified Tools · '+title);
       assert.deepEqual(plain(h.state.native.at(-1).data),{tool:scope,guest:!login});
       h.popup().querySelector('[data-alert-open]').click();assert.equal(h.state.route,scope);
     }
@@ -155,7 +155,7 @@ test('a trusted future adapter uses shared desktop delivery with an explicit non
     h.win.codexAlertWords.en+='|Favorite future tool';
     const request={action:'notify',scope:'future',id:'one-occurrence',end:Date.now()+60000,body:'Future mission',lang:'en'};
     await h.host.handle(request);await h.host.handle(request);
-    assert.equal(h.state.native.length,1);assert.equal(h.state.native[0].title,'Codex Calcs · Favorite future tool');
+    assert.equal(h.state.native.length,1);assert.equal(h.state.native[0].title,'Unified Tools · Favorite future tool');
     assert.deepEqual(plain(h.state.native[0].data),{tool:'future',guest:!login});
     h.popup().querySelector('[data-alert-open]').click();assert.equal(h.state.route,'future');h.host.stop();
   }
@@ -180,7 +180,7 @@ test('local Test runs its selected player in the click gesture and still display
     assert.equal(h.state.native[0].renotify,true);assert.equal(h.state.native[0].silent,true);
     assert.equal(h.state.native[0].tag,'codex-test-bounties');
     assert.equal(h.popup().hidden,false);assert.equal(h.document.activeElement,focused);
-    assert.equal(h.popup().querySelector('strong').textContent,'Codex Calcs · Test notification');
+    assert.equal(h.popup().querySelector('strong').textContent,'Unified Tools · Test notification');
   }
 });
 

@@ -1,6 +1,6 @@
 {
-  "name": "Codex Calcs — Warframe Tools & Trackers",
-  "short_name": "Codex Calcs",
+  "name": "Unified Tools",
+  "short_name": "Unified Tools",
   "description": "Offline Warframe tools including Rivens, Loadout Randomizer, GunCO, Steel Path Honors, weekly tasks and Circuit rotations.",
   "id": "./index.html",
   "start_url": "./index.html",

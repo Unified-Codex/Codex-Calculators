@@ -227,7 +227,7 @@ test('a late panel warm-up cannot erase the permission denial from an enable cli
     ui.toggle.click();await h.idle();
     const denied=ui.status.textContent;
     assert.equal(h.snapshot().notice,'permission');
-    assert(!ui.status.hidden);assert.equal(denied,controlWords[2]);
+    assert(!ui.status.hidden);assert.match(denied,/settings/i);
     key.resolve();await ui.settle();
     assert.equal(h.snapshot().notice,'permission');
     assert.equal(ui.status.textContent,denied);assert(!ui.status.hidden);
@@ -235,6 +235,28 @@ test('a late panel warm-up cannot erase the permission denial from an enable cli
     assert.deepEqual(h.ops(),['key']);assert.equal(h.record(),null);
     h.host.stop();
   }
+});
+test('denied permission points phones to settings and desktop browsers to their site controls',async()=>{
+  const h=harness();await h.idle();
+  const {receive,status}=controlsHarness(h),messages=new Set();
+  const denied={supported:true,enabled:[],notice:'permission',noticeScope:'bounties'};
+  for(const locale of Object.keys(catalog.codexAlertWords)){
+    receive({...denied,mobile:false,ios:false},locale);
+    const desktop=localizedWords(locale)[2];
+    assert.equal(status.textContent,desktop);assert(!status.hidden);
+    for(const ios of [true,false]){
+      receive({...denied,mobile:true,ios},locale);
+      assert(!status.hidden&&status.textContent);
+      assert.notEqual(status.textContent,desktop,locale+' mobile guidance must work without an address bar');
+      if(locale==='en'){
+        assert.match(status.textContent,/settings/i);
+        assert.doesNotMatch(status.textContent,/address bar/i);
+      }
+      if(ios)messages.add(status.textContent);
+    }
+  }
+  assert.equal(messages.size,11);
+  h.host.stop();
 });
 test('dismissing the permission prompt keeps the enable button available',async()=>{
   for(const login of ['','account-fixture']){
@@ -1123,7 +1145,7 @@ test('all locales explain cross-device alert refresh only for account profiles',
     const signed=ui.panel.children[1].textContent;
     assert(signed.startsWith(guest+' '));
     const note=signed.slice(guest.length+1);
-    assert(note.includes('Codex Calcs'));
+    assert(note.includes('Unified Tools'));
     translated.add(note);
   }
   assert.equal(translated.size,11);

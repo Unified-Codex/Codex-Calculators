@@ -259,7 +259,7 @@
     }
     async function display({scope,lang,body},test,tag,current=()=>true){
       const w=words(lang);
-      const title='Codex Calcs · '+w[test?1:tools[scope].title];
+      const title='Unified Tools · '+w[test?1:tools[scope].title];
       const data={tool:scope,guest:!login};
       const options={tag,data,silent:true,...(test?{renotify:true}:{}),icon:new URL('./icon-192.png',location.href).href,
         body:test?w[7]:clean(body,200)};

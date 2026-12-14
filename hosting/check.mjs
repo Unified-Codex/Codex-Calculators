@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 import {targetBytes,preview,site} from './targets.mjs';
+import {social} from './social.mjs';
 import guarded,{fingerprint} from './preview.mjs';
 import root from './site.mjs';
 import www,{publicDestination} from './www.mjs';
@@ -52,6 +53,7 @@ for(const [before,after] of [
   const response=await www.fetch(request(alias+before));
   const relay=await response.text();
   assert(relay.includes('<title>Unified Tools</title>'));
+  assert(relay.includes(social));
   const code=relay.match(/<script nonce="([^"]+)">(.+?)<\/script>/s);
   assert(response.headers.get('content-security-policy').includes("'nonce-"+code[1]+"'"));
   let destination;
@@ -80,12 +82,28 @@ for(const name of files){
   }
   assert(!/codex-[a-z-]+\.unified-codex\.workers\.dev|gc\.zgo\.at|goatcounter\.com|challenges\.cloudflare\.com/.test(page),name);
   if(name==='index.html'){
+    const live=targetBytes('root',name,bytes).toString().split('</head>')[0];
+    assert(live.includes(social));
+    for(const [key,value] of Object.entries({
+      'og:title':'Unified Tools','twitter:title':'Unified Tools',
+      'og:type':'website','og:url':site+'/','og:image':site+'/icon-512.png',
+      'apple-mobile-web-app-title':'Unified Tools'
+    })){
+      const tags=live.split('<meta ').slice(1).filter(tag=>tag.includes('="'+key+'"'));
+      assert.equal(tags.length,1,key);
+      assert(tags[0].split('>')[0].includes('content="'+value+'"'),key);
+    }
+    assert(!live.includes('Codex Calcs'));
+    assert(page.includes('content="'+preview+'/icon-512.png"'));
     assert(page.includes('noindex,nofollow,noarchive'));
     assert(!page.includes('data-goatcounter='));
     assert(page.includes('data-new-site="'+preview+'/"'));
     assert(targetBytes('root',name,bytes).toString().includes('rel="canonical" href="'+site+'/"'));
   }
 }
+const manifest=JSON.parse(read('manifest.json'));
+assert.equal(manifest.name,'Unified Tools');
+assert.equal(manifest.short_name,'Unified Tools');
 if(process.argv.includes('--dist')){
   assert.deepEqual(readdirSync('dist',{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>
     (e.parentPath+'/'+e.name).replaceAll('\\','/').replace(/^dist\//,'')).sort(),files.sort());

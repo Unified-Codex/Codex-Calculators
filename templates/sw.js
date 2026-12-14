@@ -195,7 +195,9 @@ self.addEventListener('push',event=>{
      !Number.isSafeInteger(data.end))return;
   const {tool,guest,tag,end}=data,receivedAt=Date.now(),late=end<=receivedAt;
   const lang=typeof data.lang==='string'&&Object.hasOwn(latePushWords,data.lang)?data.lang:'en';
-  const title=pushText(data.title,100)||'Codex Calcs',body=pushText(late?latePushWords[lang]:data.body,240);
+  // Existing dispatchers still use the old prefix. Keep the localized mission title.
+  const title=pushText(data.title.replace(/^Codex Calcs(?= · |$)/,'Unified Tools'),100)||'Unified Tools';
+  const body=pushText(late?latePushWords[lang]:data.body,240);
   event.waitUntil((async()=>{
     // APNs requires a visible notification for every valid received push. TTL
     // limits delivery on the server; a late wake or clock skew must not be silent.

@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
+import {social} from './social.mjs';
 
 process.chdir(fileURLToPath(new URL('../redirect-dist/',import.meta.url)));
 const read=name=>readFileSync(name,'utf8');
@@ -15,6 +16,7 @@ assert.deepEqual(files,[...pages,'version.js','sw.js','icon-192.png','favicon-32
 const version=read('version.js').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 assert.equal(read('version.js'),read('../version.js'));
 const html=read('index.html');
+assert(html.split('</head>')[0].includes(social));
 for(const page of pages)assert.equal(read(page),html,page);
 assert(html.includes('<meta name="riven-version" content="'+version+'">'));
 assert(html.includes('<meta name="referrer" content="no-referrer">'));
