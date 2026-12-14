@@ -1,5 +1,5 @@
 const stamp=Date.now();
-for(const url of ['https://oracle.browse.wf/worldState.min.json','https://oracle.browse.wf/min']){
+for(const url of ['https://oracle.browse.wf/worldState.json']){
  try{
  const result=await fetch(url,{headers:{'User-Agent':'Unified-Tools (+https://unified-tools.com/)'},redirect:'manual',signal:AbortSignal.timeout(10000)});
  console.log('SOURCE',url,result.status,result.headers.get('access-control-allow-origin'),result.headers.get('content-length'));
@@ -7,7 +7,7 @@ for(const url of ['https://oracle.browse.wf/worldState.min.json','https://oracle
  const data=await result.json();
  const print=(name,x,len=1100)=>console.log('SAMPLE',name,JSON.stringify(x)?.slice(0,len));
  print('stamp',[stamp,data.timestamp||data.time||data.Time]);
- print('top',Object.keys(data),1900);if(data.SyndicateMissions){
+ print('top',Object.keys(data),1900);if(data.SyndicateMissions){print('firstSynd',Object.keys(data.SyndicateMissions[0]));print('synds',data.SyndicateMissions.map(b=>b.Tag))
  print('keys',Object.keys(data).filter(k=>/issure|torm|ight|ndicate|ycle|et[u]|ime|issions/.test(k)));
  for(const b of data.SyndicateMissions)if(/Solaris|Cetus|Entrati|Fornax/.test(b.Tag)){
  print('board',[b.Tag,b.Activation,b.Expiry,b.Jobs?.map(j=>[j.JobType?.split('/').pop(),j.MinEnemyLevel,j.MaxEnemyLevel,j.Rewards?.split('/').pop()])],1850);
