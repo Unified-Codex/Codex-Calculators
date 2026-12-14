@@ -117,6 +117,16 @@ function asset(p) {
   core.add(p);
 }
 for(const m of html.matchAll(/(?:href|src)="(\.\/[^"]+)"/g))asset(m[1]);
+// Manifest icons are independent of the HTML favicons. A source server can
+// hide a missing production asset, so check dimensions and precache each one.
+const manifest=JSON.parse(read('manifest.json'));
+for(const icon of [...manifest.icons,...manifest.shortcuts.flatMap(item=>item.icons||[])]){
+  assert(/^\.\/[\w/-]+\.png$/.test(icon.src)&&icon.type==='image/png','Unexpected install icon');
+  asset(icon.src);
+  const bytes=fs.readFileSync(icon.src);
+  assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a',icon.src);
+  assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes,icon.src);
+}
 for(const p of ['./move.html','./js/move-store.js','./js/move.js','./css/move.css'])asset(p);
 asset(versioned('./js/generated-notes.js'));
 for(const {scripts,styles=[]} of Object.values(registry))for(const p of [...scripts,...styles])asset(versioned('./'+p));

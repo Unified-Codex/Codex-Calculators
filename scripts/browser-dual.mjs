@@ -128,7 +128,11 @@ async function assets(page,site){
     const url=link('manifest'),manifest=await (await fetch(url)).json();
     const images=await Promise.all([...manifest.icons.map(icon=>new URL(icon.src,url).href),
       ...Array.from(document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]'),a=>a.href)]
-      .map(async src=>{const icon=new Image();icon.src=src;await icon.decode();return [src,icon.naturalWidth,icon.naturalHeight]}));
+      .map(async src=>{
+        const icon=new Image();icon.src=src;
+        try{await icon.decode()}catch{throw Error('Could not decode '+new URL(src).pathname)}
+        return [src,icon.naturalWidth,icon.naturalHeight];
+      }));
     return {url,manifest,images,scope:(await navigator.serviceWorker.ready).scope,
       canonical:link('canonical'),social:document.querySelector('meta[property="og:image"]').content};
   });

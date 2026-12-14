@@ -473,7 +473,21 @@ async function checkNative(context,mode,root,host){
     const sound=root.locator('#btSound'),priorSound=await sound.inputValue();
     await sound.selectOption('orokin');
     const popup=root.locator('.codex-alert-popup');
-    for(const silent of [false,false,true]){
+    // The in-app popup appears before the native display request has
+    // resolved. Observe that request without substituting a notification.
+    await host.evaluate(()=>{
+      const proto=ServiceWorkerRegistration.prototype,show=proto.showNotification;
+      const calls=[];
+      window.codexNativeTest={calls,restore(){proto.showNotification=show}};
+      proto.showNotification=async function(title,options){
+        if(options?.tag!=='codex-test-bounties')return show.call(this,title,options);
+        const i=calls.push('pending')-1;
+        try{await show.call(this,title,options);calls[i]='resolved'}
+        catch(error){calls[i]='rejected';throw error}
+      };
+    });
+    for(const [index,silent] of [false,false,true].entries()){
+      const label=mode+' native test notification #'+(index+1);
       if(silent)await sound.selectOption('');
       const before=await root.locator('body').evaluate(()=>window.codexTestToneStarts);
       await box.locator('button').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
@@ -487,15 +501,29 @@ async function checkNative(context,mode,root,host){
       }),'The alert popup must fit desktop and mobile viewports');
       const after=await root.locator('body').evaluate(()=>window.codexTestToneStarts);
       assert(silent?after===before:after>before,'Local Test respects the chosen cue or Silent');
-      await waitForCheck(host,mode+' native test notification',async()=>{
+      await waitForCheck(host,label,async({index,guest})=>{
+        const {calls}=window.codexNativeTest;
+        if(calls.length>index+1)throw Error('Duplicate native display request');
+        if(calls[index]==='rejected')throw Error('Native display request rejected');
+        if(calls[index]!=='resolved')return calls[index]||'no native display request';
         const reg=await navigator.serviceWorker.getRegistration();
         if(!reg?.active)return 'no active worker';
         const alerts=await reg.getNotifications({tag:'codex-test-bounties'});
-        if(!alerts.length)return 'no matching notification';
-        if(!alerts.some(a=>a.renotify===true&&a.silent===true))return 'expected silent and renotify flags';
+        if(!alerts.length)return 'display resolved without a matching notification';
+        if(alerts.length!==1)return 'expected a single matching notification';
+        const [alert]=alerts;
+        if(alert.renotify!==true||alert.silent!==true)return 'expected silent and renotify flags';
+        if(alert.data?.guest!==guest||alert.data?.tool!=='bounties')return 'incorrect click destination';
         // Inspect the native surface, then clear this test's banner before
         // clicking the separate in-app popup in the same screen corner.
-        alerts.forEach(a=>a.close());return true;
+        alert.close();return true;
+      },{arg:{index,guest:mode.startsWith('guest')}});
+      // Notification.close() is asynchronous. Never reuse this tag while
+      // the previous notification can still be returned or closed again.
+      await waitForCheck(host,label+' dismissal',async()=>{
+        const reg=await navigator.serviceWorker.getRegistration();
+        if(!reg?.active)return 'no active worker';
+        return (await reg.getNotifications({tag:'codex-test-bounties'})).length===0||'still visible';
       });
       // Native notification UI may move focus away from this browser page.
       // Return to the app before testing its real pointer interaction.
@@ -527,10 +555,7 @@ async function checkNative(context,mode,root,host){
         throw error;
       }
     }
-    await host.evaluate(async()=>{
-      const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
-      alerts.forEach(a=>a.close());
-    });
+    await host.evaluate(()=>{window.codexNativeTest.restore();delete window.codexNativeTest});
     await sound.selectOption(priorSound);
     await root.locator('body').evaluate(()=>{
       window.codexRestoreTestTone();window.codexRestoreTestPopup();

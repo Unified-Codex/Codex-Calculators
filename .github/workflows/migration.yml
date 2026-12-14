@@ -27,6 +27,7 @@ jobs:
       - run: node --test feedback/test.mjs scripts/check-move-store.mjs
       - run: node hosting/check.mjs
       - run: npx playwright install --with-deps chromium
+      - run: node hosting/browser-www.mjs
       - run: node scripts/browser-move.mjs
       - name: Validate isolated preview, production root and redirect bundles
         run: |

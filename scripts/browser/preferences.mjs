@@ -86,25 +86,36 @@ export default async function preferences(browser,url,viewport){
     await b.locator('#lrRollAll').evaluate(el=>el.click());
     assert.equal((await a.evaluate(k=>JSON.parse(localStorage.getItem(k)),settings)).excluded.length,1);
     const weekly='codex-calcs-weekly-tracker-v1';
+    // A lock can be released before another renderer sees the storage event.
+    // Require each writer to see every fixture deletion and committed result.
+    const both=probe=>Promise.all(tabs.map(tab=>tab.waitForFunction(probe,weekly)));
+    const clearWeek=async()=>{
+      await a.evaluate(k=>localStorage.removeItem(k),weekly);
+      await both(k=>localStorage.getItem(k)===null);
+    };
     await open(a,'weekly');await open(b,'weekly');
     await a.locator('#weekly-check-eta').evaluate(el=>el.click());
     await b.waitForFunction(()=>document.querySelector('#weekly-check-eta').checked);
-    await a.evaluate(k=>localStorage.removeItem(k),weekly);
+    await clearWeek();
     await b.waitForFunction(()=>!document.querySelector('#weekly-check-eta').checked);
     await b.locator('#weekly-check-eda').evaluate(el=>el.click());
-    await b.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.counts.eda===1,weekly);
-    await a.evaluate(k=>localStorage.removeItem(k),weekly);
+    await both(k=>JSON.parse(localStorage.getItem(k))?.counts.eda===1);
+    await clearWeek();
     await Promise.all([a.evaluate(()=>codexWeeklies.toggle('eta')),b.evaluate(()=>codexWeeklies.toggle('eda'))]);
     const counts=()=>a.evaluate(k=>JSON.parse(localStorage.getItem(k)).counts,weekly);
+    await both(k=>{
+      const counts=JSON.parse(localStorage.getItem(k))?.counts;
+      return counts?.eta===1&&counts.eda===1;
+    });
     assert.deepEqual(await counts(),{eta:1,eda:1});
     await Promise.all(tabs.map(tab=>tab.evaluate(()=>codexWeeklies.adjustNetracells(1))));
+    await both(k=>JSON.parse(localStorage.getItem(k))?.counts.netracells===1);
     assert.equal((await counts()).netracells,1,'Only one tab can claim the fifth pulse');
-    await a.evaluate(k=>localStorage.removeItem(k),weekly);
+    await clearWeek();
     await Promise.all(tabs.map(tab=>tab.evaluate(()=>codexWeeklies.adjustNetracells(1))));
     // Lock release can precede the other renderer seeing the storage update.
     // Require both tabs to converge, including the writer of the first value.
-    await Promise.all(tabs.map(tab=>tab.waitForFunction(k=>
-      JSON.parse(localStorage.getItem(k))?.counts?.netracells===2,weekly)));
+    await both(k=>JSON.parse(localStorage.getItem(k))?.counts?.netracells===2);
     assert.equal((await counts()).netracells,2);
     await open(a,'relic');await open(b,'relic');
     await a.fill('#relicRuns','17');
