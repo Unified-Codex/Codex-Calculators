@@ -158,6 +158,20 @@
       document.querySelector('#entry a[data-t="2"]').textContent='Continue as guest';
     });
   }else{
+    // Let the validated recovery page finish an interrupted guest transaction
+    // before calculator defaults or a weekly reset can write over its journal.
+    if(parent===window)try{
+      const journal=JSON.parse(localStorage.getItem('codex-guest-move-v1'));
+      if(journal?.phase==='writing'||journal?.phase==='restoring'){
+        const skip='codex-recovery-exit-v1';
+        const acknowledged=sessionStorage.getItem(skip);
+        sessionStorage.removeItem(skip);
+        if(acknowledged!==JSON.stringify([journal.phase,journal.id])){
+          location.replace('./move.html');
+          return;
+        }
+      }
+    }catch{}
     if(parent===window)window.codexGuestDesktop();
     void window.codexPrograms().catch(visible);
   }

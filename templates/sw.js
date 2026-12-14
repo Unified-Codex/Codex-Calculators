@@ -377,7 +377,12 @@ async function stagedAsset(request){
   }
 }
 async function serveShellAsset(request,clientId){
-  const url=request.url||request,cache=await caches.open(SHELL_CACHE);
+  let url=request.url||request;
+  // The standalone recovery page shares the two versioned validation tables
+  // with the calculators, including when the player has only visited the hub.
+  if(['data/riven-stats-and-weapons.js','data/weekly.js'].some(name=>url===self.registration.scope+name))
+    url+='?v='+self.CODEX_VERSION;
+  const cache=await caches.open(SHELL_CACHE);
   if(shellFiles.has(url)){
     try{return await coreAsset(cache,url,shellFiles.get(url))}catch{return Response.error()}
   }
@@ -472,7 +477,7 @@ self.addEventListener('fetch',event=>{
   if(url.searchParams.has('_release_check'))return;
   if(req.mode==='navigate'){
     if(isApp(url))event.respondWith(servePage(req));
-    else if(['privacy.html','terms.html'].some(file=>url.href===new URL(file,self.registration.scope).href))
+    else if(['privacy.html','terms.html','move.html'].some(file=>url.href===new URL(file,self.registration.scope).href))
       event.respondWith(serveShellAsset(req,event.clientId));
   }
   else event.respondWith(serveShellAsset(req,event.clientId));

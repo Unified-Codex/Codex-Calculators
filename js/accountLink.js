@@ -35,6 +35,26 @@
   legal.append(privacy,terms);
   document.querySelector('#calculatorHome .ai-disclaimer-footer')?.after(legal);
 
+  // Only the guest hub can open local saves. The signed-in shell handles its own move.
+  const destination=new URL('./',location.href).href===document.documentElement.dataset.newSite;
+  const move=anchor('move.html');
+  move.id='moveToUnified';
+  move.className='codex-sign-in';
+  const moveLabels={
+    en:['Move to Unified Tools','Restore guest saves'],
+    es:['Pasar a Unified Tools','Restaurar datos de invitado'],
+    pt:['Migrar para Unified Tools','Restaurar dados de visitante'],
+    fr:['Passer à Unified Tools','Restaurer les données invité'],
+    de:['Zu Unified Tools wechseln','Gastdaten wiederherstellen'],
+    it:['Passa a Unified Tools','Ripristina i dati ospite'],
+    pl:['Przejdź do Unified Tools','Przywróć dane gościa'],
+    ru:['Перейти в Unified Tools','Восстановить данные гостя'],
+    zh:['迁移到 Unified Tools','恢复访客存档'],
+    ja:['Unified Tools に移行','ゲストの保存データを復元'],
+    ar:['الانتقال إلى Unified Tools','استعادة بيانات الضيف']
+  };
+  document.querySelector('#calculatorHome .home-description')?.after(move);
+
   const key='codex-account-tip-v1';
   const tip=document.createElement('aside');
   tip.id='accountTip';
@@ -42,6 +62,7 @@
   tip.setAttribute('aria-labelledby','accountTipTitle');
   tip.innerHTML='<strong id="accountTipTitle"></strong><p></p><p></p><button type="button" id="accountTipClose"></button>';
   function render(){
+    move.textContent=(moveLabels[window.codexResolvedLanguage?.()]||moveLabels.en)[Number(destination)];
     const words=(labels[window.codexResolvedLanguage?.()]||labels.en).split('|');
     [name,privacy,terms,...tip.children].forEach((el,i)=>{el.textContent=words[i]});
     if(tip.isConnected)position();
