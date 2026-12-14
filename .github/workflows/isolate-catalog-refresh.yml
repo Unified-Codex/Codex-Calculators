@@ -23,13 +23,116 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
+      - name: Inspect automatic schedule history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for w in refresh-loadout-catalog refresh-drop-database; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$w.yml/runs?event=schedule&per_page=3" --jq '.workflow_runs[] | [.name,.id,.created_at,.status,.conclusion] | @tsv'
+          done
+      - name: Snapshot all tracked files before invoking refresh
+        run: |
+          git ls-files -z | xargs -0 sha256sum > "$RUNNER_TEMP/snapshot"
       - run: python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
       - name: Download and validate the official drop tables
         if: matrix.catalog == 'drops'
         run: |
           set -euo pipefail
           python3 scripts/build_drop_database.py
-          git diff --exit-code --stat HEAD -- . ':!data/drops.json'
+          grep -vE '  data/drops\.json
+      - name: Download and validate equipment, Rivens and Invigoration frames
+        if: matrix.catalog == 'equipment'
+        run: |
+          set -euo pipefail
+          python3 scripts/build_loadout_catalog.py
+          grep -vE '  data/(loadouts\.json|riven-stats-and-weapons\.js)
+      - name: Compare to tracked catalogs without committing
+        run: |
+          set -euo pipefail
+          git diff --check HEAD -- data/drops.json data/loadouts.json data/riven-stats-and-weapons.js
+          for path in data/drops.json data/loadouts.json data/riven-stats-and-weapons.js; do
+            if git diff --quiet HEAD -- "$path"; then
+              echo "UNCHANGED $path"
+            else
+              echo "CHANGED $path"
+              git diff --numstat HEAD -- "$path"
+            fi
+          done
+          sha256sum data/drops.json data/loadouts.json data/riven-stats-and-weapons.js
+      - run: python3 scripts/test_catalogs.py
+      - run: npm run check
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Build the live-domain package and the legacy test fixture
+        run: |
+          set -euo pipefail
+          node scripts/production.mjs --root
+          node hosting/verify-live.mjs root --manifest
+          mv dist "$RUNNER_TEMP/root"
+          node scripts/production.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Verify same-version refresh, invalid response fallback and offline reopening
+        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-catalog-rollout.mjs
+ "$RUNNER_TEMP/snapshot" | sha256sum --quiet -c -
+      - name: Download and validate equipment, Rivens and Invigoration frames
+        if: matrix.catalog == 'equipment'
+        run: |
+          set -euo pipefail
+          python3 scripts/build_loadout_catalog.py
+          git diff --exit-code --stat HEAD -- . ':!data/loadouts.json' ':!data/riven-stats-and-weapons.js'
+      - name: Compare to tracked catalogs without committing
+        run: |
+          set -euo pipefail
+          git diff --check HEAD
+          for path in data/drops.json data/loadouts.json data/riven-stats-and-weapons.js; do
+            if git diff --quiet HEAD -- "$path"; then
+              echo "UNCHANGED $path"
+            else
+              echo "CHANGED $path"
+              git diff --numstat HEAD -- "$path"
+            fi
+          done
+          sha256sum data/drops.json data/loadouts.json data/riven-stats-and-weapons.js
+      - run: python3 scripts/test_catalogs.py
+      - run: npm run check
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Build the live-domain package and the legacy test fixture
+        run: |
+          set -euo pipefail
+          node scripts/production.mjs --root
+          node hosting/verify-live.mjs root --manifest
+          mv dist "$RUNNER_TEMP/root"
+          node scripts/production.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Verify same-version refresh, invalid response fallback and offline reopening
+        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-catalog-rollout.mjs
+ "$RUNNER_TEMP/snapshot" | sha256sum --quiet -c -
+      - name: Compare to tracked catalogs without committing
+        run: |
+          set -euo pipefail
+          git diff --check HEAD
+          for path in data/drops.json data/loadouts.json data/riven-stats-and-weapons.js; do
+            if git diff --quiet HEAD -- "$path"; then
+              echo "UNCHANGED $path"
+            else
+              echo "CHANGED $path"
+              git diff --numstat HEAD -- "$path"
+            fi
+          done
+          sha256sum data/drops.json data/loadouts.json data/riven-stats-and-weapons.js
+      - run: python3 scripts/test_catalogs.py
+      - run: npm run check
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Build the live-domain package and the legacy test fixture
+        run: |
+          set -euo pipefail
+          node scripts/production.mjs --root
+          node hosting/verify-live.mjs root --manifest
+          mv dist "$RUNNER_TEMP/root"
+          node scripts/production.mjs
+      - run: npx playwright install --with-deps chromium
+      - name: Verify same-version refresh, invalid response fallback and offline reopening
+        run: CODEX_MOVE_DIR=dist CODEX_NEW_DIR="$RUNNER_TEMP/root" node scripts/browser-catalog-rollout.mjs
+ "$RUNNER_TEMP/snapshot" | sha256sum --quiet -c -
       - name: Download and validate equipment, Rivens and Invigoration frames
         if: matrix.catalog == 'equipment'
         run: |
