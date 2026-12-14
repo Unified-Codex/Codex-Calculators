@@ -267,7 +267,17 @@ async function links(page,viewport){
     if(to==='?tool=weekly')await page.locator('#weeklyPulseCount').waitFor();
   }
   await go(page,pages+'stop-alerts.html');
+  await page.locator('#legacy-status[data-state="none"]').waitFor();
+  assert(await page.locator('#legacy-stop').isHidden());
+  // A synthetic local desktop setting only, no permission or push subscription.
+  const key='codex-desktop-v1-guest-fissures';
+  await page.evaluate(k=>localStorage.setItem(k,'1'),key);
+  await page.reload();
   await page.locator('#legacy-stop').waitFor();
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),'1');
+  await page.locator('#legacy-stop').click();
+  await page.locator('#legacy-status[data-state="stopped"]').waitFor();
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
   assert.equal(await page.locator('[data-open-calculator]').count(),0);
   assert.equal(await page.locator('a').first().getAttribute('href'),root);
 }
