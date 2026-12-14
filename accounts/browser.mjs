@@ -1,4 +1,5 @@
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
+import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
 import {chromium} from 'playwright';
 import {fake} from './fixture.mjs';
 import {shell} from '../scripts/shell.mjs';
@@ -22,7 +23,7 @@ try {
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
 const pushActions=[];
-let nextUser,production=false,upgrade='',pauseSave=false,pushFailure;
+let nextUser,production=false,upgrade='',pauseSave=false,pushFailure,loseSaveReply=false;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
 function asset(file){
@@ -89,6 +90,11 @@ const server=createServer(tls,async(req,res)=>{
   }
   const output=await handle(input,env);
   const headers=Object.fromEntries(output.headers);
+  if(loseSaveReply&&req.method==='POST'&&req.url==='/api/save'){
+    loseSaveReply=false;
+    assert.equal(output.status,200);
+    res.writeHead(503,headers);res.end('{}');return;
+  }
   // Playwright routing only intercepts the first navigation in a redirect chain.
   // Stand in for the provider at this boundary while retaining the real cookies.
   if(headers.location?.startsWith(env.SUPABASE_URL+'/auth/v1/authorize?')){
@@ -305,18 +311,94 @@ async function checkActions(context,width){
   await page.locator('#status').filter({hasText:'Cannot sync this setting'}).waitFor();
   await Promise.all([page.waitForResponse(origin+'/api/save'),writeZone('Europe/Paris')]);
   await synced();
+  // The server writes successfully but the reply is lost. Undoing the edit
+  // before that reply must not show Synced or silently adopt the remote edit.
+  let loseReply;
+  const held=new Promise(resolve=>{loseReply=resolve});
+  await page.route(origin+'/api/save',async route=>{await held;await route.continue()},{times:1});
+  await Promise.all([page.waitForRequest(origin+'/api/save'),writeZone('UTC')]);
+  await writeZone('Europe/Paris');
+  loseSaveReply=true;
+  loseReply();
+  await page.locator('#retry').click();
+  await page.locator('#status').filter({hasText:'Conflicting changes'}).waitFor();
+  assert.equal(await storedZone(),'Europe/Paris');
+  await page.route(origin+'/api/logout',route=>route.abort(),{times:1});
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#logout').click();
+  await page.locator('#status').filter({hasText:'Still signed in. Retry sign-out.'}).waitFor();
+  assert(await page.locator('#latest').isVisible());
+  page.once('dialog',dialog=>dialog.accept());
+  await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#latest').click()]);
+  await page.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
+  assert.equal(await storedZone(),'UTC');
   // Expire this disposable session. The draft stays hidden until the same
   // verified account signs back in. No storage or secrets cross the frame.
   await context.clearCookies();
   await writeZone('Asia/Tokyo');
   await page.locator('#recovery').waitFor();
   assert.equal(await page.locator('iframe').count(),0);
+  const checked=page.waitForResponse(r=>r.url()===origin+'/api/load'&&r.ok());
+  const other=await open(context,random(),width===393?'google':'discord','/?tool=home');
+  await checked;
+  assert.notEqual(await other.frame.locator('body').evaluate((_,k)=>window.codexMemory.getItem(k),key),'Asia/Tokyo');
+  assert(await page.locator('#recovery').isVisible());
+  assert.equal(await page.locator('iframe').count(),0);
+  await other.page.click('#logout');
+  await other.page.locator('#google').waitFor();
+  await other.page.close();
+  assert(await page.locator('#recovery').isVisible());
   const restored=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
     r.request().postDataJSON().prefs[key]==='Asia/Tokyo');
   const again=await open(context,id,width===393?'discord':'google','/?tool=home');
   await restored;await synced();
   assert.equal(await storedZone(),'Asia/Tokyo');
-  await again.page.close();await page.close();
+  // Finish a successful startup read only after another tab signs out.
+  // The logged-out tab must never mount the stale profile.
+  const opening=await context.newPage();
+  let sendOld;
+  const waiting=new Promise(resolve=>{sendOld=resolve});
+  await opening.route(origin+'/api/load',async route=>{
+    await waiting;
+    await route.fulfill({headers:{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true'},
+      json:{owner:random(),binding:random(),revision:crypto.randomUUID(),prefs:{[key]:'Asia/Tokyo'}}});
+  },{times:1});
+  await Promise.all([opening.waitForRequest(origin+'/api/load'),opening.goto(pages+'?account=1',{waitUntil:'domcontentloaded'})]);
+  // Make an unsaved edit after the other tab's sign-out warning check.
+  let finishLogout;
+  const loggingOut=new Promise(resolve=>{finishLogout=resolve});
+  await again.page.route(origin+'/api/logout',async route=>{await loggingOut;await route.continue()},{times:1});
+  await Promise.all([again.page.waitForRequest(origin+'/api/logout'),again.page.click('#logout')]);
+  await page.route(origin+'/api/save',route=>route.abort(),{times:1});
+  await writeZone('Europe/Berlin');
+  await page.locator('#retry').waitFor();
+  finishLogout();
+  await again.page.locator('#google').waitFor();
+  sendOld();
+  await opening.locator('#google').waitFor();
+  assert.equal(await opening.locator('iframe').count(),0);
+  await opening.close();await again.page.close();
+  await page.locator('#recovery').waitFor();
+  assert.equal(await page.locator('iframe').count(),0);
+  const resumed=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+    r.request().postDataJSON().prefs[key]==='Europe/Berlin');
+  const returned=await open(context,id,width===393?'discord':'google','/?tool=home');
+  const {binding}=await (await resumed).json();await synced();
+  assert.equal(await storedZone(),'Europe/Berlin');
+  await returned.page.close();
+  // An expired deletion request must also retire alerts, but never a guest's
+  // subscription on the same browser. Use the fixture session and push sink.
+  const own=width===1440,owner=own?'codex-alerts-'+createHash('sha256').update(binding).digest('hex'):'guest';
+  const before=pushActions.length;
+  await page.evaluate(record=>localStorage.setItem('codex-mission-push-v1',JSON.stringify(record)),{
+    owner,token:random(),endpoint:'https://web.push.apple.com/synthetic-only',enabled:['bounties']});
+  await context.clearCookies();
+  await page.click('#manage');await page.fill('#confirmDelete','DELETE');
+  await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/delete'&&r.status()===401),page.click('#remove')]);
+  await page.locator('#google').waitFor();
+  assert.deepEqual(pushActions.slice(before).map(a=>a.op),own?['off']:[]);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-mission-push-v1'))?.owner),own?undefined:'guest');
+  await page.close();
   console.log(width,'remount, deferred save validation and session recovery passed.');
   console.log(width,'provider return route, prediction, configuration, colors and saved build survived checks.');
 }
@@ -394,9 +476,12 @@ async function checkNative(context,mode,root,host){
       }),'The alert popup must fit desktop and mobile viewports');
       const after=await root.locator('body').evaluate(()=>window.codexTestToneStarts);
       assert(silent?after===before:after>before,'Local Test respects the chosen cue or Silent');
-      await host.waitForFunction(async()=>{
-        const alerts=await (await navigator.serviceWorker.ready).getNotifications({tag:'codex-test-bounties'});
-        if(!alerts.some(a=>a.renotify===true&&a.silent===true))return false;
+      await waitForCheck(host,mode+' native test notification',async()=>{
+        const reg=await navigator.serviceWorker.getRegistration();
+        if(!reg?.active)return 'no active worker';
+        const alerts=await reg.getNotifications({tag:'codex-test-bounties'});
+        if(!alerts.length)return 'no matching notification';
+        if(!alerts.some(a=>a.renotify===true&&a.silent===true))return 'expected silent and renotify flags';
         // Inspect the native surface, then clear this test's banner before
         // clicking the separate in-app popup in the same screen corner.
         alerts.forEach(a=>a.close());return true;
@@ -478,41 +563,30 @@ async function checkPush(mode,root,host){
   const save=actions.find(a=>a.op==='save');
   assert.equal(save.guest,mode.startsWith('guest'));
   assert.deepEqual(Object.keys(save.filters),['bounties']);
-  assert.deepEqual(save.quiet,[0,0],'Quiet hours start disabled');
+  assert.deepEqual(save.quiet,[0,0],'Legacy Workers receive the neutral compatibility value');
+  assert.equal(save.zone,'UTC');
   assert(!('owner' in save)&&!('credentials' in save));
   assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
-  const quietDialog=root.locator('dialog[data-push-quiet="bounties"]');
-  const quietButton=()=>panel.getByRole('button',{name:/^Quiet hours · /});
-  assert.equal(await quietButton().innerText(),'Quiet hours · Off');
-  assert.equal(await panel.locator('input[type="time"]').count(),0,'Time fields belong only in the popup');
-  await click(quietButton());
-  await quietDialog.waitFor();
-  assert(!await quietDialog.getByLabel('Use quiet hours',{exact:true}).isChecked());
-  assert(await quietDialog.getByLabel('From',{exact:true}).isHidden());
-  assert(await quietDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
-  const beforeQuiet=actions.filter(a=>a.op==='save').length;
-  await quietDialog.getByLabel('Use quiet hours',{exact:true}).check();
-  await quietDialog.getByLabel('From',{exact:true}).fill('04:00');
-  await quietDialog.getByLabel('Until',{exact:true}).fill('00:00');
-  await quietDialog.getByRole('button',{name:'Cancel',exact:true}).click();
-  await quietDialog.waitFor({state:'hidden'});
-  assert.equal(actions.filter(a=>a.op==='save').length,beforeQuiet,'Cancel does not save a draft');
-  assert.equal(await quietButton().innerText(),'Quiet hours · Off');
-  await click(quietButton());
-  assert(!await quietDialog.getByLabel('Use quiet hours',{exact:true}).isChecked());
-  await quietDialog.getByLabel('Use quiet hours',{exact:true}).check();
-  await quietDialog.getByLabel('From',{exact:true}).fill('04:00');
-  await quietDialog.getByLabel('Until',{exact:true}).fill('00:00');
-  await quietDialog.getByRole('button',{name:'Save',exact:true}).click();
-  await panel.getByRole('button',{name:'Quiet hours · On',exact:true}).waitFor();
-  assert.deepEqual(actions.filter(a=>a.op==='save').at(-1).quiet,[240,0]);
-  await click(quietButton());
-  assert.equal(await quietDialog.getByLabel('From',{exact:true}).inputValue(),'04:00');
-  assert.equal(await quietDialog.getByLabel('Until',{exact:true}).inputValue(),'00:00');
-  await quietDialog.getByLabel('Use quiet hours',{exact:true}).uncheck();
-  await quietDialog.getByRole('button',{name:'Save',exact:true}).click();
-  await panel.getByRole('button',{name:'Quiet hours · Off',exact:true}).waitFor();
-  assert.deepEqual(actions.filter(a=>a.op==='save').at(-1).quiet,[0,0]);
+  assert.equal(await root.locator('[data-push-quiet],.mission-push input[type="time"]').count(),0);
+  assert.equal(await panel.getByRole('button',{name:/quiet hours/i}).count(),0);
+  assert.equal((await panel.innerText()).includes('reopen Codex Calcs on this device'),!save.guest);
+  // Keep the confirmed digest to exercise the legacy-record override in both
+  // modes. A routine sync must clear the old range without another opt-in.
+  await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
+  const saves=actions.filter(a=>a.op==='save').length;
+  await host.evaluate(()=>{
+    const key='codex-mission-push-v1',record=JSON.parse(localStorage.getItem(key));
+    if('quiet' in record)throw Error('A new registration retained retired settings');
+    localStorage.setItem(key,JSON.stringify({...record,quiet:[240,0]}));
+  });
+  await root.locator('body').evaluate(()=>window.codexPushControls.changed());
+  await host.waitForFunction(()=>{
+    const record=JSON.parse(localStorage.getItem('codex-mission-push-v1'));
+    return record&&!('quiet' in record)&&!record.unconfirmed;
+  });
+  const updated=actions.filter(a=>a.op==='save');
+  assert.equal(updated.length,saves+1);
+  assert.deepEqual(updated.at(-1),save);
   await click(panel.getByRole('button',{name:'Test notification'}));
   await panel.getByText('Test sent.',{exact:false}).waitFor();
   await click(panel.getByRole('button',{name:'Lock-screen test (15 s)'}));
@@ -564,6 +638,14 @@ async function upgradeStep(name,action,state){
   }catch(error){console.error('Upgrade phase failed',upgradeProgress(),state());throw error}
   finally{clearTimeout(timer)}
 }
+function waitForIdleWorker(page){
+  return waitForCheck(page,'Idle service worker',async()=>{
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(reg?.active?.state!=='activated')return 'active worker '+(reg?.active?.state||'missing');
+    if(reg.installing||reg.waiting)return 'pending worker '+(reg.installing||reg.waiting).state;
+    return true;
+  });
+}
 async function checkUpgrade(context,page,frame){
   upgradePhase='guest setup';upgradePhaseStarted=Date.now();
   const guest=await context.newPage(),later=await context.newPage();
@@ -592,10 +674,7 @@ async function checkUpgrade(context,page,frame){
   const probeRegistration=await upgradeStep('probe service worker ready',()=>probe.evaluateHandle(()=>navigator.serviceWorker.ready),state);
   await upgradeStep('probe service worker update',()=>probeRegistration.evaluate(async reg=>{await reg.update()}),state);
   await upgradeStep('release probe worker handle',()=>probeRegistration.dispose(),state);
-  await upgradeStep('probe idle registration',()=>probe.waitForFunction(async()=>{
-    const reg=await navigator.serviceWorker.getRegistration();
-    return reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting;
-  }),state);
+  await upgradeStep('probe idle registration',()=>waitForIdleWorker(probe),state);
   await upgradeStep('close guest probe',()=>probe.close(),state);
   // Finish startup update jobs before publishing new fixture bytes. Otherwise
   // an old worker manifest can import the new version and fail installation.
@@ -604,10 +683,7 @@ async function checkUpgrade(context,page,frame){
   await upgradeStep('service worker update',()=>registration.evaluate(async reg=>{await reg.update()}),state);
   await upgradeStep('release worker handle',()=>registration.dispose(),state);
   upgradePhase='idle registration';upgradePhaseStarted=Date.now();
-  await guest.waitForFunction(async()=>{
-    const reg=await navigator.serviceWorker.getRegistration();
-    return reg?.active?.state==='activated'&&!reg.installing&&!reg.waiting;
-  });
+  await waitForIdleWorker(guest);
   const oldURL=page.url();
   const parts=original.split('.');
   parts[2]=String(Number(parts[2])+1);
@@ -658,17 +734,18 @@ async function checkUpgrade(context,page,frame){
     if(mode==='guest'){
       // Wait for the new controller itself to answer. During skipWaiting
       // registration.active can still point to the previous activated worker.
-      await launch.waitForFunction(async version=>{
+      await waitForCheck(launch,'Guest controller v'+upgrade,async version=>{
         const worker=navigator.serviceWorker.controller;
-        if(worker?.state!=='activated')return false;
+        if(worker?.state!=='activated')return 'controller '+(worker?.state||'missing');
         const channel=new MessageChannel();
         return new Promise(resolve=>{
-          const timer=setTimeout(()=>finish(false),500);
+          const timer=setTimeout(()=>finish('no version reply'),500);
           function finish(ok){clearTimeout(timer);channel.port1.close();resolve(ok)}
-          channel.port1.onmessage=e=>finish(e.data?.version==='v'+version);
+          channel.port1.onmessage=e=>finish(e.data?.version==='v'+version&&worker===navigator.serviceWorker.controller
+            ?true:'wrong controller or version');
           worker.postMessage({type:'GET_VERSION'},[channel.port2]);
         });
-      },upgrade);
+      },{arg:upgrade});
     }
     const requested=timing();
     if(mode==='guest')assert(!requested.some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
@@ -988,30 +1065,8 @@ try {
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
   const files=['data/drops.json','data/loadouts.json'];
   const counts=()=>files.map(f=>transfers.get(f)||0);
-  // Wait for actual committed cache entries, not the creation of the
-  // asynchronous lookup. The worker warms both catalogs during idle time.
-  try{await page.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:15000})}
-  catch(error){
-    console.log('Worker installation',transfers.get('sw.js'),transfers.size,await page.evaluate(async()=>{
-      try{
-        const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
-        return [reg.active?.state,reg.installing?.state,await caches.keys()];
-      }catch(e){return e.message}
-    }));
-    throw error;
-  }
-  const end=Date.now()+25000;
-  let ready=false;
-  do{
-    ready=await page.evaluate(async files=>{
-      const cache=await caches.open('codex-calcs-catalogs-v3');
-      const entries=await Promise.all(files.map(file=>cache.match(new URL(file,location.href))));
-      return entries.every(res=>res?.ok&&Number(res.headers.get('X-Codex-Cached-At'))>0);
-    },files);
-    if(!ready)await new Promise(resolve=>setTimeout(resolve,100));
-  }while(!ready&&Date.now()<end);
-  console.log('Catalog requests after warm-up',counts());
-  assert(ready,'both validated catalogs must be stored');
+  try{await waitForCatalogs(page)}
+  finally{console.log('Catalog requests after warm-up',counts(),'Worker requests',transfers.get('sw.js')||0)}
   assert.deepEqual(counts(),[1,1]);
   assert(await page.evaluate(()=>!location.hash&&[...document.scripts].every(s=>!s.src||new URL(s.src).origin===location.origin)));
   assert(await frame.locator('body').evaluate(()=>[...document.scripts].every(s=>!s.src||new URL(s.src).origin===location.origin)));

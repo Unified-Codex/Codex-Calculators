@@ -1,17 +1,30 @@
 // Only the calculator renders controls. The same channel works in the isolated account frame.
 (()=>{
   const labels={
-    en:'Alerts while closed|Send favorite mission alerts to this device even when Codex Calcs is closed. This shares alert filters and a private push subscription with the alert service.|Enable on this device|Disable for this tracker|Quiet hours on this device|Stop all push alerts|Test sent. Check your notifications.|Delivery is limited. Try again later.|Open from the Home Screen on iPhone or iPad. This browser may not support push.|Another profile uses push on this device. Stop it before switching.|Reconnect to finish turning off push.|Star a mission to receive alerts.|On',
-    es:'Alertas con la web cerrada|Recibe avisos de misiones favoritas aunque cierres Codex Calcs. Se comparten filtros y una suscripción privada con el servicio.|Activar en este dispositivo|Desactivar para este rastreador|Horario de silencio del dispositivo|Detener todas las alertas push|Prueba enviada. Revisa tus notificaciones.|La entrega está limitada. Inténtalo más tarde.|En iPhone o iPad abre desde la pantalla de inicio. Este navegador podría no admitir push.|Otro perfil usa push. Desactívalo para cambiar.|Reconéctate para desactivar push.|Marca una misión favorita para recibir avisos.|Activo',
-    pt:'Alertas com o site fechado|Receba avisos das missões favoritas mesmo com o site fechado. Os filtros e uma assinatura privada são enviados ao serviço.|Ativar neste dispositivo|Desativar neste rastreador|Horário de silêncio do dispositivo|Parar todos os alertas push|Teste enviado. Confira as notificações.|O envio está limitado. Tente novamente mais tarde.|No iPhone ou iPad, abra pela tela inicial. O navegador pode não aceitar push.|Outro perfil usa push. Desative antes de trocar.|Reconecte para terminar de desativar.|Marque uma missão favorita para receber alertas.|Ativo',
-    fr:'Alertes site fermé|Recevez les alertes des missions favorites même après fermeture. Le service reçoit vos filtres et un abonnement privé.|Activer sur cet appareil|Désactiver pour ce suivi|Heures silencieuses sur cet appareil|Arrêter toutes les alertes push|Test envoyé. Consultez vos notifications.|Les envois sont limités. Réessayez plus tard.|Sur iPhone ou iPad, ouvrez depuis l’écran d’accueil. Ce navigateur peut ne pas gérer les notifications push.|Un autre profil utilise le push. Désactivez-le avant de changer.|Reconnectez-vous pour terminer la désactivation.|Ajoutez une mission aux favoris pour recevoir des alertes.|Actif',
-    ru:'Оповещения при закрытом сайте|Получайте уведомления об избранных миссиях даже при закрытом сайте. Сервис получит фильтры и приватную подписку.|Включить на этом устройстве|Отключить для этого трекера|Тихие часы устройства|Отключить все push-уведомления|Тест отправлен. Проверьте уведомления.|Отправка ограничена. Повторите позже.|На iPhone и iPad откройте с экрана «Домой». Браузер может не поддерживать push.|Push включён в другом профиле. Сначала отключите его.|Подключитесь к сети для отключения.|Добавьте миссию в избранное для оповещений.|Вкл.',
-    de:'Hinweise bei geschlossener Seite|Erhalte Hinweise zu Favoriten auch bei geschlossener Seite. Der Dienst erhält deine Filter und ein privates Push-Abo.|Auf diesem Gerät aktivieren|Für diesen Tracker deaktivieren|Ruhezeit auf diesem Gerät|Alle Push-Hinweise beenden|Test gesendet. Prüfe die Mitteilungen.|Die Zustellung ist begrenzt. Versuche es später erneut.|Auf iPhone oder iPad vom Home-Bildschirm öffnen. Dieser Browser unterstützt Push eventuell nicht.|Ein anderes Profil nutzt Push. Vor dem Wechsel deaktivieren.|Zum Abschalten erneut verbinden.|Markiere eine Mission als Favorit, um Hinweise zu erhalten.|Aktiv',
-    it:'Avvisi a sito chiuso|Ricevi avvisi per le missioni preferite anche a sito chiuso. Il servizio riceve i filtri e una sottoscrizione privata.|Attiva su questo dispositivo|Disattiva per questo tracker|Orario silenzioso del dispositivo|Ferma tutti gli avvisi push|Test inviato. Controlla le notifiche.|Gli invii sono limitati. Riprova più tardi.|Su iPhone o iPad apri dalla schermata Home. Il browser potrebbe non supportare il push.|Un altro profilo usa il push. Disattivalo prima di cambiare.|Riconnettiti per completare la disattivazione.|Aggiungi una missione ai preferiti per gli avvisi.|Attivo',
-    pl:'Alerty po zamknięciu strony|Otrzymuj alerty ulubionych misji po zamknięciu strony. Usługa otrzyma filtry i prywatną subskrypcję.|Włącz na tym urządzeniu|Wyłącz dla tego narzędzia|Godziny ciszy na urządzeniu|Wyłącz wszystkie alerty push|Wysłano test. Sprawdź powiadomienia.|Wysyłanie jest ograniczone. Spróbuj ponownie później.|Na iPhonie i iPadzie otwórz z ekranu początkowego. Ta przeglądarka może nie obsługiwać push.|Inny profil używa push. Wyłącz je przed zmianą.|Połącz się z siecią, aby dokończyć wyłączanie.|Oznacz misję jako ulubioną, aby otrzymywać alerty.|Wł.',
-    zh:'关闭网站后仍接收提醒|关闭网站后也能收到收藏任务提醒。提醒服务将收到筛选条件和专属推送订阅。|在此设备启用|对此工具停用|此设备免打扰时段|停止全部推送|测试已发送，请查看通知。|发送受到限制，请稍后重试。|在 iPhone 或 iPad 上请从主屏幕打开。此浏览器可能不支持推送。|其他配置正在使用推送，请先停用。|重新联网以完成停用。|收藏任务即可收到提醒。|已启用',
-    ja:'サイトを閉じた後も通知|サイトを閉じてもお気に入りのミッションを通知します。通知条件と専用の購読情報をサービスに送信します。|この端末で有効にする|このツールで無効にする|この端末の通知停止時間|すべてのプッシュ通知を停止|テストを送信しました。通知を確認してください。|送信が制限されています。後でもう一度お試しください。|iPhone・iPadではホーム画面から開いてください。このブラウザは非対応の可能性があります。|別のプロフィールが使用中です。切り替える前に停止してください。|接続後に停止を完了します。|ミッションをお気に入りに登録すると通知されます。|有効',
-    ar:'تنبيهات بعد إغلاق الموقع|تلقّ تنبيهات المهام المفضلة حتى بعد إغلاق الموقع. ستتلقى الخدمة عوامل التصفية واشتراكًا خاصًا بالإشعارات.|تفعيل على هذا الجهاز|إيقاف لهذا المتتبع|ساعات الهدوء على هذا الجهاز|إيقاف كل الإشعارات الفورية|تم إرسال الاختبار. تحقق من الإشعارات.|الإرسال محدود. أعد المحاولة لاحقًا.|على iPhone وiPad افتح من الشاشة الرئيسية. قد لا يدعم المتصفح الإشعارات الفورية.|ملف آخر يستخدم الإشعارات. أوقفها قبل التبديل.|أعد الاتصال لإكمال الإيقاف.|أضف مهمة إلى المفضلة لتلقي التنبيهات.|مفعّل'
+    en:'Alerts while closed|Send favorite mission alerts to this device even when Codex Calcs is closed. This shares alert filters and a private push subscription with the alert service.|Enable on this device|Disable for this tracker|Stop all push alerts|Test sent. Check your notifications.|Delivery is limited. Try again later.|Open from the Home Screen on iPhone or iPad. This browser may not support push.|Another profile uses push on this device. Stop it before switching.|Reconnect to finish turning off push.|Star a mission to receive alerts.|On',
+    es:'Alertas con la web cerrada|Recibe avisos de misiones favoritas aunque cierres Codex Calcs. Se comparten filtros y una suscripción privada con el servicio.|Activar en este dispositivo|Desactivar para este rastreador|Detener todas las alertas push|Prueba enviada. Revisa tus notificaciones.|La entrega está limitada. Inténtalo más tarde.|En iPhone o iPad abre desde la pantalla de inicio. Este navegador podría no admitir push.|Otro perfil usa push. Desactívalo para cambiar.|Reconéctate para desactivar push.|Marca una misión favorita para recibir avisos.|Activo',
+    pt:'Alertas com o site fechado|Receba avisos das missões favoritas mesmo com o site fechado. Os filtros e uma assinatura privada são enviados ao serviço.|Ativar neste dispositivo|Desativar neste rastreador|Parar todos os alertas push|Teste enviado. Confira as notificações.|O envio está limitado. Tente novamente mais tarde.|No iPhone ou iPad, abra pela tela inicial. O navegador pode não aceitar push.|Outro perfil usa push. Desative antes de trocar.|Reconecte para terminar de desativar.|Marque uma missão favorita para receber alertas.|Ativo',
+    fr:'Alertes site fermé|Recevez les alertes des missions favorites même après fermeture. Le service reçoit vos filtres et un abonnement privé.|Activer sur cet appareil|Désactiver pour ce suivi|Arrêter toutes les alertes push|Test envoyé. Consultez vos notifications.|Les envois sont limités. Réessayez plus tard.|Sur iPhone ou iPad, ouvrez depuis l’écran d’accueil. Ce navigateur peut ne pas gérer les notifications push.|Un autre profil utilise le push. Désactivez-le avant de changer.|Reconnectez-vous pour terminer la désactivation.|Ajoutez une mission aux favoris pour recevoir des alertes.|Actif',
+    ru:'Оповещения при закрытом сайте|Получайте уведомления об избранных миссиях даже при закрытом сайте. Сервис получит фильтры и приватную подписку.|Включить на этом устройстве|Отключить для этого трекера|Отключить все push-уведомления|Тест отправлен. Проверьте уведомления.|Отправка ограничена. Повторите позже.|На iPhone и iPad откройте с экрана «Домой». Браузер может не поддерживать push.|Push включён в другом профиле. Сначала отключите его.|Подключитесь к сети для отключения.|Добавьте миссию в избранное для оповещений.|Вкл.',
+    de:'Hinweise bei geschlossener Seite|Erhalte Hinweise zu Favoriten auch bei geschlossener Seite. Der Dienst erhält deine Filter und ein privates Push-Abo.|Auf diesem Gerät aktivieren|Für diesen Tracker deaktivieren|Alle Push-Hinweise beenden|Test gesendet. Prüfe die Mitteilungen.|Die Zustellung ist begrenzt. Versuche es später erneut.|Auf iPhone oder iPad vom Home-Bildschirm öffnen. Dieser Browser unterstützt Push eventuell nicht.|Ein anderes Profil nutzt Push. Vor dem Wechsel deaktivieren.|Zum Abschalten erneut verbinden.|Markiere eine Mission als Favorit, um Hinweise zu erhalten.|Aktiv',
+    it:'Avvisi a sito chiuso|Ricevi avvisi per le missioni preferite anche a sito chiuso. Il servizio riceve i filtri e una sottoscrizione privata.|Attiva su questo dispositivo|Disattiva per questo tracker|Ferma tutti gli avvisi push|Test inviato. Controlla le notifiche.|Gli invii sono limitati. Riprova più tardi.|Su iPhone o iPad apri dalla schermata Home. Il browser potrebbe non supportare il push.|Un altro profilo usa il push. Disattivalo prima di cambiare.|Riconnettiti per completare la disattivazione.|Aggiungi una missione ai preferiti per gli avvisi.|Attivo',
+    pl:'Alerty po zamknięciu strony|Otrzymuj alerty ulubionych misji po zamknięciu strony. Usługa otrzyma filtry i prywatną subskrypcję.|Włącz na tym urządzeniu|Wyłącz dla tego narzędzia|Wyłącz wszystkie alerty push|Wysłano test. Sprawdź powiadomienia.|Wysyłanie jest ograniczone. Spróbuj ponownie później.|Na iPhonie i iPadzie otwórz z ekranu początkowego. Ta przeglądarka może nie obsługiwać push.|Inny profil używa push. Wyłącz je przed zmianą.|Połącz się z siecią, aby dokończyć wyłączanie.|Oznacz misję jako ulubioną, aby otrzymywać alerty.|Wł.',
+    zh:'关闭网站后仍接收提醒|关闭网站后也能收到收藏任务提醒。提醒服务将收到筛选条件和专属推送订阅。|在此设备启用|对此工具停用|停止全部推送|测试已发送，请查看通知。|发送受到限制，请稍后重试。|在 iPhone 或 iPad 上请从主屏幕打开。此浏览器可能不支持推送。|其他配置正在使用推送，请先停用。|重新联网以完成停用。|收藏任务即可收到提醒。|已启用',
+    ja:'サイトを閉じた後も通知|サイトを閉じてもお気に入りのミッションを通知します。通知条件と専用の購読情報をサービスに送信します。|この端末で有効にする|このツールで無効にする|すべてのプッシュ通知を停止|テストを送信しました。通知を確認してください。|送信が制限されています。後でもう一度お試しください。|iPhone・iPadではホーム画面から開いてください。このブラウザは非対応の可能性があります。|別のプロフィールが使用中です。切り替える前に停止してください。|接続後に停止を完了します。|ミッションをお気に入りに登録すると通知されます。|有効',
+    ar:'تنبيهات بعد إغلاق الموقع|تلقّ تنبيهات المهام المفضلة حتى بعد إغلاق الموقع. ستتلقى الخدمة عوامل التصفية واشتراكًا خاصًا بالإشعارات.|تفعيل على هذا الجهاز|إيقاف لهذا المتتبع|إيقاف كل الإشعارات الفورية|تم إرسال الاختبار. تحقق من الإشعارات.|الإرسال محدود. أعد المحاولة لاحقًا.|على iPhone وiPad افتح من الشاشة الرئيسية. قد لا يدعم المتصفح الإشعارات الفورية.|ملف آخر يستخدم الإشعارات. أوقفها قبل التبديل.|أعد الاتصال لإكمال الإيقاف.|أضف مهمة إلى المفضلة لتلقي التنبيهات.|مفعّل'
+  };
+  const accountSyncHint={
+    en:'If you change favorites on another device, reopen Codex Calcs on this device to update its alerts.',
+    es:'Si cambias tus favoritos en otro dispositivo, vuelve a abrir Codex Calcs en este dispositivo para actualizar sus alertas.',
+    pt:'Se alterar os favoritos em outro dispositivo, abra o Codex Calcs novamente neste dispositivo para atualizar os alertas.',
+    fr:'Si vous modifiez vos favoris sur un autre appareil, rouvrez Codex Calcs sur cet appareil pour actualiser ses alertes.',
+    ru:'Если вы изменили избранное на другом устройстве, снова откройте Codex Calcs на этом устройстве, чтобы обновить его оповещения.',
+    de:'Wenn du Favoriten auf einem anderen Gerät änderst, öffne Codex Calcs auf diesem Gerät erneut, um die Hinweise zu aktualisieren.',
+    it:'Se modifichi i preferiti su un altro dispositivo, riapri Codex Calcs su questo dispositivo per aggiornare gli avvisi.',
+    pl:'Jeśli zmienisz ulubione na innym urządzeniu, ponownie otwórz Codex Calcs na tym urządzeniu, aby zaktualizować alerty.',
+    zh:'如果在其他设备上更改了收藏，请在本设备上重新打开 Codex Calcs 以更新提醒。',
+    ja:'別の端末でお気に入りを変更した場合は、この端末で Codex Calcs を開き直して通知を更新してください。',
+    ar:'إذا غيّرت المفضلة على جهاز آخر، فأعِد فتح Codex Calcs على هذا الجهاز لتحديث تنبيهاته.'
   };
   const mobileLabels={
     en:'Mobile alert setup|iPhone or iPad: use Share → Add to Home Screen → Open as Web App (if offered). Launch Codex Calcs from that icon.|Android: use the browser menu to install the app or add it to your Home Screen, then open it.|Enable alerts and allow notifications. In phone settings, allow lock-screen alerts and Sounds if available. Check Focus, silent mode and volume. The phone chooses the background sound.|Lock-screen test (15 s)|Test queued. Lock your phone now; delivery is best effort after 15 seconds.',
@@ -52,19 +65,6 @@
     ja:'テストを送信しました。通知サービスが受け付け、この端末での受信を待っています。|この端末にテストが届きました。バナーが表示されなければ通知設定を確認してください。|テストは届きましたが、通知を表示できませんでした。通知の許可を確認してください。|送信を確認できないままテストがタイムアウトしました。再試行してください。|この端末での受信を確認できませんでした。ロック画面の通知と集中モード・通知停止の設定を確認し、再試行してください。',
     ar:'أُرسل الاختبار. قبلته خدمة الإشعارات، ويُنتظر وصوله إلى هذا الجهاز.|وصل الاختبار إلى هذا الجهاز. إذا لم يظهر تنبيه، فتحقق من إعدادات الإشعارات.|وصل الاختبار، لكن تعذّر عرض الإشعار. تحقق من إذن الإشعارات.|انتهت مهلة الاختبار دون تأكيد الإرسال. حاول مجددًا.|لم يُؤكد الاستلام على هذا الجهاز. تحقق من إشعارات شاشة القفل ووضع التركيز أو عدم الإزعاج، ثم حاول مجددًا.'
   };
-  const quietLabels={
-    en:'Quiet hours|Off|Use quiet hours|From|Until|Save|Cancel|Uses this device’s time zone. Test notifications ignore quiet hours.|Choose different start and end times.',
-    es:'Horario de silencio|Desactivado|Usar horario de silencio|Desde|Hasta|Guardar|Cancelar|Usa la zona horaria de este dispositivo. Las pruebas ignoran el horario de silencio.|Elige horas de inicio y fin diferentes.',
-    pt:'Horário de silêncio|Desativado|Usar horário de silêncio|Das|Até|Salvar|Cancelar|Usa o fuso horário deste dispositivo. Os testes ignoram o horário de silêncio.|Escolha horários de início e fim diferentes.',
-    fr:'Heures silencieuses|Désactivées|Activer les heures silencieuses|De|À|Enregistrer|Annuler|Utilise le fuseau horaire de cet appareil. Les tests ignorent les heures silencieuses.|Choisissez des heures de début et de fin différentes.',
-    ru:'Тихие часы|Выкл.|Использовать тихие часы|С|До|Сохранить|Отмена|Используется часовой пояс устройства. Тестовые уведомления не учитывают тихие часы.|Выберите разное время начала и окончания.',
-    de:'Ruhezeiten|Aus|Ruhezeiten verwenden|Von|Bis|Speichern|Abbrechen|Verwendet die Zeitzone dieses Geräts. Testmitteilungen ignorieren die Ruhezeiten.|Wähle unterschiedliche Start- und Endzeiten.',
-    it:'Orario silenzioso|Disattivato|Usa orario silenzioso|Dalle|Alle|Salva|Annulla|Usa il fuso orario del dispositivo. I test ignorano l’orario silenzioso.|Scegli orari di inizio e fine diversi.',
-    pl:'Godziny ciszy|Wyłączone|Używaj godzin ciszy|Od|Do|Zapisz|Anuluj|Używa strefy czasowej tego urządzenia. Testy ignorują godziny ciszy.|Wybierz różne godziny początku i końca.',
-    zh:'免打扰时段|关闭|使用免打扰时段|开始|结束|保存|取消|使用此设备的时区。测试通知不受免打扰时段限制。|请选择不同的开始和结束时间。',
-    ja:'通知停止時間|オフ|通知停止時間を使う|開始|終了|保存|キャンセル|この端末のタイムゾーンを使います。テスト通知は停止時間中も届きます。|開始時刻と終了時刻を別の時刻にしてください。',
-    ar:'ساعات الهدوء|متوقفة|استخدام ساعات الهدوء|من|إلى|حفظ|إلغاء|تُستخدم المنطقة الزمنية لهذا الجهاز. تتجاهل إشعارات الاختبار ساعات الهدوء.|اختر وقتين مختلفين للبداية والنهاية.'
-  };
   const syncLabels={
     en:'Saving favorites…|Favorites not confirmed|Favorite changes have not been confirmed for alerts. Open this panel or make a change to retry.',
     es:'Guardando favoritos…|Favoritos sin confirmar|No se han confirmado los cambios de favoritos para las alertas. Abre este panel o realiza un cambio para reintentar.',
@@ -90,13 +90,13 @@
   let state={},send,timer,dirty=false,revision=0,nextSync=0,inFlight,requested=false,flushQueued=false,syncFailed=false,syncFailure;
   const syncViews=new Set(),reflectSync=()=>{for(const render of syncViews)render()};
   const enabledKey=value=>names.filter(scope=>value.enabled?.includes(scope)).join('|');
-  function request(scope,op,quiet,syncId){
+  function request(scope,op,syncId){
     const filters={};
-    if(['enable','disable','quiet','sync'].includes(op)){
+    if(['enable','disable','sync'].includes(op)){
       for(const s of names)if(state.enabled?.includes(s)||scope===s&&op==='enable')filters[s]=favorites(s);
     }
     send({action:'push',scope,op,filters,hidden:filters.bounties?window.codexPreferences.readJSON('codex-bounties-v1-hidden'):[],
-      lang:lang(),quiet,...(syncId?{syncId}:{})});
+      lang:lang(),...(syncId?{syncId}:{})});
   }
   function schedule(){
     clearTimeout(timer);
@@ -119,7 +119,7 @@
     if(limited){syncFailed=true;syncFailure=limited;reflectSync();return}
     const id=nextSync=nextSync%1e9+1;
     inFlight={id,revision};requested=false;syncFailed=false;syncFailure=undefined;reflectSync();
-    request(state.enabled[0],'sync',undefined,id);
+    request(state.enabled[0],'sync',id);
   }
   function resume(){if(!document.hidden)changed()}
   window.addEventListener('storage',e=>{if(keys.includes(e.key)||!e.key)changed()});
@@ -147,7 +147,6 @@
     }
     schedule();reflectSync();
   }
-  const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   function bind(box,scope){
     if(!names.includes(scope))return ()=>{};
     const panel=document.createElement('details');
@@ -162,61 +161,23 @@
     guide.className='mobile-alert-guide';
     const steps=make('ol',guide),install=make('li',steps),permission=make('li',steps);
     const row=make('div'),toggle=make('button',row),test=make('button',row),delayed=make('button',row);
-    const settings=make('div'),quiet=make('button',settings),stop=make('button',settings),status=make('small'),syncStatus=make('small');
+    const settings=make('div'),stop=make('button',settings),status=make('small'),syncStatus=make('small');
     status.setAttribute('role','status');
     syncStatus.setAttribute('role','status');syncStatus.dataset.pushSync=scope;
     let syncLocale='en';
     const renderSync=()=>{
       const t=(labels[syncLocale]||labels.en).split('|'),s=(syncLabels[syncLocale]||syncLabels.en).split('|');
       const on=state.enabled?.includes(scope),pending=on&&dirty;
-      summary.textContent=t[0]+(on?' · '+(pending?s[syncFailed?1:0]:t[12]):'');
+      summary.textContent=t[0]+(on?' · '+(pending?s[syncFailed?1:0]:t[11]):'');
       // One save contains every enabled tracker. Keep its outcome separate
       // from a test receipt, which says nothing about these favorite changes.
-      const message=pending&&syncFailed?s[2]:on&&!favorites(scope).length?t[11]:'';
+      const message=pending&&syncFailed?s[2]:on&&!favorites(scope).length?t[10]:'';
       const limit=pending&&syncFailed?limitMessage(syncFailure,syncLocale):'';
       const detail=pending&&syncFailed?errorDetail(syncFailure):'';
       syncStatus.textContent=message+(limit?' '+limit:detail?' ('+detail+')':'');
       syncStatus.hidden=!syncStatus.textContent;
     };
     syncViews.add(renderSync);
-    // Draft changes stay inside the dialog until Save. Equal stored times are
-    // the existing disabled value, so old preferences need no migration.
-    const dialog=make('dialog',document.body),title=make('h2',dialog),quietHint=make('p',dialog),form=make('div',dialog);
-    dialog.className='push-quiet-dialog';dialog.dataset.pushQuiet=scope;
-    title.id='push-quiet-title-'+scope;quietHint.id='push-quiet-hint-'+scope;
-    dialog.setAttribute('aria-labelledby',title.id);dialog.setAttribute('aria-describedby',quietHint.id);
-    quiet.setAttribute('aria-haspopup','dialog');
-    const switchLabel=make('label',form),useQuiet=make('input',switchLabel),switchText=make('span',switchLabel);
-    switchLabel.className='push-quiet-switch';useQuiet.type='checkbox';
-    const times=make('div',form),fromLabel=make('label',times),fromText=make('span',fromLabel),from=make('input',fromLabel);
-    const toLabel=make('label',times),toText=make('span',toLabel),to=make('input',toLabel);
-    times.className='push-quiet-times';from.type=to.type='time';from.required=to.required=true;
-    const invalid=make('p',form),actions=make('div',form),cancel=make('button',actions),save=make('button',actions);
-    invalid.setAttribute('role','alert');invalid.hidden=true;actions.className='push-quiet-actions';
-    const quietOn=()=>state.quiet?.length===2&&state.quiet[0]!==state.quiet[1];
-    const draft=()=>{times.hidden=from.disabled=to.disabled=!useQuiet.checked;invalid.hidden=true};
-    useQuiet.onchange=draft;
-    quiet.onclick=()=>{
-      useQuiet.checked=quietOn();
-      [from,to].forEach((el,i)=>{el.value=clock(useQuiet.checked?state.quiet[i]:[1320,480][i])});
-      draft();dialog.showModal();
-    };
-    cancel.onclick=()=>dialog.close();
-    // A direct button action also works in the account frame, which cannot
-    // submit HTML forms. Keep Enter inside a time field equivalent to Save.
-    save.onclick=()=>{
-      if(state.working||!state.enabled?.includes(scope))return;
-      const values=useQuiet.checked?[from,to].map(el=>Math.floor(el.valueAsNumber/60000)):[0,0];
-      if(useQuiet.checked&&(!values.every(n=>Number.isInteger(n)&&n>=0&&n<1440)||values[0]===values[1])){
-        invalid.hidden=false;from.focus();return;
-      }
-      dialog.close();request(scope,'quiet',values);
-    };
-    for(const el of [from,to])el.onkeydown=event=>{
-      if(event.key!=='Enter'||event.isComposing)return;
-      event.preventDefault();if(!event.repeat)save.click();
-    };
-    document.addEventListener('calculator-view-change',event=>{if(dialog.open&&event.detail.view!==scope)dialog.close()});
     panel.ontoggle=()=>{
       if(!panel.open)return;
       if(state.enabled?.includes(scope)&&dirty)resume();
@@ -227,25 +188,21 @@
     delayed.onclick=()=>request(scope,'delayedTest');
     stop.onclick=()=>request(scope,'allOff');
     return (locale,words)=>{
-      const t=(labels[locale]||labels.en).split('|'),m=(mobileLabels[locale]||mobileLabels.en).split('|'),q=(quietLabels[locale]||quietLabels.en).split('|'),on=state.enabled?.includes(scope);
+      const t=(labels[locale]||labels.en).split('|'),m=(mobileLabels[locale]||mobileLabels.en).split('|'),on=state.enabled?.includes(scope);
       guide.hidden=!state.mobile;guideTitle.textContent=m[0];install.textContent=m[state.ios?1:2];permission.textContent=m[3];
       if(state.ios&&!state.supported&&state.mobile&&!guide.dataset.opened){guide.open=true;guide.dataset.opened='1'}
       delayed.textContent=m[4];delayed.hidden=!on;
-      hint.textContent=state.pending?t[10]:state.other?t[9]:!state.supported?t[8]:t[1];
+      hint.textContent=state.pending?t[9]:state.other?t[8]:!state.supported?t[7]:t[1];
+      if(window.codexMemory&&state.supported&&!state.pending&&!state.other)
+        hint.textContent+=' '+(accountSyncHint[locale]||accountSyncHint.en);
       toggle.textContent=on?t[3]:t[2];toggle.hidden=!state.supported||state.other||state.pending;
-      test.textContent=words[1];test.hidden=quiet.hidden=!on;
-      quiet.textContent=q[0]+' · '+(quietOn()?t[12]:q[1]);stop.textContent=t[5];
-      title.textContent=t[4];quietHint.textContent=q[7];switchText.textContent=q[2];
-      fromText.textContent=q[3];toText.textContent=q[4];save.textContent=q[5];cancel.textContent=q[6];invalid.textContent=q[8];
-      dialog.dir=locale==='ar'?'rtl':'ltr';
-      if(dialog.open&&!on)dialog.close();
+      test.textContent=words[1];test.hidden=!on;stop.textContent=t[4];
       stop.hidden=!state.other&&!state.pending&&!state.enabled?.length;
-      for(const el of [toggle,test,delayed,quiet,stop,save,useQuiet])el.disabled=!!state.working;
-      for(const el of [from,to])el.disabled=!!state.working||!useQuiet.checked;
+      for(const el of [toggle,test,delayed,stop])el.disabled=!!state.working;
       const f=(failureLabels[locale]||failureLabels.en).split('|');
       const result=(testLabels[locale]||testLabels.en).split('|');
       const message=state.noticeScope===scope&&({permission:f[2],expired:f[0],service:f[1],sent:result[0],queued:m[5],
-        received:result[1],displayFailed:result[2],testExpired:result[3],unconfirmed:result[4],limit:limitMessage(state.failure,locale)||t[7],error:words[10]})[state.notice];
+        received:result[1],displayFailed:result[2],testExpired:result[3],unconfirmed:result[4],limit:limitMessage(state.failure,locale)||t[6],error:words[10]})[state.notice];
       const detail=message?errorDetail(state.failure):'';
       status.textContent=message?message+(detail?' ('+detail+')':''):'';
       status.hidden=!status.textContent;

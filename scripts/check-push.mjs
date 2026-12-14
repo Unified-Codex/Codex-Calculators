@@ -18,7 +18,7 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 
 function harness(login='',configure=()=>{}){
-  const initial={owner:login||'guest',token:'x'.repeat(43),endpoint,quiet:[240,0],
+  const initial={owner:login||'guest',token:'x'.repeat(43),endpoint,
     enabled:['bounties','arbitrations'],signature:'fixture',updated:Date.now()};
   const storage=new Map([[storageKey,JSON.stringify(initial)]]),events=new Map(),docEvents=new Map(),timers=new Map();
   let timerID=0;
@@ -94,7 +94,7 @@ function harness(login='',configure=()=>{}){
 }
 
 // Only model DOM behavior used by these controls. Real guest and opaque-frame
-// dialog interaction is also exercised by the browser regression gate.
+// interaction is also exercised by the browser regression gate.
 function controlsHarness(h){
   class Element{
     constructor(tag){
@@ -105,15 +105,7 @@ function controlsHarness(h){
     after(node){this.next=node}
     setAttribute(name,value){this.attributes.set(name,value)}
     getAttribute(name){return this.attributes.get(name)}
-    showModal(){this.open=true}
-    close(){this.open=false}
-    focus(){h.document.activeElement=this}
     click(){if(!this.disabled)this.onclick?.()}
-    get valueAsNumber(){
-      const match=/^(\d{2}):(\d{2})$/.exec(this.value);
-      return match&&Number(match[1])<24&&Number(match[2])<60?
-        (Number(match[1])*60+Number(match[2]))*60000:NaN;
-    }
   }
   const all=element=>[element,...element.children.flatMap(all)];
   h.document.createElement=tag=>new Element(tag);
@@ -125,21 +117,15 @@ function controlsHarness(h){
   // explicitly advances the synthetic clock.
   h.win.codexPushControls.receive({enabled:[]},post);
   const box=new Element('div'),render=h.win.codexPushControls.bind(box,'bounties');
-  const panel=box.next,dialog=h.document.body.children.find(el=>el.dataset.pushQuiet==='bounties');
-  const quiet=all(panel).find(el=>el.getAttribute('aria-haspopup')==='dialog');
-  const useQuiet=all(dialog).find(el=>el.type==='checkbox');
-  const [from,to]=all(dialog).filter(el=>el.type==='time');
-  const [cancel,save]=all(dialog).filter(el=>el.tag==='button');
+  const panel=box.next;
   const status=all(panel).find(el=>el.getAttribute('role')==='status');
   const syncStatus=all(panel).find(el=>el.dataset.pushSync==='bounties');
-  const invalid=all(dialog).find(el=>el.getAttribute('role')==='alert');
-  const times=all(dialog).find(el=>el.className==='push-quiet-times');
   const receive=(next=h.snapshot(),locale='en')=>{
     h.win.codexPushControls.receive(next,post);
     render(locale,['Desktop','Test','Permission','','','','','','','','Local error']);
   };
   receive();
-  return {panel,dialog,quiet,useQuiet,from,to,cancel,save,status,syncStatus,invalid,times,
+  return {panel,status,syncStatus,
     summary:panel.children[0],requests,receive,render,
     tracker(scope){
       const box=new Element('div'),render=h.win.codexPushControls.bind(box,scope),panel=box.next;
@@ -196,7 +182,7 @@ function futureAdapter(win){
 const matrixScopes=[...scopes,'future'];
 async function connectedFixture(scope,login){
   const h=harness(login,scope==='future'?futureAdapter:undefined),fixture=fixtures[scope];
-  await h.idle();h.store({...h.initial,enabled:[scope],quiet:[0,0]});
+  await h.idle();h.store({...h.initial,enabled:[scope]});
   const ui=connectedControls(h,new Map([[fixture.key,fixture.prefs([])]]));
   const view=scope==='bounties'?ui:ui.tracker(scope);
   await h.advance(801);await ui.settle();h.state.calls.length=0;
@@ -258,7 +244,7 @@ test('local monitoring uses the same adapters while retaining each tracker audio
 test('failed favorite saves stay pending and recover on foreground or online without idle retries',async()=>{
   for(const status of [429,503,'network']){
     const h=harness();await h.idle();
-    h.store({...h.initial,enabled:['fissures'],quiet:[0,0]});
+    h.store({...h.initial,enabled:['fissures']});
     const first={nodes:[fissureFavorite('Hepit (Void)')]};
     const latest={nodes:[...first.nodes,fissureFavorite('Ukko (Void)')]};
     const ui=connectedControls(h,new Map([[fissureKey,first]]));
@@ -294,9 +280,40 @@ test('failed favorite saves stay pending and recover on foreground or online wit
   }
 });
 
+test('a lost favorite-save reply cannot certify an edit back to the old selection, even after a reload',async()=>{
+  for(const scope of matrixScopes)for(const login of ['','account-fixture']){
+    const {h,ui,key,prefs,rows}=await connectedFixture(scope,login);
+    let remote=[];
+    h.state.respond=data=>{
+      remote=data.filters[scope];
+      throw Error('synthetic lost reply after acceptance');
+    };
+    ui.change(key,prefs(rows));await h.advance(801);await ui.settle();
+    assert.deepEqual(remote,rows);assert.equal(h.snapshot().syncResult.ok,false);
+    const disk=h.record();h.host.stop();
+    const next=harness(login,scope==='future'?futureAdapter:undefined);await next.idle();next.store(disk);
+    next.state.respond=data=>{remote=data.filters[scope]};
+    const restored=connectedControls(next,new Map([[key,prefs([])]]));
+    await next.advance(801);await restored.settle();
+    assert.deepEqual(next.ops(),['save'],'an ambiguous write invalidates the signature shortcut');
+    assert.deepEqual(remote,[]);assert.equal(next.snapshot().syncResult.ok,true);
+    next.focus();await next.advance(801);await restored.settle();
+    assert.deepEqual(next.ops(),['save'],'a confirmed write restores the normal weekly renewal policy');
+    next.host.stop();
+  }
+});
+
+test('successful HTTP status without a positive favorite acknowledgment leaves settings unconfirmed',async()=>{
+  const {h,ui,key,prefs,rows}=await connectedFixture('arbitrations','');
+  h.state.respond=()=>Response.json({ok:false});
+  ui.change(key,prefs(rows));await h.advance(801);await ui.settle();
+  assert.equal(h.snapshot().syncResult.ok,false);assert.equal(h.snapshot().syncResult.failure.reason,'ClientResponse');
+  h.host.stop();
+});
+
 test('every enabled tracker exposes unconfirmed favorites independently of successful test receipts',async()=>{
   for(const login of ['', 'account-fixture']){
-    const h=harness(login);await h.idle();h.store({...h.initial,quiet:[0,0]});
+    const h=harness(login);await h.idle();h.store({...h.initial});
     const key='codex-arbitrations-v1',prefs=new Map([[key,{favorites:['SolNode25']}],['codex-bounties-v1',[]]]);
     const ui=connectedControls(h,prefs),arb=ui.tracker('arbitrations'),disabled=ui.tracker('fissures');
     const words=['Desktop','Test','Permission','','','','','','','','Local error'];
@@ -343,7 +360,7 @@ test('every enabled tracker exposes unconfirmed favorites independently of succe
 });
 
 test('test success does not erase favorite-save rate limits or empty-favorite guidance',async()=>{
-  const h=harness();await h.idle();h.store({...h.initial,quiet:[0,0]});
+  const h=harness();await h.idle();h.store({...h.initial});
   const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}],['codex-bounties-v1',[]]]));
   const arb=ui.tracker('arbitrations'),words=['Desktop','Test','Permission','','','','','','','','Local error'];
   await h.advance(801);await ui.settle();
@@ -394,7 +411,7 @@ test('active API retry deadlines remain visible even with an older independent s
 });
 
 test('bounded settings saves request keepalive using the UTF-8 byte limit',async()=>{
-  const h=harness();await h.idle();h.store({...h.initial,enabled:['bounties'],quiet:[0,0]});
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['bounties']});
   const save=(search,syncId)=>h.host.handle({scope:'bounties',op:'sync',syncId,lang:'en',
     filters:{bounties:[{mission:'fixture',tier:'fixture',search}]}});
   await save('',1);
@@ -420,7 +437,7 @@ test('bounded settings saves request keepalive using the UTF-8 byte limit',async
 });
 
 test('a keepalive transport rejection preserves pending favorites without resending',async()=>{
-  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations']});
   h.state.respond=()=>{throw TypeError('synthetic keepalive budget')};
   await h.host.handle({scope:'arbitrations',op:'sync',syncId:1,lang:'en',filters:{arbitrations:['SolNode81']}});
   assert.deepEqual(h.ops(),['save']);assert.equal(h.state.transports[0].keepalive,true);
@@ -429,7 +446,7 @@ test('a keepalive transport rejection preserves pending favorites without resend
 });
 
 test('favorite-save status is localized and clears only for the acknowledged revision',async()=>{
-  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
+  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations']});
   const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
   const words=['Desktop','Test','Permission','','','','','','','','Local error'];
   const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'],saving=new Set(),failed=new Set();
@@ -507,7 +524,7 @@ test('favorites changed during first enrollment reconcile for guest and account 
     h.state.respond=data=>{assert.equal(data.op,'save');entered.resolve();return response.promise};
     const enrolling=h.host.handle({scope,op:'enable',lang:'en',filters:{[scope]:first}});
     await entered.promise;assert.equal(h.snapshot().working,true);
-    assert.deepEqual(h.state.calls.at(-1).quiet,[0,0],'new tools share the explicit quiet-hours default');
+    assert.deepEqual(h.state.calls.at(-1).quiet,[0,0],'legacy Workers receive the neutral compatibility value');
     ui.change(key,prefs(rows));
     response.resolve(Response.json({ok:true}));await enrolling;
     h.state.respond=undefined;await h.advance(801);await ui.settle();
@@ -549,10 +566,10 @@ test('a sync rejected during another action retries once after that action finis
   // A channel message can reach the host before its busy snapshot reaches the
   // calculator. Drop only that first update to exercise the real rejection.
   const update=h.state.update;h.state.update=()=>{h.state.update=update};
-  const quiet=h.host.handle({scope:'fissures',op:'quiet',lang:'en',quiet:[0,0],filters:{fissures:first.nodes}});
+  const testing=h.host.handle({scope:'fissures',op:'test'});
   await entered.promise;ui.change(fissureKey,latest);await h.advance(801);await ui.settle();
   assert.equal(h.snapshot().syncResult.ok,false);assert.equal(h.snapshot().working,true);
-  response.resolve(Response.json({ok:true}));await quiet;h.state.respond=undefined;
+  response.resolve(Response.json({ok:true}));await testing;h.state.respond=undefined;
   await h.advance(801);await ui.settle();
   assert.deepEqual(h.state.calls.at(-1).filters.fissures,latest.nodes);
   assert.equal(h.state.calls.length,3);assert.equal(h.snapshot().syncResult.ok,true);
@@ -638,7 +655,7 @@ test('fixed rate limits render distinct localized messages with bounded private-
   assert(!ui.status.textContent.includes(endpoint));h.host.stop();
 });
 
-test('explicit immediate and delayed tests use current enrollment and bypass device quiet hours',async()=>{
+test('explicit immediate and delayed tests use current enrollment',async()=>{
   for(const scope of matrixScopes)for(const login of ['','account-fixture'])for(const op of ['test','delayedTest']){
     const h=harness(login,scope==='future'?futureAdapter:undefined);await h.idle();
     const enrollment={...h.initial,enabled:[scope]};h.store(enrollment);
@@ -790,6 +807,30 @@ test('late test responses cannot retire another profile or a renewed endpoint',a
   assert.deepEqual(h.record(),h.initial);assert.equal(h.state.unsubscribes,0);
 });
 
+test('reconnecting during initial enrollment cannot undo its confirmation behind the same device lock',async()=>{
+  for(const login of ['','account-fixture']){
+    const h=harness(login);await h.idle();h.store(null);
+    const entered=deferred(),response=deferred();
+    h.state.respond=data=>{if(data.op==='save'){entered.resolve();return response.promise}};
+    const enabling=h.host.handle({scope:'arbitrations',op:'enable',lang:'en',filters:{arbitrations:['SolNode81']}});
+    await entered.promise;assert.equal(h.record().pending,true);h.online();
+    response.resolve(Response.json({ok:true}));await enabling;await h.idle();
+    assert.deepEqual(h.ops(),['save']);assert.deepEqual(h.snapshot().enabled,['arbitrations']);
+    assert.equal(h.state.unsubscribes,0);h.host.stop();
+  }
+});
+
+test('an invalid success body cannot claim a test was sent or a device was removed',async()=>{
+  const h=harness();await h.idle();
+  h.state.respond=()=>Response.json({});
+  await h.host.handle({scope:'arbitrations',op:'test'});
+  assert.equal(h.snapshot().notice,'service');assert.equal(h.snapshot().failure.reason,'ClientResponse');
+  await h.host.handle({scope:'arbitrations',op:'allOff'});
+  assert.equal(h.snapshot().pending,true);assert.equal(h.snapshot().failure.reason,'ClientResponse');
+  h.state.respond=undefined;h.online();await h.idle();
+  assert.equal(h.record(),null);assert.deepEqual(h.ops(),['test','off','off']);h.host.stop();
+});
+
 test('cleanup does not unsubscribe a replacement that appears while native state is being read',async()=>{
   const h=harness();await h.idle();
   const nativeRead=deferred(),release=deferred();let reads=0;
@@ -831,7 +872,7 @@ test('all supported languages render recovery and device-receipt messages and sa
   const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'];
   const seen=new Map();
   for(const notice of ['expired','service','permission','sent','received','displayFailed','testExpired','unconfirmed'])for(const locale of locales){
-    receive({supported:true,enabled:notice==='service'?['bounties']:[],quiet:[240,0],
+    receive({supported:true,enabled:notice==='service'?['bounties']:[],
       notice,noticeScope:'bounties',failure:{code:'vapid',reason:'BadJwtToken'}},locale);
     assert.equal(status.hidden,false);assert(status.textContent.endsWith('(vapid · BadJwtToken)'));
     assert(!status.textContent.includes('undefined'));assert(status.textContent.length>35);
@@ -844,66 +885,62 @@ test('all supported languages render recovery and device-receipt messages and sa
   assert(status.textContent.endsWith('(HTTP 502)'));assert(!status.textContent.includes(endpoint));
 });
 
-test('new enrollments keep quiet hours Off and dialog drafts persist only on Save',async()=>{
-  const h=harness();await h.idle();h.store(null);h.state.native=null;
-  await h.host.handle({scope:'bounties',op:'enable',lang:'en',filters:{bounties:[]}});
-  assert.deepEqual(h.record().quiet,[0,0]);
-  const ui=controlsHarness(h),calls=h.state.calls.length;
-  assert.equal(ui.quiet.textContent,'Quiet hours · Off');assert.equal(ui.quiet.hidden,false);
-  ui.quiet.click();
-  assert.equal(ui.dialog.open,true);assert.equal(ui.useQuiet.checked,false);
-  assert.deepEqual([ui.from.value,ui.to.value],['22:00','08:00']);
-  assert.equal(ui.times.hidden,true);assert.equal(ui.from.disabled,true);
-  ui.useQuiet.checked=true;ui.useQuiet.onchange();
-  ui.from.value='04:00';ui.to.value='09:30';
-  assert.equal(ui.times.hidden,false);assert.equal(ui.from.disabled,false);
-  ui.cancel.click();
-  assert.equal(ui.dialog.open,false);assert.deepEqual(ui.requests,[]);
-  assert.equal(h.state.calls.length,calls);assert.deepEqual(h.record().quiet,[0,0]);
-  ui.quiet.click();
-  assert.equal(ui.useQuiet.checked,false);
-  assert.deepEqual([ui.from.value,ui.to.value],['22:00','08:00'],'Cancel must discard the draft');
-  ui.useQuiet.checked=true;ui.useQuiet.onchange();ui.from.value='04:00';ui.to.value='09:30';
-  ui.save.click();
-  assert.equal(ui.dialog.open,false);assert.equal(ui.requests.length,1);
-  assert.equal(ui.requests[0].op,'quiet');assert.deepEqual(ui.requests[0].quiet,[240,570]);
-  assert.deepEqual(h.record().quiet,[0,0],'the host alone persists requested settings');
-  await h.host.handle(ui.requests[0]);ui.receive();
-  assert.deepEqual(h.record().quiet,[240,570]);assert.equal(h.state.calls.length,calls+1);
-  assert.equal(ui.quiet.textContent,'Quiet hours · On');
+test('all locales explain cross-device alert refresh only for account profiles',async()=>{
+  const h=harness();await h.idle();
+  const ui=controlsHarness(h),translated=new Set();
+  for(const locale of ['en','es','pt','fr','ru','de','it','pl','zh','ja','ar']){
+    delete h.win.codexMemory;ui.receive(h.snapshot(),locale);
+    const guest=ui.panel.children[1].textContent;
+    h.win.codexMemory={};ui.receive(h.snapshot(),locale);
+    const signed=ui.panel.children[1].textContent;
+    assert(signed.startsWith(guest+' '));
+    const note=signed.slice(guest.length+1);
+    assert(note.includes('Codex Calcs'));
+    translated.add(note);
+  }
+  assert.equal(translated.size,11);
 });
 
-test('quiet dialog preserves custom ranges, rejects invalid drafts and saves Off explicitly',async()=>{
-  const h=harness();await h.idle();const ui=controlsHarness(h);
-  ui.quiet.click();
-  assert.equal(ui.useQuiet.checked,true);
-  assert.deepEqual([ui.from.value,ui.to.value],['04:00','00:00']);
-  ui.from.value='06:00';ui.to.value='06:00';ui.save.click();
-  assert.equal(ui.dialog.open,true);assert.equal(ui.invalid.hidden,false);
-  assert.equal(h.document.activeElement,ui.from);assert.deepEqual(ui.requests,[]);
-  ui.from.value='';ui.save.click();
-  assert.equal(ui.dialog.open,true);assert.deepEqual(ui.requests,[]);
-  ui.cancel.click();ui.quiet.click();
-  assert.deepEqual([ui.from.value,ui.to.value],['04:00','00:00']);
-  assert.equal(ui.invalid.hidden,true);assert.deepEqual(h.record().quiet,[240,0]);
-  // Enter is a direct button action, so the account iframe needs no native form.
-  let prevented=0;
-  ui.to.onkeydown({key:'Enter',repeat:true,preventDefault(){prevented++}});
-  assert.deepEqual(ui.requests,[]);
-  ui.to.onkeydown({key:'Enter',isComposing:true,preventDefault(){prevented++}});
-  assert.equal(prevented,1);assert.deepEqual(ui.requests,[]);
-  ui.to.onkeydown({key:'Enter',preventDefault(){prevented++}});
-  assert.equal(prevented,2);assert.equal(ui.requests.length,1);
-  assert.deepEqual(ui.requests[0].quiet,[240,0]);
-  await h.host.handle(ui.requests[0]);ui.receive();
-  assert.deepEqual(h.record().quiet,[240,0]);
-  ui.quiet.click();ui.useQuiet.checked=false;ui.useQuiet.onchange();
-  assert.equal(ui.times.hidden,true);assert.equal(ui.to.disabled,true);
-  ui.save.click();
-  assert.equal(ui.requests.length,2);assert.deepEqual(ui.requests[1].quiet,[0,0]);
-  await h.host.handle(ui.requests[1]);ui.receive();
-  assert.deepEqual(h.record().quiet,[0,0]);assert.equal(ui.quiet.textContent,'Quiet hours · Off');
-  assert.deepEqual(h.ops(),['save','save']);
+test('guest and account devices clear legacy schedules on normal sync without sharing timezone or re-enrolling',async()=>{
+  for(const login of ['','account-fixture'])for(const hours of [[240,0],[0,0]]){
+    const {h,ui}=await connectedFixture('bounties',login);
+    const current=h.record();
+    assert(!Object.hasOwn(current,'quiet'));
+    h.store({...current,quiet:hours});
+    assert(!Object.hasOwn(h.snapshot(),'quiet'));
+    await h.host.handle({scope:'bounties',op:'quiet',quiet:[10,20]});
+    assert.deepEqual(h.ops(),[]);
+    h.focus();await h.advance(801);await ui.settle();
+    assert.deepEqual(h.ops(),['save']);
+    const save=h.state.calls[0];
+    assert.deepEqual(save.quiet,[0,0]);
+    assert.equal(save.zone,'UTC');assert.equal(save.guest,!login);
+    assert.equal(save.token,current.token);assert.equal(save.endpoint,current.endpoint);
+    assert(ui.requests.every(r=>!Object.hasOwn(r,'quiet')&&!Object.hasOwn(r,'zone')));
+    assert(!Object.hasOwn(h.record(),'quiet'));assert(!Object.hasOwn(h.record(),'zone'));
+    h.focus();await h.advance(801);await ui.settle();
+    assert.deepEqual(h.ops(),['save'],'confirmed legacy migration is not repeated');
+    assert.equal(h.state.prompts+h.state.subscriptions+h.state.unsubscribes,0);
+    h.host.stop();
+  }
+});
+
+test('failed legacy settings cleanup retries on reconnect and preserves the enrollment',async()=>{
+  for(const login of ['','account-fixture']){
+    const {h,ui}=await connectedFixture('arbitrations',login);
+    const current=h.record();
+    h.store({...current,quiet:[1200,420]});
+    h.state.respond=()=>Response.json({},{status:503});
+    h.focus();await h.advance(801);await ui.settle();
+    assert.equal(h.record().unconfirmed,true);
+    assert.deepEqual(h.snapshot().enabled,['arbitrations']);
+    h.state.respond=undefined;h.online();await h.advance(801);await ui.settle();
+    assert.deepEqual(h.ops(),['save','save']);
+    for(const save of h.state.calls)assert.deepEqual(save.quiet,[0,0]);
+    assert.equal(h.record().token,current.token);
+    assert(!Object.hasOwn(h.record(),'quiet'));assert(!h.record().unconfirmed);
+    h.host.stop();
+  }
 });
 
 test('remote acceptance alone does not claim device receipt; exact submitted receipt does',async()=>{

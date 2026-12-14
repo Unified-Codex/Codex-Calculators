@@ -6,7 +6,6 @@
   const names=Object.freeze(Object.keys(window.codexAlertTools).filter(scope=>
     typeof adapters[scope]?.sanitize==='function'&&typeof adapters[scope]?.monitor==='function'));
   const key='codex-mission-push-v1',api='https://codex-alerts.unified-codex.workers.dev/v1';
-  const validTime=t=>Number.isInteger(t)&&t>=0&&t<1440;
   const list=a=>Array.isArray(a)?a:[];
   function sanitize(scope,values){
     return names.includes(scope)?adapters[scope].sanitize(values):[];
@@ -88,7 +87,11 @@
       let body;try{body=await res.json()}catch{}
       throw unavailable(res.status,body);
     }
-    try{return await res.json()}catch{throw unavailable(undefined,{code:'unavailable',reason:'ClientResponse'})}
+    let result;
+    try{result=await res.json()}catch{}
+    if(data?result?.ok!==true:typeof result?.publicKey!=='string')
+      throw unavailable(undefined,{code:'unavailable',reason:'ClientResponse'});
+    return result;
   }
   function serial(fn){return navigator.locks?navigator.locks.request(key,fn):fn()}
   const same=(a,b)=>a?.token===b?.token&&a?.endpoint===b?.endpoint&&a?.owner===b?.owner;
@@ -126,7 +129,7 @@
     const snapshot=()=>{
       const s=read(),own=mine(s),test=testOf(s),showTest=test&&(!notice||noticeTestTag);
       return {supported:supported(),mobile:mobile(),ios,enabled:own?s.enabled:[],other:!!s&&!own&&!s.pending,
-        quiet:own?s.quiet:[0,0],working,notice:showTest?test.state:notice,noticeScope:showTest?test.scope:noticeScope,
+        working,notice:showTest?test.state:notice,noticeScope:showTest?test.scope:noticeScope,
         failure:showTest?test.failure:failure,pending:!!s?.pending,syncResult};
     };
     function saveTest(s,test){
@@ -242,7 +245,7 @@
     }
     async function handle(req){
       const {scope,op}=req;
-      if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','quiet','test','delayedTest'].includes(op)||!alive()||stopped)return;
+      if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','test','delayedTest'].includes(op)||!alive()||stopped)return;
       const syncId=op==='sync'&&Number.isInteger(req.syncId)&&req.syncId>0&&req.syncId<=1e9?req.syncId:0;
       const rejected=()=>{if(syncId){syncResult={id:syncId,ok:false};update()}};
       if(op==='ready'){
@@ -308,9 +311,7 @@
           const enabled=new Set(s?.enabled||[]);
           if(op==='enable')enabled.add(scope);
           if(op==='disable')enabled.delete(scope);
-          const quiet=op==='quiet'&&list(req.quiet).length===2&&req.quiet.every(validTime)?req.quiet:s?.quiet||[0,0];
           const settings={guest:!login,lang:Object.hasOwn(window.codexAlertWords,req.lang)?req.lang:'en',
-            zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',quiet,
             hidden:enabled.has('bounties')?list(req.hidden).filter(id=>/^[zchevdnt]$/.test(id)):[],filters:{}};
           for(const name of enabled){
             if(!Array.isArray(req.filters?.[name]))return;
@@ -321,22 +322,28 @@
           const reg=await navigator.serviceWorker.getRegistration();
           let sub=await reg?.pushManager?.getSubscription();
           if(op==='sync'&&!sub){await turnOff(s);notice='expired';return}
-          if(op==='sync'&&s.signature===signature&&s.endpoint===sub.endpoint&&Date.now()-s.updated<7*86400000){syncOk=true;return}
+          // Refresh legacy registrations once, even if their filter digest matches.
+          if(op==='sync'&&!Object.hasOwn(s,'quiet')&&!s.unconfirmed&&s.signature===signature&&s.endpoint===sub.endpoint&&Date.now()-s.updated<7*86400000){syncOk=true;return}
           if(!sub){
             const p=await ready();
             sub=await p.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:p.applicationServerKey});
           }
-          const record={owner,token:s?.token||token(),endpoint:sub.endpoint,quiet,enabled:[...enabled],signature,updated:Date.now(),
+          const record={owner,token:s?.token||token(),endpoint:sub.endpoint,enabled:[...enabled],signature,updated:Date.now(),
             ...(testOf(s)&&s.endpoint===sub.endpoint?{test:s.test}:{})};
-          if(!alive()||stopped)return;
-          if(!s)localStorage.setItem(key,JSON.stringify({...record,pending:true}));
+          const before=read();
+          if(!alive()||stopped||!same(before,s)||before?.pending)return;
+          // A keepalive write can land after this page closes or its reply is
+          // lost. Until the server confirms, even a return to the last saved
+          // selection must reconcile instead of trusting the old signature.
+          localStorage.setItem(key,JSON.stringify(s?{...before,unconfirmed:true}:{...record,pending:true}));
           try{
-            await call({op:'save',token:record.token,endpoint:sub.endpoint,keys:sub.toJSON().keys,...settings});
+            // Older Workers require these fields. Never send the device's time zone.
+            await call({op:'save',token:record.token,endpoint:sub.endpoint,keys:sub.toJSON().keys,...settings,zone:'UTC',quiet:[0,0]});
             if(stopped||!alive()){await turnOff(record);return}
             // A real receipt can arrive while this settings save is in flight.
             // Keep the newest local result belonging to the same enrollment.
             const current=read();
-            if(!same(current,s||record))return;
+            if(!same(current,s||record)||s&&current.pending)return;
             delete record.test;
             if(same(current,record)&&testOf(current)&&enabled.has(current.test.scope))record.test=current.test;
             localStorage.setItem(key,JSON.stringify(record));
@@ -359,11 +366,16 @@
         update();scheduleTest();
       }
     }
+    const needsCleanup=s=>s?.pending||mine(s)&&supported()&&Notification.permission==='denied';
     function cleanup(){
       if(stopped||!alive())return;
       const s=read();
-      if(s?.pending||mine(s)&&supported()&&Notification.permission==='denied')
-        void serial(()=>!stopped&&alive()?turnOff(s):undefined).catch(()=>{}).finally(()=>update());
+      if(needsCleanup(s))void serial(()=>{
+        // A new enrollment temporarily shares the opt-out recovery marker.
+        // It can finish while an online event waits for the same device lock.
+        const current=read();
+        if(!stopped&&alive()&&same(current,s)&&needsCleanup(current))return turnOff(current);
+      }).catch(()=>{}).finally(()=>update());
     }
     window.addEventListener('online',cleanup);
     window.addEventListener('pageshow',visible);
