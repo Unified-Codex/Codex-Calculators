@@ -69,6 +69,9 @@ const boards=await poll('world',now,null,cycle);
 const fissure=choose(missions.events,e=>missions.events.filter(x=>x.topics[0]===e.topics[0]).length===1);
 const board=choose(boards.events,e=>/^[1-5]$/.test(e.row.tier)&&e.group==='e');
 const arbitration=arb.events[0];
+for(const t of [arbitration.end,arbitration.end+3600000]){
+ const next=(await poll('arbitrations',t,arb.schedule)).events[0];console.log('NEXT',new Date(next.start).toISOString(),JSON.stringify(describe(next,{lang:'en',guest:false,filters:{}})));
+}
 assert(fissure&&board&&arbitration,'No suitable current mission');
 const expected=[arbitration,fissure,board];
 const [tier,mission,task]=JSON.parse(board.topics[0]);
