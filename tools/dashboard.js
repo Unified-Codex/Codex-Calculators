@@ -257,6 +257,7 @@
   for(const event of ['codex-language-changed','codex-timezone-change'])document.addEventListener(event,queue);
   for(const event of ['online','offline','pageshow'])window.addEventListener(event,watch);
   for(const name of ['arbitrations','fissure-favorites','bounties'])window.codexPreferences.watch('codex-'+name+'-v1',settingsChanged);
+  window.addEventListener('codex-arbitrations-v1',settingsChanged);
   for(const name of ['calcs-weekly-tracker','calcs-weekly-hidden','circuit-wishlist','teshin-weekly-purchase'])window.codexPreferences.watch('codex-'+name+'-v1',queue);
   window.codexPreferences.watch('codex-arbitrations-v1-configs',queue);
   window.codexPreferences.watch('codex-bounties-v1-hidden',settingsChanged);

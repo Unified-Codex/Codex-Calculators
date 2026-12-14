@@ -98,8 +98,22 @@ export default async function({$,page,wait,overflow,width}){
   await fav.click();
   await arb.getByText('No matches').waitFor();
   await card('arb').locator('.dash-open').click();
-  await $('#arbSearch').fill('');
-  await page.goBack();
+  // Hold the guest preference lock until after the Dashboard paints. The
+  // completed edit must refresh this tab without another navigation or poll.
+  await page.evaluate(()=>new Promise((ready,reject)=>{
+    navigator.locks.request('codex-arbitrations-v1',()=>new Promise(release=>{
+      window.releaseDashboardEdit=release;
+      ready();
+    })).catch(reject);
+  }));
+  try{
+    await $('#arbSearch').fill('');
+    await page.goBack();
+    await arb.waitFor();
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+  }finally{
+    await page.evaluate(()=>{window.releaseDashboardEdit();delete window.releaseDashboardEdit});
+  }
   await arb.locator('.dash-row').nth(2).waitFor();
   assert.equal(await arb.locator('.dash-star').count(),3);
   await all.click();

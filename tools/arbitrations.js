@@ -78,8 +78,12 @@ function save(){
   previous=after;
   window.codexPreferences.edit(key,()=>{
     const next=reconcile(before,after,read(key,{})),encoded=JSON.stringify(next);
-    try{localStorage.setItem(key,encoded);window.codexPushControls.changed()}
+    try{localStorage.setItem(key,encoded)}
     catch{window.codexPreferences.warn();return}
+    // A guest can return to the Dashboard before the cross-tab lock is granted.
+    // The writing window receives no storage event. Signal only the key here.
+    window.dispatchEvent(new Event(key));
+    window.codexPushControls.changed();
     if(ticket===revision&&(previous!==after||encoded!==JSON.stringify(after)))restoreProfile();
   });
 }
