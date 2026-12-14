@@ -23,6 +23,25 @@ for(const [key,restore] of [[KEYS.hidden,restoreHidden],[KEYS.order,restoreOrder
  watch(key,()=>{if(drag)endDrag(true);restore();render()});
 }
 function name(id){return cards.get(id)?.querySelector('.choice-title')?.textContent?.trim()||id;}
+function syncLabels(){
+ const text=window.rivenLongTranslate;
+ const visible=order.filter(id=>!hidden.includes(id));
+ const number=new Intl.NumberFormat(document.documentElement.lang);
+ for(const [id,card] of cards){
+  const handle=card.querySelector('[data-drag-tool]'),title=name(id);
+  const position=visible.indexOf(id)+1;
+  const counter=position?' · '+number.format(position)+' / '+number.format(visible.length):'';
+  handle.setAttribute('aria-label',title+' · '+text('Drag to reorder; use arrow keys to move')+counter);
+  card.querySelector('[data-hide-tool]').setAttribute('aria-label',text('Hide Tool')+' · '+title);
+ }
+ // Hidden rows are created from the current title, which may already be translated.
+ for(const row of items.children){
+  const title=name(row.dataset.tool);
+  row.firstElementChild.textContent=title;
+  row.lastElementChild.setAttribute('aria-label',text('Show Tool')+' · '+title);
+ }
+}
+document.addEventListener('codex-language-changed',syncLabels);
 function resetDefaultIfHidden(){
  try{
   if(hidden.includes(localStorage.getItem(KEYS.default)))localStorage.setItem(KEYS.default,'home');
@@ -35,12 +54,36 @@ function render(){
  section.hidden=hidden.length===0;count.textContent=String(hidden.length);
  list.hidden=!expanded;toggle.setAttribute('aria-expanded',String(expanded));document.getElementById('hiddenToolsChevron').textContent=expanded?'▴':'▾';
  items.replaceChildren();
- order.filter(id=>hidden.includes(id)).forEach(id=>{const row=document.createElement('div');row.className='hidden-tool-row';const label=document.createElement('span');label.textContent=name(id);const show=document.createElement('button');show.type='button';show.textContent='Show Tool';show.setAttribute('aria-label','Show '+name(id));show.addEventListener('click',()=>{restoreHidden();hidden=hidden.filter(x=>x!==id);save(KEYS.hidden,hidden);render();});row.append(label,show);items.append(row);});
+ order.filter(id=>hidden.includes(id)).forEach(id=>{
+  const row=document.createElement('div');row.className='hidden-tool-row';row.dataset.tool=id;
+  const label=document.createElement('span'),show=document.createElement('button');
+  show.type='button';show.textContent='Show Tool';
+  show.addEventListener('click',event=>{
+   restoreHidden();hidden=hidden.filter(x=>x!==id);save(KEYS.hidden,hidden);render();
+   if(!event.detail)cards.get(id).querySelector('[data-open-calculator]').focus();
+  });
+  row.append(label,show);items.append(row);
+ });
+ syncLabels();
 }
-function setOrderFromVisible(){const visible=[...grid.querySelectorAll('.calc-choice-item:not([hidden])')].map(e=>e.querySelector('[data-open-calculator]').dataset.openCalculator);let i=0;order=order.map(id=>hidden.includes(id)?id:visible[i++]);save(KEYS.order,order);}
-for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListener('click',()=>{const id=btn.dataset.hideTool;restoreHidden();if(!hidden.includes(id)){hidden.push(id);save(KEYS.hidden,hidden);render();}});
+function setOrderFromVisible(){const visible=[...grid.querySelectorAll('.calc-choice-item:not([hidden])')].map(e=>e.querySelector('[data-open-calculator]').dataset.openCalculator);let i=0;order=order.map(id=>hidden.includes(id)?id:visible[i++]);save(KEYS.order,order);syncLabels();}
+for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListener('click',event=>{
+ const id=btn.dataset.hideTool;restoreHidden();
+ if(!hidden.includes(id)){
+  const index=shownCards().indexOf(cards.get(id));
+  hidden.push(id);save(KEYS.hidden,hidden);render();
+  if(!event.detail){
+   const visible=shownCards();
+   (visible[Math.min(index,visible.length-1)]?.querySelector('[data-open-calculator]')||toggle).focus();
+  }
+ }
+});
 toggle.addEventListener('click',()=>{expanded=!expanded;render();});
-document.getElementById('showAllTools').addEventListener('click',()=>{hidden=[];save(KEYS.hidden,hidden);expanded=false;render();});
+document.getElementById('showAllTools').addEventListener('click',event=>{
+ const first=order.find(id=>hidden.includes(id));
+ hidden=[];save(KEYS.hidden,hidden);expanded=false;render();
+ if(!event.detail)cards.get(first)?.querySelector('[data-open-calculator]').focus();
+});
 let drag=null, frame=0, autoScroll=0;
 const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shownCards=()=>[...grid.querySelectorAll('.calc-choice-item:not([hidden])')];
@@ -133,6 +176,7 @@ function endDrag(cancelled=false){
  if(cancelled&&d.started)render();
 }
 for(const handle of document.querySelectorAll('[data-drag-tool]')){
+ handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown ArrowLeft ArrowRight');
  handle.addEventListener('pointerdown',e=>{
   if(e.button!==0||drag)return;
   const card=cards.get(handle.dataset.dragTool);if(!card||card.hidden)return;
@@ -142,14 +186,14 @@ for(const handle of document.querySelectorAll('[data-drag-tool]')){
  handle.addEventListener('keydown',e=>{
   if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
   e.preventDefault();const card=cards.get(handle.dataset.dragTool),visible=shownCards(),idx=visible.indexOf(card);
-  const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-  const delta=e.key==='ArrowUp'?-cols:e.key==='ArrowDown'?cols:e.key==='ArrowLeft'?-1:1;
+  const style=getComputedStyle(grid),cols=style.gridTemplateColumns.split(' ').length;
+  const forward=style.direction==='rtl'?'ArrowLeft':'ArrowRight';
+  const delta=e.key==='ArrowUp'?-cols:e.key==='ArrowDown'?cols:e.key===forward?1:-1;
   const destination=Math.max(0,Math.min(visible.length-1,idx+delta));
   if(idx===destination)return;
   const other=visible[destination];
   animateReflow(()=>grid.insertBefore(card,destination<idx?other:other.nextSibling));
   setOrderFromVisible();handle.focus();
-  handle.setAttribute('aria-label','Move '+name(handle.dataset.dragTool)+', position '+(destination+1)+' of '+visible.length);
  });
 }
 window.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){dragMove(e.clientX,e.clientY);e.preventDefault();}},{passive:false});

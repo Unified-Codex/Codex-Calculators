@@ -27,5 +27,5 @@ html:not([data-calculator-view="fissures"]) #fissuresApp{display:none!important}
  #fxRows article>div:nth-child(3){font-size:.9rem;color:var(--mute)}
  #fxRows article>div:nth-child(3) small{display:inline;margin-inline-start:7px}
  #fissuresApp label{display:grid;gap:4px;min-width:0;flex:1}
- #fissuresApp select{padding:9px 5px;width:100%}
+ #fissuresApp select{box-sizing:border-box;padding:9px 5px;width:100%}
 }

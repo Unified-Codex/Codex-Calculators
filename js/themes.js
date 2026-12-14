@@ -37,18 +37,48 @@ function setPal(k,fromMenu=false){
   }
 }
 const closeT=()=>{$('tl').hidden=true;$('tb').setAttribute('aria-expanded','false')};
-$('tl').innerHTML=PAL.map(p=>`<li role="menuitemradio" tabindex="0" data-k="${p[0]}" aria-checked="false"><i style="background:${p[2]}"></i>${p[1]}</li>`).join('');
-$('tb').onclick=()=>{
-  if(!$('tl').hidden){closeT();return;}
+$('tl').innerHTML=PAL.map(p=>`<li role="menuitemradio" tabindex="-1" data-k="${p[0]}" aria-checked="false"><i style="background:${p[2]}"></i>${p[1]}</li>`).join('');
+function themeFocus(item,focus=true){
+  for(const option of $('tl').children)option.tabIndex=option===item?0:-1;
+  if(focus)item.focus();
+}
+function openT(item,focus=true){
   document.dispatchEvent(new Event('codex-theme-open'));
   $('tl').hidden=false;
   $('tb').setAttribute('aria-expanded','true');
+  themeFocus(item,focus);
+}
+$('tb').onclick=e=>{
+  if(!$('tl').hidden){closeT();return;}
+  openT($('tl').querySelector('[aria-checked=true]'),!e.detail);
 };
-$('tb').onkeydown=e=>{if(e.key==='Escape')closeT()};
+$('tb').onkeydown=e=>{
+  if(e.key==='Escape')closeT();
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    openT(e.key==='ArrowDown'?$('tl').firstElementChild:$('tl').lastElementChild);
+  }
+};
+$('tb').closest('.tm').addEventListener('focusout',e=>{
+  if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))closeT();
+});
 document.addEventListener('codex-timezone-open',closeT);
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.tm'))closeT()});
 $('tl').onclick=e=>{const li=e.target.closest('li');if(li){setPal(li.dataset.k,true);closeT()}};
-$('tl').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.k!==undefined){e.preventDefault();setPal(e.target.dataset.k,true);closeT();$('tb').focus()}else if(e.key==='Escape'){closeT();$('tb').focus()}};
+$('tl').onkeydown=e=>{
+  const menu=$('tl'),item=e.target;
+  if(item.dataset.k===undefined)return;
+  switch(e.key){
+    case 'ArrowDown':themeFocus(item.nextElementSibling||menu.firstElementChild);break;
+    case 'ArrowUp':themeFocus(item.previousElementSibling||menu.lastElementChild);break;
+    case 'Home':themeFocus(menu.firstElementChild);break;
+    case 'End':themeFocus(menu.lastElementChild);break;
+    case 'Enter':case ' ':setPal(item.dataset.k,true);closeT();$('tb').focus();break;
+    case 'Escape':closeT();$('tb').focus();break;
+    default:return;
+  }
+  e.preventDefault();
+};
 document.addEventListener('click',e=>{if(!e.target.closest('.tm'))closeT()});
 setPal(document.documentElement.dataset.pal??'');
 

@@ -101,6 +101,49 @@ export default async function startup(browser,url,width){
     await $('#weeklyApp [data-calc-back]').click();
     await $('#calculatorHome').waitFor();
     assert.deepEqual(await cards(),changed);
+    // A keyboard user should reach the palette without tabbing through every color.
+    await $('#tb').press('ArrowDown');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.k),'');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.k),'wally');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await $('html').getAttribute('data-pal'),'gold');
+    assert(await $('#tb').evaluate(button=>button===document.activeElement));
+    assert(await $('#tl').isHidden());
+
+    // Arabic mirrors both the card affordances and the direction of reordering.
+    const language=async code=>{
+      await $('#rivenLanguage').selectOption(code);
+      await page.waitForFunction(lang=>document.documentElement.lang===lang,code);
+    };
+    await language('ar');
+    assert.equal(await $('html').getAttribute('dir'),'rtl');
+    assert(await $('[data-drag-tool]').evaluateAll(handles=>handles.every(handle=>{
+      if(!handle.offsetWidth)return true;
+      const icon=handle.parentElement.querySelector('.choice-icon');
+      return handle.getBoundingClientRect().right<=icon.getBoundingClientRect().left;
+    })));
+    const first=$('[data-drag-tool=riven]');
+    await first.press('ArrowLeft');
+    assert.deepEqual(await cards(),order);
+    await first.press('ArrowRight');
+    assert.deepEqual(await cards(),changed);
+    await $('[data-hide-tool=weekly]').press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.openCalculator),'fissures');
+    await $('#hiddenToolsToggle').press('Enter');
+    const row=$('#hiddenToolsItems [data-tool=weekly]');
+    for(const code of ['ar','fr','en']){
+      if(code!=='ar')await language(code);
+      const title=await $('#calcChoiceTitle-weekly').textContent();
+      assert.equal(await row.locator('span').textContent(),title);
+      assert((await row.locator('button').getAttribute('aria-label')).includes(title));
+      assert.equal(await row.locator('button').innerText()==='Show Tool',code==='en');
+    }
+    await row.locator('button').press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.openCalculator),'weekly');
+    assert.equal(await $('#hiddenToolsCount').innerText(),'1');
     assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 }
