@@ -1,10 +1,10 @@
 # Codex Calculators
 
-[Open the Warframe tools](https://unified-codex.github.io/Codex-Calculators/). This is a community project unaffiliated with Digital Extremes. Warframe and its assets belong to their respective owners.
+[Open Unified Tools](https://unified-tools.com/) or [visit the original site](https://unified-codex.github.io/Codex-Calculators/). This is a community project unaffiliated with Digital Extremes. Warframe and its assets belong to their respective owners.
 
-## Unified Tools migration candidate
+## Moving to Unified Tools
 
-The original address remains available. See the [migration checkpoint](docs/migration/README.md), [player guide](docs/migration/PLAYERS.md) and [release and recovery checklist](docs/migration/RUNBOOK.md). The new address needs separate launch approval. Both build targets use this same app. Keep all site-relative paths and the existing scheduled catalog jobs.
+The original address remains available. See the [migration checkpoint](docs/migration/README.md), [player guide](docs/migration/PLAYERS.md) and [release and recovery checklist](docs/migration/RUNBOOK.md). Both build targets use this same app. Keep all site-relative paths and the existing scheduled catalog jobs.
 
 ## Develop
 
