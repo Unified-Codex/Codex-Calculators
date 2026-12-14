@@ -162,6 +162,45 @@ for(const [i,name] of arcana.entries()){
   assert(tables[vault]['Rotation A · Final Stage']?.length);
   assert(!tables[vault]['Rotation A · Stage 1']);
 }
+// Mobile audio: trusted tap unlock, delayed resume, cancellation and foreground recovery.
+{
+  const events=new Map(), windowEvents=new Map();
+  let context,starts=0,primes=0,enabled=true;
+  const param=()=>({setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const node=()=>({connect(){},disconnect(){},gain:param(),frequency:param(),start(){},stop(){}});
+  class Audio {
+    constructor(){context=this;this.state='suspended';this.sampleRate=44100;this.currentTime=0;this.destination={};}
+    createGain(){return node()}
+    createBuffer(){return {}}
+    createBufferSource(){return {...node(),start(){primes++}}}
+    createOscillator(){return {...node(),start(){starts++}}}
+    resume(){return new Promise(resolve=>{this.finish=()=>{this.state='running';resolve()}})}
+  }
+  const doc={hidden:false,addEventListener:(name,fn)=>events.set(name,fn)};
+  const win={AudioContext:Audio,addEventListener:(name,fn)=>windowEvents.set(name,fn)};
+  vm.runInNewContext(read('tools/fissure-audio.js'),{window:win,document:doc,navigator:{userActivation:{isActive:true}}});
+  const player=win.createFissureAudio(()=>enabled);
+  events.get('touchend')({isTrusted:false});
+  assert.equal(context,undefined);
+  events.get('touchend')({isTrusted:true});
+  assert.equal(primes,1);
+  assert(player.play('sonar',55));
+  assert.equal(starts,0);
+  context.finish();await Promise.resolve();await Promise.resolve();
+  assert(starts>0);assert(player.ready());
+  const count=starts;
+  context.state='interrupted';
+  player.play('void',55);player.stop();
+  context.finish();await Promise.resolve();await Promise.resolve();
+  assert.equal(starts,count);
+  context.state='interrupted';doc.hidden=true;events.get('visibilitychange')();
+  assert(!player.ready());
+  doc.hidden=false;events.get('visibilitychange')();
+  context.finish();assert(player.ready());
+  enabled=false;context.state='interrupted';
+  const previous=context.finish;windowEvents.get('pageshow')();
+  assert.equal(context.finish,previous);
+}
 // Matching Tent C must alert once even when the identical Tent A row arrived first.
 let sounds=0;
 context.setTimeout=()=>0;
