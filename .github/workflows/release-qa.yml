@@ -1,0 +1,22 @@
+name: Isolated launch verification
+on:
+  push:
+    branches: ['qa/unified-tools-launch']
+permissions:
+  contents: read
+jobs:
+  feedback-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+      - name: Verify the reviewed feedback handler without any external services
+        run: |
+          test "$(git hash-object feedback/worker.mjs)" = bc096b31a09cc45b166a7c6f7585fd383f916599
+          node --test feedback/test.mjs
+          npx --yes --package=workerd@1.20261210.1 -- workerd test feedback/qa-runtime.capnp
