@@ -233,6 +233,17 @@ await staged.put(scope+'__revisions__',new Response(JSON.stringify({'tools/relic
 assert.equal(await (await stagedRead()).text(),'new tool');
 await staged.put(stagedURL,new Response('broken'));
 assert.equal(await stagedRead(),undefined);
+// An updated account wrapper must get its own frame even before activation.
+const nextFrame=markup('7.2','account frame');
+await staged.put(home,html(nextFrame));
+activeWorker.frameRequest={url:scope+'?tool=portau&_codex_frame=7.2',destination:'iframe',cache:'default'};
+const frameRead=()=>vm.runInContext('servePage(frameRequest).then(r=>r.text())',activeWorker);
+assert.notEqual(await frameRead(),nextFrame,'Incomplete cache metadata must not serve a frame');
+await staged.put(scope+'__revisions__',new Response('{}',{headers:{'X-Codex-Index-Hash':hashBytes(nextFrame)}}));
+assert.equal(await frameRead(),nextFrame,'Use the verified parent release before worker activation');
+await staged.put(home,html(markup('7.2','corrupted frame')));
+assert.notEqual(await frameRead(),nextFrame,'Corrupt staged frame must not be used');
+assert.notEqual(await frameRead(),markup('7.2','corrupted frame'));
 stores.delete(pendingName);
 // Former clients can still load versioned scripts and their old CSS artwork.
 const legacyName='riven-calculator-shell-v7.0-abc',lazy=scope+'tools/relic.js?v=7.0';
