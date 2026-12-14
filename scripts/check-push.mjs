@@ -807,6 +807,102 @@ test('late test responses cannot retire another profile or a renewed endpoint',a
   assert.deepEqual(h.record(),h.initial);assert.equal(h.state.unsubscribes,0);
 });
 
+async function heldSettingsSave({op='sync',renew=false,first=false,locks=true}={}){
+  const h=harness('signed-in-fixture');await h.idle();
+  if(!locks)h.navigator.locks=undefined;
+  if(first)h.store(null);
+  if(renew)h.state.native=h.subscription(endpoint+'-renewed');
+  const entered=deferred(),response=deferred();
+  h.state.respond=data=>{if(data.op==='save'){entered.resolve();return response.promise}};
+  const request={scope:'arbitrations',op,lang:'en',syncId:1,filters:{bounties:[],arbitrations:['SolNode43']}};
+  const saving=h.host.handle(request);
+  await entered.promise;
+  return {h,request,async confirm(){response.resolve(Response.json({ok:true}));await saving}};
+}
+
+test('a remount or interrupted sign-out during a favorite save keeps existing alerts enrolled',async()=>{
+  for(const remount of [true,false]){
+    const {h,request,confirm}=await heldSettingsSave();
+    if(remount)h.host.stop();else h.state.alive=false;
+    await confirm();
+    assert.deepEqual(h.ops(),['save']);assert.equal(h.state.unsubscribes,0);
+    assert.equal(h.record().owner,h.initial.owner);assert.equal(h.record().token,h.initial.token);
+    assert.deepEqual(h.record().enabled,h.initial.enabled);
+    h.state.alive=true;
+    const next=remount?h.win.codexPush.host(h.initial.owner,()=>{},()=>true):h.host;
+    await next.handle({...request,syncId:2});
+    assert.deepEqual(h.ops(),['save'],'the exact acknowledged settings need no repeated save');
+    await next.handle({...request,syncId:3,filters:{bounties:[],arbitrations:['SolNode81']}});
+    assert.deepEqual(h.ops(),['save','save']);assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode81']);
+    next.stop();
+  }
+});
+test('a confirmed tracker disable survives host replacement without removing other trackers',async()=>{
+  const {h,confirm}=await heldSettingsSave({op:'disable'});
+  h.host.stop();await confirm();
+  assert.deepEqual(h.ops(),['save']);assert.equal(h.state.unsubscribes,0);
+  assert.deepEqual(h.record().enabled,['bounties']);
+});
+test('explicit sign-out retires the same enrollment even during an in-flight endpoint renewal',async()=>{
+  for(const renew of [false,true]){
+    const {h,confirm}=await heldSettingsSave({renew});
+    h.state.alive=false;h.host.stop();
+    const logout=h.win.codexPush.logout(h.initial.owner);
+    await confirm();await logout;
+    assert.deepEqual(h.ops(),['save','off']);
+    assert.equal(h.state.calls[1].endpoint,h.state.calls[0].endpoint);
+    assert.equal(h.state.unsubscribes,1);assert.equal(h.record(),null);
+  }
+});
+test('a confirmed logout survives navigation while its device lock is still queued',async()=>{
+  for(const mode of ['save','renew','first']){
+    const {h,confirm}=await heldSettingsSave({first:mode==='first',op:mode==='first'?'enable':'sync',renew:mode==='renew'});
+    // The signing-out tab can navigate after 1.5 s. Simulate losing its
+    // queued lock entirely while the original tab still receives the reply.
+    const lost=deferred();h.navigator.locks.request=()=>lost.promise;
+    const closing=h.win.codexPush.logout(h.initial.owner);
+    const marker={owner:h.initial.owner,token:h.state.calls[0].token,endpoint:h.state.calls[0].endpoint,pending:true};
+    assert.deepEqual(h.record(),marker,'cleanup intent must be synchronous');
+    await h.advance(1501);lost.resolve();await closing;
+    await confirm();assert.deepEqual(h.record(),marker,'a late save must not revive the profile');
+    h.host.stop();
+    const next=harness('other-account');next.store(marker);next.state.native=next.subscription(marker.endpoint);
+    await next.idle();
+    assert.deepEqual(next.ops(),['off']);assert.equal(next.state.calls[0].endpoint,marker.endpoint);
+    assert.equal(next.state.unsubscribes,1);assert.equal(next.record(),null);next.host.stop();
+  }
+});
+test('sign-out leaves another session and guest alerts untouched',async()=>{
+  for(const login of ['','other-account']){
+    const h=harness(login);await h.idle();
+    for(const owner of ['signed-in-fixture','','guest'])await h.win.codexPush.logout(owner);
+    assert.deepEqual(h.record(),h.initial);assert.deepEqual(h.ops(),[]);
+    assert.equal(h.state.unsubscribes,0);h.host.stop();
+  }
+});
+test('late acknowledgements and queued sign-out cannot replace or retire a different enrollment',async()=>{
+  for(const switched of [false,true]){
+    const {h,confirm}=await heldSettingsSave();
+    h.host.stop();
+    const logout=h.win.codexPush.logout(h.initial.owner);
+    const replacement={...h.initial,owner:switched?'other-account':h.initial.owner,token:'y'.repeat(43)};
+    h.store(replacement);await confirm();await logout;
+    assert.deepEqual(h.ops(),['save']);assert.equal(h.state.unsubscribes,0);
+    assert.deepEqual(h.record(),replacement);
+  }
+});
+test('a save cannot undo removal without Web Locks or retain an abandoned first enrollment',async()=>{
+  for(const mode of ['save','renew','first']){
+    const first=mode==='first';
+    const {h,confirm}=await heldSettingsSave({first,op:first?'enable':'sync',renew:mode==='renew',locks:false});
+    h.host.stop();
+    if(!first)await h.win.codexPush.logout(h.initial.owner);
+    await confirm();
+    assert.deepEqual(h.ops(),['save','off']);assert.equal(h.state.unsubscribes,1);
+    assert.equal(h.record(),null);
+  }
+});
+
 test('reconnecting during initial enrollment cannot undo its confirmation behind the same device lock',async()=>{
   for(const login of ['','account-fixture']){
     const h=harness(login);await h.idle();h.store(null);

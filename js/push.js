@@ -95,10 +95,14 @@
   }
   function serial(fn){return navigator.locks?navigator.locks.request(key,fn):fn()}
   const same=(a,b)=>a?.token===b?.token&&a?.endpoint===b?.endpoint&&a?.owner===b?.owner;
-  async function turnOff(s,expired=s?.expired===true){
-    if(!s||!same(read(),s))return false;
+  function markRemoval(s,expired=s.expired===true){
     const pending={token:s.token,endpoint:s.endpoint,owner:s.owner,pending:true,...(expired?{expired:true}:{})};
     localStorage.setItem(key,JSON.stringify(pending));
+    return pending;
+  }
+  async function turnOff(s,expired=s?.expired===true){
+    if(!s||!same(read(),s))return false;
+    const pending=markRemoval(s,expired);
     const results=await Promise.allSettled([expired?Promise.resolve():call({op:'off',token:s.token,endpoint:s.endpoint}),
       (async()=>{
         const sw=await navigator.serviceWorker?.getRegistration();
@@ -341,17 +345,25 @@
           // A keepalive write can land after this page closes or its reply is
           // lost. Until the server confirms, even a return to the last saved
           // selection must reconcile instead of trusting the old signature.
-          localStorage.setItem(key,JSON.stringify(s?{...before,unconfirmed:true}:{...record,pending:true}));
+          // Persist the current native endpoint before sending so a concurrent
+          // logout can retire a renewal even if this page never gets a reply.
+          const saving=s?{...before,endpoint:record.endpoint,unconfirmed:true}:{...record,pending:true,enrolling:true};
+          if(s&&s.endpoint!==record.endpoint)delete saving.test;
+          localStorage.setItem(key,JSON.stringify(saving));
           try{
             // Older Workers require these fields. Never send the device's time zone.
             await call({op:'save',token:record.token,endpoint:sub.endpoint,keys:sub.toJSON().keys,...settings,zone:'UTC',quiet:[0,0]});
-            if(stopped||!alive()){await turnOff(record);return}
+            // Abandon an interrupted first opt-in. A frame remount, pagehide
+            // or canceled sign-out can also end the host of an existing save.
+            // Keep that acknowledgement only for the same active enrollment.
+            if(!s&&(stopped||!alive())){await turnOff(record);return}
             // A real receipt can arrive while this settings save is in flight.
             // Keep the newest local result belonging to the same enrollment.
             const current=read();
-            if(!same(current,s||record)||s&&current.pending)return;
+            if(!same(current,record))return;
+            if(s?current.pending||!current.unconfirmed:!current.enrolling)return;
             delete record.test;
-            if(same(current,record)&&testOf(current)&&enabled.has(current.test.scope))record.test=current.test;
+            if(testOf(current)&&enabled.has(current.test.scope))record.test=current.test;
             localStorage.setItem(key,JSON.stringify(record));
             syncOk=true;
           }catch(e){
@@ -397,7 +409,16 @@
   }
   async function logout(login){
     const s=read();
-    if(s&&login&&s.owner===login)await serial(()=>turnOff(s)).catch(()=>{});
+    if(!s||!login||login==='guest'||s.owner!==login)return;
+    // The signed-in shell may navigate away after 1.5 seconds while another
+    // tab still holds the device lock. Let the next visit finish removal.
+    try{markRemoval(s)}catch{} // Retry storage inside turnOff under the lock.
+    await serial(()=>{
+      // A save ahead of logout can renew the endpoint. Only follow a renewal
+      // of the same session's device token, never a replacement enrollment.
+      const current=read();
+      if(current?.owner===login&&current.token===s.token)return turnOff(current);
+    }).catch(()=>{});
   }
   window.codexPush={host,logout,sanitize,names,errorDetail,limitMessage};
 })();
