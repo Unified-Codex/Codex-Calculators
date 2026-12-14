@@ -273,6 +273,7 @@ async function checkPush(mode,root,host){
   // Chrome's OS permission and service worker are real. No external push provider is contacted.
   const api='https://codex-alerts.unified-codex.workers.dev/v1';
   const actions=[];
+  console.log('Opening background alerts for',mode);
   await host.route(api,route=>{
     const req=route.request(),op=req.method()==='POST'?req.postDataJSON():{op:'key'};
     actions.push(op);
@@ -295,7 +296,8 @@ async function checkPush(mode,root,host){
   };
   await click(panel.locator('summary'));
   await click(panel.getByRole('button',{name:'Enable on this device'}));
-  await panel.getByText('Disable for this tracker').waitFor();
+  try{await panel.getByText('Disable for this tracker').waitFor({timeout:10000})}
+  catch(error){console.log('Push controls',await panel.innerText(),actions.map(a=>a.op));throw error}
   const save=actions.find(a=>a.op==='save');
   assert.equal(save.guest,mode==='guest');
   assert.deepEqual(Object.keys(save.filters),['bounties']);
@@ -392,9 +394,13 @@ async function checkUpgrade(context,page,frame){
   }
   for(const tab of launches)await tab.close();
   console.log('Fresh guest and signed-in launches used the new release without reloading existing work.');
+  await page.bringToFront();
+  await page.locator('#pwaUpdateNow:enabled').waitFor({timeout:12000});
+  console.log('Signed-in tab ready to retry its pending save.');
   const signed=measure('signed-in refresh with sync');
   pauseSave=false;
-  await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok()),page.locator('#pwaUpdateNow').click()]);
+  await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok(),{timeout:15000}),page.locator('#pwaUpdateNow').click({timeout:12000})]);
+  console.log('Signed-in update save acknowledged.');
   await page.waitForFunction(v=>document.querySelector('meta[name="riven-version"]').content===v,upgrade);
   await frame.locator('#loadoutApp:not([aria-busy])').waitFor();
   assert(!signed().some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
@@ -700,7 +706,8 @@ try {
   assert.equal(transfers.get(file),prior+1);
   assert.equal(await frame.locator('body').evaluate(()=>JSON.parse(codexMemory.getItem('riven-calculator-saved-setups-v1'))[0].name),privateName);
   console.log('Damaged script repaired in one download, saved setup preserved.');
-  await checkUpgrade(cached,page,frame);
+  const deadline=setTimeout(()=>{console.error('Upgrade test exceeded 100s',issues.slice(-3));process.exit(1)},100000);
+  try{await checkUpgrade(cached,page,frame)}finally{clearTimeout(deadline)}
   assert.deepEqual(counts(),[1,1]);
   await page.click('#logout');
   await page.waitForSelector('#google');

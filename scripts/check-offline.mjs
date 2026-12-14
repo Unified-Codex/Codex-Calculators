@@ -65,6 +65,26 @@ network=()=>html(markup('9.0'));
 assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
+const pushed=[];
+sandbox.self.registration.showNotification=async(title,options)=>pushed.push({title,...options});
+async function emitPush(changes){
+  let task;
+  listeners.push({data:{json:()=>({tool:'arbitrations',guest:false,title:'Codex Calcs',body:'Mission',
+    end:Date.now()+30000,tag:'codex-'+'x'.repeat(43),...changes})},waitUntil:p=>task=p});
+  await task;
+}
+await emitPush({end:Date.now()-1});
+await emitPush({tool:'https://example.org/'});
+await emitPush({tag:'invalid'});
+assert.equal(pushed.length,0);
+for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [true,false]){
+  await emitPush({tool,guest});
+  const {data,icon}=pushed.pop();
+  assert.equal(data.guest,guest);assert.equal(data.tool,tool);
+  assert.equal(icon,scope+'icon-192.png');
+  await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().title,'Codex Calcs');
+}
+console.log('Push received in both modes on all three routes. Bad and expired alerts rejected.');
 // A notification can only route to the three tracker tools. Reuse a matching
 // window without navigating away from other tools with work in progress.
 const windows=[],opened=[];
