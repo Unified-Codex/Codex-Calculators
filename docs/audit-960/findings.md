@@ -1,0 +1,85 @@
+# Findings for 9.6.0
+
+Each table links an observed failure to the candidate change and a regression check. High impact includes lost updates, disclosure across sessions, missed alerts or a blocked game. Medium covers unreliable results or disrupted interaction. Low covers cosmetic, keyboard and idle-work issues with a workaround. All player and notification examples below use synthetic fixtures.
+
+## Accounts and saves
+
+| Impact | What failed on the baseline | Fix and regression |
+| --- | --- | --- |
+| High, shared browsers | A startup read delayed across another tab’s logout set the old profile active after sign-out. A controller fixture observed active=true and no new navigation. | Reject stale startup reads using the account event generation. The HTTPS test delays a successful read past a real mock logout and requires the provider screen with no calculator frame. |
+| High, unsaved drafts | An expired tab discarded its in-memory draft when a different account signed in or signed out. The original draft was gone before its owner could return. | Keep it hidden until proof of the same owner or explicit discard. Invalidate outstanding proofs on a change of session. The test switches to a second provider and user, signs out, returns as the original user and checks the restored timezone. |
+| High, interrupted saves | Undoing a pending edit back to the last known value made a lost reply look clean. A second sync while offline displayed “Synced” without another successful write. | Keep track of outstanding keys until acknowledgement. Reject malformed or mismatched responses. Reconcile outstanding keys alongside other edits during revision conflicts and reauthentication. The test commits a timezone change, loses the reply, checks the undo remains local and requires a conflict decision. Unit tests cover deletion, independent changes and unchanged remote values. |
+| High, concurrent edits | A change made after the other tab checked for unsaved data was silently destroyed when that tab finished signing out. | Hide the calculator immediately and retain the draft in that tab until same-owner reauthentication. Distinguish confirmed account deletion. All 11 sign-out warnings now describe what stays recoverable. The browser regression holds logout, fails a concurrent save and checks the original user can resume the edit. |
+| High if upstream data is malformed | The Worker treated missing preferences in an existing row as defaults. The client could accept a missing owner proof or saved data with a null revision. | Only an empty result array can represent a missing row. Validate row shape, challenge proofs and write acknowledgements. Fixtures cover eight invalid database response shapes on both read and write, as well as malformed client snapshots. No evidence of malformed production rows. |
+| Medium, failed sign-out | A sign-out failure hid the recovery controls for an unresolved conflict. | Preserve Retry or Load latest while displaying the sign-out error. The browser test aborts sign-out in a conflict and explicitly reloads the latest confirmed state. |
+| High, session cleanup | Integration review found a deletion request with an expired session could leave that device enrolled. | Run the same owner check and bounded cleanup on both expired exits. | accounts/browser.mjs, matching and unrelated push registrations |
+
+## Scheduled alerts and registration
+
+| Priority | Affected users and evidence in controlled tests | Candidate behavior | Regression |
+| --- | --- | --- | --- |
+| High | Guests and account users reconnecting during initial registration issued save followed by off after a successful reply. | Recheck current device state inside the device lock before pending cleanup. | scripts/check-push.mjs, reconnect during initial enrollment |
+| High | A lost reply after an accepted favorite change allowed an edit back to the previous selection to report success without a save. The simulated server kept the intervening favorites after reload. | Mark an existing write unconfirmed before handing it to fetch. Only a positive acknowledgement allows signature reuse. | scripts/check-push.mjs, lost reply across a reload for every adapter in both modes |
+| Medium | A malformed HTTP 200 could claim success for a test or favorite save, or clear local recovery data on removal. | Require a positive POST acknowledgement. Retain pending removal until confirmed. | scripts/check-push.mjs, invalid success and HTTP status cases |
+| High | A Tau clock alone delayed a world Bounty scan until expiry. A shortened Oracle board missed the matching rotation. | Share the tracker's board completeness checks. Retry at 90 seconds and back off to at most 15 minutes without crossing expiry. Unseen boards need reliable activation evidence on their first scan. | push/test.mjs, clock-only response with and without activation, delayed Oracle, persistent partial responses, restart and rearm |
+| Medium | A slow Fissure read restored a previously removed Arbitration deadline after the first watch returned, on both success and failure. | Merge just the current source's deadline into current storage after awaits. | push/test.mjs, slow feed rearming |
+| Medium | A mission expiring after the alarm's cleanup but before dispatch could consume the day's last attempt. The production sender already skips nonpositive TTL. | Exclude expired jobs before claiming the batch. | push/test.mjs, expiring rotation and final daily attempt |
+| Medium | A conflicting duplicate Arbitration hour overrode the first node even though the tracker rejects duplicate hours. | Reject ambiguous schedules, use the bundled rotation and retry next hour. | push/test.mjs, ambiguous Arbitration hour |
+| High | A legacy quiet window suppressed one eligible Cerberus watch in a two-device replay. | Remove quiet-window checks for every alert and discard the old settings at renewal. Preserve the separate Arbitration schedule browsing filter. | push/test.mjs, 10 AM Eastern Cerberus replay and old settings on Bounties and Fissures |
+| Medium | A cursor past a watch could indicate an attempted send, a suppressed alert or a cancellation. No later signal separated these paths. | Record aggregate counts on the existing job until its normal expiry sweep. Include only allowlisted reasons and no identifiers. | push/test.mjs, accepted, expired, filtered, canceled, interrupted, retired, rejected, sender and transport failures, older in-flight jobs and batch caps |
+| High | With both alert modes enabled, a new favorite could produce no banner in an open tracker if Web Push failed. | Give push 15 seconds, then recheck the match and permission. Use the same opaque occurrence tag across guest and signed-in tabs. A submitted push suppresses the fallback. | scripts/check-desktop.mjs and scripts/browser/sitewide.mjs, including a clock-driven rollover |
+
+## Live data and shared state
+
+| Severity | Players affected and evidence | Change and regression coverage |
+| --- | --- | --- |
+| High | A delayed Arbitration storage event lost SolNode87 when a different tab starred SolNode25. The same stale write resurrected a removed plan and dropped per-node sound. | Apply each changed field under the existing preference lock, preserving intervening edits. scripts/browser/recovery.mjs and preferences.mjs. |
+| High | Clicking the Dashboard checkbox after a concurrent completion toggled the task back off. The original failed the stale-edit assertion at 1440 and 393 px. | Commit the requested state under the weekly lock. scripts/browser/dashboard.mjs and weekly.mjs also test the shared five pulses and separate Friday and Monday resets. |
+| Medium | A concurrent Steel Path wishlist edit disappeared on starring a Normal Circuit reward at both widths. | Lock, reread both paths, apply the explicit star change and preserve keyboard focus. scripts/browser/circuit.mjs. |
+| Medium | A second validated Arbitration schedule did not reach the existing Dashboard until its own refresh. | Share validated schedules in memory, accept current storage changes, ignore corrupt start times, and defer duplicate polls. scripts/check-dashboard.mjs. |
+| Medium | Dashboard-only Bounty observations did not reach the tracker when Oracle failed. Stale backup data received the request time and could supersede unexpired offers or missions. A newer empty Fissure list could be undone by an older response. | Restore live rows by per-feed observation time and rank backups by their actual timestamp. scripts/browser/recovery.mjs and scripts/check-dashboard.mjs. |
+| Medium | Two guest tabs showed the same Terrorem desktop notice. Distinct renderer processes observed an old localStorage ledger despite holding a Web Lock. A trace recorded a stale read 0.2 ms after the winning write. | Reserve an opaque event hash in a single IndexedDB transaction. Keep the latest 512 unexpired entries at most. Release failed displays for retry and keep the prior local ledger as a fallback. scripts/browser/sitewide.mjs explicitly holds the localStorage snapshot stale. |
+| Test reliability | The three-tab hourly exercise failed during a real 10 AM rollover because its feed was anchored to the previous hour. | Freeze the fixture clients until the explicit synthetic transition. Preserve the exact alert count, require distinct identifiers and print synthetic notice details on failure. |
+
+## Calculators
+
+| Severity | Affected players and evidence | Change and regression |
+| --- | --- | --- |
+| High | Saving Rivens from two tabs. A replacement prompt opened for R8 silently wrote R4 over a newer R7 saved by another tab. A corrupted list could also be treated as empty on write. | Serialize edits using the existing preference lock, recheck the confirmed row, preserve unrelated entries and refuse unreadable lists. Open dialogs can be cancelled while queued. Two actual browser tabs retained R7. The focused suite tests stale confirmation, a fresh confirmation and malformed storage. |
+| Medium | Keyboard users. Shift+Tab in Import could escape the modal, and selecting a Kuva stat detached the focused checkbox. Both failed in the baseline browser comparison. | Include the text area in focus ordering and only move Kuva labels when their availability changes. Both passed the browser comparison. |
+| Low | Players with malformed Relic settings. An object-valued rarity with a noncallable toString threw during restore. | Validate types before lookup or number conversion and reuse the existing odds table. The browser suite recovers defaults from malformed storage and verifies the 99.99% ceiling. |
+
+## Catalogs, tools and Portau
+
+| Severity | Who was affected | Baseline evidence | Fix and regression |
+|---|---|---|---|
+| High | Portau players on a stalled connection | A socket that neither returned state nor closed left the client pending indefinitely. The new fake transport failed with zero recovery timers. | tools/portau-connection.js waits up to 10 seconds for initial state and each command acknowledgement. It resumes the saved seat without replaying moves. scripts/check-portau.mjs covers silent handshake and command, stale reply, pause, resume, expiry and no idle polling. A separate Chrome WebSocket fixture accepted one play, suppressed the reply, then observed exactly one resume, recovered state and a successful leave. |
+| Medium | Loadout users including signed-in players | Refreshing equipment on a clean profile created codex-loadout-settings-v1 with empty defaults at both widths. This also triggered unnecessary preference synchronization and could conflict with a newer edit. No production data loss was observed. | tools/loadout.js keeps catalog refresh and settings restoration read-only for player preferences. Explicit edits still persist. scripts/browser/loadout.mjs verifies no empty save on refresh. |
+| Medium | Drop Database users after correcting a future clock | Reopening with a cache timestamp seven days ahead caused zero revalidations at either width. | tools/drops.js requires a nonnegative age for reuse. scripts/browser/drops.mjs verifies one revalidation and displayed enemy probability products. |
+| Medium | Keyboard users of GunCO and Loadout | The active element vanished after pressing Enter on Stances or Space on a modifier. | tools/gunco.js and tools/loadout.js keep these controls mounted. Both keyboard regressions check focus and selection. |
+| Low | Coin users following the browser locale | Returning from French to English without a selector change kept the button and history in French at both widths. | tools/coin.js now uses the resolved language event. scripts/browser/coin.mjs checks restoration of the labels and preservation of the ten flips. |
+| Low | Portau players in the menu or solo | Baseline performed four unnecessary countdown ticks over 2.1 seconds in each state. | tools/portau.js only schedules a countdown during a visible, timed match. The repeat run observed zero ticks in menu and solo. The active match advanced from 60 to 59 seconds. |
+
+## Navigation and display
+
+| Impact | Evidence | Correction | Repeatable regression |
+| --- | --- | --- | --- |
+| Medium · Arabic navigation | Every Arabic card's reorder handle overlapped the artwork at all eight sizes. The first card had about 31 px of overlap at 1440 px. Left did nothing on the first card, while right moved it visually left. | Use logical inline edges and computed grid direction. Keep up and down aligned with the column count. | scripts/browser/startup.mjs now verifies geometry and mirrored movement at 1440 and 393 px. |
+| Medium · multilingual, keyboard and assistive technology users | Hide Weekly in Arabic, then choose French or English. The hidden row kept its Arabic title and the English Show Tool button. Other card actions and timezone status text also remained in English. Hiding a focused card discarded keyboard focus. | Recompute accessible names and positions after language, order and visibility changes. Localize the controls and timezone search strings. Restore keyboard focus after hiding or restoring. | Startup switches Arabic → French → English, checks row text, accessibility label, focus, restored count. Also exercised all 11 languages in a dedicated guest run. |
+| Low · keyboard use | The palette declared a radio menu but arrow keys scrolled the page and each item was a separate tab stop. | One tab stop, arrow navigation with wrap, Home, End, Enter, Space, Escape and focus return. | Startup exercises open, wrap, Home, select, close and focus return. |
+| Low · phone layout | The Fissure sound picker was 12 px wider than its label at 320 and 393 px in all 11 languages, using the entire gap to the next field at 393 px. | Size the mobile select as a border box. | scripts/browser/fissures.mjs now verifies field containment. |
+
+## Offline, feedback and test reliability
+
+| Impact | Evidence | Correction and regression |
+| --- | --- | --- |
+| High, returning offline | An evicted document could stay missing despite a repair pass. A refused cache write could still certify a damaged installation. | Include the verified document and check that lazy assets and the completion marker persisted. Retry after quota failures. scripts/check-offline.mjs |
+| Medium, opening an alert | A neutral tab could resolve to a different profile on navigation. | Restrict reuse to the intended mode. Exercise guest, signed-in, neutral and expired notices in scripts/check-offline.mjs. |
+| Medium, feedback | A slow successful response could reset a newer draft. Widget reset could throw. | Only clear the submitted draft. Offer verification recovery, close the idle timer with the dialog and omit request credentials. scripts/browser.mjs uses a mock service. |
+| Test reliability | A missing service worker could first appear as an offline navigation error. A storage assertion sampled the writer before both renderers converged. | Await actual catalog entries and controller state with a deadline. Assert the final two-tab state after propagation. A deliberately inconsistent build failed at warm-up. scripts/browser/wait.mjs and preferences.mjs. |
+
+## Evidence limits and open questions
+
+A browser can accept a request to display a notification without the operating system presenting a banner. No physical device delivery is inferred here. Network failure, device Focus settings, permission changes, expired enrollment and missing synchronization are possible causes to distinguish on a consenting device. Existing device registrations remain independent of account identity. Reopen a second device after changing a favorite elsewhere. The open-page fallback needs an active page and local desktop permission. Browser suspension can delay it. Late native replacements depend on OS behavior.
+
+The account recovery path needs the original tab kept open until the owner returns. No claim is made that an unsaved draft survives closing that tab. Current game rates, rotation authority and predictions after an in-game override were not independently verified. No inferred game rule was changed.
