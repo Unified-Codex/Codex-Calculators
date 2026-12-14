@@ -78,6 +78,18 @@ async function odds({$,page}){
   await focus.waitFor();
   assert.equal(await entries.count(),examples.length);
   for(const [,,item,,,,rate] of examples)assert.equal(await trigger(item).locator('strong').textContent(),rate,item);
+  // Close two different results before the browser delivers either close event.
+  assert(await modal.evaluate(async dialog=>{
+    const [first,second]=document.querySelectorAll('#ddResults button.dd-rate');
+    for(const button of [first,second]){
+      button.focus();
+      button.click();
+      if(!dialog.open)return false;
+      dialog.close();
+    }
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    return document.activeElement===second;
+  }),'Rapid closes must return focus to the last rate button');
   const components=card('Focus Fire').locator('.dd-breakdown');
   assert.deepEqual((await components.innerText()).match(/[\d.]+%/g),['3.00%','0.54%']);
   await open('Focus Fire');

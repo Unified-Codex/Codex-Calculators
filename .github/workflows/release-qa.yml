@@ -19,3 +19,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Check live versions and render the public app in Chromium
         run: node release-browser.mjs
+      - name: Check account providers and alert service availability without a session
+        run: node release-services.mjs

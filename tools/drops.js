@@ -101,7 +101,8 @@ dialog.addEventListener('click',event=>{
  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();
 });
 dialog.addEventListener('close',()=>{
- if(dialog.open)return;
+ // Rapid reopen and close can queue two events for the same dialog.
+ if(dialog.open||!openRow)return;
  // A language change redraws the trigger while the browser's modal is open.
  const index=matches.indexOf(openRow);
  openRow=null;

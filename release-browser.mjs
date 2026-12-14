@@ -19,9 +19,14 @@ const browser=await chromium.launch({args:[
 ]});
 const failures=[];
 for(const host of [root,pages]){
- const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
- console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
- assert(version.includes('CODEX_VERSION = "10.0.2"'));
+ let match=false;
+ for(let i=0;i<20&&!match;i++){
+   const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID+'-'+i,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
+   console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
+   match=version.includes('CODEX_VERSION = "10.0.3"');
+   if(!match)await new Promise(r=>setTimeout(r,7500));
+ }
+ assert(match,'version at '+host);
 }
 const timer=setTimeout(()=>{console.error('Public QA exceeded six minutes');process.exit(1)},360000);
 
@@ -101,10 +106,10 @@ async function focusFire(page,app,viewport){
 async function site(page,base,viewport){
   await go(page,base+'?tool=home');
   await page.locator('#moveToUnified').waitFor();
-  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.0.2');
+  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.0.3');
   await welcome(page);
-  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.0.2');
-  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.0.2');
+  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.0.3');
+  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.0.3');
   assert.equal(await page.locator('[data-open-calculator]').count(),17);
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height]),
     [viewport.width,viewport.height,viewport.width,viewport.height]);
@@ -116,6 +121,7 @@ async function site(page,base,viewport){
   assert.equal(await launch.locator('.patch-level').textContent(),'Major');
   assert.match(await launch.locator('h3').textContent(),/10\.0\.0/);
   assert.equal(await launch.locator('.launch-url').getAttribute('href'),root);
+  assert.doesNotMatch(await page.locator('#versionPopup').textContent(),/guest saves|restore guest|guest transfer/i);
   await page.click('#versionClose');
   assert.equal(await page.title(),base===root?'Unified Tools':'Codex Calcs | Warframe Tools & Circuit Calendar');
   await go(page,base+'?account=1&tool=weekly');
@@ -132,6 +138,8 @@ async function site(page,base,viewport){
   await welcome(page);
   const panel=page.locator('[data-push="arbitrations"]');
   await panel.locator(':scope > summary').waitFor();
+  assert.doesNotMatch(await panel.textContent(),/Using both sites|Stop alerts here/i);
+  assert.equal(await panel.locator('[data-retire-alerts]').count(),0);
   assert.equal(await panel.locator('[data-push-quiet],input[type=time]').count(),0);
   await go(page,base+'?from=guide'+fragment);
   await riven(page);
@@ -157,6 +165,69 @@ async function icons(viewport,base){
     await p.emulateMedia({forcedColors:'active'});
     await checkToolIcons(p,f);
   }finally{await ctx.close()}
+}
+async function enrollment(viewport,scope){
+ const {width}=viewport,account=true,site=root;
+ const ctx=await browser.newContext({viewport,screen:viewport,locale:'en-US',reducedMotion:'reduce'});
+ ctx.setDefaultTimeout(15000);
+ await ctx.route('**/*',route=>{
+   const r=route.request();
+   return r.method()==='GET'&&staticURL(new URL(r.url()))?route.continue():route.abort('blockedbyclient');
+ });
+ await ctx.routeWebSocket(/.*/,socket=>socket.close());
+ await ctx.addInitScript(()=>{
+  const orig=fetch;
+  if(top!==window)return;
+  for(const key of ['codex-account-tip-v1','codex-dashboard-intro-v1','riven-calculator-share-prompt-seen-v1'])localStorage.setItem(key,'seen');
+  const sub={endpoint:'https://web.push.apple.com/synthetic-only',toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}})};
+  window.Notification=class {static permission='default';static requestPermission(){return new Promise(done=>window.reply=choice=>done(this.permission=choice))}};
+  window.PushManager=class{};
+  navigator.serviceWorker.getRegistration=async()=>({active:{},pushManager:{getSubscription:async()=>null,subscribe:async()=>sub}});
+  window.saves=0;
+  window.fetch=async(input,init)=>{
+   const u=new URL(input.url||input,location.href);
+   if(u.origin===location.origin&&(init?.method||input.method||'GET')==='GET')return orig(input,init);
+   if(u.pathname==='/api/load')return Response.json({owner:'a'.repeat(43),binding:'b'.repeat(43),revision:'test',prefs:{'codex-dashboard-intro-v1':'seen'}});
+   if(u.pathname==='/v1'){
+    if(!init.body)return new Promise(done=>window.replyKey=()=>done(Response.json({publicKey:btoa('a'.repeat(65))})));
+    if(JSON.parse(init.body).op==='save')return new Promise(done=>{window.saves++;window.replySave=()=>done(Response.json({ok:true}))});
+   }
+   throw Error('no external data');
+  }
+ });
+ try{
+  const p=await ctx.newPage(),app=account?p.frameLocator('#surface iframe'):p;
+  p.on('pageerror',e=>console.log('page error',e.stack));
+  await p.goto(site+'?'+(account?'account':'guest')+'=1&tool='+scope);
+  const panel=app.locator('[data-push="'+scope+'"]'),button=panel.getByRole('button',{name:'Enable on this device'}),status=panel.locator('#push-status-'+scope);
+  if(scope==='fissures')await app.locator('#fxSummary').click();
+  await panel.locator(':scope > summary').waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await panel.locator(':scope > summary').click();
+  await p.waitForFunction(()=>typeof window.replyKey==='function');
+  await button.click();
+  await status.filter({hasText:'Choose Allow'}).waitFor();
+  assert(await panel.getByRole('button',{name:'Enabling\u2026'}).isDisabled());
+  await p.evaluate(()=>window.reply('default'));
+  await status.filter({hasText:'Notifications are off'}).waitFor();
+  await p.evaluate(()=>window.replyKey?.());
+  await button.click();
+  await status.filter({hasText:'Choose Allow'}).waitFor();
+  await p.evaluate(()=>window.reply('granted'));
+  await status.filter({hasText:'Registering this device'}).waitFor();
+  await p.waitForFunction(()=>typeof window.replyKey==='function');
+  await p.evaluate(()=>window.replyKey());
+  await p.waitForFunction(()=>window.saves===1);
+  assert(await panel.getByRole('button',{name:'Enabling\u2026'}).isDisabled());
+  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  await p.evaluate(()=>window.replySave());
+  await panel.getByRole('button',{name:'Disable for this tracker'}).waitFor();
+  assert.equal(await panel.locator('[data-retire-alerts]').count(),0);
+  assert.equal(await p.evaluate(()=>window.saves),1);
+  await p.evaluate(()=>localStorage.removeItem('codex-mission-push-v1'));
+  await p.close();
+  console.log('PASS',width,account?'signed-in':'guest',scope,'permission, dismissal, retry, registration, single save, enabled');
+ }finally{await ctx.close()}
 }
 async function relay(page){
   // All values are inert. No real OAuth response is involved.
@@ -207,6 +278,7 @@ try{
       await check(viewport.width+' www setup and authentication filtering',()=>relay(page));
     }finally{await ctx.close()}
   }
+  for(const scope of ['arbitrations','fissures','bounties'])await check('signed-in button in '+scope,()=>enrollment(viewports[2],scope));
   for(const base of bases)await check('3840 '+base+' offline Weekly and exact drops',()=>offline(base,viewports[2]));
 }finally{clearTimeout(timer);await browser.close()}
 if(failures.length)throw Error('Failed public checks: '+failures.join(', '));

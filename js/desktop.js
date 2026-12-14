@@ -90,7 +90,7 @@
       hint.textContent=waiting?w[8]:state.error===scope?w[10]:unsupported?w[3]:
         state.permission==='denied'?w[2]:state.blocked===scope?w[9]:on?w[7]:'';
       hint.hidden=!hint.textContent;
-      renderPush(lang(),w,state.retired===scope);
+      renderPush(lang(),w);
     }
     // Keep the native click (including Space and label clicks) in the gesture
     // that opens the permission prompt. Don't undo the check while it is open.
