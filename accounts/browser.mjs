@@ -21,6 +21,7 @@ try {
     '-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout','key','-out','cert'],{cwd:dir,stdio:'ignore'});
   tls={key:readFileSync(join(dir,'key')),cert:readFileSync(join(dir,'cert'))};
 } finally {rmSync(dir,{recursive:true,force:true})}
+const pushActions=[];
 let nextUser,production=false,upgrade='',pauseSave=false;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
@@ -28,7 +29,8 @@ function asset(file){
   let body=readFileSync(production?join('dist',file):file);
   if(upgrade&&(file==='version.js'||file==='index.html'))body=body.toString().replaceAll(original,upgrade);
   if(file==='index.html'||file==='js/generated-launch.js')
-    return body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin);
+    return body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin)
+      .replaceAll('https://codex-alerts.unified-codex.workers.dev',origin);
   return body;
 }
 const server=createServer(tls,async(req,res)=>{
@@ -61,6 +63,14 @@ const server=createServer(tls,async(req,res)=>{
   if(req.method==='POST')transfers.set(req.url,(transfers.get(req.url)||0)+1);
   const chunks=[];
   for await(const chunk of req)chunks.push(chunk);
+  if(req.url==='/v1'){
+    res.writeHead(200,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Headers':'content-type',
+      'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Content-Type':'application/json'});
+    if(req.method==='OPTIONS'){res.end();return}
+    const op=req.method==='POST'?JSON.parse(Buffer.concat(chunks).toString()):{op:'key'};
+    pushActions.push(op);
+    res.end(JSON.stringify(op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true}));return;
+  }
   const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
     body:chunks.length?Buffer.concat(chunks):undefined});
   if(pauseSave&&req.method==='POST'&&req.url==='/api/save'){
@@ -271,15 +281,9 @@ async function checkNative(context,mode,root,host){
 }
 async function checkPush(mode,root,host){
   // Chrome's OS permission and service worker are real. No external push provider is contacted.
-  const api='https://codex-alerts.unified-codex.workers.dev/v1';
-  const actions=[];
+  const actions=pushActions;
+  actions.length=0;
   console.log('Opening background alerts for',mode);
-  await host.route(api,route=>{
-    const req=route.request(),op=req.method()==='POST'?req.postDataJSON():{op:'key'};
-    actions.push(op);
-    return route.fulfill({headers:{'access-control-allow-origin':site,'access-control-allow-headers':'content-type'},
-      json:op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true}});
-  });
   await host.evaluate(()=>{
     let sub;
     Object.defineProperty(window,'PushManager',{value:class{},configurable:true});
@@ -306,11 +310,11 @@ async function checkPush(mode,root,host){
   await click(panel.getByRole('button',{name:'Test notification'}));
   await panel.getByText('Test sent.',{exact:false}).waitFor();
   await click(panel.getByRole('button',{name:'Stop all push alerts'}));
-  await panel.getByText('Enable on this device').waitFor();
+  try{await panel.getByText('Enable on this device').waitFor()}
+  catch(error){console.log('After stop',await panel.innerText(),actions.map(a=>a.op));throw error}
   assert.equal(actions.filter(a=>a.op==='test').length,1);
   assert.equal(actions.filter(a=>a.op==='off').length,1);
   assert(await host.evaluate(()=>!localStorage.getItem('codex-mission-push-v1')));
-  await host.unroute(api);
   console.log('Push opt-in, test and removal passed',mode);
 }
 async function checkUpgrade(context,page,frame){
@@ -407,9 +411,11 @@ async function checkUpgrade(context,page,frame){
   await Promise.all([page.waitForResponse(r=>r.url()===saveURL&&r.ok(),{timeout:15000}),page.locator('#pwaUpdateNow').click({timeout:12000})]);
   console.log('Signed-in update save acknowledged.');
   await navigation;
+  console.log('Navigation committed.');
   console.log('Signed-in upgrade document ready',await version(page));
   await page.locator('meta[name="riven-version"][content="'+upgrade+'"]').waitFor({state:'attached',timeout:10000});
   await frame.locator('#loadoutApp:not([aria-busy])').waitFor({timeout:12000});
+  console.log('Upgraded frame ready.');
   page.off('framenavigated',trace);
   assert(!signed().some(path=>path.startsWith('tools/')||path.endsWith('.css')||path==='js/generated-home.js'));
   assert.equal(page.url(),oldURL);
