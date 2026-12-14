@@ -7,6 +7,12 @@ export function targetBytes(target,name,bytes){
   if(!['root','preview'].includes(target))throw Error('Unknown site target');
   const host=target==='root'?site:preview;
   let text=bytes.toString();
+  // Set the tab before first paint. The hub and guest transfer scripts
+  // respect this marker on the new host, including in the installed app.
+  if(target==='root'&&name.endsWith('.html')){
+    if(!/<title>[^<]*<\/title>/.test(text))throw Error('Missing page title: '+name);
+    text=text.replace(/<title>[^<]*<\/title>/,'<title data-fixed>Unified Tools</title>');
+  }
   if(name==='index.html'){
     text=text.replace('rel="canonical" href="./"','rel="canonical" href="'+host+'/"')
       .replace('https://unified-codex.github.io/Codex-Calculators/icon-512.png',host+'/icon-512.png');

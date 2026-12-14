@@ -129,3 +129,102 @@
 @media(max-width:600px){#dropsApp .dd-entry{grid-template-columns:minmax(0,1fr) auto;padding:13px 11px;gap:8px}#dropsApp .dd-rate{min-width:75px;padding-top:9px}#dropsApp .dd-rate strong{font-size:1.13rem}#dropsApp .dd-rate>span{font-size:.65rem}#dropsApp .dd-breakdown{gap:4px;font-size:.7rem}}
 
 #ddHotfix{margin:0 0 14px;padding:10px 14px;border-inline-start:3px solid var(--acc,currentColor);background:var(--panel);line-height:1.5}
+
+/* Percentages are the single tab stop for the full rate and its factors. */
+#dropsApp #ddChanceHint{margin-top:-.5rem;color:var(--acc);font-weight:700}
+#dropsApp .dd-entry label[for]{cursor:pointer}
+#dropsApp .dd-entry label[for]:hover{color:var(--text)}
+#dropsApp button.dd-rate{
+  align-self:center;min-block-size:44px;min-inline-size:0;max-inline-size:13rem;padding:.66rem .85rem;
+  border:1px solid color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:.72rem;
+  background:color-mix(in srgb,var(--acc) 7%,var(--panel));font:inherit;font-variant-numeric:tabular-nums;
+  cursor:pointer;text-align:end;overflow-wrap:anywhere;line-height:1.3
+}
+#dropsApp button.dd-rate:hover,#dropsApp .dd-entry:has(label[for]:hover) button.dd-rate,
+#ddChanceClose:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel))}
+#dropsApp button.dd-rate:focus-visible,#ddChanceClose:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+#dropsApp button.dd-rate strong{direction:ltr;unicode-bidi:isolate;text-align:inherit;font-weight:800}
+#dropsApp button.dd-rate strong::after{
+  content:"";display:inline-block;inline-size:.33em;block-size:.33em;margin:0 .12em .18em .35em;
+  border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg)
+}
+#dropsApp button.dd-rate>span{max-inline-size:10rem;margin-inline-start:auto;font-size:.76rem}
+#dropsApp .dd-bar{display:block}
+#dropsApp .dd-rate-conditional strong{color:var(--text)}
+#ddChance{
+  width:min(37rem,calc(100% - 1.5rem));max-width:none;max-height:calc(100vh - 2rem);
+  max-height:calc(100dvh - 2rem - var(--codex-safe-top,0px) - var(--codex-safe-bottom,0px));
+  padding:0;margin:auto;overflow:auto;overscroll-behavior:contain;
+  border:1px solid color-mix(in srgb,var(--acc) 32%,var(--line));border-radius:1.15rem;
+  background:var(--panel);color:var(--text);box-shadow:0 1.4rem 5rem #0005;
+  overflow-wrap:anywhere;line-height:1.4;--dd-pad:clamp(.95rem,4vw,1.5rem)
+}
+#ddChance::backdrop{background:#090815a8;backdrop-filter:blur(4px)}
+html:has(#ddChance[open]){overflow:hidden}
+#ddChance .dd-odds-head{
+  position:sticky;inset-block-start:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;padding-block:.5rem;padding-inline:var(--dd-pad) .7rem;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--acc) 10%,var(--panel)),var(--panel));
+  border-bottom:1px solid var(--line);font-weight:800;letter-spacing:.02em;color:var(--acc)
+}
+#ddChanceClose{
+  display:grid;place-items:center;flex:none;inline-size:max(2.25rem,44px);block-size:max(2.25rem,44px);
+  border:1px solid var(--line);border-radius:.7rem;color:var(--text);background:var(--panel2);cursor:pointer
+}
+#ddChanceClose svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#ddChance .dd-odds-body{padding:var(--dd-pad)}
+#ddChanceTitle{margin:0 0 .25rem;font-size:1.45rem;line-height:1.2;font-weight:800}
+#ddChanceSource{color:var(--mute);margin:0;font-size:.94rem}
+#ddChanceMath:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);
+  align-items:stretch;gap:.35rem;margin-top:1.1rem;padding:.85rem .5rem;
+  border:1px solid var(--line);border-radius:.8rem;background:var(--panel2)
+}
+#ddChance .dd-odds-term{display:flex;flex-direction:column;justify-content:space-between;text-align:center;gap:.24rem;color:var(--mute);font-size:.78rem}
+#ddChance .dd-odds-term strong{color:var(--text);font-size:1.05rem;font-variant-numeric:tabular-nums}
+#ddChance .dd-odds-term:last-child strong,#ddChance .dd-odds-sign{color:var(--acc)}
+#ddChance .dd-odds-sign{align-self:end;font-weight:700;font-size:1.05rem}
+#ddChanceRows{list-style:none;padding:0;margin:1rem 0 0;border:1px solid var(--line);border-radius:.85rem;overflow:hidden}
+#ddChance .dd-odds-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;
+  padding:.78rem 1rem;gap:.5rem;font-size:.92rem
+}
+#ddChance .dd-odds-row+.dd-odds-row{border-top:1px solid var(--line)}
+#ddChance .dd-odds-name{font-weight:700}
+#ddChance .dd-odds-factor{
+  display:inline-block;margin-inline-start:.5rem;padding:.06rem .36rem;
+  background:color-mix(in srgb,var(--acc) 12%,var(--panel));border-radius:.36rem;color:var(--acc);
+  font-size:.82rem;direction:ltr
+}
+#ddChance .dd-odds-value{text-align:end;font-variant-numeric:tabular-nums}
+#ddChance .dd-odds-percent{display:block;font-size:1.2rem;line-height:1.3;text-align:inherit}
+#ddChance .dd-odds-ratio{font-size:.85rem;color:var(--mute)}
+#ddChance [data-mode=base]{background:color-mix(in srgb,var(--acc) 9%,var(--panel));color:var(--acc)}
+#ddChance [data-mode=both] .dd-odds-percent{color:var(--pos)}
+#ddChanceNote{font-size:.82rem;margin:1rem 0 0;color:var(--mute);line-height:1.55}
+[dir=rtl] #ddChanceTitle{text-align:right}
+[dir=rtl] #ddChance .dd-odds-factor{margin-inline:0 .5rem}
+[dir=rtl] #ddChance .dd-odds-percent,[dir=rtl] #dropsApp button.dd-rate strong{text-align:left}
+[dir=rtl] #dropsApp button.dd-rate strong::after{display:none}
+[dir=rtl] #dropsApp button.dd-rate strong::before{
+  content:"";display:inline-block;inline-size:.33em;block-size:.33em;margin:0 .35em .18em .12em;
+  border-bottom:2px solid currentColor;border-left:2px solid currentColor;transform:rotate(45deg)
+}
+@media(max-width:600px){
+  #dropsApp button.dd-rate{max-inline-size:8.2rem;padding:.57rem .5rem}
+  #dropsApp button.dd-rate>span{font-size:.72rem}
+  #ddChance .dd-odds-row{padding:.72rem .7rem}
+  #ddChance .dd-odds-name{font-size:.88rem}
+  #ddChance .dd-odds-percent{font-size:1.07rem}
+  #ddChance .dd-odds-ratio{font-size:.8rem}
+  #ddChance .dd-odds-term strong{font-size:.93rem}
+}
+@media(max-width:370px){
+  #dropsApp .dd-entry{grid-template-columns:minmax(0,1fr)}
+  #dropsApp button.dd-rate{width:100%;max-inline-size:none;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+  #dropsApp button.dd-rate>span{margin-block:0}
+  #dropsApp .dd-bar{flex-basis:100%;margin-top:0}
+  #ddChanceMath:not([hidden]){display:flex;flex-direction:column;gap:.35rem;padding:.7rem}
+  #ddChance .dd-odds-term{flex-direction:row;align-items:baseline;text-align:start}
+  #ddChance .dd-odds-sign{display:none}
+}

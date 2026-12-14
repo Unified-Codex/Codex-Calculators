@@ -101,7 +101,7 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
   color:#f1ece3;
 }
 .patch-note+.patch-note.major{border-top:1px solid #a7864c;padding-top:18px;margin-top:17px}
-.patch-note.major .patch-level{
+.patch-note.major::before{
   content:"";position:absolute;top:0;left:17px;right:17px;height:2px;
   background:linear-gradient(90deg,transparent,#c4a162 19%,#f4dda2 50%,#c4a162 81%,transparent);
   pointer-events:none;
@@ -116,7 +116,7 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
   transform:rotate(45deg);border:1px solid #f3d898;
   background:#c5a15d;box-shadow:0 0 0 3px rgba(197,161,93,.11);
 }
-.patch-note.major h3::after{
+.patch-note.major .patch-level{
   display:inline-block;
   font-size:.67rem;line-height:1.1;font-weight:700;letter-spacing:.075em;
   border:1px solid rgba(237,207,141,.55);border-radius:4px;

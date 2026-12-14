@@ -36,7 +36,7 @@ window.fornaxGuide=(()=>{
             if(!tier.open||tier.children.length>1)return;
             for(const [name,chance] of items){
               const row=create('p');
-              row.append(create('span',window.rivenLongTranslate?.(name)||name),create('bdi',chance.toLocaleString(lang)+'%'));
+              row.append(create('span',window.rivenLongTranslate?.(name)||name),create('bdi',chance.toLocaleString(lang,{maximumSignificantDigits:21})+'%'));
               tier.append(row);
             }
           };

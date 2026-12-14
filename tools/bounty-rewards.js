@@ -63,7 +63,7 @@
         parent.append(node('b',label));
         for(const [name,chance] of items){
           const line=node('p');
-          line.append(node('span',window.rivenLongTranslate?.(name)||name),node('span',num(chance)+'%'));
+          line.append(node('span',window.rivenLongTranslate?.(name)||name),node('span',chance.toLocaleString(lang,{maximumSignificantDigits:21})+'%'));
           parent.append(line);
         }
       }

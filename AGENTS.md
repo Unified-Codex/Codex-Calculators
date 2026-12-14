@@ -1,10 +1,10 @@
 # Codex Calculators
 
-Read this first, including when using the GitHub connector without a checkout. The site lives at https://unified-codex.github.io/Codex-Calculators/ and main is the live branch. Confirm the latest main SHA and version.js before editing. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve the existing site and unrelated edits.
+Read this first, including when using the GitHub connector without a checkout. The public sites are https://unified-tools.com/ and https://unified-codex.github.io/Codex-Calculators/. Verify main, the successful Pages deployment, hosting/unified-tools, the active Cloudflare builds and both public version.js files before editing. The dates and hashes in the migration record are historical. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve the existing site and unrelated edits.
 
 ## Verify both storage modes and both build targets
 
-GitHub Pages remains live. The staged Cloudflare root is built from the same shell and tools. The account Worker serves the API, OAuth redirects and legacy install metadata. Read docs/migration/README.md and RUNBOOK.md before changing hosting. Keep dual-host, guest and signed-in checks on codex/** branches, from mobile through native 4K. Run the release, account and migration workflows. Only promote the tested revision after approval. A staging build never authorizes a production release or DNS change.
+GitHub Pages remains live. The Cloudflare root is built from the same shell and tools. The account Worker serves the API, OAuth redirects and legacy install metadata. Read docs/migration/README.md and RUNBOOK.md before changing hosting. Keep dual-host, guest and signed-in checks on codex/** branches, from mobile through native 4K. Run the release, account and migration workflows. Only promote the tested revision after approval. A staging build never authorizes a production release or DNS change.
 
 Preserve the opaque signed-in frame. Only validated settings and fixed public catalogs cross its private channel. Keep account credentials, raw storage, feedback, custom audio and live snapshots out of cloud preferences. Test overlapping edits, stale tabs, duplicate alerts and sign-out. Portau opens in the current view. Its multiplayer channel uses portau-link.html. Share static caches across modes. Never cache account responses or add idle account polling.
 

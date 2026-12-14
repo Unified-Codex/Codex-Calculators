@@ -1,6 +1,7 @@
 // QA only. Read public static files. A fresh, nonpersistent Chromium context
-// handles each run. No identity, account API, analytics, feed or push traffic.
+// handles each run. No real identity, account API, analytics, feed or push traffic.
 import assert from 'node:assert/strict';
+import {checkToolIcons} from './scripts/browser/icons.mjs';
 import {chromium} from 'playwright';
 
 const pages='https://unified-codex.github.io/Codex-Calculators/';
@@ -17,7 +18,12 @@ const browser=await chromium.launch({args:[
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE unified-codex.github.io, EXCLUDE unified-tools.com, EXCLUDE www.unified-tools.com'
 ]});
 const failures=[];
-const timer=setTimeout(()=>{console.error('Public QA exceeded four minutes');process.exit(1)},240000);
+for(const host of [root,pages]){
+ const version=await (await fetch(host+'version.js?check='+process.env.GITHUB_RUN_ID,{redirect:'error',signal:AbortSignal.timeout(15000)})).text();
+ console.log(host,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
+ assert(version.includes('CODEX_VERSION = "10.0.2"'));
+}
+const timer=setTimeout(()=>{console.error('Public QA exceeded six minutes');process.exit(1)},360000);
 
 function staticURL(url){
   if(url.origin===new URL(www).origin)return ['/Codex-Calculators/','/account.html'].includes(url.pathname);
@@ -44,7 +50,10 @@ async function profile(viewport,offline=false){
     window.fetch=async(input,init)=>{
       const url=new URL(input.url||input,location.href);
       if(url.origin==='https://codex-accounts.unified-codex.workers.dev'){
-        if(url.pathname==='/api/load')return Response.json({},{status:401});
+        if(url.pathname==='/api/load'){
+          if(location.search==='?account=1&tool=home')return Response.json({owner:'a'.repeat(43),binding:'b'.repeat(43),revision:'fixture',prefs:{'codex-dashboard-intro-v1':'seen','rc-pal':'wally'}});
+          return Response.json({},{status:401});
+        }
         if(url.pathname==='/api/options')return Response.json({providers:['google','discord']});
       }
       if(url.origin===location.origin&&(init?.method||input.method||'GET')==='GET')return fetchPublic(input,init);
@@ -66,36 +75,58 @@ async function welcome(page){
 async function riven(page){
   await page.waitForFunction(()=>document.querySelector('#rivenRank')?.value==='4'
     &&document.querySelector('#wn')?.value==='Soma Prime');
-  assert.equal(await page.title(),'Riven Stat Range Calculator');
+  assert.equal(await page.title(),page.url().startsWith(root)?'Unified Tools':'Riven Stat Range Calculator');
   assert.equal(new URL(page.url()).hash,fragment);
+}
+async function focusFire(page,app,viewport){
+  await app.locator('#ddSearch').fill('Focus Fire');
+  const card=app.locator('#ddResults .dd-entry').filter({hasText:'Alliance Clotholyst'}).filter({hasText:'Focus Fire'});
+  await card.waitFor();
+  const button=card.locator('button.dd-rate');
+  assert.equal(await button.locator('strong').textContent(),'0.0162%');
+  if(viewport.width===393&&await page.evaluate(()=>navigator.maxTouchPoints>0))await button.tap();
+  else await button.click();
+  const popup=app.locator('#ddChance');
+  await popup.waitFor();
+  assert.deepEqual(await popup.locator('#ddChanceMath strong').allTextContents(),['3.00%','0.54%','0.0162%']);
+  assert.deepEqual(await popup.locator('.dd-odds-percent').allTextContents(),['0.0162%','0.0324%','0.0324%','0.0648%']);
+  assert.deepEqual((await popup.locator('.dd-odds-ratio').allTextContents()).map(s=>s.replace(/\s+/g,' ')),['6,173','3,086','3,086','1,543'].map(n=>'≈ 1 in '+n+' kills'));
+  assert(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1));
+  await page.keyboard.press('Escape');
+  await popup.waitFor({state:'hidden'});
+  await app.locator('#ddResults button.dd-rate:focus').waitFor();
+  assert.equal(await button.locator('strong').textContent(),'0.0162%');
+  console.log('PASS',viewport.width,'real Focus Fire default, individual boosts and 4x combined on '+page.url().split('?')[0]);
 }
 async function site(page,base,viewport){
   await go(page,base+'?tool=home');
-  const version=base===pages?'9.6.0':'10.0.0';
-  await page.waitForFunction(v=>document.querySelector('#versionBtn span')?.textContent==='v'+v,version);
+  await page.locator('#moveToUnified').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#versionBtn span')?.textContent==='v10.0.2');
   await welcome(page);
-  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),version);
+  assert.equal(await page.getAttribute('meta[name=riven-version]','content'),'10.0.2');
+  assert.equal(await page.locator('#versionBtn span').first().textContent(),'v10.0.2');
   assert.equal(await page.locator('[data-open-calculator]').count(),17);
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,screen.width,screen.height]),
     [viewport.width,viewport.height,viewport.width,viewport.height]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
-  if(base===pages){
-    assert.equal(await page.locator('#moveToUnified').count(),0);
-  }else{
-  const control=page.locator('#moveToUnified');
-  assert.equal(await control.textContent(),base===pages?'Move to Unified Tools':'Restore guest saves');
-  assert.equal(await control.evaluate(a=>a.href),base+'move.html');
-  await control.click();
-  await page.waitForURL(base+'move.html');
-  await page.locator('#status[data-state=ready]').waitFor({state:'attached'});
-  await page.locator(base===pages?'#send':'#original').waitFor();
-  assert.equal(await page.locator('#import').count(),1);
-  }
+  await checkToolIcons(page);
+  await page.click('#versionBtn');
+  const launch=page.locator('#patchNotesList .launch.major').first();
+  await launch.waitFor();
+  assert.equal(await launch.locator('.patch-level').textContent(),'Major');
+  assert.match(await launch.locator('h3').textContent(),/10\.0\.0/);
+  assert.equal(await launch.locator('.launch-url').getAttribute('href'),root);
+  await page.click('#versionClose');
+  assert.equal(await page.title(),base===root?'Unified Tools':'Codex Calcs | Warframe Tools & Circuit Calendar');
   await go(page,base+'?account=1&tool=weekly');
   for(const p of ['google','discord']){
     await page.locator('#'+p).waitFor();
     assert.match(await page.innerText('#'+p),new RegExp(p,'i'));
   }
+  await go(page,base+'?tool=drops');
+  await welcome(page);
+  await focusFire(page,page,viewport);
+  if(base===root)assert.equal(await page.title(),'Unified Tools');
   await go(page,base+'?tool=arbitrations');
   await page.locator('#arbFavorite').waitFor();
   await welcome(page);
@@ -109,6 +140,24 @@ async function site(page,base,viewport){
   await page.locator('#calculatorHome').waitFor();
   assert.equal(page.url(),base+'?from=guide');
 }
+async function icons(viewport,base){
+  const ctx=await profile(viewport);
+  try{
+    const p=await ctx.newPage();
+    await go(p,base+'?account=1&tool=home');
+    const f=p.frameLocator('#surface iframe');
+    await f.locator('.choice-icon-mask').first().waitFor();
+    assert.equal(await f.locator('html').evaluate(()=>self.origin),'null');
+    if(base===root)assert.equal(await p.title(),'Unified Tools');
+    await checkToolIcons(p,f);
+    await f.locator('[data-open-calculator="drops"]').click();
+    await focusFire(p,f,viewport);
+    await f.locator('#dropsApp [data-calc-back]').click();
+    await f.locator('#calculatorHome').waitFor();
+    await p.emulateMedia({forcedColors:'active'});
+    await checkToolIcons(p,f);
+  }finally{await ctx.close()}
+}
 async function relay(page){
   // All values are inert. No real OAuth response is involved.
   for(const [from,to] of [
@@ -120,38 +169,6 @@ async function relay(page){
     assert.equal(page.url(),root+to);
     if(to.includes('riven'))await riven(page);
   }
-}
-async function guest(page){
-  await go(page,pages+'?tool=riven'+fragment);
-  await riven(page);
-  await welcome(page);
-  await page.click('#saveSetupBtn');
-  await page.fill('#setupNameInput',name);
-  await page.press('#setupNameInput','Enter');
-  await page.locator('#setupOverlay').waitFor({state:'hidden'});
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('riven-calculator-saved-setups-v1')||'[]').length>0);
-  const saved=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('riven-calculator-saved-setups-v1')||'[]'));
-  const original=await saved(page);
-  assert.equal(original[0]?.name,name);
-  await go(page,pages+'move.html');
-  const [tab]=await Promise.all([page.waitForEvent('popup'),page.click('#send')]);
-  try{
-    await tab.locator('#review').waitFor();
-    assert.equal(tab.url(),root+'move.html');
-    assert.deepEqual(await saved(tab),[]);
-    await tab.locator('[data-key=riven-calculator-saved-setups-v1]').waitFor();
-    for(const keep of await tab.locator('#review input[value=keep]').all())await keep.check();
-    await Promise.all([tab.waitForEvent('load'),tab.click('#apply')]);
-    await tab.locator('#status[data-state=restored]').waitFor();
-    assert.deepEqual(await saved(tab),original);
-    assert.deepEqual(await saved(page),original);
-    await go(tab,root+'?tool=riven');
-    await welcome(tab);
-    await tab.click('#loadSetupBtn');
-    await tab.locator('#setupDialogContent .saved-load').filter({hasText:name}).click();
-    assert.equal(await tab.inputValue('#rivenRank'),'4');
-    assert.equal(await tab.inputValue('#wn'),'Soma Prime');
-  }finally{await tab.close()}
 }
 async function offline(base,viewport){
   const ctx=await profile(viewport,true);
@@ -165,9 +182,11 @@ async function offline(base,viewport){
     const response=await go(page,base+'?tool=weekly');
     assert(response.fromServiceWorker(),'Offline navigation did not use the service worker');
     await page.locator('#weeklyPulseCount').waitFor();
+    if(base===root)assert.equal(await page.title(),'Unified Tools');
     assert.equal(await page.textContent('#weeklyPulseCount'),'0 / 5');
-    assert((await go(page,base+'move.html')).fromServiceWorker());
-    await page.locator('#status[data-state=ready]').waitFor({state:'attached'});
+    assert((await go(page,base+'?tool=drops')).fromServiceWorker());
+    await welcome(page);
+    await focusFire(page,page,viewport);
   }finally{await ctx.close()}
 }
 async function check(label,fn){
@@ -178,18 +197,16 @@ async function check(label,fn){
   }
 }
 try{
-  console.log('Live public HTTPS. Account picker uses local signed-out responses. No OAuth, push or provider checks.');
+  console.log('Public static assets. Account picker and signed-in frame use local fixtures. No OAuth, push or provider checks.');
   for(const viewport of viewports){
     const ctx=await profile(viewport);
     try{
       const page=await ctx.newPage();
       for(const base of bases)await check(viewport.width+' '+base+' hub, picker UI, Arbitration controls, legacy R4',()=>site(page,base,viewport));
+      for(const base of bases)await check(viewport.width+' '+base+' all 17 icons in simulated account and forced colors',()=>icons(viewport,base));
       await check(viewport.width+' www setup and authentication filtering',()=>relay(page));
-
     }finally{await ctx.close()}
   }
-  // One clean full precache per host. The complete isolated workflow also
-  // runs its offline matrix at 393, 1440 and 3840.
-  for(const base of [root])await check('3840 '+base+' offline Weekly and guest recovery',()=>offline(base,viewports[2]));
+  for(const base of bases)await check('3840 '+base+' offline Weekly and exact drops',()=>offline(base,viewports[2]));
 }finally{clearTimeout(timer);await browser.close()}
 if(failures.length)throw Error('Failed public checks: '+failures.join(', '));

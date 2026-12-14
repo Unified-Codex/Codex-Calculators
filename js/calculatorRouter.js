@@ -12,7 +12,9 @@
   function show(view,focus=true){
     if(view!=='home'&&!supported.includes(view))return;
     document.documentElement.setAttribute('data-calculator-view',view);
-    document.title=view==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':window.codexTools[view].pageTitle;
+    if(!document.querySelector('title[data-fixed]')){
+      document.title=view==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':window.codexTools[view].pageTitle;
+    }
     if(view!=='home')window.loadCodexTool(view);
     if(focus){
       const main=document.getElementById(view==='home'?'calculatorHome':view+'App');

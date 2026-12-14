@@ -29,7 +29,13 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
       readNodes(latest);
       change?.();
       const next={...latest,nodes:[...favorites.values()],...fields};
-      try{localStorage.setItem(storageKey,JSON.stringify(next));if(change)window.codexPushControls.changed()}
+      try{
+        localStorage.setItem(storageKey,JSON.stringify(next));
+        if(change){
+          window.dispatchEvent(new Event(storageKey));
+          window.codexPushControls.changed();
+        }
+      }
       catch{readNodes(latest);feedback(19);get('Alerts').open=true}
       if(change){
         render();visibility();

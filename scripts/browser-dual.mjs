@@ -24,7 +24,13 @@ assert.equal(version(rootCandidate),current);
 assert.equal(version(baseline),'9.6.0');
 assert(current.localeCompare(version(baseline),'en',{numeric:true})>0);
 const next=current.replace(/\d+$/,n=>String(Number(n)+1));
-const ids=Object.keys(JSON.parse(fs.readFileSync(path.join(repo,'tools.json'),'utf8')));
+const tools=JSON.parse(fs.readFileSync(path.join(repo,'tools.json'),'utf8'));
+const ids=Object.keys(tools);
+const branded=site=>site.prefix==='/'&&rootCandidate!==candidate&&site.dir===rootCandidate;
+async function checkTitle(page,site,id){
+  const title=id==='home'?'Codex Calcs | Warframe Tools & Circuit Calendar':tools[id].pageTitle;
+  assert.equal(await page.title(),branded(site)?'Unified Tools':title,site.prefix+' '+id+' tab title');
+}
 const oldPath='/Codex-Calculators/';
 const mime={'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html',
   '.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -158,6 +164,7 @@ async function assets(page,site){
 async function links(page,site,manifest){
   await page.goto(site.url+'?tool=home');
   await page.locator('#moveToUnified').waitFor();
+  await checkTitle(page,site,'home');
   assert.equal(await page.locator('#moveToUnified').count(),1);
   assert.equal(await page.locator('#moveToUnified').evaluate(a=>a.href),site.url+'move.html');
   assert.equal(await page.locator('#accountLink').evaluate(a=>a.href),site.url+'?account=1');
@@ -170,17 +177,22 @@ async function links(page,site,manifest){
     await page.goto(target);
     const tool=page.locator('#'+id+'App:not([aria-busy])');
     await tool.waitFor();
+    await checkTitle(page,site,id);
     assert.equal(page.url(),target);
     assert.equal(await tool.locator('[data-tool-retry]').count(),0,id+' failed to load');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),id+' overflows');
   }
   await page.goto(site.url+'?account=1&tool=weekly');
   for(const provider of ['google','discord'])await page.locator('#'+provider).waitFor();
+  await checkTitle(page,site,'home');
   assert.deepEqual(await page.locator('#entry .legal a').evaluateAll(links=>links.map(a=>a.href)),policies);
   await page.goto(site.url+'?tool=home&from=guide');
   await page.locator('[data-open-calculator="relic"]').click();
+  await page.locator('#relicApp:not([aria-busy])').waitFor();
+  await checkTitle(page,site,'relic');
   await page.locator('#relicApp [data-calc-back]').click();
   await page.locator('#calculatorHome').waitFor();
+  await checkTitle(page,site,'home');
   assert.equal(page.url(),site.url+'?tool=home&from=guide');
   return manifest.shortcuts.map(item=>new URL(item.url,site.url).href);
 }
@@ -193,6 +205,7 @@ async function offline(ctx,page,site,targets){
       const response=await page.goto(url);
       assert(response.ok()&&response.fromServiceWorker(),url+' was unavailable from cache');
       const id=new URL(url).searchParams.get('tool');
+      if(branded(site))assert.equal(await page.title(),'Unified Tools',url);
       if(id){
         await page.locator('#'+id+'App:not([aria-busy]) [data-calc-back]').waitFor();
         assert.equal(await page.locator('[data-tool-retry]').count(),0,id+' could not open offline');

@@ -476,6 +476,8 @@ for(const n of notes)if(n.translations)assert.deepEqual(Object.keys(n.translatio
 for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');
   assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);
+  const oddsLabels=context.window.codexDropChanceLabels[lang].split('|');
+  assert(oddsLabels.length===18&&oddsLabels.every(Boolean)&&[6,7,8,17].every(i=>oddsLabels[i].includes('{n}')),lang);
 }
 run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;
@@ -495,6 +497,40 @@ validateLoadouts(JSON.parse(read('data/loadouts.json')));
 const data=JSON.parse(read('data/drops.json'));
 validateDrops(data);
 run('js/drop-codec.js');
+run('tools/drop-odds.js');
+const odds=context.window.codexDropOdds;
+const mod=(item,table)=>['Enemy Drops','Test','','Example',item,'Rare',table,'Mod'];
+assert.equal(odds.displayPercent(mod(0.54,3)),'0.0162%');
+assert.equal(odds.displayPercent(mod(25.29,4.5)),'1.13805%');
+assert.equal(odds.displayPercent(mod(1e-7,0.01)),'0.00000000001%');
+assert.equal(odds.displayPercent(mod(99.99999,100)),'99.99999%');
+assert.equal(odds.chanceFor(mod(4.17,20)),odds.chanceFor(mod(5.56,15)));
+assert.equal(odds.chanceFor(mod(25,null)),null);
+assert.equal(odds.details(mod(25,null)).rates.length,1);
+assert.equal(odds.details(mod(75.88,80)).rates[2].percent,'75.88%');
+assert.equal(odds.details(mod(1,100)).rates[0].oneIn,'100');
+for(const name of ['Void Surplus','Uncommon Corpus Storage Container','Rare Orokin Storage Container (Level 0 - 50)','Narmer Cache','Entrati Netracell Coffer']){
+  const row=mod(37.94,5);row[1]=name;
+  const info=odds.details(row);
+  assert.equal(info.unit,'rolls',name);
+  assert.deepEqual(Array.from(info.rates,r=>r.percent),['1.897%'],name);
+}
+for(const name of ['Orm Gox','Elite Kosma Outrider','Corpus Ramsled','Taro Crewship (Level 0 - 50)']){
+  const row=mod(51.52,15);row[1]=name;
+  assert.deepEqual(Array.from(odds.details(row).rates,r=>r.percent),['7.728%','15.456%'],name);
+}
+assert.equal(odds.details(Object.assign(mod(1,100),{pending:true})),null);
+// Compare every current published hundredth-percent pair with an independent
+// integer calculation. Keep higher-precision sources intact when DE adds them.
+for(const row of data.rows){
+  const item=row[4],table=row[6]??100;
+  const a=Math.round(item*100),b=Math.round(table*100);
+  const shown=odds.displayPercent(row);
+  if(item===a/100&&table===b/100)assert.equal(Number(shown.slice(0,-1)),a*b/1000000);
+  const info=odds.details(row);
+  assert.equal(info.rates[0].percent,shown);
+  if(info.boosted)assert.equal(row[7],'Mod');
+}
 // Exercise the interim corrections even after DE publishes a newer catalog.
 const oldDrops={source_date:'09 December, 2026',coverage:{Relics:1,'Enemy Drops':1},rows:[
   ['Bounties','Board','','Meso V20 Relic (Radiant)',10],

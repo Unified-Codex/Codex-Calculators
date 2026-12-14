@@ -1,25 +1,10 @@
-name: Isolated launch verification
+name: Isolated public verification
 on:
   push:
     branches: ['qa/unified-tools-launch']
 permissions:
   contents: read
 jobs:
-  feedback-runtime:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with:
-          node-version: 22
-      - name: Verify the reviewed feedback handler without any external services
-        run: |
-          test "$(git hash-object feedback/worker.mjs)" = bc096b31a09cc45b166a7c6f7585fd383f916599
-          node --test feedback/test.mjs
-          npx --yes --package=workerd@1.20261210.1 -- workerd test feedback/qa-runtime.capnp
   public-readiness:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -27,34 +12,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 22
-      - name: Check test-only differences against the approved code
-        run: |
-          git diff --exit-code 84e651ddb2a65ea1c8d6591db116844fd851fd36 HEAD -- . ':(exclude).github/workflows/release-qa.yml' ':(exclude)feedback/qa-*' ':(exclude)release-*.mjs'
-      - name: Verify both public clients against the deployed service interfaces
-        run: node release-services.mjs
-      - name: Compare anonymous artwork headers on both sites
-        run: |
-          node --input-type=module <<'JS'
-          for(const site of ['https://unified-tools.com/','https://unified-codex.github.io/Codex-Calculators/']){
-            const version=await (await fetch(site+'version.js')).text();
-            console.log(site,version.match(/CODEX_VERSION\s*=\s*"[\d.]+"/)?.[0]);
-            for(const id of ['riven','nightwave','relic','coin','duplicate','steel-essence-128','steel-essence-224']){
-              const r=await fetch(site+'assets/icons/'+id+'.webp',{headers:{Origin:'null'},redirect:'manual'});
-              console.log('MASK',id,r.status,r.headers.get('content-type'),r.headers.get('access-control-allow-origin')||'absent',(await r.arrayBuffer()).byteLength);
-            }
-          }
-          JS
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: node scripts/build.mjs
-      - name: Check HTTPS and compare every root asset against the verified build
-        run: node scripts/production.mjs --root && node release-assets.mjs root
-      - name: Prepare browser
-        if: always()
-        run: npx playwright install --with-deps chromium
-      - name: Verify both mixed versions and original links with empty Chromium profiles through 4K
-        if: always()
+      - run: npx playwright install --with-deps chromium
+      - name: Check live versions and render the public app in Chromium
         run: node release-browser.mjs

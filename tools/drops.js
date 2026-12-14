@@ -4,6 +4,7 @@ const app=document.getElementById('dropsApp');if(!app)return;
 const $=id=>document.getElementById(id);
 const language=()=>window.codexResolvedLanguage?.()||'en';
 const labels=()=> (window.codexDropLabels[language()]||window.codexDropLabels.en).split('|');
+const chanceLabels=()=> (window.codexDropChanceLabels[language()]||window.codexDropChanceLabels.en).split('|');
 const corrections=()=> (window.codexDropHotfixLabels[language()]||window.codexDropHotfixLabels.en).split('|');
 let fixes=corrections(),words=labels(),lastCheck=0,stale=false;
 const categories=['All','Missions','Relics','Bounties','Enemy Drops','Dynamic Rewards','Keys','Sorties'];
@@ -12,8 +13,100 @@ const clean=value=>String(value??'').trim().replace(/\s+/g,' ');
 const el=(tag,klass,value)=>{const x=document.createElement(tag);if(klass)x.className=klass;if(value!==undefined)x.textContent=value;return x;};
 
 const fmt=n=>n.toLocaleString(language(),{maximumFractionDigits:2});
-function percent(value){if(value>0&&value<.005)return '<0.01%';if(value<100&&value>99.99)return '99.99%';return value.toFixed(2)+'%';}
-const chanceFor=row=>row.pending?null:row[0]==='Enemy Drops'&&!Number.isFinite(row[6])?null:Number.isFinite(row[6])?row[4]*row[6]/100:row[4];
+const {percent,displayPercent,chanceFor,details,perKill}=window.codexDropOdds;
+const rateLabel=row=>row[0]!=='Enemy Drops'?words[10]:!Number.isFinite(row[6])?words[8]:perKill(row)?words[9]:words[10];
+const dialog=$('ddChance');
+let chanceWords=chanceLabels(),openRow=null;
+$('ddChanceHint').textContent=chanceWords[15];
+function ratioText(rate,unit){
+ if(!rate.oneIn)return chanceWords[9];
+ if(rate.oneIn==='1')return chanceWords[14];
+ const [whole,fraction]=rate.oneIn.split('.');
+ const locale=language();
+ let n=BigInt(whole).toLocaleString(locale);
+ if(fraction){
+  // Do not round the reciprocal a second time when localizing a near-certain roll.
+  const formatter=new Intl.NumberFormat(locale);
+  const separator=formatter.formatToParts(1.1).find(part=>part.type==='decimal').value;
+  n+=separator+fraction.replace(/\d/g,digit=>formatter.format(digit));
+ }
+ return (rate.approximate?'≈ ':'')+chanceWords[unit].replace('{n}',n);
+}
+function showRates(row){
+ const [category,source,context,item,conditional,,tableChance,kind]=row;
+ const {unit,boosted,railjack,conditionalOnly,rates}=details(row);
+ const enemy=category==='Enemy Drops';
+ $('ddChanceLabel').textContent=chanceWords[0];
+ $('ddChanceClose').setAttribute('aria-label',chanceWords[1]);
+ $('ddChanceTitle').textContent=item;
+ const origin=$('ddChanceSource');
+ origin.replaceChildren(el('bdi','',source));
+ for(const part of [context,kind,row.tableNumber?'#'+fmt(row.tableNumber):'']){
+  if(part&&part!==source)origin.append(' · ',el('bdi','',part));
+ }
+ const math=$('ddChanceMath');
+ math.replaceChildren();
+ function term(label,value){
+  const cell=el('div','dd-odds-term');
+  const number=el('strong','',value);
+  number.dir='ltr';
+  cell.append(el('span','',label),number);
+  math.append(cell);
+ }
+ if(enemy&&!conditionalOnly){
+  term(words[7],percent(tableChance));
+  math.append(el('span','dd-odds-sign','×'));
+  term(words[8],percent(conditional));
+  math.append(el('span','dd-odds-sign','='));
+  term(rateLabel(row),rates[0].percent);
+ }
+ math.hidden=!math.childElementCount;
+ const rows=$('ddChanceRows');
+ rows.replaceChildren();
+ function add(mode,label,rate){
+  const entry=el('li','dd-odds-row');
+  entry.dataset.mode=mode;
+  const name=el('div','dd-odds-name',label);
+  if(rate.factor>1)name.append(el('bdi','dd-odds-factor',rate.factor+'×'));
+  const odds=el('div','dd-odds-value');
+  const value=el('strong','dd-odds-percent',rate.percent);
+  value.dir='ltr';
+  odds.append(value,el('span','dd-odds-ratio',ratioText(rate,unit==='kills'?6:unit==='drops'?7:8)));
+  entry.append(name,odds);
+  rows.append(entry);
+ }
+ add('base',conditionalOnly?words[8]:enemy?chanceWords[2]:words[10],rates[0]);
+ if(boosted){
+  if(!railjack)add('steel',chanceWords[3],rates[1]);
+  add('booster',chanceWords[4],rates[1]);
+  if(!railjack)add('both',chanceWords[5],rates[2]);
+ }
+ const note=$('ddChanceNote');
+ const average=rates[0].oneIn&&rates[0].oneIn!=='1';
+ const slots=row.slots?chanceWords[17].replace('{n}',fmt(row.slots.length)):'';
+ const model=conditionalOnly?chanceWords[10]:railjack?chanceWords[16]:boosted?chanceWords[11]:'';
+ note.textContent=[slots,model,average?chanceWords[12]:''].filter(Boolean).join(' ');
+ note.hidden=!note.textContent;
+}
+function openChance(row){
+ openRow=row;
+ showRates(row);
+ dialog.showModal();
+ dialog.scrollTop=0;
+}
+$('ddChanceClose').onclick=()=>dialog.close();
+dialog.addEventListener('click',event=>{
+ if(event.target!==dialog)return;
+ const rect=dialog.getBoundingClientRect();
+ if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();
+});
+dialog.addEventListener('close',()=>{
+ if(dialog.open)return;
+ // A language change redraws the trigger while the browser's modal is open.
+ const index=matches.indexOf(openRow);
+ openRow=null;
+ if(document.documentElement.dataset.calculatorView==='drops')($('ddRate'+index)||$('ddSearch')).focus({preventScroll:true});
+});
 function setStatus(msg){$('ddStatus').textContent=msg;}
 const overall=row=>row.odds;
 function summary(){
@@ -77,6 +170,9 @@ function display(data){
   row.lookup=[row[3],row[1],row[2],row[7]||aliases.get(row[1])].map(lower);
  }
  data.sources=new Set(data.rows.map(r=>r[1])).size;
+ // A refresh may have finished while the previous catalog was being read.
+ // A source slot can change or disappear, so never leave stale odds open.
+ if(dialog.open)dialog.close();
  catalog=data;rows=distinct;summary();search();
 }
 function search(){if(!catalog)return;
@@ -99,10 +195,12 @@ function search(){if(!catalog)return;
 function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren();
  if(!matches.length){out.append(el('div','dd-empty',words[1]));$('ddMore').hidden=true;$('ddResultCount').textContent=words[1];return;}
  const frag=document.createDocumentFragment();
+ let index=start;
  for(const row of matches.slice(start,limit)){
   const [category,source,context,item,conditional,rarity,tableChance,kind]=row;
-  const actual=overall(row),shown=actual??conditional,enemy=category==='Enemy Drops',combined=enemy&&Number.isFinite(tableChance);
-  const card=el('article','dd-entry'),body=el('div','dd-entry-body'),top=el('div','dd-entry-tags'),meta=el('div','dd-meta'),right=el('div','dd-rate');
+  const actual=overall(row),shown=displayPercent(row),enemy=category==='Enemy Drops',combined=enemy&&Number.isFinite(tableChance);
+  const id='ddRate'+index++;
+  const card=el('article','dd-entry'),body=el('div','dd-entry-body'),top=el('div','dd-entry-tags'),meta=el('div','dd-meta'),right=el(row.pending?'div':'button','dd-rate');
   top.append(el('span','dd-group',category));if(row.retired)top.append(el('span','dd-kind',fixes[1]));if(kind)top.append(el('span','dd-kind',kind));
   body.append(top,el('h3','',item));
   const sourceLine=el('div','dd-entry-source');sourceLine.append(el('span','dd-source-prefix',words[6]+': '),el('strong','',source));body.append(sourceLine);
@@ -110,6 +208,12 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
    right.append(el('strong','','—'),el('span','',fixes[2]));
    card.append(body,right);frag.append(card);continue;
   }
+  right.id=id;
+  right.type='button';
+  right.setAttribute('aria-haspopup','dialog');
+  right.setAttribute('aria-controls','ddChance');
+  right.setAttribute('aria-label',[shown,rateLabel(row),item,source,chanceWords[13]].join(' · '));
+  right.onclick=()=>openChance(row);
   if(row.tableNumber)meta.append(el('span','dd-context','#'+fmt(row.tableNumber)));
   if(row.slots&&!row.section){
    meta.append(el('span','',words[6]+' ×'+fmt(row.slots.length)));
@@ -120,20 +224,24 @@ function paint(start=0){const out=$('ddResults');if(!start)out.replaceChildren()
   }
   if(context)meta.append(el('span','dd-context',context));
   if(combined){
-   const breakdown=el('div','dd-breakdown');
+   // The component percentages activate the same button without extra tab stops.
+   const breakdown=el('label','dd-breakdown');
+   breakdown.htmlFor=id;
    breakdown.append(el('span','',words[7]+': '+percent(tableChance)));
    breakdown.append(el('span','dd-times','×'));
    breakdown.append(el('span','',words[8]+': '+percent(conditional)));
    body.append(breakdown);
   }else if(enemy){
-   meta.append(el('span','',words[8]+': '+percent(conditional)));
+   const label=el('label','',words[8]+': '+percent(conditional));
+   label.htmlFor=id;
+   meta.append(label);
    meta.append(el('span','dd-unknown',words[11]));
   }
   if(rarity)meta.append(el('span','dd-rarity',words[12]+': '+rarity));
   if(meta.childNodes.length)body.append(meta);
-  right.append(el('strong','',percent(shown)),el('span','',combined?words[9]:enemy?words[8]:words[10]));
+  right.append(el('strong','',shown),el('span','',rateLabel(row)));
   if(enemy&&!combined)right.classList.add('dd-rate-conditional');
-  if(actual!==null){const bar=el('div','dd-bar'),fill=el('i');fill.style.width=Math.min(100,Math.max(0,actual))+'%';bar.append(fill);right.append(bar);}
+  if(actual!==null){const bar=el('i','dd-bar'),fill=el('i');fill.style.width=Math.min(100,Math.max(0,actual))+'%';bar.append(fill);right.append(bar);}
   card.append(body,right);frag.append(card);
  }
  out.append(frag);$('ddMore').hidden=limit>=matches.length;
@@ -164,8 +272,15 @@ async function refresh(manual=false){
  catch{stale=true;setStatus(words[catalog?13:3]);if(!catalog)$('ddResults').replaceChildren(el('div','dd-empty',words[3]));}
  finally{busy=false;$('ddRefresh').disabled=false;}
 }
-document.addEventListener('codex-language-changed',()=>{words=labels();if(catalog){summary();paint();}else setStatus(words[busy?2:3]);});
+document.addEventListener('codex-language-changed',()=>{
+ words=labels();chanceWords=chanceLabels();$('ddChanceHint').textContent=chanceWords[15];
+ if(catalog){summary();paint();}else setStatus(words[busy?2:3]);
+ if(dialog.open&&openRow)showRates(openRow);
+});
 window.addEventListener('online',()=>{if(stale&&document.documentElement.dataset.calculatorView==='drops')refresh(true)});
-document.addEventListener('calculator-view-change',e=>{if(e.detail?.view==='drops')refresh();});
+document.addEventListener('calculator-view-change',e=>{
+ if(e.detail?.view==='drops')refresh();
+ else if(dialog.open)dialog.close();
+});
 if(document.documentElement.dataset.calculatorView==='drops')refresh();
 })();

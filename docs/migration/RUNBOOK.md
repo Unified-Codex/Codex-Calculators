@@ -2,9 +2,9 @@
 
 ## Hold point
 
-Version 9.6.0 is approved for Pages. The 10.0.0 domain launch needs a separate owner decision naming the tested commit and services. No new DNS, production binding, launch flag, redirect, paid service or account changes during staging. Keep the old site, all 17 tools, existing GitHub schedules, Supabase project, OAuth callback, Durable Objects, KV, alert signing key and player saves.
+The owner approved 9.6.0 and the 10.0.0 domain launch at 84e651d separately. Check the [launch record](README.md) and current deployments before proceeding. Later releases require their own approval. No new DNS, production binding, launch flag, redirect, paid service or account changes during staging. Keep the old site, all 17 tools, existing GitHub schedules, Supabase project, OAuth callback, Durable Objects, KV, alert signing key and player saves.
 
-At the December 14 inspection Cloudflare showed 0 of 200 DNS records, 0 of 10 single redirects and no Worker routes for unified-tools.com. The managed feedback widget had one hostname, unified-codex.github.io. Record the current zone settings again before launch. Preserve any later changes.
+Before the December 14 launch Cloudflare showed 0 of 200 DNS records, 0 of 10 single redirects and no Worker routes for unified-tools.com. The managed feedback widget had one hostname, unified-codex.github.io. Record the current zone settings again before launch. Preserve any later changes.
 
 ## Reproduce
 

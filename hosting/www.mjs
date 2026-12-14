@@ -18,7 +18,7 @@ export default {
       return new Response(null,{status:404});
     const nonce=crypto.randomUUID();
     const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="referrer" content="no-referrer">'+
-      '<title>Opening Unified Tools</title><script nonce="'+nonce+'">location.replace(('+publicDestination.toString()+
+      '<title>Unified Tools</title><script nonce="'+nonce+'">location.replace(('+publicDestination.toString()+
       ')(location.href))</script><a href="https://unified-tools.com/">Open Unified Tools</a></html>';
     return new Response(request.method==='HEAD'?null:html,{headers:{
       'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',

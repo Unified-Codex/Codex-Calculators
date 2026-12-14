@@ -63,7 +63,10 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
   checkPublic(file,data);
   fs.writeFileSync(output,data);after+=data.length;
 }
+// The signed-in frame has an opaque origin. CSS masks need anonymous CORS
+// even for same-host artwork. Scope this to the published WebP icons only.
 if(target==='root')fs.writeFileSync('dist/_headers',
   '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
+  '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n'+
   '/move.html\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n');
 console.log(target,'production bytes',before,'=>',after);

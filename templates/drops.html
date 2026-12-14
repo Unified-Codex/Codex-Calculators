@@ -16,8 +16,22 @@
     <div class="dd-overview" aria-label="Database summary"><div><strong id="ddRows">—</strong><span>Drop entries</span></div><div><strong id="ddSources">—</strong><span>Unique sources</span></div><div><strong id="ddUpdated">—</strong><span>DE source update</span></div></div>
     <div class="dd-results-head"><div><h2>Search results</h2><p id="ddResultCount" aria-live="polite">Searching the database…</p></div><button class="dd-refresh" id="ddRefresh" type="button">Check for updates</button></div>
     <p class="dd-tip">Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.</p>
+    <p class="dd-tip" id="ddChanceHint" data-localized></p>
     <div id="ddResults" class="dd-results" aria-live="off"><div class="dd-empty">Loading the official drop data…</div></div>
     <button id="ddMore" class="dd-more" type="button" hidden>Show more results</button>
     <footer class="dd-footer"><p><strong>Official data source: Digital Extremes.</strong> <a href="https://warframe-web-assets.nyc3.cdn.digitaloceanspaces.com/uploads/cms/hnfvc0o3jnfvc873njb03enrf56.html" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">View Digital Extremes' original Warframe drop tables</a>.</p><p id="ddDetails">Daily GitHub Actions checks plus browser refresh and offline fallback. Source data is published by DE, which notes that its tables may not include every game system or hotfix.</p></footer>
   </div>
+  <dialog id="ddChance" aria-labelledby="ddChanceTitle" aria-describedby="ddChanceSource" data-localized>
+    <div class="dd-odds-head">
+      <span id="ddChanceLabel"></span>
+      <button type="button" id="ddChanceClose" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button>
+    </div>
+    <div class="dd-odds-body">
+      <h2 id="ddChanceTitle" dir="auto"></h2>
+      <p id="ddChanceSource"></p>
+      <div id="ddChanceMath"></div>
+      <ul id="ddChanceRows"></ul>
+      <p id="ddChanceNote"></p>
+    </div>
+  </dialog>
 </main>

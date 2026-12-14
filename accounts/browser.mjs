@@ -1,6 +1,7 @@
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {checkDisplay,functionalViewports} from '../scripts/browser/widescreen.mjs';
 import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
+import {installFeeds} from '../scripts/browser/feeds.mjs';
 import {chromium} from 'playwright';
 import {fake} from './fixture.mjs';
 import {shell} from '../scripts/shell.mjs';
@@ -29,8 +30,11 @@ const pushActions=[];
 let nextUser,production=false,upgrade='',pauseSave=false,pushFailure,loseSaveReply=false;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
+let rewardFixture='';
 function asset(file){
   let body=readFileSync(production?join('dist',file):file);
+  if(rewardFixture==='changed'&&file==='data/bounty-rewards.js')
+    body=body.toString().replaceAll('[["','[["Catalog update ');
   if(upgrade&&(file==='version.js'||file==='index.html'))body=body.toString().replaceAll(original,upgrade);
   if(file==='index.html'||file==='js/generated-launch.js')
     return body.toString().replaceAll('https://codex-accounts.unified-codex.workers.dev',origin)
@@ -59,10 +63,18 @@ const server=createServer(tls,async(req,res)=>{
       if(file==='sw.js'){
         // The source tests inject script failures. The production pass below
         // uses the real worker with hashes matching the local HTTPS origins.
-        if(!production){res.writeHead(404);res.end();return}
+        if(!production&&!rewardFixture){res.writeHead(404);res.end();return}
         const files=JSON.parse(readFileSync('build-assets.json')).files;
         body=shell(readFileSync('templates/sw.js','utf8'),
           upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
+        // Exercise malformed and duplicate signals through a genuine worker.
+        if(rewardFixture)body+=`
+          self.addEventListener('message',e=>{
+            if(e.data?.type!=='REWARD_PROBES')return;
+            for(const data of e.data.probes)e.source.postMessage(data);
+            e.source.postMessage({type:'PROBES_SENT'});
+          });
+        `;
       }else body=asset(file);
     }catch(error){
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
@@ -1306,6 +1318,57 @@ async function checkCached(viewport){
   console.log('Production signed-in and offline guest searches shared a single download of each catalog.');
   await cached.close();
 }
+async function checkSignedRewards(size){
+  ({env,rows,authorize}=fake());
+  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
+  rewardFixture='initial';
+  const ctx=await setup(size);
+  try{
+    await installFeeds(ctx);
+    const requests=[];
+    ctx.on('request',r=>{
+      const u=new URL(r.url());
+      if(u.pathname.endsWith('/data/bounty-rewards.js')&&u.searchParams.has('catalog'))requests.push(u);
+    });
+    const {page,frame}=await open(ctx,random(),'google','/?tool=bounties');
+    await checkDisplay(page,size);
+    await frame.locator('#btBoards section').nth(7).waitFor({state:'attached'});
+    await frame.locator('#btRefresh:enabled').waitFor();
+    const details=frame.locator('#btBoards section article details:visible').first();
+    await details.locator('summary').click();
+    const item=frame.locator('#btBoards section article details[open] p span').first();
+    const originalItem=await item.innerText();
+    const send=probes=>page.evaluate(async probes=>{
+      const worker=(await navigator.serviceWorker.ready).active;
+      await new Promise(resolve=>{
+        function receive(e){
+          if(e.data?.type!=='PROBES_SENT')return;
+          navigator.serviceWorker.removeEventListener('message',receive);resolve();
+        }
+        navigator.serviceWorker.addEventListener('message',receive);
+        worker.postMessage({type:'REWARD_PROBES',probes});
+      });
+    },probes);
+    const sample={type:'REWARDS_READY',version:original,build:'a'.repeat(24)};
+    await send([{...sample,version:'0.0.0'},{...sample,build:'../invalid'},{...sample,type:'OTHER'}]);
+    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+    assert.equal(await item.innerText(),originalItem);
+    assert.equal(requests.length,0);
+    rewardFixture='changed';
+    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+    await item.filter({hasText:'Catalog update '}).waitFor();
+    assert.equal(await item.innerText(),'Catalog update '+originalItem);
+    assert.equal(requests.length,1);
+    const [updated]=requests;
+    assert.equal(updated.origin+updated.pathname,pages+'data/bounty-rewards.js');
+    assert.match(updated.search,/^\?v=[\d.]+&catalog=[a-f0-9]{24}$/);
+    assert.equal(updated.searchParams.get('v'),original);
+    await send([{...sample,build:updated.searchParams.get('catalog')}]);
+    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+    assert.equal(requests.length,1);
+    console.log('Signed-in open Bounty updated once for a same-version reward-only install',size);
+  }finally{await ctx.close();rewardFixture=''}
+}
 async function checkMove(size){
   ({env,rows,authorize}=fake());
   Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
@@ -1466,6 +1529,7 @@ async function checkMove(size){
   }finally{pauseSave=false;await ctx.close()}
 }
 try {
+  for(const size of functionalViewports)await checkSignedRewards(size);
   for(const size of functionalViewports)await checkMove(size);
   for(const size of [desktopSize,uhd])await checkProfiles(size);
   for(const size of functionalViewports){

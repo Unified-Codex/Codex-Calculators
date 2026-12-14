@@ -1,4 +1,5 @@
 import sitewide from './browser/sitewide.mjs';
+import {checkToolIcons} from './browser/icons.mjs';
 import widescreen,{checkDisplay,functionalViewports,layoutDisplays} from './browser/widescreen.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
@@ -264,6 +265,7 @@ try {
     assert(await overflow()<=2,'Homepage overflow at '+width);
     if (!values.tool) {
     stage = 'hub icons and languages';
+    await checkToolIcons(page);
     const account=$('#calculatorHome .tm + #accountLink');
     assert(await account.isVisible());
     assert.equal(await account.innerText(),'Account');
@@ -288,6 +290,25 @@ try {
     for (const tier of ['Major','Minor','Micro']) {
       assert((await $('#versionPopup .patch-level').allTextContents()).includes(tier),tier+' patch-note label');
     }
+    // Keep three-part releases grouped with their patches. A visually hidden
+    // label or a two-pixel decorative line is not a readable badge.
+    await $('#patchSearch').fill('10.0.0');
+    const launch=$('#patchSearchResults .patch-note.launch.major');
+    assert.equal(await launch.count(),1);
+    assert.equal(await launch.locator('.patch-level').textContent(),'Major');
+    assert.equal(await launch.locator('.launch-url').getAttribute('href'),'https://unified-tools.com/');
+    assert(await launch.evaluate(card=>{
+      const box=card.getBoundingClientRect();
+      const badge=card.querySelector('.patch-level').getBoundingClientRect();
+      const star=card.querySelector('.launch-star').getBoundingClientRect();
+      return badge.height>=16&&badge.left>=box.left&&badge.right<=box.right&&
+        (badge.right<=star.left||badge.top>=star.bottom)&&card.scrollWidth<=card.clientWidth+1;
+    }),'Readable major badge and launch card at '+width);
+    await $('#patchSearch').fill('9.6.0');
+    assert.equal(await $('#patchSearchResults .patch-note.minor .patch-level').first().textContent(),'Minor');
+    await $('#patchSearch').fill('10.0.1');
+    assert.equal(await $('#patchSearchResults .patch-note.micro .patch-level').first().textContent(),'Micro');
+    assert.equal(await $('#patchSearchResults .patch-context').count(),0);
     await $('#patchSearch').fill('6.');
     const versions=await $('#patchSearchResults h3').allTextContents();
     const position=v=>versions.findIndex(s=>s.startsWith('Version '+v));

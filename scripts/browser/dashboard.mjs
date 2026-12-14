@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 export default async function({$,page,wait,overflow,width}){
   const card=id=>$('#dashGrid [data-panel="'+id+'"]');
+  // Hold an edit until after navigation and the first Dashboard paint.
+  // The writing window must refresh without another navigation or a poll.
+  async function delayedReturn(key,edit,panel){
+    await page.evaluate(key=>new Promise((ready,reject)=>{
+      navigator.locks.request(key,()=>new Promise(release=>{
+        window.releaseDashboardEdit=release;
+        ready();
+      })).catch(reject);
+    }),key);
+    try{
+      await edit();
+      await page.goBack();
+      await panel.waitFor();
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    }finally{
+      await page.evaluate(()=>{window.releaseDashboardEdit();delete window.releaseDashboardEdit});
+    }
+  }
   await $('#dashGotIt').click();
   await card('fissures').locator('.dash-row').first().waitFor();
   await wait(()=>!document.getElementById('dashRefresh').disabled);
@@ -98,8 +116,7 @@ export default async function({$,page,wait,overflow,width}){
   await fav.click();
   await arb.getByText('No matches').waitFor();
   await card('arb').locator('.dash-open').click();
-  await $('#arbSearch').fill('');
-  await page.goBack();
+  await delayedReturn('codex-arbitrations-v1',()=>$('#arbSearch').fill(''),arb);
   await arb.locator('.dash-row').nth(2).waitFor();
   assert.equal(await arb.locator('.dash-star').count(),3);
   await all.click();
@@ -139,8 +156,7 @@ export default async function({$,page,wait,overflow,width}){
   await card('weekly').locator('.dash-open').click();
   await $('#weeklyApp [data-weekly-id=netracells] .weekly-step-count').waitFor();
   assert.equal(await $('#weeklyPulseCount').innerText(),'1 / 5');
-  await $('[data-w-id=netracells][data-w-change="1"]').click();
-  await page.goBack();
+  await delayedReturn('codex-calcs-weekly-tracker-v1',()=>$('[data-w-id=netracells][data-w-change="1"]').click(),count);
   await wait(()=>document.querySelector('.dash-runs')?.textContent==='2 / 5');
   await minus.click();
   await wait(()=>document.querySelector('.dash-runs')?.textContent==='1 / 5');

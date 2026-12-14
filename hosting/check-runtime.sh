@@ -35,8 +35,11 @@ for(const name of ['?tool=weekly','index.html?account=1','sw.js','portau-link.ht
   const file=name.split('?')[0]||'index.html';
   const res=await fetch(url+name,{redirect:'manual'});
   assert.equal(res.status,200,name);
+  assert.equal(res.headers.get('access-control-allow-origin'),
+    /^assets\/icons\/[^/]+\.webp$/.test(file)?'*':null,'Anonymous public masks only: '+name);
   assert(Buffer.from(await res.arrayBuffer()).equals(readFileSync('dist/'+file)),name);
 }
 assert.equal((await fetch(url+'missing.js')).status,404);
 console.log('Local workerd verified root, login, direct links, 404 and every static asset.');
 JS
+node hosting/check-icons.mjs

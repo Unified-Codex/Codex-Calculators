@@ -50,7 +50,9 @@ for(const [before,after] of [
 ]){
   assert.equal(publicDestination(alias+before),site+after);
   const response=await www.fetch(request(alias+before));
-  const code=(await response.text()).match(/<script nonce="([^"]+)">(.+?)<\/script>/s);
+  const relay=await response.text();
+  assert(relay.includes('<title>Unified Tools</title>'));
+  const code=relay.match(/<script nonce="([^"]+)">(.+?)<\/script>/s);
   assert(response.headers.get('content-security-policy').includes("'nonce-"+code[1]+"'"));
   let destination;
   runInNewContext(code[2],{URL,URLSearchParams,location:{href:alias+before,replace:value=>{destination=value}}});
@@ -72,6 +74,10 @@ for(const name of files){
   assert(bytes.length<25*1024**2,name);
   if(!/\.(js|html|json|css)$/.test(name))continue;
   const page=targetBytes('preview',name,bytes).toString();
+  if(name.endsWith('.html')){
+    assert(targetBytes('root',name,bytes).toString().includes('<title data-fixed>Unified Tools</title>'),name);
+    assert.deepEqual(targetBytes('pages',name,bytes),bytes);
+  }
   assert(!/codex-[a-z-]+\.unified-codex\.workers\.dev|gc\.zgo\.at|goatcounter\.com|challenges\.cloudflare\.com/.test(page),name);
   if(name==='index.html'){
     assert(page.includes('noindex,nofollow,noarchive'));

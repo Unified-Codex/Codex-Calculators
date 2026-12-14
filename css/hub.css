@@ -303,6 +303,10 @@ a.upd.patreon svg{fill:currentColor}
 .calc-choice[data-open-calculator="teshin"] .choice-icon .steel-essence-art{width:40px;height:40px;transform:translateY(-1px)}
 
 /* Fit the painted part of each transparent source into the same 42px badge. */
+@media (forced-colors:active){
+  /* A mask paints with the background. Give it the user's text color. */
+  .calc-choice .choice-icon-mask{forced-color-adjust:none;background-color:CanvasText}
+}
 
 .calc-choice[data-open-calculator="riven"] .choice-icon-mask{--art-size:37px;transform:translate(0px,1px);--icon-art:url("../assets/icons/riven.webp")}
 .calc-choice[data-open-calculator="duplicate"] .choice-icon-mask{--art-size:62px;transform:translate(0px,-1px);--icon-art:url("../assets/icons/duplicate.webp")}

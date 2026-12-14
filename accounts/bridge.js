@@ -90,6 +90,12 @@ import {keys,valid} from './preferences.mjs';
       port1.postMessage({claim,scope,events});
     };
     port1.onmessage=({data:message})=>{
+      if(Object.hasOwn(message,'rewardBuild')){
+        // A lazy tracker may open after the catalog update.
+        window.codexRewardBuild=message.rewardBuild;
+        window.dispatchEvent(new Event('codex-rewards-ready'));
+        return;
+      }
       if(Object.hasOwn(message,'frameBottom')){frameInset(message.frameBottom);return}
       if(message.desktop){window.codexDesktop.receive(message.desktop);return}
       if(message.claim){
