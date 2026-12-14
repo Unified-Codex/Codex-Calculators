@@ -95,7 +95,7 @@ export default async function sitewide(ctx,url,account=false){
   });
   await installFeeds(ctx);
   if(!account)await installLobbies(ctx,new URL(url).origin);
-  const root=page=>account?page.frameLocator('iframe[title="Codex Calcs"]'):page;
+  const root=page=>account?page.frameLocator('iframe[title="Unified Tools"]'):page;
   const at=(page,css)=>root(page).locator(css);
   const wait=async(test,why)=>{
     const end=Date.now()+10000;
@@ -122,13 +122,13 @@ export default async function sitewide(ctx,url,account=false){
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
   await checkDisplay(home,home.viewportSize());
-  if(account)await home.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
+  if(account)await home.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
     await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});
-    if(account)await p.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
+    if(account)await p.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
     await at(p,'#'+tool+'App:not([aria-busy])').waitFor();
     await closeIntro(p);
     assert.equal(new URL(p.url()).origin,new URL(url).origin);

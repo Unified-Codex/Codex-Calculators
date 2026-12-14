@@ -92,7 +92,7 @@ const lateEnglish='An alert arrived late. Open the tracker for current missions.
 for(const guest of [true,false])for(const tag of ['codex-'+'x'.repeat(43),'push-test-12345']){
   await emitPush({end:Date.now()-1,tool:'bounties',guest,tag});
   const notice=pushed.pop();
-  assert.equal(notice.title,'Codex Calcs');
+  assert.equal(notice.title,'Unified Tools');
   assert.equal(notice.body,lateEnglish);
   assert.equal(notice.data.tool,'bounties');
   assert.equal(notice.data.guest,guest);
@@ -100,6 +100,10 @@ for(const guest of [true,false])for(const tag of ['codex-'+'x'.repeat(43),'push-
   assert.equal(notice.icon,scope+'icon-192.png');
 }
 assert.equal(badged,0,'Late tests and missions must remain visible without marking unread');
+for(const [title,shown] of [['Codex Calcs · Bounty','Unified Tools · Bounty'],['Unified Tools · Test','Unified Tools · Test'],['Custom title','Custom title']]){
+  await emitPush({title,tag:'push-test-12345'});
+  assert.equal(pushed.pop().title,shown);
+}
 await emitPush({end:Date.now()-1,lang:'ja'});
 assert.equal(pushed.pop().body,'通知の到着が遅れました。現在のミッションはトラッカーで確認してください。');
 for(const lang of ['__proto__',null,{},'unsupported']){
@@ -117,7 +121,7 @@ for(const tool of alertScopes)for(const guest of [true,false]){
   assert.equal(silent,false);
   assert.equal(data.guest,guest);assert.equal(data.tool,tool);
   assert.equal(icon,scope+'icon-192.png');
-  await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().title,'Codex Calcs');
+  await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().title,'Unified Tools');
 }
 assert.equal(badged,alertScopes.length*2,'Only real missions badge the installed app');
 const badge=sandbox.self.navigator.setAppBadge;

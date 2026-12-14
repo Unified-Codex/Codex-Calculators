@@ -173,7 +173,7 @@ async function open(context,id,provider='google',route=''){
   }
   assert.equal(await page.evaluate(()=>document.cookie==='' && Object.keys(localStorage).every(k=>['codex-account-enabled-v1','riven-calculator-public-views-v1'].includes(k)) && localStorage.getItem('codex-account-enabled-v1')==='1' && !sessionStorage.getItem('codex-sign-in-proof')),true);
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
-  const frame=page.frameLocator('iframe[title="Codex Calcs"]');
+  const frame=page.frameLocator('iframe[title="Unified Tools"]');
   assert.equal(await frame.locator('body').evaluate(async()=>{
     try{
       const res=await fetch(window.codexApiOrigin+'/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
@@ -218,7 +218,7 @@ async function checkStartup(context,width){
       await requested;await bridge;
       const frame=page.frames().find(f=>f!==page.mainFrame());
       assert(frame,'The public calculator shell must load during the account check');
-      assert.equal(await page.locator('#title').innerText(),'Opening Codex Calcs…');
+      assert.equal(await page.locator('#title').innerText(),'Opening Unified Tools…');
       assert.equal(await page.locator('#entry').getAttribute('aria-busy'),'true');
       assert(await page.locator('#desk').isHidden());
       assert(await frame.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools));
@@ -227,11 +227,11 @@ async function checkStartup(context,width){
       const detached=status!==200&&page.waitForEvent('framedetached',{predicate:removed=>removed===frame});
       await release();release=null;
       if(status===200){
-        await page.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
-        await page.frameLocator('iframe[title="Codex Calcs"]').locator('#calculatorHome').waitFor();
+        await page.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
+        await page.frameLocator('iframe[title="Unified Tools"]').locator('#calculatorHome').waitFor();
         assert.equal(page.frames().find(f=>f!==page.mainFrame()),frame,'Reuse the prepared frame');
       }else{
-        await Promise.all([detached,page.locator('iframe[title="Codex Calcs"]').waitFor({state:'detached'})]);
+        await Promise.all([detached,page.locator('iframe[title="Unified Tools"]').waitFor({state:'detached'})]);
         assert(frame.isDetached(),'Failed authentication must discard the prepared frame');
         assert(await page.locator('#entry:not([aria-busy])').isVisible());
         assert.equal(await page.locator('#title').innerText(),'Sign in');
@@ -319,7 +319,7 @@ async function checkActions(context,width){
   await at('[data-open-calculator="duplicate"]').click();
   await at('[data-tool-retry="duplicate"]').click();
   await at('#duplicateApp:not([aria-busy]) #duplicateOptimalCC').filter({hasText:'%'}).waitFor();
-  assert.equal(await page.locator('iframe[title="Codex Calcs"]').count(),1);
+  assert.equal(await page.locator('iframe[title="Unified Tools"]').count(),1);
   // Reject one edit during a delayed request, without blocking the next one.
   let release;
   const barrier=new Promise(resolve=>{release=resolve});
@@ -352,7 +352,7 @@ async function checkActions(context,width){
   assert(await page.locator('#latest').isVisible());
   page.once('dialog',dialog=>dialog.accept());
   await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#latest').click()]);
-  await page.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
+  await page.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
   assert.equal(await storedZone(),'UTC');
   // Expire this disposable session. The draft stays hidden until the same
   // verified account signs back in. No storage or secrets cross the frame.
@@ -506,7 +506,7 @@ async function checkNative(context,mode,root,host){
       await box.locator('button').click();
       await popup.waitFor();
       assert.equal(await popup.getAttribute('data-alert-scope'),'bounties');
-      assert(await popup.getByText('Codex Calcs · Test notification',{exact:true}).isVisible());
+      assert(await popup.getByText('Unified Tools · Test notification',{exact:true}).isVisible());
       assert(await popup.evaluate(el=>{
         const r=el.getBoundingClientRect();
         return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;
@@ -543,7 +543,7 @@ async function checkNative(context,mode,root,host){
       const close=popup.getByRole('button',{name:'Dismiss notification',exact:true});
       const bounds=await close.boundingBox();
       const hit=await host.evaluate(box=>{
-        const frame=document.querySelector('iframe[title="Codex Calcs"]');
+        const frame=document.querySelector('iframe[title="Unified Tools"]');
         const r=frame?.getBoundingClientRect();
         return {bounds:box,frame:r?{x:r.x,y:r.y,width:r.width,height:r.height}:null,
           surfaceInert:document.querySelector('#surface')?.inert,
@@ -642,7 +642,7 @@ async function checkPush(mode,root,host){
   assert.equal(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
   assert.equal(await root.locator('[data-push-quiet],.mission-push input[type="time"]').count(),0);
   assert.equal(await panel.getByRole('button',{name:/quiet hours/i}).count(),0);
-  assert.equal((await panel.innerText()).includes('reopen Codex Calcs on this device'),!save.guest);
+  assert.equal((await panel.innerText()).includes('reopen Unified Tools on this device'),!save.guest);
   // Keep the confirmed digest to exercise the legacy-record override in both
   // modes. A routine sync must clear the old range without another opt-in.
   try{await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor()}
@@ -896,7 +896,7 @@ async function checkUpgrade(context,page,frame,viewport){
     const timing=measure('fresh launch '+mode);
     await launch.goto(pages+'?'+mode+'=1&tool=portau',{waitUntil:'domcontentloaded'});
     await checkDisplay(launch,viewport);
-    const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Codex Calcs"]');
+    const content=mode==='guest'?launch:launch.frameLocator('iframe[title="Unified Tools"]');
     await content.locator('#ptSolo').waitFor();
     assert.deepEqual(failedAssets,[],'Update activation must not interrupt startup assets');
     assert.equal(await version(launch),upgrade);
@@ -1018,7 +1018,7 @@ async function checkRestart(viewport){
       body:asset('js/generated-bridge.js').toString().replace('postMessage({nonce,version}', 'postMessage({nonce}')
     }),{times:1});
     await resumed.page.reload();
-    await resumed.page.locator('iframe[title="Codex Calcs"][src*="_release_check="]:not([aria-busy])').waitFor();
+    await resumed.page.locator('iframe[title="Unified Tools"][src*="_release_check="]:not([aria-busy])').waitFor();
     await resumed.frame.locator('#ptSolo').waitFor();
     console.log('Discarded a stale frame and resumed with the current calculator.');
     assert((await ctx.cookies()).some(c=>c.name===cookie.name&&c.value===cookie.value));
@@ -1484,7 +1484,7 @@ async function checkMove(size){
   const key='riven-calculator-saved-setups-v1',arbs='codex-arbitrations-v1';
   const name='Crit>Damage '+random().slice(0,8);
   const writes=()=>transfers.get('/api/save')||0;
-  const selector='iframe[title="Codex Calcs"]';
+  const selector='iframe[title="Unified Tools"]';
   try{
     await ctx.addInitScript(({newOrigin,key})=>{
       if(window===parent&&location.origin===newOrigin){

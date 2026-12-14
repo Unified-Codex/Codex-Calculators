@@ -574,7 +574,7 @@ function policyMarkdown(html) {
   // A readable GitHub copy for providers that don't accept workers.dev links.
   const main=html.split('</header>')[1].split('<nav')[0];
   return main.trim().split('\n').map(line=>line
-    .replace('<h1>','# Codex Calcs · ').replace('<h2>','## ')
+    .replace('<h1>','# Unified Tools · ').replace('<h2>','## ')
     .replace(/<\/?strong>/g,'**').replace(/<\/?p>|<\/h[12]>/g,'')
     .replace('<a href="./privacy.html">Privacy Policy</a>','[Privacy Policy](privacy.md)')
   ).join('\n\n');

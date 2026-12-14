@@ -13,8 +13,7 @@ export function targetBytes(target,name,bytes){
     text=text.replace(/<title>[^<]*<\/title>/,'<title data-fixed>Unified Tools</title>');
   }
   if(name==='index.html'){
-    text=text.replace('rel="canonical" href="./"','rel="canonical" href="'+host+'/"')
-      .replace('https://unified-codex.github.io/Codex-Calculators/icon-512.png',host+'/icon-512.png');
+    text=text.replace('rel="canonical" href="./"','rel="canonical" href="'+host+'/"');
   }
   if(target==='preview'){
     // No production origin is trusted for the hosted, disposable preview.
