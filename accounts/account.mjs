@@ -65,7 +65,7 @@ function claimAlert({claim,events,scope},source){
   const now=Date.now();
   for(const [id,end] of heard)if(end<=now)heard.delete(id);
   if(!Number.isSafeInteger(claim)||!Array.isArray(events)||events.length>256||
-     !['bounties','fissures','arbitrations'].includes(scope))return;
+     !window.codexPush.names.includes(scope))return;
   let remaining=events.length,allowed=false;
   const done=won=>{
     allowed||=won;

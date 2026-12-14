@@ -1,8 +1,10 @@
 // Bound as globalOutbound by runtime-test.capnp. Native fetch reaches this
 // in-process service; its own outbound network is denied. No live endpoints,
 // private subscriptions, signing keys or response contents are logged.
-let mode='direct';
-const counters=()=>({pushes:0,verified:0,primary:0,backup:0,redirectTargets:0,unknown:0,arbitrations:0,decrypted:0,messages:[]});
+let mode='direct',alarmFeed;
+const alarmURLs={arbitrations:'https://browse.wf/arbys.txt',fissures:'https://api.warframestat.us/pc/fissures',
+  world:'https://api.warframestat.us/pc/syndicateMissions'};
+const counters=()=>({pushes:0,verified:0,primary:0,backup:0,redirectTargets:0,unknown:0,feedReads:0,decrypted:0,messages:[]});
 let stats=counters();
 const assert=(value,message)=>{if(!value)throw Error(message)};
 const decode=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
@@ -36,8 +38,9 @@ const fissures=()=>[{id:'native-runtime-fissure',node:'Hepit (Void)',tier:'Lith'
 export default {async fetch(request){
   const url=new URL(request.url);
   if(url.hostname==='fixture.internal'){
-    if(url.pathname==='/arbitration'&&request.method==='POST'){
-      mode='arbitration';stats=counters();
+    if(url.pathname==='/alarms'&&request.method==='POST'){
+      alarmFeed=(await request.json()).feed;assert(Object.hasOwn(alarmURLs,alarmFeed),'known alarm fixture feed');
+      mode='alarms';stats=counters();
       const key=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
       receiver={key,auth:crypto.getRandomValues(new Uint8Array(16)),
         publicKey:new Uint8Array(await crypto.subtle.exportKey('raw',key.publicKey))};
@@ -73,27 +76,31 @@ export default {async fetch(request){
     assert(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,decode(signature),
       new TextEncoder().encode(head+'.'+payload)),'native VAPID signature is invalid');
     stats.verified++;
-    if(url.pathname==='/disposable-runtime-arbitration'){
+    if(url.pathname==='/disposable-runtime-alarm'){
       const message=await decrypt(body);
-      assert(message.tool==='arbitrations'&&message.end>target,'native Arbitration payload');
-      stats.decrypted++;stats.messages.push({tag:message.tag,body:message.body,end:message.end});
+      assert(message.tool===(alarmFeed==='world'?'bounties':alarmFeed)&&message.end>target,'native mission payload');
+      stats.decrypted++;stats.messages.push({tag:message.tag,tool:message.tool,body:message.body,end:message.end});
     }
     const status=Number(/-redirect-(\d+)$/.exec(url.pathname)?.[1]);
     return status?redirect(status):new Response(null,{status:201});
   }
-  if(request.url==='https://browse.wf/arbys.txt'&&mode==='arbitration'){
+  if(mode==='alarms'&&request.url===alarmURLs[alarmFeed]){
     assert(request.method==='GET'&&!request.headers.has('Authorization'),'schedule request carried credentials');
     assert((await request.arrayBuffer()).byteLength===0,'schedule request carried a body');
-    stats.arbitrations++;
-    return new Response(Array.from({length:48},(_,i)=>{
+    stats.feedReads++;
+    if(alarmFeed==='arbitrations')return new Response(Array.from({length:48},(_,i)=>{
       // Keep fixture dates stable even when the bundled snapshot moves forward.
       const time=target/1000-3600+i*3600,id=['ClanNode17','SolNode81','SolNode412'][i]||'SolNode25';
       return time+','+id;
     }).join('\n'));
+    const timing={activation:new Date(target).toISOString(),expiry:new Date(target+3600000).toISOString()};
+    return Response.json(alarmFeed==='fissures'?[{...timing,id:'native-first-fissure',node:'Hepit (Void)',tier:'Lith',
+      missionType:'Capture',isStorm:false,isHard:false}]:[{...timing,id:'CetusSyndicate',jobs:[
+      {id:'CaptureBountyCapTwo'+(target+3600000),type:'Capture',enemyLevels:[5,15]}]}]);
   }
   const primary=request.url==='https://api.warframestat.us/pc/fissures';
   const backup=request.url==='https://codex-accounts.unified-codex.workers.dev/api/rotations';
-  if(primary||backup){
+  if(mode!=='alarms'&&(primary||backup)){
     assert(request.method==='GET'&&!request.headers.has('Authorization'),'feed request carried credentials');
     assert((await request.arrayBuffer()).byteLength===0,'feed request carried a body');
     stats[primary?'primary':'backup']++;

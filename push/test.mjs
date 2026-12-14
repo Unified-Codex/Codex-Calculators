@@ -66,6 +66,33 @@ function arbitrationHarness(t){
       db.exec('INSERT INTO watch SELECT topic,id,feed FROM old_watch');db.exec('DROP TABLE old_watch');reopen();
     }};
 }
+function timedHarness(t,feed,filters,read,render=describe){
+  const target=Date.UTC(2026,11,14,12);let clock=target-500;
+  t.mock.method(Date,'now',()=>clock);
+  const h=harness(),send=h.engine.send;
+  const reader=async(source,time)=>{assert.equal(source,feed);h.polls.push(source);return read(time)};
+  h.engine.read=reader;h.engine.render=render;
+  return Object.assign(h,{target,at(time){clock=time},
+    record(i){return {...fixture(i).record,zone:'America/New_York',filters:structuredClone(filters)}},
+    reopen(){h.engine=new Dispatch(h.s,h.env,send,reader,render)},
+    async tick(time){clock=time;await h.engine.capture(feed,time);await h.engine.drain(time)}});
+}
+function feedFixture(feed){
+  const iso=time=>new Date(time).toISOString();
+  if(feed==='fissures')return {filters:{fissures:[{mode:0,node:'Hepit (Void)'}]},raw:(start,end)=>[
+    {id:'shared-fissure-'+end,node:'Hepit (Void)',tier:'Lith',missionType:'Capture',isHard:false,isStorm:false,
+      activation:iso(start),expiry:iso(end)}]};
+  if(feed==='world')return {filters:{bounties:[{board:'e',tier:'1',mission:'CaptureBountyCapTwo'}]},raw:(start,end)=>[
+    {id:'CetusSyndicate',activation:iso(start),expiry:iso(end),jobs:[
+      {id:'CaptureBountyCapTwo'+end,type:'Capture',enemyLevels:[5,15]}]}]};
+  if(feed==='cetus')return {filters:{bounties:[{board:'e',tier:'hunt',mission:'Teralyst'}]},
+    raw:(start,end)=>({isDay:false,activation:iso(start),expiry:iso(end)})};
+  if(feed==='oracle')return {filters:{bounties:[{board:'z',tier:'1',mission:'SolNode231',task:'ZarimanExterminateFastCompleteChallenge'}]},
+    raw:(_start,end)=>({expiry:end,bounties:{ZarimanSyndicate:[
+      {node:'SolNode231',challenge:'/ZarimanExterminateFastCompleteChallenge'},...[230,232,233,235].map(id=>({node:'SolNode'+id}))]}})};
+  return {filters:{bounties:[{board:'e',tier:'field',mission:'ReclamationBountyCap'}]},
+    raw:(_start,end)=>({expiry:end,CetusSyndicate:{TentA:['/ReclamationBountyCap']}})};
+}
 async function workerFixture(){
   // Exercise the real fetch handler. Only Cloudflare's base class is replaced;
   // bindings and storage are disposable fixtures, never production services.
@@ -451,6 +478,128 @@ test('Arbitration delivery uses the last available attempt once and ignores the 
   h.at(h.target+500);await h.engine.run();
   assert.deepEqual(h.posts.map(p=>p.sub.endpoint),[first.endpoint]);assert.equal(h.engine.budget(Date.now()).attempts,2500);
   await h.engine.run();assert.equal(h.posts.length,1,'The daily cap also applies between alarm batches');
+});
+for(const feed of ['fissures','world','cetus'])test('shared activation timing recovers '+feed+' once and excludes late/legacy watches',async t=>{
+  const data=feedFixture(feed),duration=3600000;let phase=0;
+  const h=timedHarness(t,feed,data.filters,time=>parse(feed,data.raw(h.target+phase*duration,h.target+(phase+1)*duration),time));
+  const legacy=h.record(220),early=h.record(221),late=h.record(222);
+  await h.engine.api(legacy);h.engine.sql('UPDATE watch SET armed=0');await h.engine.api(early);
+  h.at(h.target+100);await h.engine.api(late);h.reopen();await h.tick(h.target+500);
+  assert.deepEqual(h.posts.map(p=>p.sub.endpoint),[early.endpoint]);
+  const event=JSON.parse(h.engine.one('SELECT event FROM jobs').event);
+  assert.equal(event.start,h.target);assert.equal(event.firstSample,true);assert.equal(event.capturedAt,h.target+500);
+  h.reopen();await h.tick(h.target+1000);assert.equal(h.posts.length,1,'Restart cannot replay the recovered occurrence');
+  phase=1;await h.tick(h.target+duration+4000);
+  assert.deepEqual(new Set(h.posts.slice(1).map(p=>p.sub.endpoint)),new Set([legacy.endpoint,early.endpoint,late.endpoint]));
+  assert.equal(new Set(h.posts.map(p=>p.msg.tag)).size,2);
+});
+for(const feed of ['oracle','field'])test('failed first '+feed+' read cannot turn its unknown-start initial snapshot into a delivery',async t=>{
+  const data=feedFixture(feed),duration=3600000;let failed=true,phase=0;
+  const h=timedHarness(t,feed,data.filters,time=>{
+    if(failed)throw Error('disposable first-read outage');
+    return parse(feed,data.raw(h.target+phase*duration,h.target+(phase+1)*duration),time);
+  });
+  await h.engine.api(h.record(223));await h.tick(h.target+500);
+  assert.equal(h.engine.get('recent-'+feed),null);assert.equal(h.posts.length,0);
+  assert.equal(h.engine.get('times')[feed],h.target+90500);
+  failed=false;h.reopen();await h.tick(h.target+90500);assert.equal(h.posts.length,0,'First successful sample must remain silent');
+  assert(Array.isArray(h.engine.get('recent-'+feed)));
+  phase=1;await h.tick(h.target+duration+4000);assert.equal(h.posts.length,1);
+  const event=JSON.parse(h.engine.one('SELECT event FROM jobs').event);
+  assert.equal(event.start,undefined);assert.equal(event.firstSample,false);assert.equal(event.capturedAt,h.target+duration+4000);
+});
+test('a successful empty snapshot survives restart and is written only once',async t=>{
+  let event;
+  const h=timedHarness(t,'fissures',{fissures:[{mode:0,node:'Hepit (Void)'}]},time=>({next:time+1000,events:event?[event]:[]}));
+  await h.engine.api(h.record(224));let writes=0;const put=h.engine.put.bind(h.engine);
+  h.engine.put=(key,value)=>{if(key==='recent-fissures')writes++;return put(key,value)};
+  await h.tick(h.target);await h.tick(h.target+1000);assert.equal(writes,1);assert.deepEqual(h.engine.get('recent-fissures'),[]);
+  event={scope:'fissures',id:'empty-then-new',end:h.target+3600000,topics:['0|hepit (void)'],
+    row:{node:'Hepit (Void)',tier:'Lith',type:'Capture',path:0}};
+  h.reopen();await h.tick(h.target+2000);assert.equal(h.posts.length,1,'An empty success is an established baseline');
+});
+test('re-enabling an unwatched unknown-start feed establishes a fresh silent baseline only for that feed',async t=>{
+  const data=feedFixture('oracle'),fissures=[{mode:0,node:'Hepit (Void)'}];let phase=0;
+  const h=timedHarness(t,'oracle',data.filters,time=>parse('oracle',data.raw(0,h.target+(phase+1)*3600000),time));
+  const record=h.record(225);record.filters.fissures=fissures;
+  await h.engine.api(record);await h.tick(h.target+500);assert.equal(h.posts.length,0);
+  const other=[['untouched-fissure',h.target+7200000]];h.engine.put('recent-fissures',other);
+  h.engine.put('times',{...h.engine.get('times'),fissures:h.target+12345});
+  h.at(h.target+1000);await h.engine.api({...record,filters:{fissures}});
+  h.at(h.target+3600000+4000);phase=1;await h.engine.api(record);
+  assert.equal(h.engine.get('recent-oracle'),null);assert.equal(h.engine.get('times').oracle,undefined);
+  assert.deepEqual(h.engine.get('recent-fissures'),other);assert.equal(h.engine.get('times').fissures,h.target+12345);
+  await h.tick(Date.now());assert.equal(h.posts.length,0,'An earlier inactive watching period cannot authorize this initial snapshot');
+  phase=2;await h.tick(h.target+7200000+4000);assert.equal(h.posts.length,1);
+});
+for(const change of ['path','search','hidden','quiet'])test('current '+change+' preferences suppress an already-claimed Bounty before sending',async t=>{
+  const data=feedFixture('world');
+  const h=timedHarness(t,'world',data.filters,time=>parse('world',data.raw(h.target,h.target+3600000),time));
+  const record=h.record(226);await h.engine.api(record);h.at(h.target+500);await h.engine.capture('world',Date.now());
+  const signingKey=await h.engine.key();let entered,release;
+  const ready=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  h.engine.key=async()=>{entered();await gate;return signingKey};
+  const sending=h.engine.drain(Date.now());await ready;h.at(h.target+600);
+  const changed=structuredClone(record);
+  if(change==='hidden')changed.hidden=['e'];else if(change==='quiet')changed.quiet=[360,480];
+  else changed.filters.bounties[0][change]=change==='path'?'steel':'unmatched-fixture-search';
+  assert((await h.engine.api(changed)).ok);assert.equal(h.engine.one('SELECT armed FROM watch').armed,h.target-500);
+  release();await sending;assert.equal(h.posts.length,0);assert.equal(h.engine.budget(Date.now()).attempts,1);
+  await h.engine.api(record);await h.engine.drain(Date.now());assert.equal(h.posts.length,0,'Suppressed claims never replay');
+});
+for(const readd of [false,true])test('unknown-start captured jobs recheck watch membership after signing, re-add='+readd,async t=>{
+  const data=feedFixture('field');let phase=0;
+  const h=timedHarness(t,'field',data.filters,time=>parse('field',data.raw(0,h.target+(phase+1)*3600000),time));
+  const record=h.record(227);await h.engine.api(record);await h.tick(h.target+500);
+  phase=1;h.at(h.target+3600000+4000);await h.engine.capture('field',Date.now());
+  const signingKey=await h.engine.key();let entered,release;
+  const ready=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  h.engine.key=async()=>{entered();await gate;return signingKey};
+  const sending=h.engine.drain(Date.now());await ready;h.at(Date.now()+100);
+  await h.engine.api({...record,filters:{arbitrations:[]}});
+  if(readd){h.at(Date.now()+100);await h.engine.api(record)}
+  release();await sending;assert.equal(h.posts.length,0);assert.equal(h.engine.budget(Date.now()).attempts,1);
+  assert.equal(h.engine.one('SELECT count(*) n FROM devices').n,1);
+  await h.engine.drain(Date.now());assert.equal(h.posts.length,0);
+});
+test('legacy jobs without activation or capture time still require a current matching watch',async t=>{
+  const h=timedHarness(t,'fissures',{fissures:[{mode:0,node:'Hepit (Void)'}]},()=>({events:[],next:Date.now()+1000}));
+  const record=h.record(228);await h.engine.api(record);
+  const event={scope:'fissures',id:'legacy-job',end:h.target+3600000,topics:['0|hepit (void)'],
+    row:{node:'Hepit (Void)',tier:'Lith',type:'Capture',path:0}};
+  h.engine.sql('INSERT INTO jobs VALUES(?,?,?,?,?,?)','L'.repeat(43),JSON.stringify(event),event.end,0,1,Date.now());
+  await h.engine.drain(Date.now());assert.equal(h.posts.length,1,'Preserve legacy eligibility when its watch still matches');
+  h.engine.sql('INSERT INTO jobs VALUES(?,?,?,?,?,?)','M'.repeat(43),JSON.stringify({...event,id:'legacy-disabled'}),event.end,0,1,Date.now());
+  const signingKey=await h.engine.key();let entered,release;
+  const ready=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);
+  h.engine.key=async()=>{entered();await gate;return signingKey};
+  const sending=h.engine.drain(Date.now());await ready;
+  await h.engine.api({...record,filters:{arbitrations:[]}});release();await sending;
+  assert.equal(h.posts.length,1,'Legacy compatibility cannot bypass current opt-out');
+});
+test('a trusted future adapter inherits timing, future activation guards and bounded topics without API scope access',async t=>{
+  const feed='fixture-future-feed',scope='fixture-future',topic='fixture-future|mission';let event;
+  const render=(e,prefs)=>({title:'Future fixture',body:e.row.name,tool:e.scope,end:e.end,guest:prefs.guest});
+  const h=timedHarness(t,feed,{arbitrations:[]},time=>({events:event?[event]:[],next:time+1000}),render);
+  const record=h.record(229);
+  assert.equal((await h.engine.api({...record,filters:{[scope]:['mission']}})).status,400,'Registry/API scopes remain fixed');
+  assert.equal(describe({scope,row:{},end:h.target+3600000},{lang:'en',guest:true,filters:{}}),null,'Production renderer rejects an unimplemented scope');
+  await h.engine.api(record);
+  // Simulate a deliberately installed trusted adapter, never a public registry mutation.
+  const prefs=JSON.parse(h.engine.one('SELECT prefs FROM devices').prefs);prefs.filters[scope]=[];
+  h.engine.sql('UPDATE devices SET prefs=?',JSON.stringify(prefs));
+  h.engine.sql('INSERT INTO watch(topic,id,feed,armed) VALUES(?,?,?,?)',topic,1,feed,h.target-500);
+  event={scope,id:'future-one',start:h.target,end:h.target+3600000,topics:[topic],row:{name:'First fixture mission'}};
+  await h.tick(h.target+500);assert.equal(h.posts.length,1);assert.equal(h.posts[0].msg.tool,scope);
+  h.reopen();await h.tick(h.target+1500);assert.equal(h.posts.length,1);
+  event={...event,id:'not-active-yet',start:h.target+5000,row:{name:'Later fixture mission'}};
+  await h.tick(h.target+2500);assert.equal(h.posts.length,1);
+  assert(!h.engine.get('recent-'+feed).some(([id])=>id===event.id),'Future occurrences remain unseen until active');
+  await h.tick(h.target+5500);assert.equal(h.posts.length,2);
+  event={...event,id:'third-topic',start:h.target+6000,topics:['fixture-future|a','fixture-future|b',topic]};
+  await h.tick(h.target+6500);assert.equal(h.posts.length,2,'More than two topics must not partially dispatch');
+  assert(!h.engine.get('recent-'+feed).some(([id])=>id===event.id));
+  event={...event,topics:['fixture-future|a',topic]};await h.tick(h.target+7500);assert.equal(h.posts.length,3);
 });
 test('delayed lock-screen test survives the page closing, respects limits and cancels on opt-out',async()=>{
   const {engine,posts,s,env}=harness(),{record}=fixture(11);

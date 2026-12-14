@@ -8,11 +8,14 @@ import {webcrypto} from 'node:crypto';
 // subscription, account or external service is used by these regression tests.
 const source=fs.readFileSync('js/desktop.js','utf8');
 const words=fs.readFileSync('js/alert-words.js','utf8');
+const registry=fs.readFileSync('js/alert-tools.js','utf8');
 const bounty=fs.readFileSync('tools/bounty-alerts.js','utf8');
 const plain=value=>JSON.parse(JSON.stringify(value));
-const scopes=['fissures','bounties','arbitrations'];
 const shared=()=>({storage:new Map(),locks:new Map()});
-function harness({pool=shared(),login='',bind=true}={}){
+function harness({pool=shared(),login='',bind=true,configure=()=>{}}={}){
+  const catalog={};vm.runInNewContext(registry,{window:catalog});configure(catalog);
+  const scopes=Object.keys(catalog.codexAlertTools).filter(scope=>typeof catalog.codexAlertAdapters[scope]?.sanitize==='function'&&
+    typeof catalog.codexAlertAdapters[scope]?.monitor==='function');
   const state={alive:true,focused:true,hidden:false,previews:0,native:[],updates:[],receipts:[],pushEnabled:[],lang:'en'};
   const windowEvents=new Map(),workerEvents=new Map(),timers=new Map();let timer=0;
   const listen=(map,name,fn)=>{if(!map.has(name))map.set(name,new Set());map.get(name).add(fn)};
@@ -59,7 +62,7 @@ function harness({pool=shared(),login='',bind=true}={}){
     locks:{request(key,fn){const result=(pool.locks.get(key)||Promise.resolve()).then(fn);pool.locks.set(key,result.catch(()=>{}));return result}}};
   const push={snapshot:()=>({supported:true,enabled:[...state.pushEnabled],quiet:[0,0]}),stop(){},async handle(){},
     receipt(data){state.receipts.push(plain(data));return state.acceptReceipt?.(data)??false}};
-  const win={isSecureContext:true,Notification,codexPush:{host:()=>push},codexPushControls:{receive(){},bind:()=>()=>{}},
+  const win={...catalog,isSecureContext:true,Notification,codexPush:{names:scopes,host:()=>push},codexPushControls:{receive(){},bind:()=>()=>{}},
     codexResolvedLanguage:()=>state.lang,addEventListener:(name,fn)=>listen(windowEvents,name,fn),
     removeEventListener:(name,fn)=>forget(windowEvents,name,fn),open(){throw Error('No external navigation in this test')}};
   const context=vm.createContext({window:win,parent:win,document,navigator,Notification,
@@ -83,6 +86,41 @@ function harness({pool=shared(),login='',bind=true}={}){
 }
 const notice=(fields={})=>({type:'CODEX_PUSH_RECEIPT',tool:'bounties',guest:true,tag:'codex-'+'A'.repeat(43),
   end:Date.now()+600000,receivedAt:Date.now(),display:'submitted',late:false,title:'Favorite bounty',body:'Mission · Stage',...fields});
+
+test('all registered tools retain their explicit titles and guest/account routes when registry order changes',async()=>{
+  const expected={fissures:'Favorite fissure',bounties:'Favorite bounty',arbitrations:'Favorite arbitration'};
+  for(const login of ['','fixture-account']){
+    const h=harness({login,configure:win=>{
+      win.codexAlertTools=Object.fromEntries(Object.entries(win.codexAlertTools).reverse());
+    }});
+    assert.deepEqual([...h.win.codexPush.names].sort(),Object.keys(expected).sort());
+    for(const [scope,title] of Object.entries(expected)){
+      const request={action:'notify',scope,id:'one-occurrence',end:Date.now()+60000,body:'Mission',lang:'en'};
+      const before=h.state.native.length;
+      await h.host.handle(request);await h.host.handle(request);
+      assert.equal(h.state.native.length,before+1);
+      assert.equal(h.state.native.at(-1).title,'Codex Calcs · '+title);
+      assert.deepEqual(plain(h.state.native.at(-1).data),{tool:scope,guest:!login});
+      h.popup().querySelector('[data-alert-open]').click();assert.equal(h.state.route,scope);
+    }
+    h.host.stop();
+  }
+});
+
+test('a trusted future adapter uses shared desktop delivery with an explicit non-positional title',async()=>{
+  for(const login of ['','fixture-account']){
+    const h=harness({login,configure:win=>{
+      win.codexAlertTools={future:{key:'codex-alert-fixture-v1',field:'items',title:11,extraKeys:[]},...win.codexAlertTools};
+      win.codexAlertAdapters={...win.codexAlertAdapters,future:{watch:[],sanitize:values=>values,monitor:()=>true}};
+    }});
+    h.win.codexAlertWords.en+='|Favorite future tool';
+    const request={action:'notify',scope:'future',id:'one-occurrence',end:Date.now()+60000,body:'Future mission',lang:'en'};
+    await h.host.handle(request);await h.host.handle(request);
+    assert.equal(h.state.native.length,1);assert.equal(h.state.native[0].title,'Codex Calcs · Favorite future tool');
+    assert.deepEqual(plain(h.state.native[0].data),{tool:'future',guest:!login});
+    h.popup().querySelector('[data-alert-open]').click();assert.equal(h.state.route,'future');h.host.stop();
+  }
+});
 
 test('local Test runs its selected player in the click gesture and still displays if audio fails',async()=>{
   for(const sound of ['orokin',''])for(const throws of [false,true]){

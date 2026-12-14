@@ -7,12 +7,20 @@ const sources=['arbitrations','fissures','oracle','world','field','cetus'];
 const fail=(status,code,reason)=>({status,...(code?{code}:{}),...(reason?{reason}:{})});
 const limited=(reason,seconds)=>({...fail(429,'limit',reason),retryAfter:Math.min(86400,Math.max(1,Math.ceil(seconds)))});
 const json=JSON.stringify;
+const text=(value,limit)=>typeof value==='string'&&value.length>0&&value.length<=limit;
+// Feed adapters return bounded, currently relevant occurrences. A supplied
+// activation is optional; capture time must never be mistaken for activation.
+const eventStart=event=>Number.isSafeInteger(event.start)&&event.start>=0&&event.start<event.end?event.start:null;
+const capturedAt=event=>Number.isSafeInteger(event.capturedAt)&&event.capturedAt>=0&&event.capturedAt<event.end?event.capturedAt:null;
+const validEvent=event=>event&&text(event.id,1024)&&text(event.scope,64)&&
+  Number.isSafeInteger(event.end)&&Array.isArray(event.topics)&&event.topics.length>0&&event.topics.length<=2&&
+  event.topics.every(topic=>text(topic,2048))&&event.row&&typeof event.row==='object'&&!Array.isArray(event.row);
 
 // One private, hibernatable object. No login binding, account database or API credentials.
 // One cursor per new mission, not a job or delivery ledger per recipient.
 export class Dispatch {
-  constructor(storage,env,send=deliver,read=poll){
-    this.storage=storage;this.env=env;this.send=send;this.read=read;
+  constructor(storage,env,send=deliver,read=poll,render=describe){
+    this.storage=storage;this.env=env;this.send=send;this.read=read;this.render=render;
     this.sql=(s,...args)=>[...storage.sql.exec(s,...args)];
     this.one=(...args)=>this.sql(...args)[0];
     this.sql('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
@@ -123,7 +131,7 @@ export class Dispatch {
     if(this.env.PAUSED==='yes'&&!['off','testStatus'].includes(data.op))return fail(503,'unavailable','ServicePaused');
     if(data.op==='key')return {publicKey:(await this.key()).publicKey};
     if(!/^[\w-]{43}$/.test(data.token)||!['save','off','test','testStatus'].includes(data.op))return fail(400);
-    if(data.op==='testStatus'&&(!['fissures','bounties','arbitrations'].includes(data.scope)||
+    if(data.op==='testStatus'&&(!Object.hasOwn(model.codexAlertTools,data.scope)||
        typeof data.tag!=='string'||!/^push-test-\d{1,16}$/.test(data.tag)))return fail(400);
     const owner=await hash(data.token);
     if(typeof data.endpoint!=='string'||data.endpoint.length>2048)return fail(400);
@@ -204,6 +212,8 @@ export class Dispatch {
     const previous=saved?this.sql('SELECT topic FROM watch WHERE id=?',saved.id):[];
     const old=new Set(previous.map(row=>row.topic));
     const gone=[...old].filter(t=>!topics.has(t)),added=[...topics].filter(([t])=>!old.has(t));
+    const starting=[...new Set(added.map(([,feed])=>feed))]
+      .filter(feed=>!this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed));
     budget.edits+=6+4*(gone.length+added.length);
     if(budget.edits>MAX_EDITS)return limited('edits',((budget.day+1)*DAY-now)/1000);
     if(!saved&&this.one('SELECT count(*) AS n FROM devices').n>=1000)
@@ -214,6 +224,14 @@ export class Dispatch {
         name,owner,json(sub),json(prefs),now+90*DAY);
       for(const t of gone)this.sql('DELETE FROM watch WHERE topic=? AND id=?',t,id);
       for(const [t,feed] of added)this.sql('INSERT INTO watch(topic,id,feed,armed) VALUES(?,?,?,?)',t,id,feed,now);
+      // A feed that was unwatched needs a new baseline. Retain its queued jobs
+      // and source cache; the new watch cannot inherit their captured cutoffs.
+      const times=this.get('times')||{};let changed=false;
+      for(const feed of starting){
+        this.sql('DELETE FROM meta WHERE k=?','recent-'+feed);
+        if(Object.hasOwn(times,feed)){delete times[feed];changed=true}
+      }
+      if(changed)this.put('times',times);
     });
     await this.schedule();
     return {ok:true};
@@ -221,7 +239,7 @@ export class Dispatch {
   testMessage(tool,{guest,lang},now,tag='push-test-'+now){
     const words=model.codexAlertWords[lang].split('|');
     return {guest,tool,lang,end:now+60000,title:'Codex Calcs · '+words[1],
-      body:words[4+['fissures','bounties','arbitrations'].indexOf(tool)],tag};
+      body:words[model.codexAlertTools[tool].title],tag};
   }
   async drainTests(now){
     const budget=this.budget(now),limit=Math.max(0,Math.min(BATCH,LIMIT-budget.attempts));
@@ -262,24 +280,29 @@ export class Dispatch {
     if(times[feed]>now||!this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))return;
     try{
       const {events,next,schedule}=await this.read(feed,now,feed==='arbitrations'?this.get('arb'):null);
-      const recent=(this.get('recent-'+feed)||[]).filter(([,until])=>until>now);
+      const saved=this.get('recent-'+feed),firstSample=!Array.isArray(saved);
+      const recent=(firstSample?[]:saved).filter(([,until])=>until>now);
       const seen=new Set(recent.map(([id])=>id));
-      const fresh=events.filter(e=>e.end>now&&!seen.has(e.id)).slice(0,128);
+      const fresh=events.filter(e=>validEvent(e)&&e.end>now&&
+        // A future activation is not an unknown start and must not be marked seen.
+        !(Number.isFinite(e.start)&&e.start>now)&&!seen.has(e.id)).slice(0,128);
       const ceiling=this.one('SELECT max(id) AS id FROM devices').id;
       for(const e of fresh){
         recent.push([e.id,e.end]);
-        const firstSample=!times[feed],start=feed==='arbitrations'?e.start:null;
+        const start=eventStart(e);
         // An already-active first snapshot stays silent. A delayed first alarm
-        // must still deliver an Arbitration that began after the watch was armed.
-        if(!ceiling||firstSample&&!Number.isSafeInteger(start))continue;
-        const eligible=e.topics.some(t=>Number.isSafeInteger(start)?
+        // can recover any occurrence with a reliable start after watch arming.
+        if(!ceiling||firstSample&&start===null)continue;
+        const eligible=e.topics.some(t=>start!==null?
           this.one('SELECT 1 FROM watch WHERE topic=? AND armed<=? AND (?=0 OR armed>0) LIMIT 1',t,start,+firstSample):
           this.one('SELECT 1 FROM watch WHERE topic=? LIMIT 1',t));
         if(!eligible)continue;
         const tag=await hash(e.scope+':'+e.id);
-        this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',tag,json(firstSample?{...e,firstSample:true}:e),e.end,0,ceiling,now);
+        this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',tag,json({...e,capturedAt:now,firstSample}),e.end,0,ceiling,now);
       }
-      if(fresh.length)this.put('recent-'+feed,recent.slice(-512));
+      // A successful empty snapshot establishes a baseline too. Retry times
+      // alone cannot prove that a first feed read ever succeeded.
+      if(fresh.length||firstSample)this.put('recent-'+feed,recent.slice(-512));
       if(schedule&&schedule.next!==this.get('arb')?.next)this.put('arb',schedule);
       times[feed]=next;
     }catch{times[feed]=now+90000}
@@ -291,7 +314,7 @@ export class Dispatch {
     const event=JSON.parse(job.event),budget=this.budget(now);
     const limit=Math.max(0,Math.min(BATCH,LIMIT-budget.attempts-this.reserved(now)));
     if(!limit)return;
-    const start=event.scope==='arbitrations'&&Number.isSafeInteger(event.start)?event.start:null;
+    const start=eventStart(event)??capturedAt(event);
     // Recheck each recipient: another device may join after the hour, or an
     // existing favorite may be removed and re-added before this batch is sent.
     const list=this.sql('SELECT DISTINCT id FROM watch WHERE topic IN (?,?) AND id>? AND id<=? AND (? IS NULL OR (armed<=? AND (?=0 OR armed>0))) ORDER BY id LIMIT ?',
@@ -301,9 +324,8 @@ export class Dispatch {
       const row=this.one('SELECT sub,prefs FROM devices WHERE id=? AND expires>?',id,now);
       if(!row)continue;
       const prefs=JSON.parse(row.prefs);
-      if(muted(prefs,now))continue;
-      const message=describe(event,prefs);
-      if(message)batch.push({id,sub:JSON.parse(row.sub),message:{...message,lang:prefs.lang,tag:'codex-'+job.name}});
+      if(!Object.hasOwn(prefs.filters,event.scope)||muted(prefs,now))continue;
+      if(this.render(event,prefs))batch.push(id);
     }
     // Claim before sending. A retried alarm must never send an entire batch twice.
     this.storage.transactionSync(()=>{
@@ -314,14 +336,17 @@ export class Dispatch {
     if(!batch.length)return;
     const key=await this.key();
     for(let pos=0;pos<batch.length;pos+=4){
-      await Promise.all(batch.slice(pos,pos+4).map(async({id,sub,message})=>{
+      await Promise.all(batch.slice(pos,pos+4).map(async id=>{
         // Settings can change while signing is prepared or an earlier wave
         // sends. A removed or newly re-armed favorite cannot inherit this job.
-        const active=start===null?this.one('SELECT 1 FROM devices WHERE id=?',id):
-          this.one('SELECT 1 FROM watch JOIN devices USING(id) WHERE id=? AND topic IN (?,?) AND armed<=? AND (?=0 OR armed>0) LIMIT 1',
-            id,event.topics[0],event.topics[1]??event.topics[0],start,+(event.firstSample===true));
-        if(!active)return;
-        const {status}=await this.sendMessage(sub,message,key);
+        const row=this.one('SELECT sub,prefs FROM devices WHERE id=? AND expires>? AND EXISTS (SELECT 1 FROM watch WHERE watch.id=devices.id AND topic IN (?,?) AND (? IS NULL OR (armed<=? AND (?=0 OR armed>0))))',
+          id,Date.now(),event.topics[0],event.topics[1]??event.topics[0],start,start,+(start!==null&&event.firstSample===true));
+        if(!row)return;
+        const prefs=JSON.parse(row.prefs);
+        if(!Object.hasOwn(prefs.filters,event.scope)||muted(prefs,Date.now()))return;
+        const message=this.render(event,prefs);
+        if(!message)return;
+        const {status}=await this.sendMessage(JSON.parse(row.sub),{...message,lang:prefs.lang,tag:'codex-'+job.name},key);
         if(status===404||status===410)this.remove(id);
       }));
     }

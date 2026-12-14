@@ -8,12 +8,16 @@ import {webcrypto} from 'node:crypto';
 // controller with synthetic native state and explicit service responses.
 const source=fs.readFileSync('js/push.js','utf8');
 const controls=fs.readFileSync('js/push-controls.js','utf8');
+const registry=fs.readFileSync('js/alert-tools.js','utf8');
+const localAlerts=fs.readFileSync('js/alerts.js','utf8');
+const catalog={};vm.runInNewContext(registry,{window:catalog});
+const scopes=Object.keys(catalog.codexAlertTools);
 const storageKey='codex-mission-push-v1';
 const endpoint='https://web.push.apple.com/synthetic-not-a-real-device';
 const plain=value=>JSON.parse(JSON.stringify(value));
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 
-function harness(login=''){
+function harness(login='',configure=()=>{}){
   const initial={owner:login||'guest',token:'x'.repeat(43),endpoint,quiet:[240,0],
     enabled:['bounties','arbitrations'],signature:'fixture',updated:Date.now()};
   const storage=new Map([[storageKey,JSON.stringify(initial)]]),events=new Map(),docEvents=new Map(),timers=new Map();
@@ -67,6 +71,8 @@ function harness(login=''){
         {ok:true,...(data.op==='test'&&data.delay===15?{delayed:true}:{})});
     }
   });
+  vm.runInContext(registry,context);
+  configure(win); // Trusted test fixture only, before the fixed controllers load.
   vm.runInContext(source,context);
   const host=win.codexPush.host(login,()=>state.update?.(),()=>state.alive);
   const idle=async()=>{await new Promise(setImmediate);await new Promise(setImmediate)};
@@ -170,6 +176,84 @@ function connectedControls(h,prefs){
 
 const fissureKey='codex-fissure-favorites-v1';
 const fissureFavorite=node=>({mode:0,node});
+const fixtures={
+  fissures:{key:fissureKey,prefs:nodes=>({nodes}),rows:[fissureFavorite('Hepit (Void)'),fissureFavorite('Ukko (Void)')]},
+  bounties:{key:'codex-bounties-v1',prefs:rows=>rows,
+    rows:[{board:'e',tier:'T1',mission:'Capture',search:'first'},{board:'e',tier:'T2',mission:'Rescue',search:'second'}]},
+  arbitrations:{key:'codex-arbitrations-v1',prefs:favorites=>({favorites}),rows:['SolNode25','SolNode81']},
+  future:{key:'codex-alert-fixture-v1',prefs:items=>({items}),rows:[{id:'first'},{id:'second'}]}
+};
+// Extend only a trusted VM fixture before loading the consumers. There is no
+// production API that lets a message or a preference register an alert tool.
+function futureAdapter(win){
+  win.codexAlertTools={...win.codexAlertTools,
+    future:{key:fixtures.future.key,field:'items',title:11,extraKeys:[]},
+    unsupported:{key:'codex-unsupported-fixture-v1',field:null,title:12,extraKeys:[]}};
+  win.codexAlertAdapters={...win.codexAlertAdapters,future:{watch:[],
+    sanitize:values=>Array.isArray(values)?values.filter(row=>typeof row?.id==='string').map(({id})=>({id})):[],
+    monitor:(value,read,desktop)=>!!(Array.isArray(value?.items)&&value.items.length&&desktop)}};
+}
+const matrixScopes=[...scopes,'future'];
+async function connectedFixture(scope,login){
+  const h=harness(login,scope==='future'?futureAdapter:undefined),fixture=fixtures[scope];
+  await h.idle();h.store({...h.initial,enabled:[scope],quiet:[0,0]});
+  const ui=connectedControls(h,new Map([[fixture.key,fixture.prefs([])]]));
+  const view=scope==='bounties'?ui:ui.tracker(scope);
+  await h.advance(801);await ui.settle();h.state.calls.length=0;
+  return {h,ui,view,...fixture};
+}
+
+test('the fixed registry has complete adapters, built-in routes and explicit localized titles',()=>{
+  const tools=JSON.parse(fs.readFileSync('tools.json','utf8')),labels={};
+  vm.runInNewContext(fs.readFileSync('js/alert-words.js','utf8'),{window:labels});
+  assert.deepEqual(Object.keys(catalog.codexAlertAdapters),scopes);
+  assert(Object.isFrozen(catalog.codexAlertTools));assert(Object.isFrozen(catalog.codexAlertAdapters));
+  for(const scope of scopes){
+    const meta=catalog.codexAlertTools[scope],adapter=catalog.codexAlertAdapters[scope];
+    assert(Object.hasOwn(tools,scope));assert.equal(meta.key,fixtures[scope].key);
+    assert(Object.isFrozen(meta));assert(Object.isFrozen(meta.extraKeys));assert(Object.isFrozen(adapter));assert(Object.isFrozen(adapter.watch));
+    assert.equal(typeof adapter.sanitize,'function');assert.equal(typeof adapter.monitor,'function');
+    assert(Number.isInteger(meta.title)&&meta.title>=4);
+    for(const text of Object.values(labels.codexAlertWords))assert(text.split('|')[meta.title]?.trim(),scope+' title missing');
+  }
+});
+
+test('unregistered scopes and registry entries without adapters cannot enroll or inherit bounty filters',async()=>{
+  const h=harness('',futureAdapter);await h.idle();
+  const value=[{mission:'Capture',tier:'T1'}];
+  for(const scope of ['unsupported','other','__proto__','https://example.invalid/']){
+    assert(!h.win.codexPush.names.includes(scope));
+    assert.deepEqual(plain(h.win.codexPush.sanitize(scope,value)),[]);
+    await h.host.handle({scope,op:'enable',filters:{[scope]:value}});
+  }
+  assert.deepEqual(h.ops(),[]);assert.deepEqual(h.record(),h.initial);h.host.stop();
+});
+
+test('local monitoring uses the same adapters while retaining each tracker audio and desktop rules',async()=>{
+  const h=harness('',futureAdapter),values=new Map(),watchers=new Map(),enabled=new Set(),loaded=[];
+  for(const scope of matrixScopes){
+    const f=fixtures[scope],value=f.prefs(f.rows);
+    if(scope!=='bounties')value.sound='';
+    values.set(f.key,value);
+  }
+  values.set('codex-bounties-v1-audio',{sound:''});
+  h.win.codexPreferences={readJSON:key=>values.get(key),watch:(key,fn)=>watchers.set(key,fn)};
+  h.win.codexDesktop={enabled:scope=>enabled.has(scope)};
+  h.win.codexPushControls={changed(){}};
+  h.win.loadCodexTool=scope=>loaded.push(scope);
+  vm.runInContext(localAlerts,h.context);await h.idle();assert.deepEqual(loaded,[]);
+  for(const scope of matrixScopes){
+    loaded.length=0;enabled.add(scope);watchers.get(fixtures[scope].key)();enabled.delete(scope);
+    assert.deepEqual(loaded,[scope]);
+  }
+  values.set(fissureKey,{nodes:fixtures.fissures.rows});
+  watchers.get(fissureKey)();assert.equal(loaded.at(-1),'fissures','legacy fissure default tone remains active');
+  values.set(fissureKey,{nodes:fixtures.fissures.rows,sound:''});loaded.length=0;
+  values.set('codex-bounties-v1-audio',{sound:'orokin'});watchers.get('codex-bounties-v1-audio')();
+  assert.deepEqual(loaded,['bounties']);values.set('codex-bounties-v1-audio',{sound:''});loaded.length=0;
+  values.set('codex-arbitrations-v1',{favorites:['SolNode81'],sound:'',tones:[['SolNode81','sonar']]});
+  watchers.get('codex-arbitrations-v1')();assert.deepEqual(loaded,['arbitrations']);h.host.stop();
+});
 
 test('failed favorite saves stay pending and recover on foreground or online without idle retries',async()=>{
   for(const status of [429,503,'network']){
@@ -286,23 +370,22 @@ test('test success does not erase favorite-save rate limits or empty-favorite gu
 });
 
 test('active API retry deadlines remain visible even with an older independent sync failure',async()=>{
-  for(const prior of [null,{status:503,code:'unavailable'},{status:429,code:'limit',reason:'api',retryAfter:1}]){
-    const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
-    const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
-    await h.advance(801);await ui.settle();
+  for(const scope of matrixScopes)for(const login of ['','account-fixture'])
+    for(const prior of [null,{status:503,code:'unavailable'},{status:429,code:'limit',reason:'api',retryAfter:1}]){
+    const {h,ui,view,key,prefs,rows}=await connectedFixture(scope,login);
     if(prior){
       h.state.respond=()=>Response.json(prior,{status:prior.status});
-      ui.change(key,{favorites:['SolNode25']});await h.advance(801);await ui.settle();await h.advance(1001);
+      ui.change(key,prefs(rows.slice(0,1)));await h.advance(801);await ui.settle();await h.advance(1001);
     }
     h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAfter:60},{status:429});
-    await h.host.handle({scope:'arbitrations',op:'test'});
+    await h.host.handle({scope,op:'test'});
     const deadline=h.snapshot().failure.retryAt,attempts=h.state.calls.filter(call=>call.op==='save').length;
-    h.state.respond=undefined;ui.change(key,{favorites:['SolNode25','SolNode81']});
+    h.state.respond=undefined;ui.change(key,prefs(rows));
     await h.advance(801);await ui.settle();
     assert(h.state.now<deadline);
     assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts,'check both independent retry deadlines');
-    assert.match(arb.summary.textContent,/Favorites not confirmed/,'a blocked save must not claim it is still saving');
-    assert.match(arb.syncStatus.textContent,/Too many requests from this connection/);
+    assert.match(view.summary.textContent,/Favorites not confirmed/,'a blocked save must not claim it is still saving');
+    assert.match(view.syncStatus.textContent,/Too many requests from this connection/);
     await h.advance(60000);await ui.settle();
     assert.equal(h.state.calls.filter(call=>call.op==='save').length,attempts,'the deadline alone cannot trigger a retry');
     h.focus();await h.advance(801);await ui.settle();
@@ -371,66 +454,66 @@ test('favorite-save status is localized and clears only for the acknowledged rev
 });
 
 test('hidden favorites waiting behind a test flush as soon as the test finishes',async()=>{
-  for(const login of ['', 'account-fixture'])for(const op of ['test','delayedTest']){
-    const h=harness(login);await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
-    const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]]));
-    await h.advance(801);await ui.settle();h.state.calls.length=0;
+  for(const scope of matrixScopes)for(const login of ['', 'account-fixture'])for(const op of ['test','delayedTest']){
+    const {h,ui,key,prefs,rows}=await connectedFixture(scope,login);
     const entered=deferred(),response=deferred();
     h.state.respond=data=>{if(data.op==='test'){entered.resolve();return response.promise}};
-    ui.change(key,{favorites:['SolNode81']});
-    const testing=h.host.handle({scope:'arbitrations',op});await entered.promise;h.visibility(true);
+    ui.change(key,prefs(rows));
+    const testing=h.host.handle({scope,op});await entered.promise;h.visibility(true);
     assert.deepEqual(h.ops(),['test']);
     response.resolve(Response.json({ok:true,tag:'push-test-'+h.state.now,...(op==='delayedTest'?{delayed:true}:{})}));
     await testing;await ui.settle();
     assert.deepEqual(h.ops(),['test','save'],'hidden favorites must not wait for another debounce timer');
-    assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode81']);
+    assert.deepEqual(h.state.calls.at(-1).filters,{[scope]:rows});
+    assert.equal(h.state.calls.at(-1).guest,!login);assert.equal(h.state.transports.at(-1).keepalive,true);
     assert.equal(h.snapshot().syncResult.ok,true);assert.equal(h.timers.size,0);h.host.stop();
   }
 });
 
 test('a newer hidden favorite revision flushes immediately after an older save',async()=>{
-  for(const status of [200,503]){
-    const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
-    const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]]));
-    await h.advance(801);await ui.settle();h.state.calls.length=0;
+  for(const scope of matrixScopes)for(const login of ['','account-fixture'])for(const status of [200,503]){
+    const {h,ui,key,prefs,rows}=await connectedFixture(scope,login);
     const entered=deferred(),response=deferred();let held=true;
     h.state.respond=()=>{if(held){held=false;entered.resolve();return response.promise}};
-    ui.change(key,{favorites:['SolNode25']});await h.advance(801);await entered.promise;
-    ui.change(key,{favorites:['SolNode25','SolNode81']});h.visibility(true);
+    ui.change(key,prefs(rows.slice(0,1)));await h.advance(801);await entered.promise;
+    ui.change(key,prefs(rows));h.visibility(true);
     response.resolve(Response.json(status===200?{ok:true}:{code:'unavailable'},{status}));await ui.settle();
     assert.deepEqual(h.ops(),['save','save']);
-    assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode25','SolNode81']);
+    assert.deepEqual(h.state.calls.at(-1).filters,{[scope]:rows});assert.equal(h.state.calls.at(-1).guest,!login);
     assert.equal(h.snapshot().syncResult.ok,true);assert.equal(h.timers.size,0);
     h.host.stop();
   }
 });
 
 test('hidden save failures remain visible without an automatic retry loop',async()=>{
-  const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations'],quiet:[0,0]});
-  const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
-  await h.advance(801);await ui.settle();h.state.calls.length=0;
-  h.state.respond=()=>Response.json({code:'unavailable'},{status:503});
-  ui.change(key,{favorites:['SolNode81']});h.visibility(true);await ui.settle();
-  assert.deepEqual(h.ops(),['save']);assert.equal(h.timers.size,0);
-  assert.match(arb.summary.textContent,/Favorites not confirmed/);
-  for(let n=0;n<5;n++){ui.receive();await ui.settle()}
-  await h.advance(60000);await ui.settle();assert.deepEqual(h.ops(),['save']);h.host.stop();
+  for(const scope of matrixScopes)for(const login of ['','account-fixture']){
+    const {h,ui,view,key,prefs,rows}=await connectedFixture(scope,login);
+    h.state.respond=data=>data.op==='save'?Response.json({code:'unavailable'},{status:503}):Response.json({ok:true,tag:'push-test-'+h.state.now});
+    ui.change(key,prefs(rows));h.visibility(true);await ui.settle();
+    assert.deepEqual(h.ops(),['save']);assert.equal(h.timers.size,0);
+    assert.match(view.summary.textContent,/Favorites not confirmed/);
+    await h.host.handle({scope,op:'test'});view.render('en',['Desktop','Test']);
+    assert.match(view.status.textContent,/Test sent/);assert.match(view.syncStatus.textContent,/not been confirmed/);
+    for(let n=0;n<5;n++){ui.receive();await ui.settle()}
+    await h.advance(60000);await ui.settle();assert.deepEqual(h.ops(),['save','test']);h.host.stop();
+  }
 });
 
 test('favorites changed during first enrollment reconcile for guest and account owners',async()=>{
-  for(const login of ['','codex-alerts-fixture']){
-    const h=harness(login);await h.idle();h.store(null);
-    const first={nodes:[fissureFavorite('Hepit (Void)')]},latest={nodes:[...first.nodes,fissureFavorite('Ukko (Void)')]};
-    const ui=connectedControls(h,new Map([[fissureKey,first]])),entered=deferred(),response=deferred();
+  for(const scope of matrixScopes)for(const login of ['','codex-alerts-fixture']){
+    const h=harness(login,scope==='future'?futureAdapter:undefined);await h.idle();h.store(null);
+    const {key,prefs,rows}=fixtures[scope],first=rows.slice(0,1);
+    const ui=connectedControls(h,new Map([[key,prefs(first)]])),entered=deferred(),response=deferred();
     h.state.respond=data=>{assert.equal(data.op,'save');entered.resolve();return response.promise};
-    const enrolling=h.host.handle({scope:'fissures',op:'enable',lang:'en',filters:{fissures:first.nodes}});
+    const enrolling=h.host.handle({scope,op:'enable',lang:'en',filters:{[scope]:first}});
     await entered.promise;assert.equal(h.snapshot().working,true);
-    ui.change(fissureKey,latest);
+    assert.deepEqual(h.state.calls.at(-1).quiet,[0,0],'new tools share the explicit quiet-hours default');
+    ui.change(key,prefs(rows));
     response.resolve(Response.json({ok:true}));await enrolling;
     h.state.respond=undefined;await h.advance(801);await ui.settle();
     assert.deepEqual(h.ops(),['save','save']);
-    assert.deepEqual(h.state.calls.at(-1).filters.fissures,latest.nodes);
-    assert.equal(h.state.calls.at(-1).guest,!login);assert.deepEqual(h.snapshot().enabled,['fissures']);
+    assert.deepEqual(h.state.calls.at(-1).filters,{[scope]:rows});
+    assert.equal(h.state.calls.at(-1).guest,!login);assert.deepEqual(h.snapshot().enabled,[scope]);
     assert.equal(ui.requests.length,1);assert.equal(ui.requests[0].op,'sync');
     assert.deepEqual(h.snapshot().syncResult,{id:ui.requests[0].syncId,ok:true});
     await h.advance(60000);await ui.settle();assert.deepEqual(h.ops(),['save','save']);h.host.stop();
@@ -556,14 +639,15 @@ test('fixed rate limits render distinct localized messages with bounded private-
 });
 
 test('explicit immediate and delayed tests use current enrollment and bypass device quiet hours',async()=>{
-  for(const op of ['test','delayedTest']){
-    const h=harness();await h.idle();
-    await h.host.handle({scope:'bounties',op});
+  for(const scope of matrixScopes)for(const login of ['','account-fixture'])for(const op of ['test','delayedTest']){
+    const h=harness(login,scope==='future'?futureAdapter:undefined);await h.idle();
+    const enrollment={...h.initial,enabled:[scope]};h.store(enrollment);
+    await h.host.handle({scope,op});
     assert.deepEqual(h.ops(),['test']);
     assert.equal(h.state.calls[0].delay,op==='delayedTest'?15:undefined);
     assert.equal(h.snapshot().notice,op==='delayedTest'?'queued':'sent');
-    assert.deepEqual(h.record(),h.initial);
-    assert.equal(h.state.subscriptions+h.state.unsubscribes+h.state.prompts,0);
+    assert.deepEqual(h.record(),enrollment);
+    assert.equal(h.state.subscriptions+h.state.unsubscribes+h.state.prompts,0);h.host.stop();
   }
 });
 

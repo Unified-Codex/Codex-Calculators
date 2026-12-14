@@ -5,6 +5,13 @@
   const clean=s=>typeof s==='string'?s.trim().slice(0,140):'';
   const tag=s=>boards[clean(s).replace(/^\d+/,'').replace(/Syndicate$/,'')];
   const valid=(t,now)=>Number.isFinite(t)&&t>now&&t<=now+26*3600000;
+  // These providers serialize activation in UTC. An absent or damaged value
+  // must stay unknown, never become a start inferred from the expiry.
+  function activation(value){
+    if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value))return;
+    const start=Date.parse(value);
+    if(Number.isSafeInteger(start)&&start>0&&new Date(start).toISOString().slice(0,19)===value.slice(0,19))return start;
+  }
   // Ordinary open-world tiers have stable level ranges even if a job disappears.
   const plains=['5–15','10–30','20–40','30–50','40–60'];
   const ranges={e:plains,v:plains,d:['5–15','15–25','25–30','30–40','40–60']};
@@ -13,12 +20,13 @@
     const rows=[];
     if(!Array.isArray(list))return rows;
     for(const item of list){
-      const board=tag(item?.id),end=Date.parse(item?.expiry);
-      if(/^\d*TauFornaxSyndicate$/.test(clean(item?.id))&&valid(end,now)&&!(Date.parse(item.activation)>now)){
-        rows.push({board:'t',clock:true,end});
+      const board=tag(item?.id),end=Date.parse(item?.expiry),start=activation(item?.activation);
+      const timing=start===undefined?{end}:{start,end};
+      if(/^\d*TauFornaxSyndicate$/.test(clean(item?.id))&&valid(end,now)&&!(start>now)){
+        rows.push({board:'t',clock:true,...timing});
         continue;
       }
-      if(!order.includes(board)||!valid(end,now)||Date.parse(item.activation)>now)continue;
+      if(!order.includes(board)||!valid(end,now)||start>now)continue;
       if(['e','v','d'].includes(board)&&Array.isArray(item.jobs)){
         for(const job of item.jobs){
           const title=clean(job?.type),levels=job?.enemyLevels;
@@ -33,7 +41,7 @@
           const stages=Array.isArray(job.standingStages)?job.standingStages:[];
           const xp=stages.length&&stages.every(x=>Number.isFinite(x)&&x>=0)?stages.reduce((a,b)=>a+b,0):0;
           const rotation=table.match(/Table([ABC])Rewards/)?.[1];
-          rows.push({board,end,mission,title,tier,levels:levels.join('–'),
+          rows.push({board,...timing,mission,title,tier,levels:levels.join('–'),
             path:steel?'steel':'base',task:'',xp,rotation,stages:stages.length});
         }
       }
@@ -78,10 +86,12 @@
     return [...groups.values()];
   }
   function cetus(data,now){
-    const end=Date.parse(data?.expiry);
+    const end=Date.parse(data?.expiry),start=activation(data?.activation);
     if(!valid(end,now)||typeof data.isDay!=='boolean')throw Error('Invalid Cetus clock');
-    if(data.isDay)return [{board:'e',clock:true,end}];
-    return ['Teralyst','Tridolon'].map((mission,i)=>({board:'e',mission,end,tier:'hunt',task:'',path:'base',xp:i?5000:1000}));
+    if(start>now)return [];
+    const timing=start===undefined?{end}:{start,end};
+    if(data.isDay)return [{board:'e',clock:true,...timing}];
+    return ['Teralyst','Tridolon'].map((mission,i)=>({board:'e',mission,...timing,tier:'hunt',task:'',path:'base',xp:i?5000:1000}));
   }
   const permanent=[
     ...['Critter','Corporate','Garden'].map((mission,i)=>({board:'n',mission,tier:String(i+1),levels:'30–40'})),
@@ -119,6 +129,7 @@
   const safeId=id=>typeof id==='string'&&!Object.hasOwn(Object.prototype,id);
   function validRow(r){
     if(!r||!order.includes(r.board)||!Number.isSafeInteger(r.end)||r.end>Date.now()+26*3600000)return false;
+    if(r.start!==undefined&&(!Number.isSafeInteger(r.start)||r.start<=0||r.start>=r.end))return false;
     if(r.clock===true)return true;
     if(![r.mission,r.tier,r.task].every(safeId)||!['base','steel','both'].includes(r.path))return false;
     if(['title','levels','ally','rotation','site'].some(k=>r[k]!=null&&typeof r[k]!=='string'))return false;
@@ -165,5 +176,5 @@
     }
     return {rows,incomplete};
   }
-  window.bountyBoards={validRow,preferences,combine,world,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
+  window.bountyBoards={activation,validRow,preferences,combine,world,oracle,order,match,alertMatch,fold,field,cetus,permanent,priority,eligible};
 })();

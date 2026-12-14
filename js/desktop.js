@@ -2,7 +2,7 @@
 // The only persisted switches are local to this browser and guest or login context.
 (()=>{
   'use strict';
-  const scopes=['fissures','bounties','arbitrations'];
+  const scopes=window.codexPush.names,tools=window.codexAlertTools;
   const labels=window.codexAlertWords;
   const words=lang=>(Object.hasOwn(labels,lang)?labels[lang]:labels.en).split('|');
   const lang=()=>window.codexResolvedLanguage?.()||document.documentElement.lang;
@@ -67,6 +67,7 @@
   }
   const enabled=scope=>state[scope]===true;
   function bind(scope,refresh,preview){
+    if(!scopes.includes(scope))return;
     const box=document.querySelector('[data-desktop="'+scope+'"]');
     if(!box)return;
     const label=document.createElement('label'),input=document.createElement('input');
@@ -203,7 +204,7 @@
     }
     async function display({scope,lang,body},test,tag){
       const w=words(lang);
-      const title='Codex Calcs · '+w[test?1:4+scopes.indexOf(scope)];
+      const title='Codex Calcs · '+w[test?1:tools[scope].title];
       const data={tool:scope,guest:!login};
       const options={tag,data,silent:true,...(test?{renotify:true}:{}),icon:new URL('./icon-192.png',location.href).href,
         body:test?w[7]:clean(body,200)};

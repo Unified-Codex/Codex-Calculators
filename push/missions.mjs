@@ -1,6 +1,6 @@
 import model from './generated.mjs';
-const {arbitrationData:arb,codexFissureModel:fx,bountyBoards:bt,codexAlertWords:labels}=model;
-const scopes=['fissures','bounties','arbitrations'];
+const {arbitrationData:arb,codexFissureModel:fx,bountyBoards:bt,codexAlertWords:labels,codexAlertTools:tools}=model;
+const scopes=Object.keys(tools);
 const feeds={
   fissures:'https://api.warframestat.us/pc/fissures',
   world:'https://api.warframestat.us/pc/syndicateMissions',
@@ -34,14 +34,16 @@ export function preferences(input){
       }else if(scope==='fissures'){
         if(![0,1,2].includes(item.mode)||typeof item.node!=='string'||!item.node||item.node.length>150)throw Error('fissure');
         topics.set(fx.key(item.mode,model.codexTauFissures.get(item.node)?.[0]||item.node),scope);
-      }else{
+      }else if(scope==='bounties'){
         if(!item.tier||!item.mission||!bt.preferences([item]).length||
           Object.entries(item).some(([k,v])=>!['board','tier','task','mission','path','search'].includes(k)||v.length>160))throw Error('rule');
         const feed=item.tier==='hunt'?'cetus':item.tier==='field'?'field':
           /^(SolNode\d+|type:)/.test(item.mission)?'oracle':'world';
         topics.set(topic(item.tier,item.mission,item.task),feed);
-      }
+      }else throw Error('scope');
     }
+    // An empty list still needs an implemented backend adapter.
+    if(!['fissures','bounties','arbitrations'].includes(scope))throw Error('scope');
   }
   if(topics.size>320)throw Error('too many');
   const hidden=Array.isArray(input.hidden)?bt.order.filter(x=>input.hidden.includes(x)):[];
@@ -56,7 +58,7 @@ export function muted({zone,quiet:[start,end]},now){
 export function parse(feed,raw,now){
   if(feed==='fissures'){
     const rows=fx.normalize(raw).rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000);
-    return {next:now+60000,events:rows.map(r=>({scope:'fissures',id:r.id,end:r.end,
+    return {next:now+60000,events:rows.map(r=>({scope:'fissures',id:r.id,end:r.end,start:bt.activation(r.activation),
       topics:[fx.key(fx.group(r),r.node)],row:{node:r.node,tier:r.tier,type:r.missionType,path:fx.group(r)}}))};
   }
   if(feed==='arbitrations'){
@@ -71,10 +73,10 @@ export function parse(feed,raw,now){
   const ends=rows.map(r=>r.end);
   const extra=rows.filter(r=>r.tier?.startsWith('V')).map(r=>({...r,mission:r.mission.replace('vault','arcana'),tier:r.tier.replace('V','A')}));
   const events=[...rows,...extra].filter(r=>r.mission).map(row=>{
-    const {mission,kind,tier,taskKey,board,end}=bounty('en').decorate(row);
+    const {mission,kind,tier,taskKey,board,start,end}=bounty('en').decorate(row);
     const topics=[topic(tier,mission,taskKey)];
     if(kind)topics.push(topic(tier,kind,taskKey));
-    return {scope:'bounties',id:[board,tier,mission,taskKey,Math.round(end/60000)].join('|'),end,topics,row};
+    return {scope:'bounties',id:[board,tier,mission,taskKey,Math.round(end/60000)].join('|'),start,end,topics,row};
   });
   return {events,next:Math.max(now+30000,Math.min(...ends)+3000)};
 }
@@ -111,6 +113,7 @@ export async function poll(feed,now,schedule){
 }
 export function describe(event,prefs){
   const {lang,guest,filters}=prefs,{scope,row:r,end}=event;
+  if(!Object.hasOwn(tools,scope))return null;
   let parts;
   if(scope==='fissures'){
     const i=model.codexMissionTerms.en.split('|').indexOf(r.type==='Exterminate'?'Extermination':r.type);
@@ -118,14 +121,14 @@ export function describe(event,prefs){
   }else if(scope==='arbitrations'){
     const [,node,planet,type]=arb.nodes[r.index],names=arb.labels[lang]||arb.labels.en;
     parts=[names[node],names[planet],names[type]];
-  }else{
+  }else if(scope==='bounties'){
     const b=bounty(lang);
     const rows=r.sites?r.sites.map(site=>b.decorate({...r,site})):[b.decorate(r)];
     const matches=rows.filter(item=>filters.bounties?.some(rule=>!prefs.hidden.includes(r.board)&&bt.alertMatch(item,rule)));
     if(!matches.length)return null;
     parts=[b.boardName(r.board),b.tierName(r.tier),matches[0].name,matches[0].objective,matches.map(m=>m.location).filter(Boolean).join(', ')];
-  }
-  return {title:'Codex Calcs · '+labels[lang].split('|')[4+scopes.indexOf(scope)],
+  }else return null;
+  return {title:'Codex Calcs · '+labels[lang].split('|')[tools[scope].title],
     body:parts.filter(Boolean).join(' · ').replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,200),
     end,tool:scope,guest};
 }

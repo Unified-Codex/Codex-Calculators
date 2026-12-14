@@ -147,6 +147,58 @@ const tentSample={expiry,CetusSyndicate:{TentA:['/RescueBountyResc'],TentC:['/Re
 assert.equal(bt.field(tentSample,expiry-1)[0].sites.join(','),'TentA,TentC');
 assert.equal(bt.field(tentSample,expiry).length,0);
 assert.equal(bt.cetus({expiry:new Date(expiry).toISOString(),isDay:false},expiry-1).length,2);
+// Preserve the provider's actual activation for first-sample alert eligibility.
+// Expiry-only boards and old snapshots must not acquire a guessed start.
+{
+  const start=Math.floor(Date.now()/1000)*1000-60000,end=start+9000000;
+  const iso=value=>new Date(value).toISOString();
+  const source=[
+    {id:end+'CetusSyndicate',jobs:[{id:'CaptureBountyCapTwo'+end,type:'Spy Catcher',enemyLevels:[5,15]}]},
+    {id:end+'SolarisSyndicate',jobs:[{id:'VenusTheftJobResource'+end,type:'Resource Grab',enemyLevels:[5,15]}]},
+    {id:end+'EntratiSyndicate',jobs:[{id:'DeimosKeyPiecesBounty'+end,type:'Key Pieces',enemyLevels:[15,25]},
+      {type:'Isolation Vault Chamber B',enemyLevels:[30,40],uniqueName:'/VaultBountyTierATableBRewards'}]},
+    {id:end+'TauFornaxSyndicate',jobs:[]}
+  ].map(row=>({...row,activation:iso(start),expiry:iso(end)}));
+  for(const now of [start,start+1,end-1]){
+    const rows=bt.world(source,now);
+    assert.equal(rows.length,5);
+    assert(rows.every(row=>row.start===start&&row.end===end));
+    assert(rows.some(row=>row.tier==='V1')&&rows.some(row=>row.clock&&row.board==='t'));
+  }
+  assert.equal(bt.world(source,start-1).length,0,'A future board cannot become an active snapshot');
+  assert.equal(bt.world(source,end).length,0);
+  const malformed=[undefined,null,false,0,start,String(start),'',iso(start).slice(0,10),iso(start).slice(0,-1),
+    'not-a-date','2020-02-30T00:00:00.000Z','1970-01-01T00:00:00.000Z'];
+  for(const value of malformed){
+    const rows=bt.world(source.map(row=>({...row,activation:value})),start);
+    assert.equal(rows.length,5,'A missing start does not discard otherwise usable legacy board rows');
+    assert(rows.every(row=>!Object.hasOwn(row,'start')),'Malformed activation cannot authorize recovery');
+  }
+  for(const isDay of [false,true]){
+    const clock={activation:iso(start),expiry:iso(start+(isDay?6000000:3000000)),isDay};
+    const rows=bt.cetus(clock,start);
+    assert.equal(rows.length,isDay?1:2);
+    assert(rows.every(row=>row.start===start&&row.end===Date.parse(clock.expiry)));
+    assert.equal(bt.cetus(clock,start-1).length,0,'A future Cetus phase must wait for its activation');
+    for(const value of malformed){
+      const unknown=bt.cetus({...clock,activation:value},start);
+      assert.equal(unknown.length,rows.length);
+      assert(unknown.every(row=>!Object.hasOwn(row,'start')),'Cetus does not infer activation from expiry');
+    }
+  }
+  for(const value of [iso(start).replace('.000Z','Z'),iso(start).replace('.000Z','.12Z')]){
+    const rows=bt.world(source.map(row=>({...row,activation:value})),start+1000);
+    assert(rows.every(row=>row.start===Date.parse(value)),'Preserve valid UTC timestamp precision');
+  }
+  assert(bt.oracle({...bountySample,expiry:end,activation:iso(start),start},start)
+    .every(row=>!Object.hasOwn(row,'start')),'Oracle has no documented activation field');
+  assert(bt.field({...tentSample,expiry:end,activation:iso(start),start},start)
+    .every(row=>!Object.hasOwn(row,'start')),'Field locations have no documented activation field');
+  const row={board:'e',clock:true,start,end};
+  assert(bt.validRow(row)&&bt.validRow({board:'e',clock:true,end}));
+  for(const value of [null,0,-1,NaN,Infinity,start+.5,String(start),end,end+1])
+    assert(!bt.validRow({...row,start:value}),'Cached activation must be a positive integer before expiry');
+}
 for(const job of bt.permanent.filter(r=>r.board==='n'))for(const sp of [true,false])
   assert(context.window.bountyRewards[context.window.bountyPayouts.source(job,sp)]);
 assert.equal(bt.world(dailySample,expiry).length,0);

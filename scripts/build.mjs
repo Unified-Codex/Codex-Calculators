@@ -17,6 +17,14 @@ const output = (p,s) => {
 const version = read('version.js').match(/CODEX_VERSION\s*=\s*"(\d+\.\d+(?:\.\d+)?)"/)?.[1];
 assert(version,'Invalid release version');
 const tools = JSON.parse(read('tools.json')), ids = Object.keys(tools);
+const alertTools=globalThis.codexAlertTools,alertAdapters=globalThis.codexAlertAdapters;
+assert.deepEqual(Object.keys(alertAdapters),Object.keys(alertTools),'Every alert tool needs an explicit client adapter');
+for(const [scope,tool] of Object.entries(alertTools)){
+  assert(Object.hasOwn(tools,scope),'Alert routes must be built-in tools: '+scope);
+  assert(Number.isInteger(tool.title)&&tool.title>=4,'Alert titles require an explicit translation index: '+scope);
+  assert(typeof alertAdapters[scope].sanitize==='function'&&typeof alertAdapters[scope].monitor==='function',
+    'Incomplete alert adapter: '+scope);
+}
 // Derive the small bounty subset from the refreshed DE catalog at build time.
 const rewards={},drops=JSON.parse(read('data/drops.json'));
 globalThis.codexDropHotfix.apply(drops);
@@ -42,7 +50,7 @@ const back = label => '<button type="button" class="calc-back" data-calc-back>â†
 const views = ids.map(id=>fill(template(id),{back:back('<span>Back to calculator selection</span>'),shortBack:back('Back to Tools')})).join('\n');
 const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts,styles:tools[id].styles}]));
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
-bundle('launch',['js/updates.js','js/alert-words.js','js/push.js','js/push-controls.js','js/desktop.js','js/launch.js']);
+bundle('launch',['js/updates.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/desktop.js','js/launch.js']);
 bundle('home',home);
 bundle('notes',notes);
 // Ship the scheduled Public Export update with the tool, including for offline users.

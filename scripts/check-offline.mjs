@@ -4,7 +4,9 @@ import {createHash,webcrypto} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {packDrops} from './catalog.mjs';
 import {parseTotal,snapshot} from './visit-snapshot.mjs';
+import {shell} from './shell.mjs';
 const read=p=>fs.readFileSync(p,'utf8');
+const alertScopes=Object.keys(globalThis.codexAlertTools);
 const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',url=scope+'data/drops.json';
 const db=new Map([[home,new Response('known good')]]),listeners={};
 const cache={put:async(k,v)=>db.set(k,v),match:async k=>db.get(k)?.clone()};
@@ -16,9 +18,14 @@ const sandbox=vm.createContext({
   caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},importScripts(){},
   AbortController,URL,Response,Headers,Request,TextDecoder,setTimeout,clearTimeout,fetch:(...args)=>network(...args)
 });
-for(const file of ['js/catalog-validation.js','templates/sw.js']){
-  vm.runInContext(read(file).replace("/*INDEX_HASH*/'dev'",JSON.stringify(hashBytes('known good'))),sandbox);
-}
+vm.runInContext(read('js/catalog-validation.js'),sandbox);
+// Exercise the production builder's embedded allowlist. The worker needs no
+// runtime registry import or additional network request to validate a route.
+const workerSource=shell(read('templates/sw.js'),[],()=>Buffer.from('known good'));
+assert(!workerSource.includes('/*ALERT_TOOLS*/'));
+assert(!/importScripts\([^)]*alert-tools/.test(workerSource));
+vm.runInContext(workerSource,sandbox);
+assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(ALERT_TOOLS)',sandbox)),alertScopes);
 for(const name of ['visits','site-summary'])listeners.fetch({request:new Request(scope+'data/'+name+'.json'),respondWith(){assert.fail('Visit snapshots must bypass cache-first handling')}});
 assert.equal(parseTotal('123,456'),123456);
 assert.equal(parseTotal('123 456'),123456);
@@ -71,7 +78,7 @@ async function emitPush(changes){
     end:Date.now()+30000,tag:'codex-'+'x'.repeat(43),...changes})},waitUntil:p=>task=p});
   await task;
 }
-await emitPush({tool:'https://example.org/'});
+for(const tool of ['https://example.org/','future','__proto__'])await emitPush({tool});
 await emitPush({tag:'invalid'});
 await emitPush({tag:'push-test-'+'1'.repeat(65)});
 await emitPush({end:NaN});
@@ -99,7 +106,7 @@ sandbox.Date={now:()=>Date.now()+120000};
 await emitPush({end:Date.now()+60000,tag:'push-test-12345'});
 assert.equal(pushed.pop().body,lateEnglish,'A phone clock ahead of the server must not silently drop a valid test');
 sandbox.Date=realDate;
-for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [true,false]){
+for(const tool of alertScopes)for(const guest of [true,false]){
   await emitPush({tool,guest});
   const {data,icon,silent}=pushed.pop();
   assert.equal(silent,false);
@@ -107,7 +114,7 @@ for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [tru
   assert.equal(icon,scope+'icon-192.png');
   await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().title,'Codex Calcs');
 }
-assert.equal(badged,6,'Only real missions badge the installed app');
+assert.equal(badged,alertScopes.length*2,'Only real missions badge the installed app');
 const badge=sandbox.self.navigator.setAppBadge;
 sandbox.self.navigator.setAppBadge=async()=>{throw Error('Badging unavailable')};
 await emitPush({});
@@ -159,23 +166,23 @@ const matching=sandbox.self.clients.matchAll;
 sandbox.self.clients.matchAll=async()=>{throw Error('Clients unavailable')};
 await emitPush({tag:'push-test-12345'});assert.equal(pushed.pop().body,'Mission');
 sandbox.self.clients.matchAll=matching;windows.length=0;receipts.length=0;
-console.log('Push received in both modes on all three routes. Late alerts stay visible without unread badges. Malformed alerts rejected.');
-// A notification can only route to the three tracker tools. Reuse a matching
+console.log('Push received in both modes on all registered routes. Late alerts stay visible without unread badges. Malformed alerts rejected.');
+// A notification can only route to a registered tracker. Reuse a matching
 // window without navigating away from other tools with work in progress.
 async function clickAlert(data){
   let task,closed=false;
   listeners.notificationclick({notification:{data,close(){closed=true}},waitUntil:p=>task=p});
   await task;return closed;
 }
-for(const tool of ['fissures','arbitrations','bounties'])for(const guest of [true,false]){
+for(const tool of alertScopes)for(const guest of [true,false]){
   assert(await clickAlert({tool,guest}));
   assert.equal(opened.pop(),scope+'?'+(guest?'guest':'account')+'=1&tool='+tool);
 }
 let focuses=0;
 windows.push({url:scope+'?guest=1&tool=bounties',focus:async()=>focuses++});
 assert(await clickAlert({tool:'bounties',guest:true}));
-assert.equal(focuses,1);assert.equal(cleared,7);
-assert(!await clickAlert({tool:'home',guest:true}));
+assert.equal(focuses,1);assert.equal(cleared,alertScopes.length*2+1);
+for(const tool of ['home','future','https://example.org/','__proto__'])assert(!await clickAlert({tool,guest:true}));
 assert.equal(opened.length,0);
 const packed=packDrops(JSON.parse(read('data/drops.json')));
 sandbox.codexCatalog.drops(packed);
@@ -232,6 +239,7 @@ async function install(build,fail=false){
     .replace("/*BUILD*/'dev'",JSON.stringify(build))
     .replace("/*INDEX_HASH*/'dev'",JSON.stringify(hash(markup('7.1',build==='next'?'initial':build))))
     .replace('/*REVISIONS*/{}',JSON.stringify(revisions))
+    .replace('/*ALERT_TOOLS*/[]',JSON.stringify(alertScopes))
     .replace('/*ASSETS*/[]',JSON.stringify(['./shared.js','./data/bounty-rewards.js?v=7.1']));
   const worker=vm.createContext({
     self:{registration:{scope},CODEX_VERSION:'7.1',clients:{matchAll:async()=>[{postMessage:data=>notice=data}]},skipWaiting:()=>activations++,addEventListener:(k,fn)=>handlers[k]=fn},

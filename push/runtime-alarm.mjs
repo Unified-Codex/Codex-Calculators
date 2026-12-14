@@ -31,21 +31,25 @@ export default async function alarmTest(env){
   const report=async()=>(await env.FIXTURE.fetch('https://fixture.internal/report')).json();
   const cases=[];
   try{
-    for(const name of ['normal-hour','boundary-first-watch','delayed-first-capture','already-active']){
-      const keys=await (await env.FIXTURE.fetch('https://fixture.internal/arbitration',{method:'POST'})).json();
+    for(const name of ['normal-hour','boundary-first-watch','delayed-first-capture','already-active','fissure-first-watch','bounty-first-watch']){
+      const feed=name==='fissure-first-watch'?'fissures':name==='bounty-first-watch'?'world':'arbitrations';
+      const scope=feed==='world'?'bounties':feed;
+      const keys=await (await env.FIXTURE.fetch('https://fixture.internal/alarms',{
+        method:'POST',body:JSON.stringify({feed})})).json();
       const actor=env.PUSH.getByName(name);
-      const start=name==='normal-hour'?target-4500:name==='boundary-first-watch'?target-500:
-        name==='delayed-first-capture'?target-600000:target+100;
+      const start=name==='normal-hour'?target-4500:name==='delayed-first-capture'?target-600000:
+        name==='already-active'?target+100:target-500;
       await actor.clock(start);
-      const record={op:'save',endpoint:'https://web.push.apple.com/disposable-runtime-arbitration',
+      const record={op:'save',endpoint:'https://web.push.apple.com/disposable-runtime-alarm',
         token:'a'.repeat(43),keys,zone:'America/New_York',lang:'en',guest:true,quiet:[0,0],
-        filters:{arbitrations:['SolNode81']}};
-      assert((await actor.handle(record)).ok,'disposable Arbitration enrollment failed');
+        filters:{[scope]:feed==='fissures'?[{mode:0,node:'Hepit (Void)'}]:feed==='world'?
+          [{board:'e',tier:'1',mission:'CaptureBountyCapTwo'}]:['SolNode81']}};
+      assert((await actor.handle(record)).ok,'disposable mission enrollment failed');
       try{
         if(name==='normal-hour'){
           await wait(1600);
           const baseline=await report(),state=await actor.summary();
-          assert(baseline.arbitrations===1&&baseline.pushes===0,'prior-hour baseline must stay silent');
+          assert(baseline.feedReads===1&&baseline.pushes===0,'prior-hour baseline must stay silent');
           assert(state.times.arbitrations===target+500,'next hour must be scheduled at its real boundary');
           await actor.reopen();await wait(4200);
         }else{
@@ -53,25 +57,27 @@ export default async function alarmTest(env){
           await wait(1800);
         }
         const expected=name==='already-active'?0:1,state=await actor.summary(),automatic=await report();
-        assert(automatic.pushes===expected,'first-watch Arbitration delivery regression: '+name);
-        assert(automatic.arbitrations===1,'cache the native Arbitration schedule across alarms and restart');
+        assert(automatic.pushes===expected,'first-watch delivery regression: '+name);
+        assert(automatic.feedReads===1,'one native feed request, with the Arbitration schedule retained across alarms');
         assert(state.alarms===(name==='normal-hour'?2:1),'exercise actual Durable Object alarms');
         assert(state.attempts===expected,'no duplicate automatic attempts');
         if(expected){
           const message=automatic.messages[0];
-          assert(message?.tag.startsWith('codex-')&&message.body==='Palus · Pluto · Survival'&&
+          const body=feed==='arbitrations'?message?.body==='Palus · Pluto · Survival':
+            message?.body.includes(feed==='fissures'?'Hepit (Void)':'Cetus');
+          assert(message?.tool===scope&&message.tag.startsWith('codex-')&&body&&
             message.end===target+3600000,'decrypt the exact automatic mission, not a test payload');
         }
-        const test=await actor.handle({...record,op:'test',scope:'arbitrations'});
+        const test=await actor.handle({...record,op:'test',scope});
         assert(test.ok,'explicit native test failed');
         const wire=await report();
         assert(wire.pushes===expected+1&&wire.messages.at(-1)?.tag===test.tag,'explicit and automatic sends stay separate');
         assert(wire.verified===wire.pushes&&wire.decrypted===wire.pushes,'verify and decrypt every native request');
         assert(wire.redirectTargets===0&&wire.unknown===0,'no unexpected native destination');
-        cases.push({case:name,alarms:state.alarms,automatic:expected,tests:1,decrypted:wire.decrypted});
+        cases.push({case:name,scope,alarms:state.alarms,automatic:expected,tests:1,decrypted:wire.decrypted});
       }finally{assert((await actor.handle({...record,op:'off'})).ok,'remove the disposable subscription')}
     }
   }finally{Date.now=realNow}
-  console.log(JSON.stringify({test:'native Arbitration alarms',fixtureClock:'offset across real alarms',
+  console.log(JSON.stringify({test:'native mission alarms',fixtureClock:'offset across real alarms',
     externalNetwork:'denied',cases}));
 }

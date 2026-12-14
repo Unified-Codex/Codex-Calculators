@@ -79,11 +79,13 @@
     ar:'جارٍ حفظ المفضلة…|المفضلة غير مؤكدة|لم تُؤكد تغييرات المفضلة للتنبيهات. افتح هذه اللوحة أو أجرِ تغييرًا لإعادة المحاولة.'
   };
   const {names,sanitize,errorDetail,limitMessage}=window.codexPush;
-  const keys=['codex-fissure-favorites-v1','codex-bounties-v1','codex-arbitrations-v1','codex-bounties-v1-hidden'];
+  const tools=window.codexAlertTools;
+  const keys=names.flatMap(scope=>[tools[scope].key,...tools[scope].extraKeys]);
   const lang=()=>window.codexResolvedLanguage?.()||document.documentElement.lang;
-  const get=k=>window.codexPreferences.readJSON(keys[k]);
   function favorites(scope){
-    return sanitize(scope,scope==='arbitrations'?get(2)?.favorites:scope==='fissures'?get(0)?.nodes:get(1));
+    if(!names.includes(scope))return [];
+    const {key,field}=tools[scope],value=window.codexPreferences.readJSON(key);
+    return sanitize(scope,field===null?value:value?.[field]);
   }
   let state={},send,timer,dirty=false,revision=0,nextSync=0,inFlight,requested=false,flushQueued=false,syncFailed=false,syncFailure;
   const syncViews=new Set(),reflectSync=()=>{for(const render of syncViews)render()};
@@ -93,7 +95,8 @@
     if(['enable','disable','quiet','sync'].includes(op)){
       for(const s of names)if(state.enabled?.includes(s)||scope===s&&op==='enable')filters[s]=favorites(s);
     }
-    send({action:'push',scope,op,filters,hidden:filters.bounties?get(3):[],lang:lang(),quiet,...(syncId?{syncId}:{})});
+    send({action:'push',scope,op,filters,hidden:filters.bounties?window.codexPreferences.readJSON('codex-bounties-v1-hidden'):[],
+      lang:lang(),quiet,...(syncId?{syncId}:{})});
   }
   function schedule(){
     clearTimeout(timer);
@@ -146,6 +149,7 @@
   }
   const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   function bind(box,scope){
+    if(!names.includes(scope))return ()=>{};
     const panel=document.createElement('details');
     panel.className='desktop-alert mission-push';panel.dataset.localized='';panel.dataset.push=scope;
     box.after(panel);

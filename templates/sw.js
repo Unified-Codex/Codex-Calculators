@@ -6,6 +6,7 @@ const FONT_CACHE='riven-calculator-google-fonts-v1';
 const APP_INDEX=new URL('./index.html',self.registration.scope).href;
 const APP_ORIGIN=new URL(self.registration.scope).origin;
 const REVISIONS=/*REVISIONS*/{};
+const ALERT_TOOLS=/*ALERT_TOOLS*/[];
 const CATALOG_CACHE='codex-calcs-catalogs-v3';
 const REWARD_FILE='data/bounty-rewards.js';
 const rewardURL=new URL('./'+REWARD_FILE+'?v='+self.CODEX_VERSION,self.registration.scope).href;
@@ -187,7 +188,7 @@ async function reportPush(receipt){
 self.addEventListener('push',event=>{
   let data;
   try{data=event.data?.json()}catch{return}
-  if(!data||!['arbitrations','bounties','fissures'].includes(data.tool)||
+  if(!data||!ALERT_TOOLS.includes(data.tool)||
      typeof data.guest!=='boolean'||typeof data.title!=='string'||typeof data.body!=='string'||
      typeof data.tag!=='string'||data.tag.length>64||
      !/^((codex-[a-zA-Z0-9_-]{43})|(push-test-\d+))$/.test(data.tag)||
@@ -214,7 +215,7 @@ self.addEventListener('push',event=>{
 // Only allow click-through to a built-in tracker in this Pages application.
 self.addEventListener('notificationclick',event=>{
   const {tool,guest}=event.notification.data||{};
-  if(!['fissures','bounties','arbitrations'].includes(tool)||typeof guest!=='boolean')return;
+  if(!ALERT_TOOLS.includes(tool)||typeof guest!=='boolean')return;
   event.notification.close();
   event.waitUntil((async()=>{
     try{await self.navigator?.clearAppBadge?.()}catch{}

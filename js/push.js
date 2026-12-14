@@ -2,17 +2,14 @@
 // handles PushSubscription, the device secret and the cross-origin API.
 (()=>{
   'use strict';
-  const names=['fissures','bounties','arbitrations'];
+  const adapters=window.codexAlertAdapters;
+  const names=Object.freeze(Object.keys(window.codexAlertTools).filter(scope=>
+    typeof adapters[scope]?.sanitize==='function'&&typeof adapters[scope]?.monitor==='function'));
   const key='codex-mission-push-v1',api='https://codex-alerts.unified-codex.workers.dev/v1';
   const validTime=t=>Number.isInteger(t)&&t>=0&&t<1440;
-  const select=(item,fields)=>Object.fromEntries(fields.filter(k=>typeof item?.[k]==='string').map(k=>[k,item[k]]));
   const list=a=>Array.isArray(a)?a:[];
   function sanitize(scope,values){
-    const a=list(values);
-    if(scope==='arbitrations')return a.filter(x=>typeof x==='string');
-    if(scope==='fissures')return a.filter(x=>[0,1,2].includes(x?.mode)&&typeof x.node==='string').map(({mode,node})=>({mode,node}));
-    return a.filter(x=>x?.mission&&x.tier&&!['daily','heist'].includes(x.tier)&&!['Critter','Corporate','Garden'].includes(x.mission))
-      .map(x=>select(x,['board','tier','mission','task','path','search']));
+    return names.includes(scope)?adapters[scope].sanitize(values):[];
   }
   const read=()=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);

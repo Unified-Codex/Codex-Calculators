@@ -1,7 +1,7 @@
 // Compile the same data and parsers used by the browser without evaluating remote code.
 import {readFileSync,writeFileSync} from 'node:fs';
 const root=new URL('../',import.meta.url);
-const sources=['js/alert-words','data/arbitrations','data/bounties','data/fissure-nodes',
+const sources=['js/alert-tools','js/alert-words','data/arbitrations','data/bounties','data/fissure-nodes',
   'i18n/tools/bounties','i18n/tools/bounty-details','i18n/tools/fissures','i18n/tools/fissure-missions',
   'tools/fissure-model','tools/bounty-boards','tools/bounty-labels'];
 // No Tau bounty assignments are exposed by the feed. Never synthesize them.
