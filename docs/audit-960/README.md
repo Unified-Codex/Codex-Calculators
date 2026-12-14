@@ -23,7 +23,7 @@ The public Tools page, version source and [successful deployment](https://github
 
 ## Controlled evidence
 
-- Baseline and candidate used the same source build process, Windows Chrome, Node 24.24.0, 1440 × 900, localhost gzip, no HTTP cache, external traffic blocked. Run `node scripts/audit-startup.mjs <built-directory>` from this checkout for each tree. Nine fresh profiles per tree, one warm reload each. Timing measures the hub readiness probe. Install traffic includes deferred catalogs and service worker installation. Bytes count response bodies served locally. These timings vary with other work on the host and cannot predict public network latency.
+- Baseline and candidate used the same source build process, Windows Chrome, Node 24.24.0, localhost gzip, no HTTP cache, external traffic blocked. Run `node scripts/audit-startup.mjs <built-directory>` from this checkout for each tree. Five fresh profiles per size and build, one warm reload each. Timing measures the hub readiness probe. Install traffic includes deferred catalogs and service worker installation. Bytes count response bodies served locally. These timings vary with other work on the host and cannot predict public network latency.
 - The geometry sweep covered 18 views, 11 languages and eight sizes from 320 × 568 through 5120 × 1440, 1,584 observations per build. Arabic handle overlaps fell from 136 to zero. Fissure picker overruns fell from 22 to zero. Neither build had page overflow above two pixels. Small internal scroll extents remained in 258 observations without established clipping. Touch emulation, focus checks and direct links supplement the suite. Native accessibility and physical iPhone behavior require separate checks.
 - Model checks covered 8,514 Riven grades, 22,752 layout and rank cases, and an independent 71,910 single-stat code round trips. A seeded 4,000-trial Kuva simulation averaged 12,400,956 against a model estimate of 12,484,349. Melee Duplicate matched 298,149 independent cases. Relic matched 240 combinations. Nightwave crossed both New York daylight changes. The test assumptions and uncertainty limits are in the checklist.
 - Catalog checks covered 494 equipment families, 45 Genesis entries, grouped drops and offline use. Portau model tests ran 150 bot games. A dropped response recovered the saved seat without replaying a command. Removing the idle countdown reduced menu and solo ticks from four to zero over 2.1 seconds. Feedback no longer wakes every second with the dialog closed.
@@ -34,29 +34,27 @@ The public Tools page, version source and [successful deployment](https://github
 
 | Hub measure | 9.5.11 | 9.6.0 |
 | --- | ---: | ---: |
-| Median cold ready | 154 ms | 179 ms |
-| Median warm ready | 76 ms | 83 ms |
-| Median install requests / gzip bytes | 144 / 2,166,249 | 144 / 2,174,483 |
+| Median install requests / gzip bytes | 144 / 2,166,249 | 144 / 2,174,875 |
 | Median repeat requests / gzip bytes | 2 / 25,958 | 2 / 25,955 |
 | Catalog downloads, install / repeat | 2 / 0 | 2 / 0 |
 | Six seconds idle, local / external requests | 4 / 0 | 4 / 0 |
 | Listeners after warm-up / 32 further switches | 359 / 359 | 361 / 361 |
 | DOM nodes after warm-up / 32 further switches | 5,892 / 5,892 | 5,892 / 5,892 |
-| JS heap bytes after GC, warm-up / final | 3,433,416 / 3,591,524 | 3,441,028 / 3,599,476 |
+| JS heap bytes after GC, warm-up / final at 1440 × 900 | 3,480,092 / 3,594,856 | 3,482,264 / 3,615,816 |
 
-The install grew by 8,234 compressed bytes (0.38%). The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
+The install grew by 8,626 compressed bytes (0.40%). The first cycle visited Relic, Duplicate, GunCO and Weekly. Eight more cycles kept listener and node counts stable. A short sample cannot exclude a longer-term leak.
 
 ### Display coverage through 4K
 
 The shared functional suite now tests 393 × 900, 1440 × 900 and **3840 × 2160**, checking the browser viewport, screen size and pixel ratio. Run it against both source and production. The wide-layout sweep adds live resizing, ultrawide screens through 5120 × 1440 and 4K equivalents at 150% and 200% scaling. The account suite includes desktop and phone profiles plus a 4K restart, multi-tab synchronization and update tests. These are browser fixtures. Physical monitor, device notification and touch behavior require separate evidence.
 
-The expanded startup sweep used another five fresh profiles per size and build. Timings varied in both directions. The 4K gain was smaller than the variation across samples. Median request and byte counts matched the table at all sizes. No idle external requests or listener growth appeared after the switches.
+Earlier candidate runs were slower than baseline at some sizes, so the timing differences below are insufficient evidence of a speedup. Median request and byte counts matched the table at all sizes. No idle external requests or listener growth appeared after the switches.
 
 | CSS pixels | 9.5.11 cold / warm | 9.6.0 cold / warm |
 | --- | ---: | ---: |
-| 393 × 900 | 118 / 61 ms | 160 / 87 ms |
-| 1440 × 900 | 128 / 68 ms | 142 / 74 ms |
-| 3840 × 2160 | 204 / 119 ms | 187 / 107 ms |
+| 393 × 900 | 118 / 61 ms | 108 / 54 ms |
+| 1440 × 900 | 128 / 68 ms | 112 / 54 ms |
+| 3840 × 2160 | 204 / 119 ms | 130 / 64 ms |
 
 In additional Chrome fixtures at each size, new Fissure and Bounty matches without push produced two fallback banners with tags verified against the Worker parsers. Removing both favorites before the delay or receiving successful push receipts produced zero fallback banners. The timers and notification surfaces in that comparison were simulated.
 
@@ -76,6 +74,8 @@ Recovery trades additional requests during provider damage for fewer missed rota
 The first integrated build at [dd3c2e1](https://github.com/Unified-Codex/Codex-Calculators/commit/dd3c2e11367a5e33dc66be967c1a67d5128dd100) passed [Portau multiplayer](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126223) and [Firefox, WebKit and Edge coin checks](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126226). The [first integrated account job](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49319126238) stopped during the guest upgrade probe. Its subscription stub existed in one window while other tabs in that profile could read the same local registration. With two sibling tabs, the missing subscription produced an immediate opt-out in the isolated test. Sharing one simulated subscription restored the original confirmation with siblings both visible and hidden. Separately, headed Chromium sometimes dropped a pointer event in an inactive frame. Use concurrent keyboard activation for that signed-in step and keep pointer coverage for guests.
 
 The [revised application and Worker source](https://github.com/Unified-Codex/Codex-Calculators/commit/f05a7c6fa432d7001079ec6388c82761bd922b4b) also guards against a temporarily unavailable service worker during startup. The combined Node checks include 73 dispatcher and transport cases, 48 client push cases, 16 desktop cases and 24 account cases. Use branch checks for the final commit including the rehearsal script and documentation.
+
+The [expanded run at 7522416](https://github.com/Unified-Codex/Codex-Calculators/actions/runs/49321912695) surfaced two more failures. At 4K the Bounty assertion ran before the preference lock had committed a board pin. Tests now wait for the edit before reading it. During an upgrade the new document loaded while the older service worker remained in control. The fresh tab now requests one activation after startup and rechecks the identity of both workers first. The account check still requires the expected version from the controlling worker within ten seconds, with no reload of older tabs. Both phone and 4K passed twice in the local activation experiment. See the branch checks for production-build results.
 
 **Local recovery rehearsal passed at 393 × 900, 1440 × 900 and 3840 × 2160.** Build the candidate. In a separate disposable checkout of 6d3f057, set both fields in `version.js` to a higher test-only version (9.6.1 in this rehearsal) and run `node scripts/build.mjs`. From the candidate run `node scripts/audit-rollback.mjs . ../recovery-preview` with the path to that built checkout. The script creates a fresh guest browser on loopback, saves an R4 setup, one weekly pulse and an Arbitration favorite, then offers the prior app logic through the real service worker update flow. It compares all three saves before and after the change, disconnects and opens the setup and weekly progress again. The temporary recovery build is never published. This covers browser recovery on the existing path. It does not exercise a live Worker rollback, provider login or a transfer between sites.
 

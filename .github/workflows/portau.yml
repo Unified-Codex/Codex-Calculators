@@ -2,9 +2,9 @@ name: Portau multiplayer
 on:
   push:
     branches: [main, 'codex/**', 'release/**']
-    paths: ['portau-server/**', 'tools/portau*.js', 'css/portau.css', 'templates/portau.html', 'i18n/tools/portau.js', 'scripts/browser.mjs', 'scripts/browser/portau.mjs', '.github/workflows/portau.yml']
+    paths: ['portau-server/**', 'tools/portau*.js', 'css/portau.css', 'templates/portau.html', 'i18n/tools/portau.js', 'scripts/browser.mjs', 'scripts/browser/widescreen.mjs', 'scripts/browser/portau.mjs', '.github/workflows/portau.yml']
   pull_request:
-    paths: ['portau-server/**', 'tools/portau*.js', 'css/portau.css', 'templates/portau.html', 'i18n/tools/portau.js', 'scripts/browser.mjs', 'scripts/browser/portau.mjs', '.github/workflows/portau.yml']
+    paths: ['portau-server/**', 'tools/portau*.js', 'css/portau.css', 'templates/portau.html', 'i18n/tools/portau.js', 'scripts/browser.mjs', 'scripts/browser/widescreen.mjs', 'scripts/browser/portau.mjs', '.github/workflows/portau.yml']
 permissions:
   contents: read
 jobs:

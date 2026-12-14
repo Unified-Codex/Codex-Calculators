@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 
 export default async function arbitrations({$,page,wait,overflow,width,ctx,checkOffsets,requests}){
+  // A click can return before another renderer releases the preference lock.
+  const settle=()=>page.evaluate(()=>navigator.locks.request('codex-arbitrations-v1',()=>{}));
   await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto')&&!document.querySelector('#arbRefresh').disabled);
   assert.equal(requests(),1);
   const gradeRow=$('#arbNow .ar-row');
@@ -69,6 +71,7 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await $('#arbSearch').fill('Terrorem');
   assert.equal(await $('#arbRows .ar-rank').first().innerText(),'?');
   await $('#arbRows .ar-star').first().click();
+  await settle();
   await wait(()=>document.querySelector('#arbNext').textContent.includes('Terrorem'));
   const findFav=$('#arbFavorite');
   await findFav.fill('defense');
@@ -76,12 +79,14 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await findFav.fill('Jupiter');
   assert((await $('#arbMatches').innerText()).includes('Callisto'));
   await findFav.fill('tyana');await findFav.press('Enter');
+  await settle();
   const tyana=$('#arbNext article').filter({hasText:'Tyana Pass'}),terra=$('#arbNext article').filter({hasText:'Terrorem'});
   assert.equal(await terra.locator('.ar-tone label').innerText(),'Alert sound');
   assert(await terra.locator('.ar-tone label').evaluate(l=>l.control===l.parentElement.querySelector('select')));
   await terra.locator('select').selectOption('orokin');
   await tyana.locator('select').selectOption({value:''});
   await $('#arbAudio').selectOption('void');
+  await settle();
   assert.equal(await terra.locator('select').inputValue(),'orokin');
   assert(await tyana.locator('.ar-tone button').isDisabled());
   await ctx.grantPermissions(['clipboard-read','clipboard-write']);
@@ -90,30 +95,37 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   const copied=await page.evaluate(()=>navigator.clipboard.readText());
   assert(copied.includes('Terrorem')&&!copied.includes('Tyana Pass')&&copied.startsWith('<t:'));
   await $('#arbRows input').first().check();
+  await settle();
   assert.equal(await $('#arbPlannedTitle').innerText(),'Planned Arbitrations (1)');
   assert((await $('#arbPlannedRows').innerText()).includes('Terrorem'));
   assert.match(await $('#arbPlannedRows time').innerText(),/^in \d/);
   await $('#arbSearch').fill('Tyana Pass');
   assert.equal(await $('#arbPlannedRows input:checked').count(),1);
   await $('#arbPlannedRows input').click();
+  await settle();
   assert(await $('#arbPlanned').isHidden());
   await $('#arbSearch').fill('Terrorem');
   assert.equal(await $('#arbRows input:checked').count(),0);
   await $('#arbRows input').first().check();
   await $('#arbView').selectOption('plan');
+  await settle();
   assert.equal(await $('#arbRows article').count(),1);
   await $('#arbRows .ar-rank').first().click();
   await $('#arbGrade').selectOption('F');
+  await settle();
   assert.equal(await $('#arbRows .ar-rank').first().innerText(),'F');
   await $('#arbGrade').selectOption({value:''});
+  await settle();
   assert.equal(await $('#arbMatrix input:checked').count(),0);
   await $('#arbCompareSearch').click();
   await checkOffsets('#arbCompareResults');
   await $('#arbCompareSearch').fill('Tokyo');
   await $('#arbCompareSearch').press('Enter');
+  await settle();
   assert.equal(await $('#arbCompare').inputValue(),'Asia/Tokyo');
   assert.equal(await $('#codexTimezone').inputValue(),'auto');
   await $('#arbCompareSearch').fill('UTC');await $('#arbCompareSearch').press('Enter');
+  await settle();
   assert.equal(await $('#arbCompare').inputValue(),'UTC');
   assert(await overflow()<=3,'Arbitration filter overflow');
   await config.selectOption('c:Pair');
@@ -122,6 +134,7 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await wait(()=>document.querySelector('#arbStatus').textContent.includes('Saved'));
   assert((await $('#arbNow').innerText()).includes('Callisto'));
   await $('#arbClear').click();
+  await settle();
   assert(await $('#arbPlanned').isHidden());
   await $('#arbSearch').fill('');
   await $('#arbView').selectOption('all');
@@ -132,13 +145,16 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   const expandedRows=await $('#arbRows article').count();
   assert(expandedRows>48);
   await $('#arbRows .ar-star').last().click();
+  await settle();
   assert.equal(await $('#arbRows article').count(),expandedRows);
   await $('#arbRows .ar-star').last().click();
   await $('#arbPlanAll').click();
+  await settle();
   const plannedCount=await $('#arbPlannedRows article').count();
   assert(plannedCount>10);
   const planned=await $('#arbPlannedRows article').first().elementHandle();
   await $('#arbSearch').fill('Terrorem');
+  await settle();
   assert(await planned.evaluate(el=>el.isConnected));
   await $('#arbSearch').fill('');
   for(const host of ['#arbNow','#arbRows','#arbPlannedRows']){
@@ -158,6 +174,7 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   assert(epochs.every((epoch,i)=>!i||epoch>epochs[i-1]));
   assert.equal(names.length,plannedCount);
   await $('#arbClear').click();
+  await settle();
   await $('#arbFiltersLabel').click();
   await config.selectOption('c:Pair');
   await $('#arbFiltersLabel').click();
@@ -185,4 +202,5 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
       set(arbFrom,'22:00');set(arbUntil,'06:00');set(arbDays,'30');set(arbConfig,'c:Pair');
     }
   });
+  await settle();
 }

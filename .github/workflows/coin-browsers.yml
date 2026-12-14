@@ -9,6 +9,8 @@ on:
       - 'assets/lotus.webp'
       - 'assets/natah.webp'
       - 'scripts/browser/coin.mjs'
+      - 'scripts/browser.mjs'
+      - 'scripts/browser/widescreen.mjs'
       - '.github/workflows/coin-browsers.yml'
   workflow_dispatch:
 permissions:

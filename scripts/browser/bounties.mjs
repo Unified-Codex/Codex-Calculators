@@ -61,7 +61,17 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await $('#btReset').click();
   const nightcap=$('#btBoards section[data-board="n"]');
   const boardOrder=await $('#btBoard option').allTextContents();
-  await nightcap.locator('.bt-pin').click();
+  // Edits are serialized with other tabs. A click can finish while its
+  // preference lock is still queued. Observe the committed UI before reading.
+  async function pinNightcap(value){
+    await nightcap.locator('.bt-pin').click();
+    await nightcap.locator('.bt-pin[aria-pressed="'+value+'"]').waitFor();
+  }
+  async function changeFavorite(button,expected){
+    await button.click();
+    await page.waitForFunction(count=>document.querySelectorAll('#btSaved > div').length===count,expected);
+  }
+  await pinNightcap(true);
   assert.equal(await $('#btBoards section').first().getAttribute('data-board'),'n');
   assert.equal(await $('#btSaved button').count(),0);
   assert.deepEqual(await $('#btBoard option').allTextContents(),boardOrder);
@@ -69,14 +79,16 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   assert.equal(await cards.count(),0);
   await $('#btOnly').uncheck();
   await nightcap.locator('.bt-hide').click();
+  await nightcap.waitFor({state:'detached'});
   assert.equal(await $('#btBoard option[value="n"]').count(),0);
   assert.equal(await $('#btMission optgroup[label*="Nightcap"]').count(),0);
   await $('#btReset').click();
   assert.equal(await cards.count(),total-3);
   await $('#btHiddenTitle').click();
   await $('#btRestore [data-board="n"]').click();
+  await nightcap.waitFor();
   assert.equal(await nightcap.locator('.bt-pin').getAttribute('aria-pressed'),'true');
-  await nightcap.locator('.bt-pin').click();
+  await pinNightcap(false);
   assert.equal(await cards.count(),total);
   assert(!(await $('#btBoard').innerText()).includes('Steel Meridian'));
   assert((await $('#btBoard').innerText()).includes('Entrati · Necralisk'));
@@ -121,10 +133,10 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
     assert.equal(await site.locator(':scope > summary').textContent(),label);
     assert.deepEqual(await site.locator('strong').allInnerTexts(),names);
     assert(await site.locator('article').first().isVisible());
-    await site.locator('button').first().click();
+    await changeFavorite(site.locator('button').first(),1);
     assert.equal(await $('#btBoards .bt-location button[aria-pressed="true"]').count(),2);
     assert.equal(await $('#btSaved > div').count(),1);
-    await site.locator('button').first().click();
+    await changeFavorite(site.locator('button').first(),0);
   }
   assert.equal(await $('#btBoards .bt-location[open]').count(),5);
   assert(await overflow()<=3,'Expanded field locations overflow');
@@ -135,13 +147,13 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await $('#btReset').click();
   const tents=locations('e');
   assert.deepEqual(await tents.locator('strong').allTextContents(),['Capture the Grineer Agent','Find the Hidden Artifact','Capture the Grineer Agent']);
-  await tents.first().locator('button').click();
+  await changeFavorite(tents.first().locator('button'),1);
   assert.equal(await tents.locator('button[aria-pressed="true"]').count(),2);
   assert.equal(await $('#btSaved > div').count(),1);
   await $('#btSearch').fill('Tent C');
   assert.equal(await tents.count(),1);
   assert.equal(await tents.first().getAttribute('data-site'),'TentC');
-  await tents.first().locator('button').click();
+  await changeFavorite(tents.first().locator('button'),0);
   await $('#btReset').click();
   for(const [b,local,foreign] of [['e','Unum','Crush'],['v','Crush','Unum']]){
     const panel=$('#btBoards section[data-board="'+b+'"]');
@@ -204,7 +216,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await cards.first().locator('summary').click();
   await wait(()=>document.querySelector('#btBoards').textContent.includes('Redirection'));
   assert(!(await cards.first().innerText()).includes('Rotation B'));
-  await cards.locator('button').click();
+  await changeFavorite(cards.locator('button'),2);
   await $('#btReset').click();
   await $('#btOnly').check();
   assert.equal(await cards.count(),2);
@@ -280,6 +292,7 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
     return panel.querySelector('small')?.textContent===d[22];
   });
   assert(fallback);
-  await nightcap.locator('.bt-pin').click();
+  await pinNightcap(true);
   await $('#btBoards section[data-board="e"] .bt-hide').click();
+  await boardPanel('e').waitFor({state:'detached'});
 }

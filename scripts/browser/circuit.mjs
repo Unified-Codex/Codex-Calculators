@@ -12,7 +12,9 @@ export default async function circuit({$,page,wait,welcome}){
   const star=$('#circuitWeekCards .circuit-star[aria-pressed=false]').first();
   await star.focus();
   await star.press('Space');
-  const lists=await page.evaluate(key=>navigator.locks.request(key,()=>JSON.parse(localStorage.getItem(key))),key);
+  // Wait for the edit itself, including when IndexedDB handles the lock.
+  await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.normal?.length===2,key);
+  const lists=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   assert(lists.normal.includes('Trinity')&&lists.normal.length===2);
   assert.deepEqual(lists.steel,['Braton','Lato']);
   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-pressed')),'true');

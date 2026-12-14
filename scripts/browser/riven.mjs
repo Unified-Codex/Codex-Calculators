@@ -19,6 +19,7 @@ export default async function riven({$,page,wait}){
   await $('#bb').click();
   await $('#saveSetupBtn').click();
   await $('#setupNameInput').fill('Rank four');await $('#setupNameInput').press('Enter');
+  await $('#setupOverlay').waitFor({state:'hidden'});
   await rank.selectOption('7');
   const code=await page.evaluate(()=>encodeRivenCode(setupSnapshot()));
   await $('#loadSetupBtn').click();

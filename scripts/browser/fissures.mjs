@@ -2,6 +2,8 @@ import {testClip} from './feeds.mjs';
 import assert from 'node:assert/strict';
 
 export default async function fissures({$,page,wait,overflow}){
+  // Stars and sound preferences share one asynchronous cross-tab writer.
+  const settle=()=>page.evaluate(()=>navigator.locks.request('codex-fissure-favorites-v1',()=>{}));
   await $('#fxRows article').first().waitFor();
   await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='es';select.dispatchEvent(new Event('change',{bubbles:true}))});
   await wait(()=>document.querySelector('#fxRows').textContent.includes('Captura'));
@@ -15,8 +17,10 @@ export default async function fissures({$,page,wait,overflow}){
   });
   await $('#fxSearch').fill('hepit');
   await $('#fxSuggestions .fx-star').first().click();
+  await settle();
   await $('#fxSearch').fill('test 0');
   await $('#fxRows .fx-star').click();
+  await settle();
   await wait(()=>window.cueCount>0);
   assert.equal(await $('#fxRows article.fx-watched').count(),1);
   const once=await page.evaluate(()=>window.cueCount);
@@ -28,13 +32,17 @@ export default async function fissures({$,page,wait,overflow}){
   for(const sound of ['sonar','orokin','surge','void']){
     const count=await page.evaluate(()=>window.cueCount);
     await $('#fxSound').selectOption(sound);
+    await settle();
     assert(await page.evaluate(()=>window.cueCount)>count);
   }
   await $('#fxFile').setInputFiles(testClip());
   await wait(()=>document.querySelector('#fxSound').value==='custom');
+  await settle();
   await $('#fxPreview').click();await $('#fxDelete').click();
   await wait(()=>document.querySelector('#fxDelete').hidden);
+  await settle();
   await $('#fxSound').selectOption({value:''});
+  await settle();
   assert(await $('#fxPreview').isDisabled());
   assert(await overflow()<=3);
   await $('#fxSummary').click();
@@ -49,6 +57,7 @@ export default async function fissures({$,page,wait,overflow}){
   await $('#fxTier').selectOption('');
   assert((await $('#fxNote').innerText()).includes('share the same'));
   await $('#fxRows .fx-star').click();
+  await settle();
   await $('#fxRefresh').click();
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
   assert.equal(await $('#fxRows article.fx-watched').count(),1);
@@ -58,6 +67,7 @@ export default async function fissures({$,page,wait,overflow}){
   assert.equal(await $('#fxRows article').count(),1);
   await $('#fxSummary').click();
   await $('#fxSound').selectOption('void');
+  await settle();
   const beforePartial=await page.evaluate(()=>window.cueCount);
   await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
     headers:{'access-control-allow-origin':'*'},json:[{id:'broken'},{
@@ -69,11 +79,13 @@ export default async function fissures({$,page,wait,overflow}){
   await wait(()=>!document.querySelector('#fxRefresh').disabled);
   assert.match(await $('#fxStatus').textContent(),/Last known/);
   assert.match(await $('#fxRows').innerText(),/Test 2/);
+  await page.evaluate(()=>navigator.locks.request('codex-fissures-heard',()=>{}));
   assert(await page.evaluate(()=>window.cueCount)>beforePartial);
   const heard=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-fissure-heard-v1')));
   assert(heard.partial);
   assert(!Object.keys(heard).some(id=>id.includes('storm')),'Retained Railjack rows are silent');
   await $('#fxSound').selectOption('');
+  await settle();
   await $('#fxSummary').click();
   await page.route('https://api.warframestat.us/pc/fissures',r=>r.fulfill({
     headers:{'access-control-allow-origin':'*'},json:[104,124,155,156,155,0].map((id,i)=>({
@@ -103,6 +115,7 @@ export default async function fissures({$,page,wait,overflow}){
   const stars=$('#fxRows .fx-star');
   assert.equal(await stars.count(),2);
   await stars.nth(1).click();
+  await settle();
   assert.deepEqual(await stars.evaluateAll(nodes=>nodes.map(b=>b.dataset.favorite)),['0|coral (perita)','1|coral (perita)']);
   assert.equal(await stars.first().getAttribute('aria-pressed'),'false');
   assert.equal(await modes.nth(3).evaluate(el=>el.classList.contains('fx-watched')),true);
