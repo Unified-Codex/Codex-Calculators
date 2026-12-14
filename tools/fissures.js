@@ -29,7 +29,8 @@
       time.classList.toggle('fx-soon',seconds<=300);
     }
   }
-  const favorites=window.createFissureFavorites({get,group,isTau,TAU,names,render,visibility});
+  const favorites=window.createFissureFavorites({get,group,isTau,TAU,names,render,visibility,
+    current:m=>missions.some(row=>row.id===m.id&&row.node===m.node&&group(row)===group(m)&&live(row,Date.now()))});
   let boundary=Infinity,received=new Set();
   function checkAlerts(current){
     if(!pending&&Date.now()<nextCheck&&active()&&favorites.armed()&&received.size){
@@ -110,7 +111,9 @@
         const other=await window.codexRotations();
         if(controller!==pending)return;
         if(!other.fissures.length)throw Error('Missing backup fissures');
-        data=observe(other.fissures,started,true);
+        // The fallback can be several minutes old. Its fetch time must not
+        // outrank a newer observation from the Dashboard or another tab.
+        data=observe(other.fissures,Math.min(other.time,started),true);
       }
       backup=data.backup;
       missions=data.rows;received=data.fresh;failed=data.partial;

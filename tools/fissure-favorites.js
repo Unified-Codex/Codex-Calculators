@@ -1,4 +1,4 @@
-window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
+window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,current:isCurrent})=>{
   const storageKey='codex-fissure-favorites-v1',historyKey='codex-fissure-heard-v1';
   const search=get('Search'),saved=get('Saved'),suggestions=get('Suggestions');
   const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(()=>audible()),clips=window.fissureClips;
@@ -62,7 +62,8 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility})=>{
   let pendingAudio=false;
   function check(current,words){
     if(desktop.enabled('fissures'))for(const m of current){
-      if(watched(m))desktop.notify('fissures',m.id,m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '));
+      if(watched(m))desktop.notify('fissures',m.id,m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '),
+        {start:m.start,matches:()=>watched(m)&&isCurrent(m)});
     }
     pendingAudio=audible()&&(!player.ready()||clipLoading);
     if(!audible()||pendingAudio)return;

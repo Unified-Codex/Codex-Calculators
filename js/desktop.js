@@ -105,17 +105,27 @@
     document.addEventListener('codex-language-changed',render);
     render();
   }
-  function notify(scope,id,end,body){
+  const opened=Date.now();
+  function notify(scope,id,end,body,watch){
     if(!enabled(scope))return;
     const time=Date.now(),key=scope+':'+id;
     if(end<=time||sent.get(key)>time)return;
     for(const [k,until] of sent)if(until<=time)sent.delete(k);
     sent.set(key,end);
-    send({action:'notify',scope,id,end,body:body.slice(0,200),lang:lang()});
+    const request={action:'notify',scope,id:watch?.pushId||id,end,body:body.slice(0,200),lang:lang()};
+    if(!state.push?.enabled?.includes(scope)){send(request);return}
+    // Give Web Push the first opportunity. Never replay the initial live
+    // snapshot when opening a tracker. Bounties already skip their first scan.
+    if(!watch||watch.start!==undefined&&!(watch.start>=opened&&watch.start<=time))return;
+    setTimeout(()=>{
+      if(!enabled(scope)||!state.push?.enabled?.includes(scope)||end<=Date.now()||!watch.matches())return;
+      return send({...request,fallback:true});
+    },15000);
   }
   window.codexDesktop={enabled,bind,notify,receive,connect(post,initial){send=post;receive(initial)}};
   if(parent!==window)return;
 
+  let eventDatabase;
   window.codexDesktopHost=(login,reply,alive)=>{
     const prefix='codex-desktop-v1-'+(login||'guest')+'-';
     function permission(){
@@ -150,19 +160,58 @@
     window.addEventListener('pageshow',focus);
     const foreground=()=>!document.hidden&&document.hasFocus();
     const ledgerKey='codex-desktop-events-v1';
-    async function once(tag,end,present){
+    const liveEntries=entries=>new Map(Array.isArray(entries)?entries.filter(p=>Array.isArray(p)&&p[1]>Date.now()):[]);
+    // A different renderer can still read stale localStorage after acquiring
+    // the Web Lock. Reserve the opaque tag in one committed transaction.
+    async function reserve(tag,end){
+      if(!window.indexedDB)return;
+      eventDatabase??=new Promise((resolve,reject)=>{
+        const request=indexedDB.open('codex-alert-locks',1);
+        request.onupgradeneeded=()=>request.result.createObjectStore('events');
+        request.onsuccess=()=>{
+          const db=request.result;
+          db.onversionchange=()=>{db.close();eventDatabase=null};
+          db.onclose=()=>{eventDatabase=null};
+          resolve(db);
+        };
+        request.onerror=()=>reject(request.error);
+      });
+      const db=await eventDatabase;
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('events','readwrite'),store=tx.objectStore('events'),read=store.get(ledgerKey);
+        let won=false;
+        read.onsuccess=()=>{
+          const ledger=liveEntries(read.result);
+          if(end&&ledger.has(tag))return;
+          if(end)ledger.set(tag,end);else ledger.delete(tag);
+          store.put([...ledger].slice(-512),ledgerKey);
+          won=true;
+        };
+        tx.oncomplete=()=>resolve(won);
+        tx.onabort=()=>reject(tx.error);
+      });
+    }
+    async function once(tag,end,present,legacy){
       async function deliver(){
         if(stopped||!alive())return;
         let entries=[];
         try{entries=JSON.parse(localStorage.getItem(ledgerKey)||'[]')}catch{}
-        const ledger=new Map(Array.isArray(entries)?entries.filter(p=>Array.isArray(p)&&p[1]>Date.now()):[]);
-        if(ledger.has(tag)||!await present())return;
+        const ledger=liveEntries(entries);
+        if(ledger.has(tag)||legacy&&ledger.has(legacy))return;
+        // Keep the previous lock and local ledger for older or restricted clients.
+        const claim=await reserve(tag,end).catch(()=>undefined);
+        if(claim===false)return;
+        let shown=false;
+        try{shown=!stopped&&alive()&&await present()}
+        finally{if(!shown&&claim)await reserve(tag,0).catch(()=>{})}
+        if(!shown)return;
         ledger.set(tag,end);
         try{localStorage.setItem(ledgerKey,JSON.stringify([...ledger].slice(-512)))}catch{}
       }
       if(navigator.locks)await navigator.locks.request(ledgerKey,deliver);
       else await deliver();
     }
+    const submitted=new Map();
     async function receipt(event){
       const data=event.data,now=Date.now();
       if(stopped||!alive()||!data||data.type!=='CODEX_PUSH_RECEIPT'||
@@ -182,6 +231,12 @@
         const safe={type:data.type,tool:data.tool,guest:data.guest,tag:data.tag,end:data.end,
           receivedAt:data.receivedAt,display:data.display,late:data.late,
           title:clean(data.title,100),body:clean(data.body,240)};
+        if(safe.display==='submitted'&&safe.tag.startsWith('codex-')){
+          // A background tab should also yield to a successful native display.
+          for(const [tag,end] of submitted)if(end<=now)submitted.delete(tag);
+          submitted.set(safe.tag,Math.min(safe.end,now+26*3600000));
+          if(submitted.size>512)submitted.delete(submitted.keys().next().value);
+        }
         const matched=await push.receipt?.(safe)===true;
         const preview=matched&&safe.display==='submitted';
         if(!foreground())return;
@@ -202,16 +257,16 @@
       navigator.serviceWorker?.removeEventListener('message',receipt);
       if(clear)for(const scope of scopes)try{localStorage.removeItem(prefix+scope)}catch{}
     }
-    async function display({scope,lang,body},test,tag){
+    async function display({scope,lang,body},test,tag,current=()=>true){
       const w=words(lang);
       const title='Codex Calcs · '+w[test?1:tools[scope].title];
       const data={tool:scope,guest:!login};
       const options={tag,data,silent:true,...(test?{renotify:true}:{}),icon:new URL('./icon-192.png',location.href).href,
         body:test?w[7]:clean(body,200)};
-      if(stopped||!alive()||!snapshot()[scope])return false;
+      if(stopped||!alive()||!snapshot()[scope]||!current())return false;
       if(foreground())update({popup:{scope,title,body:options.body,tag:test?tag+'-'+Date.now()+'-'+(++testCount):tag}});
       const reg=await navigator.serviceWorker?.getRegistration().catch(()=>null);
-      if(stopped||!alive()||!snapshot()[scope])return false;
+      if(stopped||!alive()||!snapshot()[scope]||!current())return false;
       if(reg?.active&&typeof reg.showNotification==='function'){
         await reg.showNotification(title,options);
       }else{
@@ -247,17 +302,17 @@
           if(navigator.userActivation?.isActive!==false)await display(request,true,'codex-test-'+scope);
           return;
         }
-        // When enrolled, the push service owns banners (and quiet hours). Local audio remains independent.
-        if(push.snapshot().enabled.includes(scope))return;
+        const fallback=request.fallback===true;
+        if(push.snapshot().enabled.includes(scope)!==fallback)return;
         if(action!=='notify'||typeof id!=='string'||!id||id.length>600||typeof body!=='string'||body.length>200||
           !Number.isSafeInteger(end)||end<=Date.now()||end>Date.now()+26*3600000)return;
         // Only opaque, expiring occurrence hashes are shared across guest and account tabs.
         const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(scope+':'+id));
-        const tag='codex-'+Array.from(new Uint8Array(hash,0,16),b=>b.toString(16).padStart(2,'0')).join('');
-        await once(tag,end,()=>{
-          if(end<=Date.now()||!snapshot()[scope])return false;
-          return display(request,false,tag);
-        });
+        // Match the Worker's tag so a late push can replace a fallback banner.
+        const tag='codex-'+btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+        const legacy='codex-'+Array.from(new Uint8Array(hash,0,16),b=>b.toString(16).padStart(2,'0')).join('');
+        const current=()=>end>Date.now()&&!submitted.has(tag)&&push.snapshot().enabled.includes(scope)===fallback;
+        await once(tag,end,()=>display(request,false,tag,current),legacy);
       }catch{update({error:scope})}
     }
     return {snapshot,handle,stop};

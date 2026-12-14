@@ -5,6 +5,7 @@ window.createBountyAlerts=function($,read,write,key,view,describe){
   let cue=ids.includes(prefs.sound)?prefs.sound:'',note='',unlock='';
   volume.value=Number(prefs.volume)||55;
   const seen=new Map(),pending=new Map();
+  let currentBatch;
   const save=()=>write('-audio',{sound:cue,volume:Number(volume.value)});
   const armed=()=>!!cue&&player.ready();
   const desktop=window.codexDesktop;
@@ -71,13 +72,15 @@ window.createBountyAlerts=function($,read,write,key,view,describe){
       if(enabled()&&notify&&!seen.has(location)&&matches(r)){
         const id=shared(r)?key:location;
         if(!seen.has(id)){
-          if(desktop?.enabled('bounties'))desktop.notify('bounties',id,r.end,describe(r));
+          if(desktop?.enabled('bounties'))desktop.notify('bounties',id,r.end,describe(r),
+            {pushId:key,matches:()=>currentBatch.has(location)&&matches(r)});
           if(cue)pending.set(id,{row:r,matches});
         }
       }
       batch.set(location,r.end);
       batch.set(key,r.end);
     }
+    currentBatch=batch;
     for(const [key,end] of batch)seen.set(key,end);
     for(const id of pending.keys())if(!batch.has(id))pending.delete(id);
     flush();

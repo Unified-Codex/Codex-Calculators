@@ -25,7 +25,7 @@ const audible=()=>[...favorites].some(toneFor);
 const armed=()=>audible()||!!(favorites.size&&desktop.enabled('arbitrations'));
 const audio=window.createFissureAudio(audible);
 const previewAudio=(cue,volume=55)=>(audio.preview||audio.play)(cue,volume);
-let cache=read(key+'-schedule',null),busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
+let cache,busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
 const configKey=key+'-configs';
 const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);
 const selectedConfig=id=>id==='all'||configs.has(id)?id:'basic';
@@ -36,15 +36,53 @@ let selected=baseline();
 window.codexArbitrationGrades=()=>selected;
 function heard(){try{const v=localStorage.getItem(key+'-heard')||'';return v.startsWith('"')?JSON.parse(v):v}catch{return ''}}
 let sound=isTone(prefs.sound)?prefs.sound:'',lastAlert=heard(),renderFeed;
-cache=engine.validate(cache);
+cache=engine.watch(next=>{
+  cache=next;error=false;
+  if(busy)return;
+  if(inView())render();else if(armed())checkCurrent();
+});
 const now=()=>Math.floor(Date.now()/1000);
 const inView=()=>document.documentElement.dataset.calculatorView==='arbitrations';
 const el=(tag,text,klass)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(klass)e.className=klass;return e};
 const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
-const save=()=>{try{localStorage.setItem(key,JSON.stringify({favorites:[...favorites],plan:[...plan],grades:overrides,tones:[...tones],sound,...filters(),compare:$('Compare').value}));window.codexPushControls.changed()}catch{window.codexPreferences.warn()}};
 const filters=()=>({hidden:[...hidden],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
+const profile=()=>({favorites:[...favorites],plan:[...plan],grades:{...overrides},tones:[...tones],sound,...filters(),compare:$('Compare').value});
+let previous,revision=0;
+// Apply only this gesture's changes. A second tab can edit stars, plans or
+// tones before its storage event reaches a tab that's still typing a search.
+function reconcile(before,after,latest){
+  const next={...after};
+  for(const field of ['favorites','plan','hidden']){
+    const old=new Set(before[field]),now=new Set(after[field]),merged=new Set(strings(latest[field]));
+    for(const id of old)if(!now.has(id))merged.delete(id);
+    for(const id of now)if(!old.has(id))merged.add(id);
+    next[field]=[...merged];
+  }
+  function merge(old,now,merged){
+    for(const id of old.keys())if(!now.has(id))merged.delete(id);
+    for(const [id,value] of now)if(old.get(id)!==value)merged.set(id,value);
+    return merged;
+  }
+  const ranks=data=>new Map(Object.entries(data.grades||{}).filter(([,g])=>grades.includes(g)));
+  next.grades=Object.fromEntries(merge(ranks(before),ranks(after),ranks(latest)));
+  next.tones=[...merge(new Map(before.tones),new Map(after.tones),new Map(pairs(latest.tones,isTone)))];
+  for(const field of ['sound','days','quiet','from','until','q','compare']){
+    if(before[field]===after[field]&&typeof latest[field]===typeof after[field])next[field]=latest[field];
+  }
+  return next;
+}
+function save(){
+  const before=previous,after=profile(),ticket=++revision;
+  previous=after;
+  window.codexPreferences.edit(key,()=>{
+    const next=reconcile(before,after,read(key,{})),encoded=JSON.stringify(next);
+    try{localStorage.setItem(key,encoded);window.codexPushControls.changed()}
+    catch{window.codexPreferences.warn();return}
+    if(ticket===revision&&(previous!==after||encoded!==JSON.stringify(after)))restoreProfile();
+  });
+}
 const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;
 const moment=t=>new Date(t*1000);
@@ -296,7 +334,8 @@ function notify(current){
   if(!current||!favorites.has(current.id))return;
   if(desktop.enabled('arbitrations')){
     const n=items[current.index];
-    if(n)desktop.notify('arbitrations',current.key,(current.epoch+3600)*1000,[n.node,n.planet,n.type,n.faction].join(' · '));
+    if(n)desktop.notify('arbitrations',current.key,(current.epoch+3600)*1000,[n.node,n.planet,n.type,n.faction].join(' · '),
+      {start:current.epoch*1000,matches:()=>favorites.has(current.id)&&engine.rows(now(),cache).some(r=>r.key===current.key)});
   }
   if(lastAlert===current.key||!toneFor(current.id)||!audio.ready())return;
   if(heard()===current.key){lastAlert=current.key;return}
@@ -364,8 +403,7 @@ async function sync(force=false){
   try{
     const r=await fetch('https://browse.wf/arbys.txt',{cache:force?'reload':'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
     if(!r.ok)throw Error('Unavailable');
-    cache=engine.parse(await r.text(),now());error=false;
-    try{localStorage.setItem(key+'-schedule',JSON.stringify(cache))}catch{}
+    engine.publish(await r.text());
   }catch{error=true}finally{clearTimeout(timeout);busy=false;if(inView())render();else if(armed())checkCurrent()}
 }
 function checkCurrent(){
@@ -439,7 +477,7 @@ document.addEventListener('codex-language-changed',configure);
 document.addEventListener('codex-timezone-change',()=>{formatters();render()});
 window.addEventListener('online',()=>{if(inView()||armed())void sync()});
 $('Filters').open=matchMedia('(min-width: 1200px)').matches;
-window.codexPreferences.watch(key,()=>{
+function restoreProfile(){
   const next=read(key,{});
   for(const [target,values] of [[favorites,next.favorites],[plan,next.plan],[hidden,next.hidden]]){
     target.clear();for(const value of strings(values))target.add(value);
@@ -453,8 +491,10 @@ window.codexPreferences.watch(key,()=>{
   $('Search').value=next.q||'';$('From').value=next.from||'22:00';$('Until').value=next.until||'06:00';
   $('Exclude').checked=!!next.quiet;
   reflectComparison(typeof next.compare==='string'?next.compare:'',words[41],words[27]);
+  previous=profile();
   editor();matrix();limit=48;visibility();
-});
+}
+window.codexPreferences.watch(key,restoreProfile);
 window.codexPreferences.watch(configKey,()=>{
   const next=read(configKey,{});
   configs.clear();
@@ -467,5 +507,6 @@ window.codexPreferences.watch(configKey,()=>{
 });
 desktop.bind('arbitrations',visibility,()=>{if(sound)previewAudio(sound)});
 configure(false);
+previous=profile();
 if(armed())visibility();
 })();

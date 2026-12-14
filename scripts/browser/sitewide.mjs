@@ -118,11 +118,6 @@ export default async function sitewide(ctx,url,account=false){
     id:expiry+'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{
       id:'CaptureBountyCapTwo'+expiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500]}]
   }]));
-  const hour=Math.floor(Date.now()/3600000)*3600;
-  await ctx.route('https://browse.wf/arbys.txt',r=>r.fulfill({
-    body:Array.from({length:91*24+1},(_,i)=>(hour+i*3600)+','+(i===1?'SolNode711':'SolNode25')).join('\n'),
-    headers:{'access-control-allow-origin':'*'}
-  }));
   const home=await ctx.newPage();
   await home.goto(url+'?tool=home');
   if(account)await home.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
@@ -169,6 +164,8 @@ export default async function sitewide(ctx,url,account=false){
   const b=await open('bounties',{button:'middle'});
   assert.equal(await b.evaluate(()=>window.opener===null),true);
   console.log(label+' modifier clicks opened both tools separately.');
+  // Chromium can drop the first pointer event in a background account frame.
+  if(account)await b.bringToFront();
   const legacy=at(b,'#btMission option').filter({hasText:/^Legacyte Harvest$/});
   await at(b,'#btBoards [data-board=h] article').first().waitFor();
   assert.equal(await legacy.count(),1);
@@ -205,6 +202,7 @@ export default async function sitewide(ctx,url,account=false){
   assert.equal(await b.evaluate(()=>requests),1);
   await btDesktop.locator('button').click();
   await wait(async()=> (await notices()).some(n=>n.title.includes('Test notification')),'test popup');
+  if(account)await f.bringToFront();
   if(!await at(f,'#fxAlerts').evaluate(el=>el.open))await at(f,'#fxSummary').click();
   await desktops(f,'fissures');
   await at(b,'#btSound').selectOption('orokin');
@@ -252,7 +250,18 @@ export default async function sitewide(ctx,url,account=false){
   assert(alerts.some(n=>n.body.includes('Spy Catcher')));
   assert(alerts.every(n=>n.silent&&n.icon.endsWith('/icon-192.png')&&n.data.guest===!account));
   console.log(label+' permission denial, test popup and one desktop alert per fissure and bounty passed.');
+  // Keep the feed and all three consumers on the same hour until we advance
+  // them explicitly. A wall-clock rollover must not truncate the fixture.
+  const startTime=Date.now(),hour=Math.floor(startTime/3600000)*3600;
+  const setTime=epoch=>Promise.all(tabs.map(p=>at(p,'body').evaluate((_,epoch)=>{Date.now=()=>epoch},epoch)));
+  await setTime(startTime);
+  if(account)await Promise.all(tabs.map(p=>p.evaluate(epoch=>{Date.now=()=>epoch},startTime)));
+  await ctx.route('https://browse.wf/arbys.txt',r=>r.fulfill({
+    body:Array.from({length:91*24+1},(_,i)=>(hour+i*3600)+','+(i===1?'SolNode711':'SolNode25')).join('\n'),
+    headers:{'access-control-allow-origin':'*'}
+  }));
   // Queue a per-node override while the general arbitration sound is silent.
+  if(account)await home.bringToFront();
   await at(home,'[data-open-calculator="arbitrations"]').click();
   await at(home,'#arbNow [data-slot$="-SolNode25"]').waitFor();
   assert.equal(await at(home,'#arbAudio').inputValue(),'');
@@ -271,12 +280,36 @@ export default async function sitewide(ctx,url,account=false){
   await at(home,'#arbitrationsApp [data-calc-back]').click();
   await wait(async()=> (await Promise.all(tabs.map(p=>get(p,'codex-arbitrations-v1')))).every(v=>v?.tones?.some(([id,tone])=>id==='SolNode711'&&tone==='surge')),'arbitration override did not sync');
   const start=await total();
-  await Promise.all(tabs.map(p=>at(p,'body').evaluate((_,epoch)=>{Date.now=()=>epoch},(hour+3601)*1000)));
+  await setTime((hour+3601)*1000);
   await wait(async()=>await total()>=start+5,'missed hourly arbitration from another tool');
   await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))));
   assert.equal(await total(),start+5,'duplicate arbitration cue');
   await wait(async()=> (await notices()).some(n=>n.body.includes('Terrorem')),'arbitration desktop alert');
-  assert.equal((await notices()).filter(n=>n.data.tool==='arbitrations').length,2);
+  const arbitrationNotices=(await notices()).filter(n=>n.data.tool==='arbitrations');
+  assert.equal(arbitrationNotices.length,2,JSON.stringify(arbitrationNotices.map(n=>[n.body,n.tag])));
+  assert.equal(new Set(arbitrationNotices.map(n=>n.tag)).size,2);
+  if(!account){
+    // Another renderer can lag behind the lock handoff. Hold its ledger
+    // snapshot stale, then race all three windows on the same occurrence.
+    const stale=await home.evaluate(()=>localStorage.getItem('codex-desktop-events-v1'));
+    const attempt=(tab,fail=false)=>tab.evaluate(async({fail,stale})=>{
+      const get=Storage.prototype.getItem,Native=window.Notification;
+      const count=window.delivered.length;
+      const host=window.codexDesktopHost('',()=>{},()=>true);
+      try{
+        Storage.prototype.getItem=function(key){
+          return key==='codex-desktop-events-v1'?stale:get.call(this,key);
+        };
+        if(fail)window.Notification=class extends Native{constructor(){throw Error('Fixture display failed')}};
+        await host.handle({action:'notify',id:'fixture-stale-ledger',scope:'arbitrations',
+          body:'Concurrent fixture',lang:'en',end:Date.now()+60000});
+        return window.delivered.length-count;
+      }finally{host.stop();Storage.prototype.getItem=get;window.Notification=Native}
+    },{fail,stale});
+    assert.equal(await attempt(home,true),0);
+    const attempts=await Promise.all(tabs.map(tab=>attempt(tab)));
+    assert.equal(attempts.reduce((n,count)=>n+count,0),1,'Failed claims must release, then exactly one tab can display');
+  }
   console.log(label+' hourly arbitration alerted outside the tracker. Desktop only and both channels passed.');
   if(account)await wait(async()=> (await Promise.all(tabs.map(p=>p.locator('#status').innerText()))).every(v=>v==='Synced'),'final account save');
   await Promise.all(tabs.map(p=>p.close()));
@@ -328,4 +361,64 @@ export default async function sitewide(ctx,url,account=false){
     assert.equal(await child.locator('#desk').count(),0);
     await child.close();await guest.close();
   }
+  // Reproduce the 10 a.m. Eastern Cerberus rollover. Keep the actual
+  // tracker and push settings active, but deliver no push from the service.
+  const rollover=await ctx.newPage();
+  try{
+    const saves=[];
+    await rollover.route('**/v1',route=>{
+      const req=route.request(),op=req.method()==='POST'?req.postDataJSON():{op:'key'};
+      if(op.op==='save')saves.push(op);
+      return route.fulfill({json:op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true},
+        headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type',
+          'access-control-allow-methods':'GET, POST, OPTIONS'}});
+    });
+    await rollover.route('https://browse.wf/arbys.txt',route=>route.fulfill({
+      body:Array.from({length:91*24+1},(_,i)=>(1797256800+i*3600)+','+(i===1?'SolNode43':'SolNode25')).join('\n'),
+      headers:{'access-control-allow-origin':'*'}
+    }));
+    await rollover.addInitScript(()=>{
+      if(parent!==window)return;
+      localStorage.removeItem('codex-arbitrations-v1-schedule');
+      Object.defineProperty(window,'PushManager',{value:class{},configurable:true});
+      let subscription=null;
+      const registration={active:{},pushManager:{
+        getSubscription:async()=>subscription,
+        subscribe:async()=>subscription={endpoint:'https://web.push.apple.com/synthetic-only',
+          toJSON:()=>({keys:{auth:'fixture',p256dh:'fixture'}})}
+      },showNotification:async(title,options)=>window.delivered.push({title,...options})};
+      navigator.serviceWorker.getRegistration=async()=>registration;
+    });
+    await rollover.clock.install({time:new Date('2026-12-14T14:58:00Z')});
+    await rollover.goto(url+'?tool=arbitrations');
+    const arb=css=>at(rollover,css);
+    await arb('#arbNow [data-slot="1797256800-SolNode25"]').waitFor();
+    assert(await arb('#desktop-toggle-arbitrations').isChecked());
+    const panel=arb('[data-push="arbitrations"]');
+    await panel.locator(':scope > summary').click();
+    assert.equal(await panel.locator('[data-push-quiet],input[type="time"]').count(),0);
+    assert.equal(await panel.getByRole('button',{name:/quiet hours/i}).count(),0);
+    await panel.getByRole('button',{name:'Enable on this device'}).click();
+    await panel.getByRole('button',{name:'Disable for this tracker'}).waitFor();
+    await arb('#arbFavorite').fill('Cerberus');
+    await arb('#arbFavorite').press('Enter');
+    await wait(async()=>saves.some(s=>s.filters.arbitrations.includes('SolNode43')),'Cerberus favorite did not reach push');
+    await panel.locator(':scope > summary').filter({hasText:/On$/}).waitFor();
+    assert.equal(saves.at(-1).guest,!account);
+    const banners=()=>rollover.evaluate(()=>delivered.filter(n=>n.data.tool==='arbitrations'));
+    await rollover.clock.fastForward(120000);
+    await arb('#arbNow [data-slot="1797260400-SolNode43"]').waitFor();
+    await rollover.clock.fastForward(10000);
+    assert.deepEqual(await banners(),[],'Allow Web Push time to arrive first');
+    await rollover.clock.fastForward(6000);
+    await wait(async()=>(await banners()).length>0,'missing open-page fallback for Cerberus');
+    await arb('body').evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await rollover.clock.fastForward(20000);
+    const received=await banners();
+    assert.equal(received.length,1,'duplicate Cerberus fallback');
+    assert.match(received[0].body,/Cerberus/);
+    assert.equal(received[0].tag,'codex-FqSdDl9PLLEneoSaGGOCnxMlB4M-cZXrjfm0h2DRmEU');
+    assert.equal(received[0].data.guest,!account);
+    console.log(label+' Cerberus rollover displayed once with push enabled but undelivered.');
+  }finally{await rollover.close()}
 }

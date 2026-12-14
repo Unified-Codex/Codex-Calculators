@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {webcrypto} from 'node:crypto';
+import {webcrypto,createHash} from 'node:crypto';
 
 // Synthetic browser, audio and service-worker objects only. No OS notification,
 // subscription, account or external service is used by these regression tests.
@@ -60,7 +60,7 @@ function harness({pool=shared(),login='',bind=true,configure=()=>{}}={}){
   const navigator={serviceWorker:worker,userActivation:{isActive:true},
     permissions:{query:async()=>({addEventListener(){},removeEventListener(){}})},
     locks:{request(key,fn){const result=(pool.locks.get(key)||Promise.resolve()).then(fn);pool.locks.set(key,result.catch(()=>{}));return result}}};
-  const push={snapshot:()=>({supported:true,enabled:[...state.pushEnabled],quiet:[0,0]}),stop(){},async handle(){},
+  const push={snapshot:()=>({supported:true,enabled:[...state.pushEnabled]}),stop(){},async handle(){},
     receipt(data){state.receipts.push(plain(data));return state.acceptReceipt?.(data)??false}};
   const win={...catalog,isSecureContext:true,Notification,codexPush:{names:scopes,host:()=>push},codexPushControls:{receive(){},bind:()=>()=>{}},
     codexResolvedLanguage:()=>state.lang,addEventListener:(name,fn)=>listen(windowEvents,name,fn),
@@ -68,7 +68,7 @@ function harness({pool=shared(),login='',bind=true,configure=()=>{}}={}){
   const context=vm.createContext({window:win,parent:win,document,navigator,Notification,
     localStorage:{getItem:key=>pool.storage.get(key)||null,setItem:(key,value)=>pool.storage.set(key,value),removeItem:key=>pool.storage.delete(key)},
     location:{href:'https://fixture.invalid/Codex-Calculators/?guest=1',origin:'https://fixture.invalid'},
-    crypto:webcrypto,TextEncoder,Uint8Array,URL,Event,
+    crypto:webcrypto,TextEncoder,Uint8Array,URL,Event,btoa,
     setTimeout(fn){const id=++timer;timers.set(id,fn);return id},clearTimeout:id=>timers.delete(id)});
   vm.runInContext(words,context);vm.runInContext(source,context);
   for(const scope of scopes)pool.storage.set('codex-desktop-v1-'+(login||'guest')+'-'+scope,'1');
@@ -180,6 +180,75 @@ test('push ownership prevents local duplicates and a valid receipt creates one f
   assert.equal(a.state.previews+b.state.previews,0);
   assert(!JSON.stringify(a.state.receipts).includes('must not cross'));
   assert(!JSON.stringify(a.state.receipts).includes('private'));
+});
+
+function fallbackFixture(scope,login='',pool=shared()){
+  const h=harness({login,pool}),id='new-match',pushId=scope==='bounties'?'group':id;
+  h.state.pushEnabled=[scope];
+  h.win.codexDesktop.receive(h.host.snapshot());
+  const tag='codex-'+createHash('sha256').update(scope+':'+pushId).digest('base64url');
+  const live={start:Date.now(),pushId,matches:()=>!h.removed};
+  const submit=(watch=live)=>h.win.codexDesktop.notify(scope,id,Date.now()+600000,'Mission',watch);
+  const fire=async()=>{await Promise.all([...h.timers.values()].map(fn=>fn()));await h.idle()};
+  return Object.assign(h,{submit,fire,notice:notice({tool:scope,guest:!login,tag})});
+}
+
+test('each enrolled tracker recovers an absent push once, sharing the native tag with later delivery',async()=>{
+  for(const login of ['','account'])for(const scope of ['fissures','bounties','arbitrations']){
+    const h=fallbackFixture(scope,login);
+    h.submit();h.submit();
+    assert.equal(h.timers.size,1);assert.equal(h.state.native.length,0);
+    await h.fire();
+    assert.equal(h.state.native.length,1);
+    assert.equal(h.state.native[0].tag,h.notice.tag);
+    assert.equal(h.popupUpdates().length,1);
+    await h.receipt(h.notice);
+    assert.equal(h.popupUpdates().length,1);
+    assert.equal(h.state.previews,0);
+  }
+});
+
+test('guest local notifications and account fallback share one reservation and honor existing local marks',async()=>{
+  for(const prior of [false,true]){
+    const pool=shared(),guest=harness({pool}),account=fallbackFixture('arbitrations','account',pool);
+    const end=Date.now()+600000;
+    const legacy='codex-'+createHash('sha256').update('arbitrations:new-match').digest('hex').slice(0,32);
+    if(prior)pool.storage.set('codex-desktop-events-v1',JSON.stringify([[legacy,end]]));
+    account.submit();
+    await guest.host.handle({action:'notify',scope:'arbitrations',id:'new-match',end,body:'Mission',lang:'en'});
+    await account.fire();
+    assert.equal(guest.state.native.length,prior?0:1);
+    assert.equal(account.state.native.length,0);
+  }
+});
+
+test('push receipts before and during the delay suppress repeat native banners even in a hidden tab',async()=>{
+  for(const early of [true,false])for(const hidden of [true,false]){
+    const h=fallbackFixture('arbitrations');
+    h.state.hidden=hidden;
+    if(!early)h.submit();
+    await h.receipt(h.notice);
+    if(early)h.submit();
+    await h.fire();
+    assert.equal(h.state.native.length,0);
+    assert.equal(h.popupUpdates().length,hidden?0:1);
+  }
+});
+
+test('no fallback on old matches, expired timers, removed favorites, lost permission, opt-out or logout',async()=>{
+  for(const cancel of ['initial','expired','removed','permission','push','desktop','logout']){
+    const h=fallbackFixture('arbitrations','account');
+    h.submit(cancel==='initial'?{start:Date.now()-10000,matches:()=>true}:undefined);
+    if(cancel==='expired')vm.runInContext('Date.now=()=>'+(Date.now()+900000),h.context);
+    if(cancel==='removed')h.removed=true;
+    if(cancel==='permission')h.win.Notification.permission='denied';
+    if(cancel==='push')h.state.pushEnabled=[];
+    if(cancel==='desktop')await h.host.handle({action:'set',scope:'arbitrations',on:false});
+    if(cancel==='logout')h.host.stop();
+    await h.fire();
+    assert.equal(h.state.native.length,0,cancel);
+    assert.equal(h.popupUpdates().length,0,cancel);
+  }
 });
 
 test('only the confirmed pending remote test previews audio; failed display keeps a silent visual fallback',async()=>{
