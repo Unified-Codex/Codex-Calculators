@@ -28,11 +28,13 @@ try{
     await checkDisplay(page,viewport);
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:30000});
     await checkToolIcons(page);
+    assert.equal(await page.title(),'Unified Tools');
     await page.goto(site+'?account=1&tool=home');
     const frame=page.frameLocator('#surface iframe');
     await frame.locator('.choice-icon-mask').first().waitFor();
     assert.equal(await frame.locator('html').evaluate(()=>self.origin),'null');
     await checkToolIcons(page,frame);
+    assert.equal(await page.title(),'Unified Tools');
     await page.emulateMedia({forcedColors:'active'});
     await checkToolIcons(page,frame);
     await context.close();

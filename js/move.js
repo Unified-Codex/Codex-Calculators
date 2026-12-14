@@ -154,7 +154,7 @@
     keys.forEach((key,i)=>strings.set(key,labels[i]));
   });
   const t=id=>strings.get(id)||id;
-  document.title=t('title')+' · Codex Calcs';
+  if(!document.querySelector('title[data-fixed]'))document.title=t('title')+' · Codex Calcs';
   for(const node of document.querySelectorAll('[data-t]'))node.textContent=t(node.dataset.t);
 
   function status(state,key=state){
