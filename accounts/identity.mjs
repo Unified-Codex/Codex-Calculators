@@ -120,6 +120,11 @@ export async function session(store,env,op,body,fromPages=false) {
     record.expires=Date.now()+next.value.expires_in*1000;
     await store.put('session',record);
   }
+  // Overlap the two read-only requests on launch, after any token refresh.
+  // Never return these preferences until Auth verifies the current identity;
+  // saves and deletion must still wait for verification before touching data.
+  // Handle a speculative read failure even when Auth rejects first.
+  const loading=op==='load'?preferences(env,record,op,body).catch(()=>unavailable):null;
   // Supabase can invalidate a session before its signed access token expires.
   const user=await auth(env,'user',undefined,record.token,'GET');
   if(user.status!==200){
@@ -138,7 +143,7 @@ export async function session(store,env,op,body,fromPages=false) {
     await store.deleteAll();
     return {status:200};
   }
-  const result=await preferences(env,record,op,body);
+  const result=await (loading||preferences(env,record,op,body));
   // Renew only on an authenticated load or save, at most once per day.
   const until=Date.now()+deviceLifetime*1000;
   if(fromPages&&result.status===200&&until-record.until>=day*1000){

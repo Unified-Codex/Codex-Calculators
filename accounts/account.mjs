@@ -19,7 +19,7 @@ let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=fal
 let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=false;
 let peers,sessionName='',reading=0,refreshAfterSave=false,peerWarning;
 const challenge=crypto.randomUUID(),stale=new Set();
-let desktop,lastFrameInset;
+let desktop,lastFrameInset,discardFrame=()=>{};
 // Only a bounded CSS-pixel measurement crosses the private frame channel.
 function frameBottomInset(){
   const value=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'));
@@ -114,6 +114,7 @@ async function request(op,body={}) {
   } catch {return {error:503}}
 }
 function reset() {
+  discardFrame();
   desktop?.stop();desktop=null;
   active=false;clearTimeout(timer);port?.close();port=null;
   peers?.close();peers=null;reading++;stale.clear();
@@ -197,7 +198,8 @@ async function publicCatalog(name,force,reply){
   }catch{reply.postMessage({error:true})}
   finally{reply.close()}
 }
-function mount(route=target,retry=false) {
+function mount(route=target,retry=false,preparing=false) {
+  discardFrame();
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   desktop?.stop();desktop=null;
   port?.close();port=null;stale.clear();
@@ -237,9 +239,22 @@ function mount(route=target,retry=false) {
   const release=(route?'&':'?')+'_codex_frame='+encodeURIComponent(version);
   const refresh=retry?'&_release_check='+encodeURIComponent(version):'';
   frame.src='./'+route+release+refresh+'#'+nonce;
-  function connected(event) {
-    if(!active||event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
+  // Load only the public shell while sign-in is checked. Its bridge remains
+  // paused: no settings or calculator scripts run before the verified reply.
+  let waiting,released=!preparing;
+  discardFrame=()=>{
     window.removeEventListener('message',connected);
+    waiting?.ports[0].close();waiting=null;
+    frame.remove();
+  };
+  function connected(event) {
+    if(event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
+    window.removeEventListener('message',connected);
+    if(!released){waiting=event;return}
+    connect(event);
+  }
+  function connect(event) {
+    if(!active){event.ports[0].close();return}
     // A refreshed parent can be newer than the cached frame while an update waits.
     // Retry only the mismatched frame once, before handing over any settings.
     if(event.data.version!==version){
@@ -289,12 +304,22 @@ function mount(route=target,retry=false) {
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);
+  return ()=>{
+    released=true;
+    const event=waiting;waiting=null;
+    if(event)connect(event);
+  };
 }
 const marker='codex-account-enabled-v1';
 function remember(enabled) {
   try{if(enabled)localStorage.setItem(marker,'1');else localStorage.removeItem(marker)}catch{}
 }
-function start(data,recovered) {
+function entryReady(){
+  $('entry').removeAttribute('aria-busy');
+  $('title').dataset.t='0';$('title').textContent=words[0];
+}
+function start(data,recovered,releaseFrame) {
+  entryReady();
   remember(true);
   history.replaceState(history.state,'','./'+target);
   owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
@@ -302,8 +327,11 @@ function start(data,recovered) {
   conflict=!!recovered?.conflicts.length;
   const lang=prefs['riven-language-preference'];
   if(lang && lang!=='auto')language(lang);
+  window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
-  status(3);void connectTabs(binding).finally(()=>{if(active&&binding===data.binding)mount()});
+  status(3);void connectTabs(binding).finally(()=>{
+    if(active&&binding===data.binding){if(releaseFrame)releaseFrame();else mount()}
+  });
   if(dirty()&&!conflict)schedule();
 }
 function check(data) {
@@ -455,6 +483,9 @@ async function boot(){
   if(failed&&!ticket){
     try{sessionStorage.removeItem('codex-sign-in-proof')}catch{}
   }
+  let remembered=!!ticket;
+  try{remembered||=localStorage.getItem(marker)==='1'}catch{}
+  const releaseFrame=!failed&&remembered?mount(target,false,true):null;
   if(ticket){
     let verifier;
     try{
@@ -466,8 +497,9 @@ async function boot(){
   const data=failed?{error:401}:await request('load',{challenge});
   if(!data.error){
     if(ticket)channel?.postMessage('login');
-    start(data);return;
+    start(data,undefined,releaseFrame);return;
   }
+  discardFrame();entryReady();
   if(data.error!==401){$('notice').textContent=words[14];return}
   if(!failed)remember(false);
   const options=await request('options');

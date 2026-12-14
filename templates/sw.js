@@ -194,25 +194,6 @@ self.addEventListener('notificationclick',event=>{
   })());
 });
 
-// A new top-level navigation may pick up a newer page before any tools or
-// account edits exist. Never replace a running document or its nested frame.
-let launchCheck;
-function newerRelease(){
-  if(!launchCheck)launchCheck=(async()=>{
-    const url=new URL('./version.js',self.registration.scope);
-    url.searchParams.set('_release_check',Math.floor(Date.now()/300000));
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),450);
-    try{
-      const res=await fetch(url.href,{cache:'no-cache',credentials:'omit',redirect:'error',
-        referrerPolicy:'no-referrer',signal:controller.signal});
-      if(!res.ok)return false;
-      const v=/\bCODEX_VERSION\s*=\s*"(\d+(?:\.\d+)+)"/.exec(await res.text())?.[1];
-      return !!v&&v.localeCompare(self.CODEX_VERSION,'en',{numeric:true})>0;
-    }catch{return false}
-    finally{clearTimeout(timer)}
-  })().finally(()=>{launchCheck=null});
-  return launchCheck;
-}
 // Verify cache hits before use. All repairs are constrained to the build manifest.
 // Never replace an older tab's script with a different release served at the same path.
 const repairs=new Map();
@@ -258,10 +239,28 @@ function repairShell(){
   })().finally(()=>{audit=null});
   return audit;
 }
-// Serve repeat visits and the nested calculator from one validated public shell.
-// An explicit reload always checks Pages. A newer response never replaces the
-// active cache until its matching worker finishes installation.
-let checkedShell=0;
+// Serve repeat visits immediately from a validated public shell. The document
+// checks for updates in the background; a network probe must not delay launch.
+// An explicit reload still checks Pages without replacing the active cache.
+async function completePage(cache,version){
+  const marker=await cache.match(MARKER),hash=marker?.headers.get('X-Codex-Index-Hash');
+  if(!/^[a-f0-9]{24}$/.test(hash||''))return;
+  const page=await verified(cache,APP_INDEX,null,hash);
+  if(page&&await shellVersion(page)===version)return page;
+}
+// A waiting worker writes its marker only after every asset is verified. A new
+// tab may use that completed release, while existing tabs keep their own code.
+async function newestPage(accepted){
+  const candidates=(await caches.keys()).map(name=>({name,version:/^riven-calculator-shell-v(\d+(?:\.\d+)+)-/.exec(name)?.[1]}))
+    .filter(({version})=>version&&version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})>0&&(!accepted||version===accepted))
+    .reverse().sort((a,b)=>b.version.localeCompare(a.version,'en',{numeric:true}));
+  for(const {name,version} of candidates){
+    const cache=await caches.open(name);
+    if(await cache.match(RETIRED))continue;
+    const page=await completePage(cache,version);
+    if(page)return page;
+  }
+}
 // A signed-in wrapper pins its opaque frame to the same verified release.
 // Activation may change the controller between the wrapper and frame requests.
 async function pinnedFrame(version){
@@ -269,11 +268,8 @@ async function pinnedFrame(version){
   const prefix='riven-calculator-shell-v'+version+'-';
   for(const name of (await caches.keys()).reverse()){
     if(!name.startsWith(prefix))continue;
-    const cache=await caches.open(name),marker=await cache.match(MARKER);
-    const hash=marker?.headers.get('X-Codex-Index-Hash');
-    if(!/^[a-f0-9]{24}$/.test(hash||''))continue;
-    const page=await verified(cache,APP_INDEX,null,hash);
-    if(page&&await shellVersion(page)===version)return page;
+    const page=await completePage(await caches.open(name),version);
+    if(page)return page;
   }
 }
 async function servePage(request){
@@ -286,9 +282,11 @@ async function servePage(request){
     if(pinned)return pinned;
   }
   if(active&&(request.destination==='iframe'||accepted===self.CODEX_VERSION))return active;
-  const age=Date.now()-Math.max(checkedShell,Date.parse(active?.headers.get('Date'))||0);
-  if(active&&!accepted&&request.cache!=='reload'&&request.cache!=='no-cache'&&
-     (request.destination==='iframe'||(age>=0&&age<1800000&&!await newerRelease())))return active;
+  if(request.destination!=='iframe'&&(accepted||(request.cache!=='reload'&&request.cache!=='no-cache'))){
+    const newest=await newestPage(accepted).catch(()=>null);
+    if(newest)return newest;
+    if(active&&!accepted)return active;
+  }
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
@@ -298,7 +296,6 @@ async function servePage(request){
     if(!version)throw new Error('Navigation unavailable');
     if(version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})<=0){
       // Unversioned catalog refreshes can republish HTML under the same URL.
-      checkedShell=Date.now();
       if(active)return active;
       if(version!==self.CODEX_VERSION||!await matchesRevision(result,null,INDEX_HASH))throw Error('Invalid cached release');
       try{await cache.put(APP_INDEX,result.clone())}catch{}

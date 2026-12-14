@@ -37,7 +37,13 @@ const recoveryText={
   ja:'セッションが切れました。このタブを開いたまま別のタブで同じアカウントにログインすると、未保存の変更を復元できます。|他のタブに未保存の変更があります。すべて破棄してログアウトしますか？|新しいタブでログイン|変更を破棄',
   ar:'انتهت الجلسة. أبقِ هذه الصفحة مفتوحة وسجّل الدخول بالحساب نفسه في علامة تبويب أخرى لاستعادة التغييرات.|هناك تغييرات غير محفوظة في علامة تبويب أخرى. هل تريد تجاهل الكل وتسجيل الخروج؟|تسجيل الدخول في علامة تبويب جديدة|تجاهل التغييرات'
 };
-for(const key in languages)languages[key]=(languages[key]+'|'+accountText[key]+'|'+recoveryText[key]).split('|');
+const openingText={
+  en:'Opening Codex Calcs…',es:'Abriendo Codex Calcs…',pt:'Abrindo Codex Calcs…',
+  fr:'Ouverture de Codex Calcs…',de:'Codex Calcs wird geöffnet…',it:'Apertura di Codex Calcs…',
+  pl:'Otwieranie Codex Calcs…',ru:'Открываем Codex Calcs…',zh:'正在打开 Codex Calcs…',
+  ja:'Codex Calcs を開いています…',ar:'جارٍ فتح Codex Calcs…'
+};
+for(const key in languages)languages[key]=(languages[key]+'|'+accountText[key]+'|'+recoveryText[key]+'|'+openingText[key]).split('|');
 
 const storageText={
   "en": "Weekly progress syncs to your account and resets each week.|One featured reward per week. Purchase tracking syncs to your account and resets with the offer.|Tap ☆ to sync a reward to your wishlist and highlight it in the calendar.|Variants count as one family. Your exclusions and settings sync to your account.|Name this setup to save it to your account.|Your account has no saved builds yet.|Remove this setup from your account on all devices?|Could not save this change. Check the name or the size of your saved settings.",

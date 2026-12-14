@@ -152,6 +152,92 @@ test('expiry and failed refresh clear the server session',async()=>{
   assert.equal((await api('load',{},c)).status,401);
   assert.ok(!store.get('session'));
 });
+test('startup overlaps reads after refresh and withholds preferences until identity is verified',{timeout:4000},async()=>{
+  const {api,sign,stores,rows,users}=fake();
+  const id=random(),c=cookie(await sign(id));
+  const record=[...stores.values()].find(s=>s.get('session')).get('session');
+  const old=record.token,preferences={'rc-pal':'gold'};
+  rows.set(users.get(id).id,{revision:crypto.randomUUID(),preferences});
+  record.expires=0;
+  const original=globalThis.fetch,calls=[],tokens=[];
+  const gates=Object.fromEntries(['refresh','auth','preferences'].map(key=>[key,Promise.withResolvers()]));
+  const started=Object.fromEntries(Object.keys(gates).map(key=>[key,Promise.withResolvers()]));
+  const readDone=Promise.withResolvers();
+  globalThis.fetch=async(url,options)=>{
+    const path=new URL(url).pathname;
+    const key=path==='/auth/v1/token'?'refresh':path==='/auth/v1/user'?'auth':'preferences';
+    calls.push(key);started[key].resolve();
+    if(key!=='refresh')tokens.push(options.headers.Authorization);
+    await gates[key].promise;
+    const response=await original(url,options);
+    if(key==='preferences')readDone.resolve();
+    return response;
+  };
+  let finished=false;
+  const pending=api('load',{challenge:crypto.randomUUID()},c).then(response=>{finished=true;return response});
+  try{
+    await started.refresh.promise;
+    assert.deepEqual(calls,['refresh']);
+    gates.refresh.resolve();
+    await Promise.all([started.auth.promise,started.preferences.promise]);
+    assert.notEqual(record.token,old);
+    assert.deepEqual(tokens,['Bearer '+record.token,'Bearer '+record.token]);
+    gates.preferences.resolve();await readDone.promise;
+    await new Promise(setImmediate);
+    assert.equal(finished,false,'Account data must wait for identity verification');
+    gates.auth.resolve();
+    const response=await pending;
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('cache-control'),/no-store/);
+    assert.deepEqual((await response.json()).prefs,preferences);
+  }finally{for(const gate of Object.values(gates))gate.resolve();await pending}
+});
+test('rejected identity discards speculative data and handles a late read failure',async()=>{
+  for(const status of [200,401,403,404,503,null])for(const failedRead of [false,true]){
+    const {api,sign,stores}=fake();
+    const c=cookie(await sign(random())),original=globalThis.fetch;
+    const store=[...stores.values()].find(s=>s.get('session'));
+    const release=Promise.withResolvers(),readDone=Promise.withResolvers();
+    globalThis.fetch=async(url,options)=>{
+      if(new URL(url).pathname==='/auth/v1/user'){
+        if(status===null)throw Error('Auth connection failed');
+        return Response.json({},{status});
+      }
+      await release.promise;
+      try{
+        if(failedRead)throw Error('Read connection failed');
+        return await original(url,options);
+      }finally{readDone.resolve()}
+    };
+    const response=await api('load',{},c);
+    const unavailable=status===503||status===null;
+    assert.equal(response.status,unavailable?503:401);
+    assert.deepEqual(await response.json(),{});
+    assert.equal(!!store.get('session'),unavailable);
+    release.resolve();await readDone.promise;await new Promise(setImmediate);
+  }
+});
+test('saving and deletion still wait for identity verification before writing',async()=>{
+  for(const op of ['save','delete']){
+    const {api,sign,rows}=fake();
+    const c=cookie(await sign(random()));
+    const {binding,revision}=await (await api('load',{},c)).json();
+    const release=Promise.withResolvers(),started=Promise.withResolvers();
+    const calls=[];
+    globalThis.fetch=async(url)=>{
+      calls.push(new URL(url).pathname);started.resolve();await release.promise;
+      return Response.json({},{status:401});
+    };
+    const body=op==='save'?{binding,revision,prefs:{'rc-pal':'red'}}:{binding,confirmation:'DELETE'};
+    const pending=api(op,body,c);
+    await started.promise;await new Promise(setImmediate);
+    assert.deepEqual(calls,['/auth/v1/user']);
+    release.resolve();
+    assert.equal((await pending).status,401);
+    assert.deepEqual(calls,['/auth/v1/user']);
+    assert.equal(rows.size,0);
+  }
+});
 test('account artifacts contain no server credentials or guest service worker',()=>{
   const sources=['rotations.mjs','routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
   for(const source of sources){
@@ -287,7 +373,8 @@ test('field policy, merge and translations',()=>{
   assert.deepEqual(merge(local,{},remote).conflicts,['rc-pal']);
   assert.deepEqual(merge(local,local,remote),{prefs:remote,conflicts:[]});
   for(const [lang,words] of Object.entries(languages)){
-    assert.equal(words.length,32);
+    assert.equal(words.length,33);
+    assert(words.every(word=>typeof word==='string'&&word.trim()),lang);
     assert(Object.values(storageLabels(lang)).every(Boolean));
   }
 });

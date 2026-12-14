@@ -158,6 +158,73 @@ async function home(frame) {
   await frame.locator('#dashboardApp [data-calc-back]').click();
   await frame.locator('#tb').waitFor({state:'visible'});
 }
+async function checkStartup(context,width){
+  // Hold the private reply until the public shell has finished loading.
+  // Neither remembered sign-in nor a ready iframe may expose cached settings.
+  const cookie=(await context.cookies()).find(c=>c.name==='__Host-codex-pages');
+  for(const status of [200,401,503]){
+    const page=await context.newPage();
+    let release,seen,loads=0;
+    const requested=new Promise(resolve=>{seen=resolve});
+    await page.route(origin+'/api/load',route=>{
+      loads++;seen();
+      return new Promise(resolve=>{
+        release=()=>{
+          const response=status===200?route.continue():route.fulfill({
+            status,contentType:'application/json',body:'{}',headers:{
+              'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true',
+              'Cache-Control':'private, no-store'
+            }
+          });
+          return response.then(resolve);
+        };
+      });
+    },{times:1});
+    const bridge=page.waitForEvent('requestfinished',{
+      predicate:req=>new URL(req.url()).pathname.endsWith('/js/generated-bridge.js')
+    });
+    try{
+      await page.goto(pages+'?tool=home',{waitUntil:'domcontentloaded'});
+      await requested;await bridge;
+      const frame=page.frames().find(f=>f!==page.mainFrame());
+      assert(frame,'The public calculator shell must load during the account check');
+      assert.equal(await page.locator('#title').innerText(),'Opening Codex Calcs…');
+      assert.equal(await page.locator('#entry').getAttribute('aria-busy'),'true');
+      assert(await page.locator('#desk').isHidden());
+      assert(await frame.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools));
+      assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+      await release();release=null;
+      if(status===200){
+        await page.locator('iframe[title="Codex Calcs"]:not([aria-busy])').waitFor();
+        await page.frameLocator('iframe[title="Codex Calcs"]').locator('#calculatorHome').waitFor();
+        assert.equal(page.frames().find(f=>f!==page.mainFrame()),frame,'Reuse the prepared frame');
+      }else{
+        await page.locator('iframe[title="Codex Calcs"]').waitFor({state:'detached'});
+        assert(frame.isDetached(),'Failed authentication must discard the prepared frame');
+        assert(await page.locator('#entry:not([aria-busy])').isVisible());
+        assert.equal(await page.locator('#title').innerText(),'Sign in');
+        assert(await page.locator('#desk').isHidden());
+        if(status===401){
+          await page.locator('#google').waitFor();
+          assert(await page.locator('#discord').isVisible());
+          assert.equal(await page.evaluate(()=>localStorage.getItem('codex-account-enabled-v1')),null);
+        }else{
+          await page.locator('#notice').filter({hasText:'Unavailable. Try again later.'}).waitFor();
+          assert(await page.locator('#oauth').isHidden());
+          assert.equal(await page.evaluate(()=>localStorage.getItem('codex-account-enabled-v1')),'1');
+        }
+        assert.equal((await context.cookies()).find(c=>c.name===cookie.name)?.value,cookie.value);
+      }
+      assert.equal(loads,1,'Only one account load may run');
+      console.log(width,'prepared startup',status,'kept private settings gated and handled the reply.');
+    }finally{
+      if(release)await release();
+      // The failed replies are synthetic; keep the real session for later checks.
+      if(status!==200)await page.evaluate(()=>localStorage.setItem('codex-account-enabled-v1','1'));
+      await page.close();
+    }
+  }
+}
 // Use actual buttons in the opaque frame. A visible tool alone does not prove
 // that any of its actions work in the sandbox.
 async function checkActions(context,width){
@@ -521,6 +588,7 @@ try {
   await mobile.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true,configurable:true}));
   const a=await open(desktop,first);
   await home(a.frame);
+  await checkStartup(desktop,1440);
   await a.frame.locator('#versionBtn').click();
   await a.frame.locator('#vcn').filter({hasText:'123,456'}).waitFor();
   await a.frame.locator('#ac').waitFor({state:'visible'});
@@ -536,6 +604,7 @@ try {
   await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
   assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
   const b=await open(mobile,first);
+  await checkStartup(mobile,375);
   await b.frame.locator('#weeklyApp').waitFor({state:'visible'});
   assert.equal(await b.page.locator('html').getAttribute('data-ios-standalone'),'1');
   assert.equal(await b.page.locator('meta[name="theme-color"]').getAttribute('content'),'#14110a');

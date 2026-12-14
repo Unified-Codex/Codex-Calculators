@@ -13,7 +13,7 @@ const hashBytes=body=>createHash('sha256').update(body).digest('hex').slice(0,24
 const sandbox=vm.createContext({
   crypto:webcrypto,
   self:{registration:{scope},CODEX_VERSION:'7.0',addEventListener:(s,f)=>listeners[s]=f},
-  caches:{open:async()=>cache,delete:async()=>true},importScripts(){},
+  caches:{open:async()=>cache,keys:async()=>[],delete:async()=>true},importScripts(){},
   AbortController,URL,Response,Headers,Request,TextDecoder,setTimeout,clearTimeout,fetch:(...args)=>network(...args)
 });
 for(const file of ['js/catalog-validation.js','templates/sw.js']){
@@ -38,31 +38,26 @@ const html=body=>new Response(body,{headers:{'Content-Type':'text/html'}});
 assert.equal(await (await navigate(home)).text(),'known good');
 for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
   network=()=>html(body);
-  assert.equal(await (await navigate(scope+'?tool=weekly')).text(),'known good');
+  assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),'known good');
 }
-let checks=0,launches=0,release='7.0';
-network=(url,opts)=>{
-  if(url.includes('version.js?_release_check=')){
-    launches++;
-    assert.equal(opts.credentials,'omit');
-    return new Response('self.CODEX_VERSION = "'+release+'";');
-  }
-  checks++;return html(markup(release,'same-version replacement'));
-};
+let checks=0;
+network=()=>{checks++;return html(markup('9.0','published update'))};
 for(let tab=0;tab<2;tab++)assert.equal(await (await navigate(home)).text(),'known good');
 assert.equal(await (await navigate(scope+'?account=1')).text(),'known good');
 assert.equal(await (await navigate(scope+'?tool=weekly','default','iframe')).text(),'known good');
-assert.equal(checks,1,'repeat visits, sign-in and sandbox reuse one public shell');
-assert.equal(launches,2,'only top-level launches need a lightweight version check after validation');
+assert.equal(checks,0,'repeat visits, sign-in and sandbox must not wait on the network');
 assert.equal(await (await navigate(scope+'?tool=weekly&_codex_update=7.0','reload')).text(),'known good');
-assert.equal(checks+launches,3,'accepting an installed version must not hit the network');
-release='9.0';
-assert.equal(await (await navigate(scope+'?guest=1&tool=weekly')).text(),markup('9.0','same-version replacement'));
-assert.equal(await (await navigate(scope+'?account=1')).text(),markup('9.0','same-version replacement'));
+assert.equal(checks,0,'accepting an installed version must not hit the network');
+// Updates not downloaded yet are discovered by the document after it opens.
+assert.equal(await (await navigate(scope+'?guest=1&tool=weekly')).text(),'known good');
+assert.equal(await (await navigate(scope+'?account=1')).text(),'known good');
 assert.equal(await (await navigate(scope+'?tool=weekly','default','iframe')).text(),'known good');
+assert.equal(checks,0);
+assert.equal(await (await navigate(scope+'?account=1&_codex_update=9.0','reload')).text(),markup('9.0','published update'));
+assert.equal(checks,1,'an accepted release absent from cache still checks Pages');
 assert.equal(await db.get(home).clone().text(),'known good');
 network=()=>html(markup('9.0'));
-assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0'));
+for(const mode of ['reload','no-cache'])assert.equal(await (await navigate(scope+'?tool=weekly',mode)).text(),markup('9.0'));
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const pushed=[];let badged=0,cleared=0;
@@ -244,9 +239,50 @@ const frameRead=()=>vm.runInContext('servePage(frameRequest).then(r=>r.text())',
 assert.notEqual(await frameRead(),nextFrame,'Incomplete cache metadata must not serve a frame');
 await staged.put(scope+'__revisions__',new Response('{}',{headers:{'X-Codex-Index-Hash':hashBytes(nextFrame)}}));
 assert.equal(await frameRead(),nextFrame,'Use the verified parent release before worker activation');
+// Fresh guest and account tabs use an already downloaded update immediately.
+// Neither a slow network nor an older open tab should hold up that navigation.
+const launchFetch=activeWorker.fetch;
+let launchReads=0;
+activeWorker.fetch=(...args)=>{launchReads++;return launchFetch(...args)};
+const launchRead=(query='',cache='default')=>{
+  activeWorker.launchRequest={url:scope+query,destination:'document',cache};
+  return vm.runInContext('servePage(launchRequest).then(r=>r.text())',activeWorker);
+};
+for(const mode of ['guest','account'])assert.equal(await launchRead('?'+mode+'=1'),nextFrame);
+assert.equal(await launchRead('?_codex_update=7.2','reload'),nextFrame);
+activeWorker.oldFrameRequest={url:scope+'?tool=weekly&_codex_frame=7.1',destination:'iframe',cache:'default'};
+assert.equal(await vm.runInContext('servePage(oldFrameRequest).then(r=>r.text())',activeWorker),markup('7.1','initial'));
+assert.equal(activations,0,'Serving a fresh tab must not activate or reload older tabs');
+const activePage=stores.get(active).get(home);
+stores.get(active).delete(home);
+assert.equal(await launchRead(),nextFrame,'A completed newer shell also covers an evicted active page');
+stores.get(active).set(home,activePage);
+await staged.put(scope+'__retired_clients__',new Response('[]'));
+assert.equal(await launchRead(),markup('7.1','initial'),'Do not reopen retired releases');
+stores.get(pendingName).delete(scope+'__retired_clients__');
+const newerNames=[];
+for(const version of ['7.10','7.3']){
+  const name='riven-calculator-shell-v'+version+'-complete',page=markup(version);
+  const newer=await storage.open(name);
+  await newer.put(home,html(page));
+  await newer.put(scope+'__revisions__',new Response('{}',{headers:{'X-Codex-Index-Hash':hashBytes(page)}}));
+  newerNames.push(name);
+}
+assert.equal(await launchRead(),markup('7.10'),'Choose the newest release numerically, not cache insertion order');
+assert.equal(await launchRead('?_codex_update=7.2','reload'),nextFrame,'An accepted downloaded version remains exact');
+for(const name of newerNames)stores.delete(name);
+const wrongVersion=markup('9.0','wrong cache');
+await staged.put(home,html(wrongVersion));
+await staged.put(scope+'__revisions__',new Response('{}',{headers:{'X-Codex-Index-Hash':hashBytes(wrongVersion)}}));
+assert.equal(await launchRead(),markup('7.1','initial'),'The page must match the completed cache version');
+await staged.put(scope+'__revisions__',new Response('{}',{headers:{'X-Codex-Index-Hash':hashBytes(nextFrame)}}));
 await staged.put(home,html(markup('7.2','corrupted frame')));
 assert.notEqual(await frameRead(),nextFrame,'Corrupt staged frame must not be used');
 assert.notEqual(await frameRead(),markup('7.2','corrupted frame'));
+assert.equal(await launchRead(),markup('7.1','initial'),'Corrupted newer pages fall back to the verified active page');
+assert.equal(launchReads,0,'Cached launches and pinned frames must perform no network check');
+activeWorker.fetch=launchFetch;
+console.log('Warm launches used verified cached releases without network waits; existing frames stayed pinned.');
 stores.delete(pendingName);
 // Former clients can still load versioned scripts and their old CSS artwork.
 const legacyName='riven-calculator-shell-v7.0-abc',lazy=scope+'tools/relic.js?v=7.0';
