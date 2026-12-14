@@ -60,7 +60,8 @@ function harness({pool=shared(),login='',bind=true,configure=()=>{}}={}){
   const navigator={serviceWorker:worker,userActivation:{isActive:true},
     permissions:{query:async()=>({addEventListener(){},removeEventListener(){}})},
     locks:{request(key,fn){const result=(pool.locks.get(key)||Promise.resolve()).then(fn);pool.locks.set(key,result.catch(()=>{}));return result}}};
-  const push={snapshot:()=>({supported:true,enabled:[...state.pushEnabled]}),stop(){},async handle(){},
+  const push={snapshot:()=>({supported:true,enabled:[...state.pushEnabled],...state.extraPush}),stop(){},
+    async handle(request){await state.pushAction?.(request)},
     receipt(data){state.receipts.push(plain(data));return state.acceptReceipt?.(data)??false}};
   const win={...catalog,isSecureContext:true,Notification,codexPush:{names:scopes,host:()=>push},codexPushControls:{receive(){},bind:()=>()=>{}},
     codexResolvedLanguage:()=>state.lang,addEventListener:(name,fn)=>listen(windowEvents,name,fn),
@@ -86,6 +87,44 @@ function harness({pool=shared(),login='',bind=true,configure=()=>{}}={}){
 }
 const notice=(fields={})=>({type:'CODEX_PUSH_RECEIPT',tool:'bounties',guest:true,tag:'codex-'+'A'.repeat(43),
   end:Date.now()+600000,receivedAt:Date.now(),display:'submitted',late:false,title:'Favorite bounty',body:'Mission · Stage',...fields});
+
+test('retiring an installation affects only the current local profile and requires a gesture',async()=>{
+  for(const login of ['','fixture-account']){
+    const pool=shared(),h=harness({pool,login}),other=harness({pool,login:login?'':'fixture-account'});
+    const scopes=h.win.codexPush.names;
+    const request={action:'retire',scope:'arbitrations'};
+    const active=target=>scopes.every(name=>target.host.snapshot()[name]);
+    let requests=0;
+    h.state.pushEnabled=[...scopes];
+    h.state.pushAction=({scope,op})=>{
+      assert.equal(scope,request.scope);assert.equal(op,'retire');
+      requests++;h.state.pushEnabled=[];
+    };
+    h.context.navigator.userActivation.isActive=false;
+    await h.host.handle(request);assert(active(h));
+    h.context.navigator.userActivation.isActive=true;
+    for(const flag of ['pending','other','working']){
+      h.state.extraPush={[flag]:true};
+      await h.host.handle(request);assert(active(h));
+    }
+    assert.equal(requests,0);
+    h.state.extraPush={};
+    await h.host.handle(request);
+    assert.equal(requests,1);assert.equal(h.state.updates.at(-1).retired,request.scope);
+    assert(scopes.every(name=>!h.host.snapshot()[name]));
+    assert(active(other));
+    await other.host.handle(request);
+    assert(scopes.every(name=>!other.host.snapshot()[name]),'Desktop-only alerts can retire without push');
+    assert.equal(other.state.updates.at(-1).retired,request.scope);
+  }
+});
+test('a pending migration opt-out never confirms that notifications have stopped',async()=>{
+  const h=harness();
+  h.state.pushEnabled=['arbitrations'];
+  h.state.pushAction=()=>{h.state.pushEnabled=[];h.state.extraPush={pending:true}};
+  await h.host.handle({action:'retire',scope:'arbitrations'});
+  assert(!h.state.updates.some(m=>m.retired));
+});
 
 test('all registered tools retain their explicit titles and guest/account routes when registry order changes',async()=>{
   const expected={fissures:'Favorite fissure',bounties:'Favorite bounty',arbitrations:'Favorite arbitration'};

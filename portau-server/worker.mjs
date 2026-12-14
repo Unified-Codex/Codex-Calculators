@@ -1,6 +1,6 @@
 import {command, expire, lobby, start, view} from './game.mjs';
 
-const site = 'https://unified-codex.github.io';
+const sites = new Set(['https://unified-codex.github.io','https://unified-tools.com']);
 const roomPath = /^\/rooms\/([A-HJ-NP-Z2-9]{8})\/(create|join|resume|connect)$/;
 const validToken = /^[0-9a-f]{32}$/;
 const json = (data, status=200, headers={}) =>
@@ -11,13 +11,14 @@ const localhost = host => ['localhost','127.0.0.1','[::1]'].includes(host);
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get('Origin');
-    if(url.pathname==='/health' && request.method==='GET')return json({service:'portau'},200,{'Access-Control-Allow-Origin':'*'});
     let local = false;
     if(localhost(url.hostname)){
       try{local = !origin || localhost(new URL(origin).hostname)}catch{}
     }
-    if(origin!==site && !local)return error('denied',403);
-    const headers = {'Access-Control-Allow-Origin':origin||site, 'Vary':'Origin'};
+    const allowed = sites.has(origin)||local;
+    const headers = {Vary:'Origin',...(allowed&&origin?{'Access-Control-Allow-Origin':origin}:{})};
+    if(url.pathname==='/health' && request.method==='GET')return json({service:'portau'},200,headers);
+    if(!allowed)return json({error:'denied'},403,headers);
     const path = url.pathname.match(roomPath);
     if(!path)return json({error:'missing'},404,headers);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,

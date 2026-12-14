@@ -255,7 +255,7 @@
     }
     async function handle(req){
       const {scope,op}=req;
-      if(!names.includes(scope)||!['ready','enable','disable','allOff','sync','test','delayedTest'].includes(op)||!alive()||stopped)return;
+      if(!names.includes(scope)||!['ready','enable','disable','allOff','retire','sync','test','delayedTest'].includes(op)||!alive()||stopped)return;
       const syncId=op==='sync'&&Number.isInteger(req.syncId)&&req.syncId>0&&req.syncId<=1e9?req.syncId:0;
       const rejected=()=>{if(syncId){syncResult={id:syncId,ok:false};update()}};
       if(op==='ready'){
@@ -282,7 +282,10 @@
         await serial(async()=>{
           const s=read();
           if(!alive()||stopped||!same(s,initial))return;
-          if(op==='allOff'||op==='disable'&&s.enabled.length===1&&s.enabled.includes(scope)){
+          // Unlike explicit device-wide recovery, migration can only remove
+          // the active profile's own subscription, including under the lock.
+          if(op==='retire'&&!mine(s))return;
+          if(op==='allOff'||op==='retire'||op==='disable'&&s.enabled.length===1&&s.enabled.includes(scope)){
             await turnOff(s);return;
           }
           if(op==='test'||op==='delayedTest'){

@@ -2,7 +2,45 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {command,expire,lobby,move,playable,points,rank,start,TURN_MS,view} from '../portau-server/game.mjs';
+import worker,{PortauRoom} from '../portau-server/worker.mjs';
 import '../tools/portau-bot.js';
+{
+  const pages='https://unified-codex.github.io',root='https://unified-tools.com';
+  const storage=new Map(),bindings=[];
+  const isolated=new PortauRoom({blockConcurrencyWhile:fn=>fn(),getWebSockets:()=>[],
+    storage:{get:key=>structuredClone(storage.get(key)),put:(key,value)=>storage.set(key,structuredClone(value)),setAlarm(){}}});
+  const env={ROOMS:{idFromName:name=>name,get(name){
+    bindings.push(name);
+    return {fetch:req=>req.headers.has('Upgrade')?new Response('socket accepted'):isolated.fetch(req)};
+  }}};
+  const request=(origin,op,token='a'.repeat(32),method=op==='connect'?'GET':'POST')=>
+    worker.fetch(new Request('https://fixture.invalid/rooms/ABCD2345/'+op,{method,
+      headers:{...(origin?{Origin:origin}:{}),...(op==='connect'?
+        {Upgrade:'websocket','Sec-WebSocket-Protocol':'portau, '+token}:{Authorization:'Bearer '+token})}}),env);
+  for(const origin of [undefined,'null','http://localhost:8799',root+'/',root+'.invalid',root+':8443',
+    'http://unified-tools.com','https://www.unified-tools.com','https://preview.unified-codex.workers.dev']){
+    for(const [op,method] of [['create','OPTIONS'],['join','POST'],['connect','GET']]){
+      const denied=await request(origin,op,undefined,method);
+      assert.equal(denied.status,403);assert.equal(denied.headers.get('Access-Control-Allow-Origin'),null);
+    }
+  }
+  for(const origin of [pages,root]){
+    const preflight=await request(origin,'join',undefined,'OPTIONS');
+    assert.equal(preflight.status,204);assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),origin);
+    assert.equal(preflight.headers.get('Vary'),'Origin');
+    assert.equal((await request(origin,'connect','invalid')).status,403);
+  }
+  assert.equal(bindings.length,0);
+  for(const [origin,op,token] of [[pages,'create','a'],[root,'join','b'],[pages,'resume','a'],[root,'resume','b'],
+    [pages,'connect','a'],[root,'connect','b']]){
+    const response=await request(origin,op,token.repeat(32));
+    assert.equal(response.status,200);assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin);
+    if(op!=='connect')assert((await response.json()).state);
+  }
+  assert.deepEqual(bindings,Array(6).fill('ABCD2345'));
+  assert.equal((await request(root,'resume','c'.repeat(32))).status,403,'Origins cannot replace seat credentials');
+  console.log('Portau cross-site play, room isolation and origin checks passed.');
+}
 const board=Array(13).fill(null);
 board[2]=2;board[8]=8;
 assert.deepEqual([0,4,5,10].map(slot=>points(board,slot)),[2,4,7,2]);

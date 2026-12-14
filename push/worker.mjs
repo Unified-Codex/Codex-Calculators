@@ -2,8 +2,8 @@ import {DurableObject} from 'cloudflare:workers';
 import {Dispatch} from './store.mjs';
 import {readJSON} from './http.mjs';
 
-const origin='https://unified-codex.github.io';
-const headers={'Cache-Control':'no-store','Access-Control-Allow-Origin':origin,
+const sites=new Set(['https://unified-codex.github.io','https://unified-tools.com']);
+const common={'Cache-Control':'no-store','Vary':'Origin',
   'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'content-type',
   'Access-Control-Expose-Headers':'Retry-After','Access-Control-Max-Age':'86400','X-Content-Type-Options':'nosniff'};
 export class MissionPush extends DurableObject {
@@ -13,12 +13,13 @@ export class MissionPush extends DurableObject {
 }
 export default {
   async fetch(req,env){
-    const path=new URL(req.url).pathname;
+    const path=new URL(req.url).pathname,origin=req.headers.get('origin');
+    const headers=sites.has(origin)?{...common,'Access-Control-Allow-Origin':origin}:common;
     const reply=(status,data={})=>Response.json(data,{status,headers:{...headers,
       ...(status===429&&Number.isInteger(data.retryAfter)&&data.retryAfter>=1&&data.retryAfter<=86400?
         {'Retry-After':String(data.retryAfter)}:{})}});
     if(path==='/health'&&req.method==='GET')return reply(200,{version:3,enabled:env.PAUSED!=='yes',delayedTests:true,testStatus:true});
-    if(path!=='/v1'||req.headers.get('origin')!==origin)return reply(403);
+    if(path!=='/v1'||!sites.has(origin))return reply(403);
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(!['GET','POST'].includes(req.method))return reply(405);
     let reason='Dispatch';

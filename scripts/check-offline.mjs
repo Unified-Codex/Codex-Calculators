@@ -193,6 +193,32 @@ assert(await clickAlert({tool:'bounties',guest:false}));
 assert.equal(focuses,2);
 for(const tool of ['home','future','https://example.org/','__proto__'])assert(!await clickAlert({tool,guest:true}));
 assert.equal(opened.length,0);
+// The same compiled service worker owns two independent install scopes. A
+// closed-app click must stay on the installation that received the message.
+const installations=['https://unified-codex.github.io/Codex-Calculators/','https://unified-tools.com/'];
+for(const base of installations){
+  const handlers={},submitted=[],routes=[],tabs=[];
+  const self={CODEX_VERSION:'10.0.0',addEventListener:(name,fn)=>handlers[name]=fn,
+    registration:{scope:base,showNotification:async(title,options)=>submitted.push(options)},
+    clients:{matchAll:async()=>tabs,openWindow:async url=>routes.push(url)}};
+  vm.runInNewContext(workerSource,{self,URL,importScripts(){}});
+  for(const guest of [true,false])for(const tool of alertScopes){
+    let task;
+    handlers.push({data:{json:()=>({guest,tool,body:'Mission',title:'Favorite',end:Date.now()+60000,
+      tag:'codex-'+'a'.repeat(43),url:'https://untrusted.invalid/'})},waitUntil:p=>task=p});
+    await task;
+    const notice=submitted.pop();
+    assert.equal(notice.icon,base+'icon-192.png');
+    assert.deepEqual(Object.keys(notice.data).sort(),['guest','tool']);
+    const path='?'+(guest?'guest':'account')+'=1&tool='+tool;
+    const other=installations.find(site=>site!==base);
+    tabs.push({url:other+path,focus:()=>routes.push('wrong installation')});
+    handlers.notificationclick({notification:{data:notice.data,close(){}},waitUntil:p=>task=p});
+    await task;tabs.length=0;
+    assert.deepEqual(routes.splice(0),[base+path]);
+  }
+}
+console.log('Closed-app routes and icons stay on the receiving site in guest and account modes.');
 const packed=packDrops(JSON.parse(read('data/drops.json')));
 sandbox.codexCatalog.drops(packed);
 const fresh=new Response('fresh',{headers:{'X-Codex-Cached-At':String(Date.now()),'X-Codex-Hash':hashBytes('fresh')}});

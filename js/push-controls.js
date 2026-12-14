@@ -78,6 +78,19 @@
     ja:'お気に入りを保存中…|お気に入り未確認|通知用のお気に入りの変更が確認されていません。このパネルを開くか、設定を変更して再試行してください。',
     ar:'جارٍ حفظ المفضلة…|المفضلة غير مؤكدة|لم تُؤكد تغييرات المفضلة للتنبيهات. افتح هذه اللوحة أو أجرِ تغييرًا لإعادة المحاولة.'
   };
+  const movingLabels={
+    en:'Using both sites?|Both sites can notify you. After confirming alerts on the new site, use this button on the old site. It stops desktop and push notifications for all trackers in this profile on this device only. Sound settings stay the same.|Stop alerts here|Desktop and push notifications stopped here.',
+    es:'¿Usas ambos sitios?|Ambos sitios pueden avisarte. Tras verificar las alertas en el nuevo sitio, usa este botón en el anterior. Desactiva los avisos de escritorio y push de todos los rastreadores solo para este perfil en este dispositivo. El sonido no cambia.|Desactivar alertas aquí|Avisos de escritorio y push desactivados aquí.',
+    pt:'Usa os dois sites?|Os dois sites podem enviar avisos. Após confirmar os alertas no novo site, use este botão no antigo. Ele desativa as notificações de desktop e push de todos os rastreadores só para este perfil neste dispositivo. O som não muda.|Desativar alertas aqui|Notificações de desktop e push desativadas aqui.',
+    fr:'Vous utilisez les deux sites ?|Les deux sites peuvent vous avertir. Après avoir vérifié les alertes du nouveau site, utilisez ce bouton sur l’ancien. Il désactive les notifications de bureau et push de tous les suivis pour ce profil sur cet appareil uniquement. Le son reste inchangé.|Arrêter les alertes ici|Notifications de bureau et push désactivées ici.',
+    ru:'Пользуетесь обоими сайтами?|Оба сайта могут отправлять уведомления. Проверив их на новом сайте, нажмите эту кнопку на старом. Она отключит уведомления на рабочем столе и push-уведомления всех трекеров только для этого профиля на этом устройстве. Звук не изменится.|Отключить уведомления здесь|Уведомления на рабочем столе и push-уведомления здесь отключены.',
+    de:'Beide Websites in Gebrauch?|Beide können dich benachrichtigen. Prüfe die Hinweise auf der neuen Website und nutze dann diese Taste auf der alten. Sie stoppt Desktop- und Push-Hinweise aller Tracker nur für dieses Profil auf diesem Gerät. Der Ton bleibt unverändert.|Hinweise hier stoppen|Desktop- und Push-Hinweise hier gestoppt.',
+    it:'Usi entrambi i siti?|Entrambi i siti possono avvisarti. Dopo aver verificato gli avvisi sul nuovo sito, usa questo pulsante sul vecchio. Disattiva le notifiche desktop e push di tutti i tracker solo per questo profilo su questo dispositivo. L’audio non cambia.|Disattiva gli avvisi qui|Notifiche desktop e push disattivate qui.',
+    pl:'Korzystasz z obu stron?|Obie strony mogą wysyłać powiadomienia. Po sprawdzeniu alertów na nowej stronie użyj tego przycisku na starej. Wyłączy powiadomienia na pulpicie i push ze wszystkich narzędzi tylko dla tego profilu na tym urządzeniu. Ustawienia dźwięku się nie zmienią.|Wyłącz alerty tutaj|Powiadomienia na pulpicie i push zostały tutaj wyłączone.',
+    zh:'同时使用两个网站？|两个网站都可能发送通知。确认新网站的提醒正常后，在旧网站上使用此按钮。它只会关闭此设备上当前用户所有追踪器的桌面和推送通知，声音设置保持不变。|关闭此处的提醒|此处的桌面和推送通知已关闭。',
+    ja:'両方のサイトを使っていますか？|両方から通知が届く場合があります。新サイトで通知を確認してから、旧サイトでこのボタンを押してください。この端末のこのプロフィールに限り、全トラッカーのデスクトップ通知とプッシュ通知を停止します。音の設定は変わりません。|ここで通知を停止|このサイトのデスクトップ通知とプッシュ通知を停止しました。',
+    ar:'هل تستخدم الموقعين؟|قد يرسل كلا الموقعين إشعارات. بعد التأكد من عمل التنبيهات على الموقع الجديد، استخدم هذا الزر على الموقع القديم. يوقف إشعارات سطح المكتب والدفع لجميع المتتبعات لهذا الملف الشخصي على هذا الجهاز فقط. تبقى إعدادات الصوت كما هي.|إيقاف التنبيهات هنا|توقفت إشعارات سطح المكتب والدفع هنا.'
+  };
   const {names,sanitize,errorDetail,limitMessage}=window.codexPush;
   const tools=window.codexAlertTools;
   const keys=names.flatMap(scope=>[tools[scope].key,...tools[scope].extraKeys]);
@@ -162,6 +175,8 @@
     const steps=make('ol',guide),install=make('li',steps),permission=make('li',steps);
     const row=make('div'),toggle=make('button',row),test=make('button',row),delayed=make('button',row);
     const settings=make('div'),stop=make('button',settings),status=make('small'),syncStatus=make('small');
+    const moving=make('details'),movingTitle=make('summary',moving),help=make('small',moving),retire=make('button',moving);
+    retire.dataset.retireAlerts=scope;
     status.setAttribute('role','status');
     syncStatus.setAttribute('role','status');syncStatus.dataset.pushSync=scope;
     let syncLocale='en';
@@ -187,7 +202,8 @@
     test.onclick=()=>request(scope,'test');
     delayed.onclick=()=>request(scope,'delayedTest');
     stop.onclick=()=>request(scope,'allOff');
-    return (locale,words)=>{
+    retire.onclick=()=>send({action:'retire',scope});
+    return (locale,words,retired=false)=>{
       const t=(labels[locale]||labels.en).split('|'),m=(mobileLabels[locale]||mobileLabels.en).split('|'),on=state.enabled?.includes(scope);
       guide.hidden=!state.mobile;guideTitle.textContent=m[0];install.textContent=m[state.ios?1:2];permission.textContent=m[3];
       if(state.ios&&!state.supported&&state.mobile&&!guide.dataset.opened){guide.open=true;guide.dataset.opened='1'}
@@ -198,13 +214,17 @@
       toggle.textContent=on?t[3]:t[2];toggle.hidden=!state.supported||state.other||state.pending;
       test.textContent=words[1];test.hidden=!on;stop.textContent=t[4];
       stop.hidden=!state.other&&!state.pending&&!state.enabled?.length;
-      for(const el of [toggle,test,delayed,stop])el.disabled=!!state.working;
+      const move=(movingLabels[locale]||movingLabels.en).split('|');
+      movingTitle.textContent=move[0];help.textContent=move[1];retire.textContent=move[2];
+      moving.hidden=!!(state.other||state.pending)||!state.enabled?.length&&!names.some(id=>window.codexDesktop?.enabled(id));
+      if(moving.hidden)moving.open=false;
+      for(const el of [toggle,test,delayed,stop,retire])el.disabled=!!state.working;
       const f=(failureLabels[locale]||failureLabels.en).split('|');
       const result=(testLabels[locale]||testLabels.en).split('|');
       const message=state.noticeScope===scope&&({permission:f[2],expired:f[0],service:f[1],sent:result[0],queued:m[5],
         received:result[1],displayFailed:result[2],testExpired:result[3],unconfirmed:result[4],limit:limitMessage(state.failure,locale)||t[6],error:words[10]})[state.notice];
       const detail=message?errorDetail(state.failure):'';
-      status.textContent=message?message+(detail?' ('+detail+')':''):'';
+      status.textContent=retired?move[3]:message?message+(detail?' ('+detail+')':''):'';
       status.hidden=!status.textContent;
       syncLocale=locale;renderSync();
     };

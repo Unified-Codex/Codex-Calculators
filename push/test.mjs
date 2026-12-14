@@ -1165,6 +1165,68 @@ test('internal cooldown, delivery, edits and device limits return bounded public
   assert.deepEqual(response,{status:429,code:'limit',reason:'devices',retryAfter:61});
   for(const secret of [record.endpoint,record.token,record.keys.auth,record.keys.p256dh])assert(!JSON.stringify(response).includes(secret));
 });
+const pages='https://unified-codex.github.io',unified='https://unified-tools.com';
+function apiRequest(origin,method='GET',data){
+  return new Request('https://fixture.invalid/v1',{method,
+    headers:{...(origin?{Origin:origin}:{}),'Content-Type':'application/json'},body:JSON.stringify(data)});
+}
+test('only the two canonical sites can use push enrollment, preflight and removal',async()=>{
+  const worker=await workerFixture();
+  let handled=0;
+  const env={ENROLL:{limit:()=>({success:true})},PUSH:{getByName:()=>({handle(){handled++;return {ok:true}}})}};
+  for(const method of ['GET','POST','OPTIONS']){
+    const data=method==='POST'?{op:'off'}:undefined;
+    for(const source of [undefined,'null',pages+'/',unified+'/',unified+':8443',unified+'.invalid',
+      'https://www.unified-tools.com','http://unified-tools.com','https://preview.unified-codex.workers.dev']){
+      const response=await worker.fetch(apiRequest(source,method,data),env);
+      assert.equal(response.status,403);assert.equal(response.headers.get('Access-Control-Allow-Origin'),null);
+    }
+    for(const source of [pages,unified]){
+      const response=await worker.fetch(apiRequest(source,method,data),env);
+      assert.equal(response.status,method==='OPTIONS'?204:200);
+      assert.equal(response.headers.get('Access-Control-Allow-Origin'),source);
+      assert.equal(response.headers.get('Vary'),'Origin');
+    }
+  }
+  assert.equal(handled,4);
+});
+test('origin handoff removes only the old installation before delayed first scans of all three trackers',async t=>{
+  const target=Date.UTC(2026,11,14,15),worker=await workerFixture();
+  let clock=target-60000;
+  t.mock.method(Date,'now',()=>clock);
+  const h=harness(),env={ENROLL:{limit:()=>({success:true})},PUSH:{getByName:name=>{
+    assert.equal(name,'missions-v1');
+    return {handle:data=>h.engine.api(data)};
+  }}};
+  const filters={...feedFixture('fissures').filters,...feedFixture('world').filters,arbitrations:['SolNode43']};
+  const clients=[pages,unified,pages].map((site,i)=>({site,data:{...fixture(710+i).record,guest:i===2,filters}}));
+  const submit=async({site,data},op,extra={})=>(await worker.fetch(apiRequest(site,'POST',{...data,op,...extra}),env)).status;
+  for(const client of clients)assert.equal(await submit(client,'save'),200);
+  const [oldSite,newSite,secondDevice]=clients;
+  assert.equal(await submit(oldSite,'off',{token:newSite.data.token}),403);
+  assert.equal(await submit(newSite,'save'),200,'A repeat confirmation must not duplicate a registration');
+  assert.equal(await submit(oldSite,'off'),200);
+  assert.equal(await submit(oldSite,'off'),200);
+  clock=target+90000;
+  const index=model.arbitrationData.nodes.findIndex(n=>n[0]==='SolNode43');
+  const read=async(feed,time)=>parse(feed,feed==='arbitrations'?{[target/1000]:index}:
+    feedFixture(feed).raw(target,target+3600000),time);
+  // The dispatcher drains one job per alarm. Simulate sleep between all
+  // three jobs and a subsequent poll that sees the very same occurrences.
+  for(let i=0;i<4;i++){
+    h.engine=new Dispatch(h.s,h.env,h.engine.send,read);
+    await h.engine.run();
+    if(i<2)assert.equal(h.s.next,clock+1000);
+    clock=h.s.next;
+  }
+  assert.equal(h.posts.length,6);
+  for(const client of [newSite,secondDevice]){
+    const messages=h.posts.filter(p=>p.sub.endpoint===client.data.endpoint).map(p=>p.msg);
+    assert.deepEqual(messages.map(m=>m.tool).sort(),['arbitrations','bounties','fissures']);
+    assert(messages.every(m=>m.guest===client.data.guest));
+    assert(!JSON.stringify(messages).includes('https://'),'Routes belong to the receiving service worker');
+  }
+});
 test('API read, write and opt-out buckets are independent and expose only bounded Retry-After',async()=>{
   const worker=await workerFixture();
   const counts=new Map(),handled=[];

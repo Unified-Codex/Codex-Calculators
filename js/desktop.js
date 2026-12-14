@@ -90,7 +90,7 @@
       hint.textContent=waiting?w[8]:state.error===scope?w[10]:unsupported?w[3]:
         state.permission==='denied'?w[2]:state.blocked===scope?w[9]:on?w[7]:'';
       hint.hidden=!hint.textContent;
-      renderPush(lang(),w);
+      renderPush(lang(),w,state.retired===scope);
     }
     // Keep the native click (including Space and label clicks) in the gesture
     // that opens the permission prompt. Don't undo the check while it is open.
@@ -280,6 +280,18 @@
       if(stopped||!alive()||!scopes.includes(scope))return;
       try{
         if(action==='push'){await push.handle(request);return}
+        if(action==='retire'){
+          // This gesture applies to this profile on this installation only.
+          // Never infer a device match across websites or sync a removal.
+          const prior=push.snapshot();
+          if(navigator.userActivation?.isActive===false||waiting||prior.other||prior.pending||prior.working)return;
+          for(const name of scopes)localStorage.removeItem(prefix+name);
+          if(prior.enabled.length)await push.handle({scope,op:'retire'});
+          const after=snapshot(),p=after.push;
+          const stoppedHere=!p.other&&!p.pending&&!p.working&&!p.enabled.length&&
+            scopes.every(name=>localStorage.getItem(prefix+name)!=='1');
+          update(stoppedHere?{retired:scope}:{});return;
+        }
         if(action==='set'&&typeof on==='boolean'){
           blocked=undefined;
           if(!on&&waiting?.scope===scope)waiting=undefined;

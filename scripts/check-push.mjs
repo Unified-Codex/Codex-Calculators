@@ -189,6 +189,44 @@ async function connectedFixture(scope,login){
   return {h,ui,view,...fixture};
 }
 
+test('migration gives a translated, explicit local stop action and keeps other profiles private',async()=>{
+  const h=harness('profile'),ui=controlsHarness(h),guide=ui.panel.children.at(-1);
+  const [title,details,retire]=guide.children;
+  const labels=new Set();
+  for(const locale of ['en','es','pt','fr','ru','de','it','pl','zh','ja','ar']){
+    ui.receive(h.snapshot(),locale);
+    assert(!guide.hidden&&title.textContent&&details.textContent&&retire.textContent);
+    labels.add(retire.textContent);
+  }
+  assert.equal(labels.size,11);
+  assert.deepEqual(ui.requests,[],'Opening the guide never changes enrollment');
+  retire.click();assert.deepEqual(ui.requests,[{action:'retire',scope:'bounties'}]);
+  ui.receive({...h.snapshot(),other:true});assert(guide.hidden);
+  ui.receive({...h.snapshot(),pending:true});assert(guide.hidden);
+  ui.receive({...h.snapshot(),working:true});assert(retire.disabled);
+  ui.receive({...h.snapshot(),enabled:[]});assert(guide.hidden);
+  h.win.codexDesktop={enabled:id=>id==='fissures'};
+  ui.receive({...h.snapshot(),enabled:[]});assert(!guide.hidden);
+  ui.render('en',[],true);assert.match(ui.status.textContent,/notifications stopped here/);
+  h.host.stop();
+});
+test('migration opt-out needs the current enrollment, a gesture and a successful removal',async()=>{
+  for(const login of ['','fixture-account']){
+    const h=harness(login),request={scope:'fissures',op:'retire'};
+    h.store({...h.initial,owner:'other-profile'});
+    await h.host.handle(request);assert.equal(h.record().owner,'other-profile');
+    h.store(h.initial);h.navigator.userActivation.isActive=false;await h.host.handle(request);
+    assert.deepEqual(h.ops(),[]);assert.equal(h.state.unsubscribes,0);
+    h.navigator.userActivation.isActive=true;
+    h.state.respond=()=>Response.json({code:'unavailable'},{status:503});
+    await h.host.handle(request);
+    assert.equal(h.snapshot().pending,true);
+    assert.deepEqual(h.ops(),['off']);assert.equal(h.state.unsubscribes,1);
+    h.state.respond=undefined;h.online();await h.idle();
+    assert.equal(h.record(),null);assert.deepEqual(h.ops(),['off','off']);
+    assert.equal(h.state.unsubscribes,1);h.host.stop();
+  }
+});
 test('the fixed registry has complete adapters, built-in routes and explicit localized titles',()=>{
   const tools=JSON.parse(fs.readFileSync('tools.json','utf8')),labels={};
   vm.runInNewContext(fs.readFileSync('js/alert-words.js','utf8'),{window:labels});
