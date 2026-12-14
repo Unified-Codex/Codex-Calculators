@@ -8,6 +8,7 @@ html{scroll-padding-top:var(--codex-safe-top);scroll-padding-bottom:var(--codex-
 /* The account header already clears the notch. Paint behind the bottom safe
    area with the calculator theme instead of a separate shell-colored strip. */
 html[data-account-frame]{--codex-safe-top:0px;--codex-safe-bottom:var(--codex-parent-bottom,0px);background:var(--bg)}
+html[data-ios-standalone]{background:var(--bg);min-height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font-family:"Chakra Petch",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
 main{position:relative;max-width:860px;margin:0 auto;padding:28px 18px 48px}
 h1{padding-right:92px;font-size:1.7rem;margin:0 0 4px;font-weight:700;letter-spacing:.01em}

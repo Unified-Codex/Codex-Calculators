@@ -198,6 +198,7 @@ async function publicCatalog(name,force,reply){
   finally{reply.close()}
 }
 function mount(route=target,retry=false) {
+  window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   desktop?.stop();desktop=null;
   port?.close();port=null;stale.clear();
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
@@ -278,6 +279,7 @@ function mount(route=target,retry=false) {
       }
       if((prefs[key]??null)!==previous)conflict=true;
       prefs=next;rejected=false;
+      if(key==='rc-pal')window.codexChromePalette?.(value);
       if(conflict){clearTimeout(timer);status(9,true);return}
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
       schedule();

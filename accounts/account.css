@@ -30,6 +30,11 @@ html:has(#desk:not([hidden])),body:has(#desk:not([hidden])){overflow:hidden;over
 #status{margin-inline-start:auto;color:var(--accent);font-weight:400;min-width:0;overflow-wrap:anywhere}
 #bar button{flex:none;font-size:.84rem;min-height:38px;padding:6px 10px;touch-action:manipulation}
 #surface{flex:1;min-height:0;min-width:0;overflow:hidden;background:#15191e}
+/* In installed iOS apps, percentages follow the actual containing viewport,
+   avoiding WebKit's inconsistent viewport units. Do not extend below it. */
+html[data-ios-standalone]:has(#desk:not([hidden])),html[data-ios-standalone] body:has(#desk:not([hidden])){height:100%;background:var(--codex-chrome-bg,#10151c)}
+html[data-ios-standalone] #desk{height:100%;background:var(--codex-chrome-bg,#10151c)}
+html[data-ios-standalone] #surface{background:var(--codex-chrome-bg,#15191e)}
 iframe{display:block;border:0;width:100%;height:100%}
 iframe[aria-busy=true]{visibility:hidden}
 @media(max-width:610px){#bar strong{display:none}#bar{font-size:.8rem}#bar button{min-height:44px;padding:6px}#status{max-width:45vw}}

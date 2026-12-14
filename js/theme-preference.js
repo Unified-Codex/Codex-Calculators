@@ -4,6 +4,7 @@ function applyPalette(k){
   const root=document.documentElement;
   root.dataset.theme=k==='lotus'?'light':'dark';
   if(k)root.dataset.pal=k;else delete root.dataset.pal;
+  window.codexChromePalette?.(k);
 }
 {
   let saved=null;

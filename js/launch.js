@@ -2,6 +2,26 @@
 (()=>{
   'use strict';
   window.codexApiOrigin='https://codex-accounts.unified-codex.workers.dev';
+  // WebKit's installed-app viewport can disagree with vh/dvh when iOS
+  // reserves system chrome. Never size beyond the document's actual viewport.
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const installed=parent===window&&(navigator.standalone===true||
+    (ios&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)));
+  if(installed){
+    const root=document.documentElement;
+    root.dataset.iosStandalone='1';
+    // Fixed public palette colors, not arbitrary CSS from the account frame.
+    const backgrounds={'':'#12111c',gold:'#14110a',red:'#120708',corpus:'#07111a',
+      grineer:'#13110a',infested:'#0c130b',sentient:'#0a0c16',lotus:'#f3f1fa',wally:'#090b0e'};
+    window.codexChromePalette=id=>{
+      const key=Object.hasOwn(backgrounds,id)&&typeof id==='string'?id:matchMedia('(prefers-color-scheme: dark)').matches?'wally':'lotus';
+      const color=backgrounds[key];
+      root.style.setProperty('--codex-chrome-bg',color);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);
+    };
+    window.codexChromePalette();
+  }
   // Both storage modes use this same public request path and Pages cache.
   // Only an explicit refresh should bypass a fresh, validated catalog.
   // A fixed first-party aggregate, not a tracking request. Signed-in frames

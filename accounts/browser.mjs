@@ -517,6 +517,8 @@ async function checkRestart(){
 try {
   const desktop=await setup({width:1440,height:900});
   const mobile=await setup({width:375,height:780});
+  // Exercise the installed iOS sizing branch with the normal browser fixture.
+  await mobile.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true,configurable:true}));
   const a=await open(desktop,first);
   await home(a.frame);
   await a.frame.locator('#versionBtn').click();
@@ -535,6 +537,10 @@ try {
   assert.equal([...rows.values()][0].preferences['rc-pal'],'gold');
   const b=await open(mobile,first);
   await b.frame.locator('#weeklyApp').waitFor({state:'visible'});
+  assert.equal(await b.page.locator('html').getAttribute('data-ios-standalone'),'1');
+  assert.equal(await b.page.locator('meta[name="theme-color"]').getAttribute('content'),'#14110a');
+  assert.equal(await b.page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').count(),0);
+  assert.equal(await a.page.locator('html').getAttribute('data-ios-standalone'),null);
   await b.frame.locator('#weeklyApp [data-calc-back]').click();
   // Exercise notched phones without scrolling the outer wrapper into view.
   // Chromium has no physical cutout; inject the same CSS safe-area values.
@@ -556,7 +562,8 @@ try {
         return r.top>=top&&r.left>=left&&r.right<=innerWidth-right&&r.bottom<=innerHeight-bottom&&
           r.height>=38&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       };
-      return hit('manage')&&hit('logout')&&scrollY===0&&surface.height>0&&Math.abs(surface.bottom-innerHeight)<=1;
+      return hit('manage')&&hit('logout')&&scrollY===0&&surface.height>0&&Math.abs(surface.bottom-innerHeight)<=1&&
+        Math.abs(document.querySelector('#desk').getBoundingClientRect().height-innerHeight)<=1;
     },{top,right,bottom,left});
     assert(layout,'Account controls must stay in the safe viewport: '+width+'x'+height);
     assert(await b.frame.locator('html').evaluate((root,{top,bottom,width,height})=>{
@@ -596,6 +603,8 @@ try {
   ]);
   await b.page.waitForFunction(()=>document.querySelector('#status').textContent==='Synced');
   assert.equal([...rows.values()][0].preferences['rc-pal'],'red');
+  assert.equal(await b.page.locator('meta[name="theme-color"]').getAttribute('content'),'#120708');
+  assert.equal(await b.page.locator('#surface').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(18, 7, 8)');
   await a.frame.locator('#tb').click();
   await a.frame.locator('#tl [data-k="corpus"]').click();
   await a.page.waitForFunction(()=>document.querySelector('#status').textContent==='Conflicting changes');
