@@ -44,3 +44,17 @@ Deletion requires the current session binding and typed confirmation. The Worker
 3. In Supabase set Site URL to the account origin, allow its exact /callback URL, and disable email, anonymous and other unused sign-ins. Configure Google and Discord with the callback shown by Supabase in each provider console. Store client secrets only in Supabase Auth provider settings. Review verified email linking and rate limits.
 4. Set the Worker secret ENABLED to yes for testing behind access controls. Check real sign-ins on both providers, cancellation, replay, logout, refresh, settings, different users, mobile and desktop, log redaction, live tracker feeds, privacy disclosures and the account removal process.
 5. Coordinate releases with the account Worker. Verify redirects, warm-cache startup, sign-in, alerts and account recovery on Unified Tools. Preserve the database, Worker storage and signing keys.
+
+## Portau friends
+
+Only the signed-in root site can use the optional Portau profile. Open **Friends & record**, choose a name, and add a friend by exact name. Refresh the panel to see requests or invitations. There is no background polling or public roster. Invitations expire after 30 minutes. Sending a new invitation replaces your previous waiting room.
+
+Only friend matches count. A forfeit or timeout awards a win to the other seat. A loss or draw resets the current win streak. Points and best score use the final board scores. Each rematch counts separately. Erasing a profile frees its username and clears its record. Account deletion also schedules cleanup if the game service cannot be reached.
+
+The account Worker uses its private PORTAU binding to call the directory in codex-portau. It supplies a digest of a verified account ID, never a provider credential. The game helper receives the reserved seat. The calculator receives only display data. The game Worker records results with a receipt per match and round. Do not expose the internal directory to HTTP routes. Keep a separate game Worker and binding for any test deployment.
+
+### Release order
+
+1. Check the Portau, account and release workflows on the same commit. The dedicated game job exercises SQLite storage, private calls and result alarms with network access disabled inside the test runtime.
+2. After release approval, deploy the compatible game Worker before the account Worker. The existing ROOMS namespace holds both temporary games and the private directory. No Supabase migration is needed.
+3. Confirm the private binding points to the correct game Worker before serving the updated client. Verify username claim, mutual friendship, one invite, a completed game, rematch, sign-out and profile removal with disposable accounts. Preserve storage if reverting the client. Keep the deletion path available while profiles exist.

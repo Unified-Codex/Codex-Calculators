@@ -1,4 +1,4 @@
-import {social,recordResult,purgeSocial} from './social.mjs';
+import {social,recordResult,purgeSocial,withdraw} from './social.mjs';
 import {command, expire, lobby, start, view} from './game.mjs';
 
 const sites = new Set(['https://unified-codex.github.io','https://unified-tools.com']);
@@ -55,6 +55,9 @@ export class PortauRoom {
         scores:g.scores.slice(),winner:g.winner,reason:g.reason});
     }
     if(room.results?.length)when=Math.min(when,room.retryAt||Date.now());
+    else if(room.retiring){
+      await Promise.all([this.storage.delete('room'),this.storage.deleteAlarm()]);return;
+    }
     await Promise.all([this.storage.put('room',room),this.storage.setAlarm(when)]);
   }
   async flush(room){
@@ -62,7 +65,7 @@ export class PortauRoom {
     if(!next||room.retryAt>Date.now())return;
     try{
       const directory=this.env.ROOMS.get(this.env.ROOMS.idFromName('social:v1'));
-      const res=await directory.fetch(new Request('https://private/result',{
+      const res=await directory.fetch(new Request('https://private/'+(next.withdraw?'withdraw':'result'),{
         method:'POST',body:JSON.stringify(next),signal:AbortSignal.timeout(4000)
       }));
       if(!res.ok)throw Error();
@@ -75,7 +78,8 @@ export class PortauRoom {
   }
   async internal(request,op){
     const data=await request.json();
-    if(op==='social'||op==='result'){
+    if(op==='social'||op==='result'||op==='withdraw'){
+      if(op==='withdraw'){await withdraw(this.storage,data);return json({})}
       if(!await this.storage.get('directory'))await this.storage.put('directory',true);
       if(op==='result'){
         await recordResult(this.storage,data);
@@ -115,6 +119,15 @@ export class PortauRoom {
     if(!room)return null;
     if(room.expires && now>=room.expires){
       for(const s of this.ctx.getWebSockets())try{s.close(4004,'expired')}catch{}
+      // Expire seats, names and cards on schedule. During an outage retain only
+      // the unacknowledged reports and pseudonymous player keys for one day.
+      if(!room.retiring&&room.results?.length){
+        const results=room.results.map(report=>report.withdraw?report:{
+          ...report,players:report.players.map(({id,key})=>({id,key}))
+        });
+        const retired={tokens:[],closed:true,retiring:true,expires:now+86400000,results};
+        await this.save(retired);return retired;
+      }
       await Promise.all([this.storage.delete('room'),this.storage.deleteAlarm()]);
       return null;
     }
@@ -164,6 +177,10 @@ export class PortauRoom {
       if(!room)return;
       if(!cmd||typeof cmd!=='object'||!command(room,seat,cmd,Date.now())){
         this.send(socket,room,seat,'invalid');return;
+      }
+      if(room.closed&&room.invited&&!room.game){
+        room.results=[{withdraw:true,match:room.match,from:room.players[0].id}];
+        delete room.invited;
       }
       await this.save(room);this.broadcast(room);
     });

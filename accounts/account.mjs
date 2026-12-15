@@ -160,6 +160,10 @@ function reset() {
   cancelReturnRead();
   lastAlertRead=-Infinity;
   discardFrame();
+  if(history.state?.portau){
+    const {portau,portauSession,...rest}=history.state;
+    history.replaceState(rest,'');
+  }
   desktop?.stop();desktop=null;
   active=false;clearTimeout(timer);port?.close();port=null;
   peers?.close();peers=null;sessionName='';reading++;stale.clear();
@@ -243,8 +247,9 @@ function attachPortau(link) {
   const relay=document.createElement('iframe');
   relay.title='Portau';relay.hidden=true;relay.referrerPolicy='no-referrer';
   // A reload can resume this tab's game without sharing a seat across logins.
-  const game=history.state?.portau||crypto.randomUUID();
-  history.replaceState({...history.state,portau:game},'');
+  const sameSession=sessionName&&history.state?.portauSession===sessionName;
+  const game=(sameSession&&history.state?.portau)||crypto.randomUUID();
+  history.replaceState({...history.state,portau:game,portauSession:sessionName},'');
   // Separate from the calculator's game channel. Only this first-party relay
   // can receive a reserved seat. Never forward the account cookie or binding.
   const owner=port,channel=new MessageChannel();

@@ -17,7 +17,7 @@ export const shared={
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
 };
 export const additional={
-  portau:['accounts/portau-connection.js','portau-link.html','tools/portau-link.js','portau-server/worker.mjs','portau-server/wrangler.jsonc','portau-server/social.mjs','scripts/check-portau.mjs','scripts/check-portau-social.mjs'],
+  portau:['accounts/portau-connection.js','portau-link.html','tools/portau-link.js','portau-server/worker.mjs','portau-server/wrangler.jsonc','portau-server/social.mjs','scripts/check-portau.mjs','scripts/check-portau-social.mjs','scripts/portau-fixture.mjs','scripts/check-portau-runtime.mjs','portau-server/runtime-test.mjs'],
   riven:['tools/riven.js',...['stats','grades','render','options','picker','saved','dialog','codes','restore','export','tables'].map(k=>'tools/riven/'+k+'.js'),'scripts/check-riven.mjs','scripts/check-kuva.mjs'],
   nightwave:['tools/nightwave.js'],loadout:['scripts/build_loadout_catalog.py'],drops:['scripts/build_drop_database.py','scripts/catalog.mjs'],
 };

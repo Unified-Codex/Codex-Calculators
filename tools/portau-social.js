@@ -36,16 +36,19 @@ window.portauSocial=function(root,conn){
     const serial=++generation;
     const origin=body.contains(document.activeElement)?document.activeElement:null;
     pending=true;body.inert=true;body.setAttribute('aria-busy','true');
+    toggle.disabled=action==='invite'||action==='join';
     message('loading');
     let reply;
     try{reply=await conn.social(action,name)}catch{}
     // Leaving the menu or closing the panel invalidates an outstanding read.
     if(serial!==generation)return;
-    pending=false;body.inert=false;body.removeAttribute('aria-busy');
+    pending=false;toggle.disabled=false;body.inert=false;body.removeAttribute('aria-busy');
     const problem=reply?.problem;
     if(problem||!reply||(!reply.started&&!Object.hasOwn(reply,'profile'))){
       message(['taken','missing','limit','invalid','expired'].includes(problem)?problem:'unavailable');
-      if(profile===undefined)draw();
+      if(reply?.profile&&['expired','missing'].includes(problem)){
+        profile=reply.profile;draw();
+      }else if(profile===undefined)draw();
       if(origin&&document.activeElement===document.body)status.focus();
       return;
     }
@@ -158,7 +161,7 @@ window.portauSocial=function(root,conn){
     record();eraseControls();
   }
   function clear(){
-    generation++;pending=false;profile=undefined;draft='';
+    generation++;pending=false;toggle.disabled=false;profile=undefined;draft='';
     body.replaceChildren();body.inert=false;body.removeAttribute('aria-busy');message('');
   }
   toggle.onclick=()=>{

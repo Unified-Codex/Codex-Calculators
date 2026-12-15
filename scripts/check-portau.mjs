@@ -147,6 +147,12 @@ console.log('Portau scoring, trades, joker recovery, timer, rematches and 150 co
   const first=(action,name)=>call('a',action,name),second=(action,name)=>call('b',action,name);
   await first('claim','Alice');await second('claim','Bruce');
   await first('request','Bruce');await second('accept','Alice');
+  const {seat:abandoned}=await first('invite','Bruce');
+  const waiting=rooms.get(abandoned.code);
+  await waiting.webSocketMessage({deserializeAttachment:()=>({seat:0,active:true})},
+    JSON.stringify({type:'leave',round:0,revision:0}));
+  await waiting.alarm();
+  assert.deepEqual((await second('list')).profile.invites,[]);
   const {seat:a}=await first('invite','Bruce');
   const room=rooms.get(a.code);
   const enter=(token,op='join')=>worker.fetch(new Request('https://game.example/rooms/'+a.code+'/'+op,{
@@ -181,8 +187,12 @@ console.log('Portau scoring, trades, joker recovery, timer, rematches and 150 co
   dir.fetch=async req=>{await fetch(req);throw Error('lost reply')};
   await room.alarm();dir.fetch=fetch;
   const retry=room.storage.get('room');
-  assert(retry.retryAt);retry.retryAt=0;room.storage.put('room',retry);
-  await room.alarm();await room.alarm();await room.alarm();
+  assert(retry.retryAt);retry.expires=Date.now()-1;room.storage.put('room',retry);
+  await room.alarm();
+  assert(room.storage.get('room').retiring);
+  assert.equal((await enter(a.token,'resume')).status,403);
+  await room.alarm();await room.alarm();
+  assert.equal(room.storage.get('room'),undefined);
   const result=(await first('list')).profile.stats;
   assert.equal(result.points,finished.scores[0]);
   assert.equal(result.wins+result.losses+result.draws,2);

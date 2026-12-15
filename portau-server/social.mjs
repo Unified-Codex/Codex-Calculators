@@ -69,6 +69,14 @@ async function room(env,roomCode,op,body){
 function discard(item,drop){
   drop.push(invite(item.to,item.from),sent(item.from),expiry(item.until,sent(item.from)));
 }
+// A late departure from an older lobby must never cancel its replacement.
+export async function withdraw(storage,{match,from}){
+  const item=await storage.get(sent(from));
+  if(item&&item.match===match){
+    const drop=[];discard(item,drop);
+    await commit(storage,{},drop);
+  }
+}
 async function cancelRooms(env,items){
   // The host may already have closed the lobby. Even on an outage, revoking
   // the invitation locally prevents release of the other reserved seat.

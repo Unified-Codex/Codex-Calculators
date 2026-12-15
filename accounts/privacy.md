@@ -42,9 +42,9 @@ Feedback you submit, including its category and message, is forwarded through Di
 
 If you sign in and choose a Portau username, Cloudflare stores it with a separate identifier linked to your account. Other players can find you by exact username and send a friend request. Use a name you are comfortable sharing. Your email and Google or Discord details stay private.
 
-We store pending requests, mutual friendships and your block list. Only friends can send you private match invitations, which expire within 30 minutes. For friend matches we keep scores, wins, losses, draws and current and best win streaks.
+We store pending requests, mutual friendships and your block list. Only friends can send you private match invitations, which expire within 30 minutes. For friend matches we keep total points, best score, wins, losses, draws and current and best win streaks. A random match receipt prevents duplicate results for seven days. During outages, undelivered results can be retried for up to one day after the room expires.
 
-You can erase your Portau profile without deleting your Unified Tools account. We retain the profile and its records until you erase it or delete your account. Erasing it removes your name, requests, friendships, blocks, invitations and statistics. Other players keep their own match totals. If the game service is unavailable when your account is deleted, we keep a separate identifier to retry cleanup until it succeeds.
+You can erase your Portau profile without deleting your Unified Tools account. We retain the profile and its records until you erase it or delete your account. Erasing it removes your name, requests, friendships, blocks, invitations and statistics. Other players keep their own match totals. If the game service is unavailable when your account is deleted, we keep a separate identifier to retry cleanup until it succeeds. A temporary identifier prevents pending requests from restoring a deleted account’s profile for 24 hours after cleanup.
 
 ## 8. Security
 

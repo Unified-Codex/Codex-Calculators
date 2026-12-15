@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {checkDisplay} from './widescreen.mjs';
 
+if(process.env.PORTAU_TEST_ORIGIN&&process.env.GITHUB_ACTIONS)await import('../check-portau-runtime.mjs');
+
 async function checkLayout(page,display){
   await checkDisplay(page,display);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),
