@@ -407,7 +407,8 @@ function mount(route=target,retry=false,preparing=false) {
         rejected.add(data.rejected);status(3);return;
       }
       if(keys.includes(data.restored)){
-        if((prefs[data.restored]??null)===data.value&&rejected.delete(data.restored))status(3);
+        // A save may have failed after the rejection. Keep its Retry action.
+        if((prefs[data.restored]??null)===data.value&&rejected.delete(data.restored)&&$('retry').hidden)status(3);
         return;
       }
       if(data.error){status(10,true);return}
@@ -416,7 +417,7 @@ function mount(route=target,retry=false,preparing=false) {
       if(data.portau===true&&ports.length===1){attachPortau(ports[0]);return}
       const {key,value,previous}=data;
       if(!keys.includes(key) || (value!==null && typeof value!=='string'))return;
-      if((prefs[key]??null)===value){stale.delete(key);if(rejected.delete(key))status(3);return}
+      if((prefs[key]??null)===value){stale.delete(key);if(rejected.delete(key)&&$('retry').hidden)status(3);return}
       const next={...prefs};
       if(value===null)delete next[key];else next[key]=value;
       if(!valid(next)){

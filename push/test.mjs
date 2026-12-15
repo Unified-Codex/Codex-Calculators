@@ -942,6 +942,25 @@ test('delayed test is canceled only when its own tracker is disabled',async()=>{
   await engine.drainTests(Date.now()+16000);
   assert.equal(posts.length,0);
 });
+test('opting out during test preparation still cancels a claimed test after re-enabling',async()=>{
+  const {engine,posts}=harness(),{record}=fixture(415);
+  const other=feedFixture('fissures').filters;
+  const both={...record,filters:{...record.filters,...other}};
+  assert((await engine.api(both)).ok);
+  assert((await engine.api({...record,op:'test',scope:'arbitrations',delay:15})).ok);
+  engine.sql('UPDATE test_jobs SET due=1');
+  const key=engine.key.bind(engine);
+  let changed=false;
+  engine.key=async()=>{
+    await engine.api({...record,filters:other});
+    await engine.api(both);
+    changed=true;
+    return key();
+  };
+  await engine.drainTests(Date.now());
+  assert(changed);
+  assert.equal(posts.length,0);
+});
 test('delayed lock-screen test survives the page closing, respects limits and cancels on opt-out',async()=>{
   const {engine,posts,s,env}=harness(),{record}=fixture(11);
   await engine.api(record);await engine.run();

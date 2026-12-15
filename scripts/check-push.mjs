@@ -1097,6 +1097,25 @@ test('an invalid success body cannot claim a test was sent or a device was remov
   assert.equal(h.record(),null);assert.deepEqual(h.ops(),['test','off','off']);h.host.stop();
 });
 
+test('a stalled native opt-out releases the controls and stays pending until cleanup succeeds',async()=>{
+  for(const method of ['getSubscription','unsubscribe']){
+    const h=harness(),blocked=deferred();await h.idle();
+    h.state[method]=()=>blocked.promise;
+    const pending=h.host.handle({scope:'bounties',op:'allOff'});
+    await h.idle();
+    assert(h.snapshot().working);
+    await h.advance(21000);assert(!h.snapshot().working);await pending;
+    assert.equal(h.record().pending,true);
+    assert.deepEqual(h.snapshot().enabled,[]);
+    delete h.state[method];h.online();await h.idle();
+    assert.equal(h.record(),null);
+    const attempts=h.state.unsubscribes;
+    blocked.resolve(h.subscription(endpoint));await h.idle();
+    assert.equal(h.state.unsubscribes,attempts);
+    assert.equal(h.state.subscriptions,0);
+    h.host.stop();
+  }
+});
 test('cleanup does not unsubscribe a replacement that appears while native state is being read',async()=>{
   const h=harness();await h.idle();
   const nativeRead=deferred(),release=deferred();let reads=0;

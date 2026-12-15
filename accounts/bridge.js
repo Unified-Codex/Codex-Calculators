@@ -129,6 +129,7 @@ import {keys,valid} from './preferences.mjs';
         const current=data.get(key)??null;
         if(current===value||current!==previous)continue;
         if(value===null)data.delete(key);else data.set(key,value);
+        if(invalid.delete(key))port1.postMessage({restored:key,value});
         updates.push({key,newValue:value,oldValue:previous,storageArea:window.codexMemory});
       }
       for(const update of updates)window.dispatchEvent(Object.assign(new Event('storage'),update));

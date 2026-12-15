@@ -346,8 +346,12 @@ async function checkActions(context,width){
   await page.route(origin+'/api/save',async route=>{await held;await route.continue()},{times:1});
   await Promise.all([page.waitForRequest(origin+'/api/save'),writeZone('UTC')]);
   await writeZone('Europe/Paris');
+  await writeZone('?').then(()=>assert.fail('Expected validation to reject the edit'),()=>{});
+  await page.locator('#status').filter({hasText:'Cannot sync this setting'}).waitFor();
   loseSaveReply=true;
   loseReply();
+  await page.locator('#retry').waitFor();
+  await writeZone('Europe/Paris');
   await page.locator('#retry').click();
   await page.locator('#status').filter({hasText:'Conflicting changes'}).waitFor();
   assert.equal(await storedZone(),'Europe/Paris');

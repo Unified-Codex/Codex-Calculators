@@ -307,7 +307,8 @@ export class Dispatch {
     try{key=await this.key()}catch{preparation={status:0,...failure(0,'SenderPrepare')}}
     for(let pos=0;pos<batch.length;pos+=4){
       await Promise.all(batch.slice(pos,pos+4).map(async({id,scope,sub,message})=>{
-        const row=this.one('SELECT prefs FROM devices WHERE id=? AND expires>?',id,Date.now());
+        // An earlier wave can outlive an opt-out and a new enrollment.
+        const row=this.one("SELECT d.prefs FROM devices d JOIN test_results t ON d.id=t.id WHERE d.id=? AND d.expires>? AND t.tag=? AND t.state='queued'",id,Date.now(),message.tag);
         if(!row||!Object.hasOwn(JSON.parse(row.prefs).filters,scope))return;
         const result=preparation||await this.sendMessage(sub,message,key);
         if(result.status===404||result.status===410)this.remove(id);

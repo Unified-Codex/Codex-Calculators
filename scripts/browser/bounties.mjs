@@ -342,23 +342,36 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   assert.equal(Number(await boardPanel('e').locator('time').getAttribute('data-end')),dusk);
   // Hold a second provider while the latest world response crosses dusk.
   // Tick must remember to refresh even if the previous request is busy.
-  let release;
-  const delayed=new Promise(resolve=>{release=resolve});
-  await page.route('https://oracle.browse.wf/location-bounties',async route=>{
-    await delayed;await route.fallback();
-  },{times:1});
   await once(world,timed);
-  const received=page.waitForResponse(world);
-  await $('#btRefresh').click();
-  await received;
-  await once(world,timed);
-  await page.evaluate(t=>{window.bountyNow=Date.now;Date.now=()=>t},dusk);
+  const lastStamp=await page.evaluate(()=>{
+    const original=window.fetch;
+    const delayed=new Promise(resolve=>{window.releaseField=resolve});
+    window.fetch=async(...args)=>{
+      if(String(args[0]).endsWith('/location-bounties')){
+        window.fetch=original;
+        const response=await original(...args);
+        await delayed;
+        return response;
+      }
+      return original(...args);
+    };
+    window.restoreField=()=>{window.fetch=original;window.releaseField()};
+    window.bountyNow=Date.now;
+    return JSON.parse(localStorage.getItem('codex-bounties-v1-boards-0')).stamp;
+  });
   try{
+    await $('#btRefresh').click();
+    await page.waitForFunction(prior=>JSON.parse(localStorage.getItem('codex-bounties-v1-boards-0')).stamp>prior,lastStamp);
+    await once(world,timed);
+    await page.evaluate(t=>{Date.now=()=>t},dusk);
     await wait(()=>document.querySelector('#btRefresh').disabled&&!document.querySelector('#btBoards [data-board=e] [data-tier=N]'));
-    release();
+    await page.evaluate(()=>window.releaseField());
     await wait(()=>!document.querySelector('#btRefresh').disabled&&document.querySelector('#btBoards [data-board=v] [data-tier=N]'));
     assert.equal(await subgroup('e','N').count(),0);
-  }finally{release();await page.evaluate(()=>{Date.now=window.bountyNow})}
+  }finally{await page.evaluate(()=>{
+    Date.now=window.bountyNow;window.restoreField();
+    delete window.bountyNow;delete window.restoreField;delete window.releaseField;
+  })}
   await refreshBoard();
   const fallback=await page.evaluate(()=>{
     const d=window.bountyDetails.en.split('|'),w=window.bountyWords.en.split('|');

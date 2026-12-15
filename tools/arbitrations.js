@@ -165,7 +165,9 @@ function updateConfig(){
   $('NewConfig').hidden=!!draft||!dirty||!$('NameForm').hidden;
   $('SaveConfig').hidden=!draft||!$('NameForm').hidden;
 }
+let configSequence=0;
 function persistConfigs(id,entry,onSaved){
+  const sequence=++configSequence;
   window.codexPreferences.edit(configKey,()=>{
     // A preset switch changes only the active ID. Another tab may already
     // have added profiles whose storage events are still waiting.
@@ -180,7 +182,9 @@ function persistConfigs(id,entry,onSaved){
     catch{$('ConfigError').textContent=words[59];return}
     configs.clear();
     for(const [key,items] of next)configs.set(key,items);
-    onSaved?.();configOptions();
+    // A later selection wins while a different tab holds the lock.
+    if(sequence===configSequence)onSaved?.();
+    configOptions();
   });
 }
 function closeName(){
@@ -215,6 +219,7 @@ window.codexFormAction($('NameForm'),$('ConfirmName'),$('ConfigName'),()=>{
     $('ConfigError').textContent=words[58];$('ConfigName').focus();return;
   }
   if(copying){saveConfig(name);return}
+  configSequence++;
   draft=name;active='draft';selected.clear();closeName();configOptions();matrix();change();
 });
 $('SaveConfig').onclick=()=>{if(draft)saveConfig(draft)};

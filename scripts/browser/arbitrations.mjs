@@ -66,6 +66,19 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await config.selectOption('all');
   await settleProfiles();
   assert.equal(await config.locator('option[value="c:Overnight"]').count(),1);
+  await config.selectOption('create');await nameField.fill('Overlap');await nameField.press('Enter');
+  await grid.first().check();
+  await page.evaluate(async()=>{
+    const key='codex-arbitrations-v1-configs';
+    await navigator.locks.request(key,()=>{
+      document.querySelector('#arbSaveConfig').click();
+      const select=document.querySelector('#arbConfig');
+      select.value='all';select.dispatchEvent(new Event('change'));
+    });
+    await navigator.locks.request(key,()=>{});
+  });
+  assert.equal(await config.inputValue(),'all');
+  assert.equal(await config.locator('option[value="c:Overlap"]').count(),1);
   await grid.first().check();
   await $('#arbReset').click();
   assert.deepEqual(await checked(),basics);

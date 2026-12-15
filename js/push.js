@@ -100,15 +100,25 @@
     localStorage.setItem(key,JSON.stringify(pending));
     return pending;
   }
+  // Bound individual browser calls. A late permission or subscription result
+  // cannot advance this attempt to a save. Never race the critical section.
+  async function nativeStep(promise,ms=20000){
+    let timer;
+    try{
+      return await Promise.race([promise,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Object.assign(Error('No reply'),{name:'TimeoutError'})),ms);
+      })]);
+    }finally{clearTimeout(timer)}
+  }
   async function turnOff(s,expired=s?.expired===true){
     if(!s||!same(read(),s))return false;
     const pending=markRemoval(s,expired);
     const results=await Promise.allSettled([expired?Promise.resolve():call({op:'off',token:s.token,endpoint:s.endpoint}),
       (async()=>{
-        const sw=await navigator.serviceWorker?.getRegistration();
-        const sub=await sw?.pushManager?.getSubscription();
-        if(same(read(),pending)&&sub?.endpoint===s.endpoint&&!await sub.unsubscribe()){
-          const remaining=await sw.pushManager.getSubscription();
+        const sw=await nativeStep(navigator.serviceWorker?.getRegistration());
+        const sub=await nativeStep(sw?.pushManager?.getSubscription());
+        if(same(read(),pending)&&sub?.endpoint===s.endpoint&&!await nativeStep(sub.unsubscribe())){
+          const remaining=await nativeStep(sw.pushManager.getSubscription());
           if(same(read(),pending)&&remaining?.endpoint===s.endpoint)throw Error('unsubscribe');
         }
       })()]);
@@ -233,16 +243,6 @@
       }finally{checking=false;if(reschedule)scheduleTest()}
     }
     const visible=()=>{if(!document.hidden)scheduleTest();else clearTimeout(testTimer)};
-    // Bound individual browser calls. A late permission or subscription result
-    // cannot advance this attempt to a save. Never race the critical section.
-    async function nativeStep(promise,ms=20000){
-      let timer;
-      try{
-        return await Promise.race([promise,new Promise((_,reject)=>{
-          timer=setTimeout(()=>reject(Object.assign(Error('No reply'),{name:'TimeoutError'})),ms);
-        })]);
-      }finally{clearTimeout(timer)}
-    }
     async function registration(){
       const reg=await nativeStep(navigator.serviceWorker.getRegistration());
       // An unavailable worker during startup or repair is not evidence that
