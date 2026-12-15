@@ -98,7 +98,20 @@ html[lang=ar] #ptRulesDialog{text-align:start}
 .pt-scores dt,#ptResultReason,#ptResultStatus{color:var(--muted)}
 .pt-scores dd{margin:.2rem 0 0;font-size:2rem;font-weight:bold;font-variant-numeric:tabular-nums}
 #ptResultStatus:empty{margin:0}
-#ptResultDialog #ptAgain.pt-rematch-requested{
+#portauApp .pt-closed-note{
+  padding:.55rem .85rem;
+  border:1px solid #dcad4a;
+  border-inline-start-width:4px;
+  border-radius:9px;
+  background:color-mix(in srgb,#e5b34e 16%,var(--panel));
+  color:var(--text);
+  font-size:1.12rem;
+  line-height:1.3;
+  font-weight:750;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+#portauApp :is(#ptAgain.pt-rematch-requested,.pt-closed-exit){
   border-color:#dcad4a;
   background:color-mix(in srgb,#e5b34e 22%,var(--panel));
   color:var(--text);
@@ -108,7 +121,10 @@ html[lang=ar] #ptRulesDialog{text-align:start}
   from{box-shadow:0 0 0 1px rgb(229 179 78 / .25)}
   to{box-shadow:0 0 12px 3px rgb(229 179 78 / .7)}
 }
-@media(prefers-reduced-motion:reduce){#ptResultDialog #ptAgain.pt-rematch-requested{animation:none;box-shadow:0 0 0 2px #dcad4a}}
+#portauApp:has(#ptResultDialog[open]) #ptLeave.pt-closed-exit{animation:none;box-shadow:none}
+@media(prefers-reduced-motion:reduce){
+  #portauApp :is(#ptAgain.pt-rematch-requested,.pt-closed-exit){animation:none;box-shadow:0 0 0 2px #dcad4a}
+}
 @media(max-width:700px){.pt-hand{gap:.35rem}#ptMenu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}#ptJoin{grid-column:1/-1}#ptMenu>button{overflow-wrap:anywhere}#ptRoomName{width:100%}}
 
 /* Keep both hands in stable positions as the turn passes. */

@@ -1682,6 +1682,15 @@ async function checkFriends(){
     await action(b,'join').waitFor();
     await a.locator('#ptLeave:enabled').click();
     await action(b,'join').waitFor({state:'hidden',timeout:3000});
+    // Declining a private invite closes a waiting room without a scorecard.
+    await action(a,'invite').click();
+    await a.locator('#ptStatus').filter({hasText:/waiting/i}).waitFor();
+    await action(b,'dismiss').click();
+    await a.locator('#ptClosed').waitFor();
+    assert.equal(await a.locator('#ptClosed').textContent(),'This lobby is closed.');
+    assert(await a.locator('#ptResultDialog').isHidden());
+    await a.locator('#ptLeave.pt-closed-exit[aria-describedby="ptClosed"]').click();
+    await action(b,'join').waitFor({state:'hidden'});
     await action(a,'invite').click();
     await action(b,'join').waitFor({timeout:3000});await action(b,'join').click();
     await waitListeners(0);

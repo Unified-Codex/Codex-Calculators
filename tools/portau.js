@@ -18,6 +18,7 @@
     if(change.reset){reset();if(change.status==='failed')availability='unavailable';notice=change.status;render();return}
     if(change.state){
       if(change.state.revision!==state?.revision)chosen=null;
+      if(change.state.closed&&!state?.closed)clearCopy();
       state=change.state;pending=false;
       if(leaving&&state.closed){reset();render();return}
     }
@@ -236,10 +237,19 @@
     $('RoomName').textContent=solo?words.single:roomCode?words.code+' · '+roomCode:'';
     if(state?.players)$('RoomName').textContent=state.players[seat]+' · '+opponent();
     if(g)$('RoomName').textContent+=' · '+words.round+' '+state.round;
-    $('Copy').hidden=!roomCode||!!solo||!!state?.players;
+    const closed=!!state?.closed;
+    $('Copy').hidden=closed||!roomCode||!!solo||!!state?.players;
+    $('Closed').hidden=!closed;
+    $('ResultStatus').classList.toggle('pt-closed-note',closed);
+    $('Status').classList.toggle('pt-closed-note',!closed&&notice==='closed');
+    for(const [exit,label] of [[$('Leave'),'ptClosed'],[$('ResultLeave'),'ptResultStatus']]){
+      exit.classList.toggle('pt-closed-exit',closed);
+      if(closed)exit.setAttribute('aria-describedby',label);
+      else exit.removeAttribute('aria-describedby');
+    }
     $('Leave').disabled=pending&&online;
     $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
-    $('Status').textContent=words[notice]||(!inRoom?words[availability]||'':!g&&state?words[state.closed?'closed':'waiting']:'');
+    $('Status').textContent=closed?'':words[notice]||(!inRoom?words[availability]||'':!g&&state?words.waiting:'');
     const move=placement(g,seat);
     clearEffects();clock();
     if(!g)renderResult(g,seat);
@@ -310,7 +320,7 @@
   }
   $('ManualCode').onclick=()=> $('ManualCode').select();
   $('Copy').onclick=async()=>{
-    if(!roomCode||solo)return;
+    if(!roomCode||solo||state?.closed)return;
     clearCopy();
     const attempt=copyAttempt;
     try{

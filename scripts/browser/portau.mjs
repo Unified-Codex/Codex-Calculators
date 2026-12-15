@@ -232,6 +232,7 @@ export default async function portau({page,ctx,$}){
     await invited.hover();
     assert.equal(await invited.getAttribute('title'),invitation);
     assert.equal(await invited.evaluate(el=>getComputedStyle(el).animationName),'pt-rematch-glow');
+    const gold=await invited.evaluate(el=>getComputedStyle(el).borderTopColor);
     await guest.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await invited.evaluate(el=>getComputedStyle(el).animationName),'none');
     await guest.reload();
@@ -250,8 +251,34 @@ export default async function portau({page,ctx,$}){
     await ended.getByRole('heading',{name:'Win',exact:true}).waitFor();
     await ended.getByText('This lobby is closed.',{exact:true}).waitFor();
     assert(await invited.isDisabled());
-    await ended.getByRole('button',{name:'Leave Lobby',exact:true}).click();
+    const exit=ended.getByRole('button',{name:'Leave Lobby',exact:true});
+    const style=el=>{
+      const s=getComputedStyle(el);
+      return [s.borderTopColor,s.animationName];
+    };
+    // Reduced motion keeps the gold outline. The visible exit inherits the
+    // rematch pulse when motion is enabled, including after dismissing scores.
+    assert.deepEqual(await exit.evaluate(style),[gold,'none']);
+    assert.equal(await exit.getAttribute('aria-describedby'),'ptResultStatus');
+    await guest.emulateMedia({reducedMotion:'no-preference'});
+    assert.deepEqual(await exit.evaluate(style),[gold,'pt-rematch-glow']);
+    assert.equal(await invited.evaluate(el=>getComputedStyle(el).animationName),'none');
+    assert(await ended.locator('#ptResultStatus').evaluate(el=>Number(getComputedStyle(el).fontWeight)>=700));
+    await guest.keyboard.press('Escape');
+    await ended.waitFor({state:'hidden'});
+    await guest.locator('#ptClosed').waitFor();
+    assert.equal(await guest.locator('#ptClosed').textContent(),'This lobby is closed.');
+    assert.deepEqual(await guest.locator('#ptLeave').evaluate(style),[gold,'pt-rematch-glow']);
+    assert(await guest.locator('#ptCopy').isHidden());
+    await checkLayout(guest,display);
+    await guest.locator('#ptViewResult').click();
+    await exit.click();
     await guest.locator('#ptMenu').waitFor();
     assert(await ended.isHidden());
+    assert.equal(await guest.locator('.pt-closed-exit').count(),0);
+    await guest.locator('#ptSolo').click();
+    assert(await guest.locator('#ptClosed').isHidden());
+    assert.equal(await guest.locator('#ptLeave').evaluate(el=>getComputedStyle(el).animationName),'none');
+    await guest.locator('#ptLeave').click();
   }finally{await guest.close();await third.close()}
 }
