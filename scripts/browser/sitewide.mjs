@@ -109,11 +109,13 @@ export default async function sitewide(ctx,url,account=false){
       if(await close.isVisible())await close.click();
     }
   }
-  let mission='first',expiry=Date.now()+3600000;
+  // All tabs see the same interval, even if their polls straddle a second.
+  // A new mission changes the interval. A provider switch changes only its ID.
+  let mission='first',fissureStart=Date.now()-60000,expiry=Date.now()+3600000;
   const reply=(route,json)=>route.fulfill({json,headers:{'access-control-allow-origin':'*'}});
   await ctx.route('https://api.warframestat.us/pc/fissures',r=>reply(r,[{
     id:mission,node:'Hepit (Void)',missionType:'Capture',tier:'Lith',isStorm:false,isHard:false,
-    activation:new Date(Date.now()-60000).toISOString(),expiry:new Date(Date.now()+600000).toISOString()
+    activation:new Date(fissureStart).toISOString(),expiry:new Date(fissureStart+660000).toISOString()
   }]));
   await ctx.route('https://api.warframestat.us/pc/syndicateMissions',r=>reply(r,[{
     id:expiry+'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{
@@ -239,9 +241,10 @@ export default async function sitewide(ctx,url,account=false){
   const poll=async()=>Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>window.dispatchEvent(new Event('online')))));
   await wait(async()=> (await notices()).some(n=>n.body.includes('Hepit')),'initial fissure desktop alert');
   await Promise.all(tabs.map(p=>p.evaluate(()=>{delivered.length=0})));
-  mission='new-fissure';expiry+=5400000;
+  mission='new-fissure';fissureStart=Date.now()-1000;expiry+=5400000;
   await poll();
   await wait(async()=>await total()>=13,'expected one five-note fissure and one eight-note bounty cue');
+  mission='mirror-fissure';
   await poll();
   await wait(async()=> (await Promise.all(tabs.map(p=>at(p,'body').evaluate(()=>!fxRefresh.disabled&&!btRefresh.disabled)))).every(Boolean),'refresh did not settle');
   assert.equal(await total(),13,'duplicate cross-tab audio');

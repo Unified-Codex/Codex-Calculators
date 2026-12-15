@@ -68,8 +68,8 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   let pendingAudio=false;
   function check(current,words){
     if(desktop.enabled('fissures'))for(const m of current){
-      if(watched(m))desktop.notify('fissures',identity(m),m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '),
-        {start:m.start,matches:()=>watched(m)&&isCurrent(m)});
+      if(watched(m))desktop.notify('fissures',m.id,m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '),
+        {pushId:identity(m),start:m.start,matches:()=>watched(m)&&isCurrent(m)});
     }
     pendingAudio=audible()&&(!player.ready()||clipLoading);
     if(!audible()||pendingAudio)return;
