@@ -158,7 +158,10 @@ window.codexFissureModel=(()=>{
         // A second sparse feed may be echoing the first provider. Don't
         // silently drop the rest of a known rotation on that evidence.
         const result=observe(rows,Math.min(stamp,now),true,rows.length*2<prior);
-        if(!primary||result.fresh.size)return result;
+        // An older mirror returns the newer local snapshot with no fresh
+        // alert IDs. Only reconsider the primary if it has a live addition.
+        if(result.fresh.size||!Array.isArray(primary)||!primary.some(m=>mission(m)&&
+          Date.parse(m.activation)<=now&&now<Date.parse(m.expiry)&&Date.parse(m.expiry)<=now+26*3600000))return result;
       }catch{/* Keep any usable primary rows if the backup is damaged. */}
     }
     return observe(primary,time,false,true);
