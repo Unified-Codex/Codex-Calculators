@@ -149,6 +149,42 @@ export default async function startup(browser,url,width){
     await row.locator('button').press('Enter');
     assert.equal(await page.evaluate(()=>document.activeElement.dataset.openCalculator),'weekly');
     assert.equal(await $('#hiddenToolsCount').innerText(),'1');
+    // Record even brief 400 ms effects. Avoid a timing-dependent assertion
+    // after navigation and cover both cold and cached tool entries.
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>{
+      const classes=document.body.classList,add=classes.add.bind(classes);
+      window.omenVisits=[];
+      classes.add=(...tokens)=>{
+        if(tokens.includes('wally-omen'))window.omenVisits.push(document.documentElement.dataset.calculatorView);
+        return add(...tokens);
+      };
+      Math.random=()=>.009999;
+    });
+    const omens=()=>page.evaluate(()=>window.omenVisits);
+    const enter=async id=>{
+      await $('[data-open-calculator="'+id+'"]').click();
+      await $('#'+id+'App:not([aria-busy])').waitFor();
+    };
+    const hub=async id=>{
+      await $('#'+id+'App [data-calc-back]').first().click();
+      await $('#calculatorHome').waitFor();
+    };
+    await $('#tb').click();await $('#tl [data-k=wally]').click();
+    assert.deepEqual(await omens(),[],'Selecting Wally does not trigger the effect');
+    await enter('relic');
+    assert.deepEqual(await omens(),['relic'],'Only one roll on a cold tool load');
+    await hub('relic');
+    assert.equal(await $('body.wally-omen').count(),0);
+    await page.evaluate(()=>{Math.random=()=>.01});
+    await enter('relic');await hub('relic');
+    assert.deepEqual(await omens(),['relic'],'Exactly 1% is outside the threshold');
+    await page.evaluate(()=>{Math.random=()=>0});
+    await enter('relic');await hub('relic');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await enter('weekly');await hub('weekly');
+    assert.deepEqual(await omens(),['relic','relic'],'A return visit rolls again. The hub and reduced motion do not.');
+    console.log('Wally tool entry, cold-load deduplication, chance boundary and reduced motion passed.',width);
     assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 }

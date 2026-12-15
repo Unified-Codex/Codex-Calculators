@@ -7,7 +7,7 @@ export const styles={
 };
 export const shared={
   widescreen:['css/wide-layout.css','tools/dashboard.js#function columnCount','tools/bounties.js#const stacks','scripts/browser/widescreen.mjs'],
-  themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css'],
+  themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css','css/dialogs.css','scripts/browser/startup.mjs'],
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
   translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],

@@ -1,40 +1,31 @@
-// Only the explicitly selected theme can trigger the brief environmental effect.
-let wallyChanceTimer=null,wallyEffectTimer=null;
-function triggerWallyOmen(){
-  if(document.documentElement.dataset.pal!=='wally'||document.hidden||
-     window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const body=document.body;
-  body.classList.remove('wally-omen');
-  void body.offsetWidth; // Restart on deliberate re-selection of Wallys Domain.
-  body.classList.add('wally-omen');
-  clearTimeout(wallyEffectTimer);
-  wallyEffectTimer=setTimeout(()=>body.classList.remove('wally-omen'),400);
-}
-function clearWallyOmenOnBackground(){
+let wallyView,wallyEffectTimer;
+function clearWallyOmen(){
   clearTimeout(wallyEffectTimer);
   document.body.classList.remove('wally-omen');
 }
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)clearWallyOmenOnBackground();
+// Both the router and the lazy loader announce the same visit. Roll once
+// on entry and never on a data refresh, palette selection or elapsed time.
+document.addEventListener('calculator-view-change',({detail:{view}})=>{
+  if(view===wallyView)return;
+  wallyView=view;
+  clearWallyOmen();
+  if(!Object.hasOwn(window.codexTools,view)||document.documentElement.dataset.pal!=='wally'||
+     document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(Math.random()<.01){
+    document.body.classList.add('wally-omen');
+    wallyEffectTimer=setTimeout(clearWallyOmen,400);
+  }
 });
-window.addEventListener('pagehide',clearWallyOmenOnBackground);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)clearWallyOmen();
+});
+window.addEventListener('pagehide',clearWallyOmen);
 function setPal(k,fromMenu=false){
   if(!PAL.some(p=>p[0]===k))k='';
   applyPalette(k);
   if(fromMenu&&window.codexPreferences.write('rc-pal',k))window.codexPreferences.write('rc-pal-manual','1');
   [...$('tl').children].forEach(li=>li.setAttribute('aria-checked',li.dataset.k===k));
-  if(k==='wally'){
-    if(!wallyChanceTimer){
-      wallyChanceTimer=setInterval(()=>{
-        if(!document.hidden&&Math.random()<.01)triggerWallyOmen();
-      },30000);
-    }
-    if(fromMenu)triggerWallyOmen();
-  }else{
-    if(wallyChanceTimer!==null){clearInterval(wallyChanceTimer);wallyChanceTimer=null;}
-    clearTimeout(wallyEffectTimer);
-    document.body.classList.remove('wally-omen');
-  }
+  if(k!=='wally')clearWallyOmen();
 }
 const closeT=()=>{$('tl').hidden=true;$('tb').setAttribute('aria-expanded','false')};
 $('tl').innerHTML=PAL.map(p=>`<li role="menuitemradio" tabindex="-1" data-k="${p[0]}" aria-checked="false"><i style="background:${p[2]}"></i>${p[1]}</li>`).join('');
