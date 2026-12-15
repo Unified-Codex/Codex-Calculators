@@ -1,6 +1,6 @@
 # Unified Tools · Privacy Policy
 
-Last updated December 14, 2026
+Last updated December 15, 2026
 
 Unified Tools is a free collection of Warframe tools maintained by Unified Codex.
 
@@ -20,7 +20,7 @@ When you choose Google or Discord, the provider sends our authentication service
 
 ## 3. What syncs
 
-Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Unified Tools account. Custom audio, feedback and Portau games are separate from account sync.
+Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Unified Tools account. Custom audio, feedback and optional Portau profiles are separate from preference sync.
 
 ## 4. How data is used
 
@@ -38,7 +38,13 @@ The account service uses a short-lived sign-in cookie and a secure, HTTP-only se
 
 ## 7. Feedback and multiplayer
 
-Feedback you submit, including its category and message, is forwarded through Discord separately from your account. Cloudflare Turnstile helps prevent spam. Leave private information and login details out of feedback. Portau temporarily handles lobby and game state so players can connect and play.
+Feedback you submit, including its category and message, is forwarded through Discord separately from your account. Cloudflare Turnstile helps prevent spam. Leave private information and login details out of feedback. Portau temporarily handles multiplayer lobbies and game state so players can connect and play. Solo games and rooms joined by code do not require a profile or affect your friend match record.
+
+If you sign in and choose a Portau username, Cloudflare stores it with a separate identifier linked to your account. Other players can find you by exact username and send a friend request. Use a name you are comfortable sharing. Your email and Google or Discord details stay private.
+
+We store pending requests, mutual friendships and your block list. Only friends can send you private match invitations, which expire within 30 minutes. For friend matches we keep scores, wins, losses, draws and current and best win streaks.
+
+You can erase your Portau profile without deleting your Unified Tools account. We retain the profile and its records until you erase it or delete your account. Erasing it removes your name, requests, friendships, blocks, invitations and statistics. Other players keep their own match totals. If the game service is unavailable when your account is deleted, we keep a separate identifier to retry cleanup until it succeeds.
 
 ## 8. Security
 

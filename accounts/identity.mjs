@@ -108,9 +108,44 @@ async function preferences(env,record,op,body) {
   return {status:200,prefs:row?unpack(row.preferences):{},revision:row?row.revision:null,binding:record.binding,owner,move};
 }
 
+// Only the private game binding receives this stable, purpose-specific digest.
+// Never forward a cookie, a provider token, the account UUID or a browser-supplied ID.
+const playerId=uid=>digest('portau:v1:'+uid);
+async function portau(env,id,action,name){
+  try{
+    const room=env.PORTAU.getByName('social:v1');
+    const response=await room.fetch(new Request('https://private/social',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id,action,name}),signal:AbortSignal.timeout(5000)
+    }));
+    if(response.status!==200)return null;
+    const data=await response.json();
+    if(data&&typeof data==='object'&&!Array.isArray(data)&&
+       (Object.hasOwn(data,'profile')||typeof data.problem==='string'))return data;
+  }catch{}
+  return null;
+}
+
+// A deleted account's vault retains only its cleanup address until the game
+// service confirms deletion. Arm the next attempt before crossing services.
+export async function cleanPortau(store,env,portauCleanup,attempt=0){
+  const delay=Math.min(60*minute,minute*2**attempt);
+  await Promise.all([
+    store.put('session',{portauCleanup,attempt:Math.min(6,attempt+1)}),
+    store.setAlarm(Date.now()+delay)
+  ]);
+  const data=await portau(env,portauCleanup,'delete');
+  if(data&&data.profile===null&&!data.problem){
+    await store.deleteAll();
+    await store.deleteAlarm();
+  }
+}
+
 // Called serially per opaque session to avoid a refresh-token race.
 export async function session(store,env,op,body,fromPages=false) {
   const record=await store.get('session');
+  // A stale tab cannot read or clear a pending account deletion.
+  if(record?.portauCleanup)return failed;
   if(!record || record.until<=Date.now()) {await store.deleteAll();return failed}
   // Legacy records predate the second client. They must never establish a root login.
   if(record.client?record.client!==fromPages:fromPages==='root')return failed;
@@ -147,13 +182,19 @@ export async function session(store,env,op,body,fromPages=false) {
   if(!verified(user.value,record.provider) || user.value.id!==record.uid){
     await store.deleteAll();return failed;
   }
+  if(op==='portau'){
+    if(fromPages!=='root')return failed;
+    const social=await portau(env,await playerId(record.uid),body.action,body.name);
+    return social?{status:200,social}:unavailable;
+  }
   if(op==='delete') {
     if(body.confirmation!=='DELETE')return {status:400};
     if(!Number.isFinite(record.signedAt)||Date.now()>=record.signedAt+10*minute)return {status:412};
+    const id=await playerId(record.uid);
     const r=await api(env,'rest/v1/rpc/delete_my_calculator_account','POST',{confirmation:body.confirmation},record.token);
     if(r.value===false)return {status:412};
     if(r.value!==true)return r.status===401?failed:unavailable;
-    await store.deleteAll();
+    await cleanPortau(store,env,id);
     return {status:200};
   }
   const result=await (loading||preferences(env,record,op,body));

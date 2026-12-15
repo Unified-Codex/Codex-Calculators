@@ -72,6 +72,8 @@ function checkMessages(dict){
 const {codex_relic_strings:relic,codex_weekly_strings:weekly,codex_circuit_strings:circuit,codex_coin_strings:coin}=context.window;
 run('i18n/tools/portau.js');
 checkMessages(context.window.portauWords);
+run('i18n/tools/portau-social.js');
+checkMessages(context.window.portauSocialWords);
 assert.equal(registry.portau.description,context.window.portauWords.en.about);
 checkMessages(context.window.invigorationsWords);
 assert.equal(registry.invigorations.description,context.window.invigorationsWords.en.about);

@@ -245,8 +245,25 @@ function attachPortau(link) {
   // A reload can resume this tab's game without sharing a seat across logins.
   const game=history.state?.portau||crypto.randomUUID();
   history.replaceState({...history.state,portau:game},'');
+  // Separate from the calculator's game channel. Only this first-party relay
+  // can receive a reserved seat. Never forward the account cookie or binding.
+  const owner=port,channel=new MessageChannel();
+  const current=()=>active&&!signingOut&&owner===port&&relay.isConnected&&!$('desk').inert;
+  channel.port1.onmessage=async({data,ports})=>{
+    const [reply]=ports;
+    if(!reply||!current()||!onNew)return;
+    const {action,name}=data||{};
+    const allowed=['list','claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss','erase'];
+    if(!allowed.includes(action)||new URLSearchParams(location.search).get('tool')!=='portau'||
+       (action!=='list'&&navigator.userActivation?.isActive===false)){
+      reply.postMessage({problem:'unavailable'});reply.close();return;
+    }
+    const result=await request('portau',{binding,action,name});
+    if(current())reply.postMessage(result.error?{problem:'unavailable'}:result);
+    reply.close();
+  };
   relay.addEventListener('load',()=>{
-    if(relay.isConnected)relay.contentWindow.postMessage({game},url.origin,[link]);
+    if(relay.isConnected)relay.contentWindow.postMessage({game},url.origin,[link,channel.port2]);
   },{once:true});
   relay.src=url.href;
   $('surface').querySelector('iframe[hidden]')?.remove();
@@ -399,7 +416,7 @@ function mount(route=target,retry=false,preparing=false) {
       schedule();
     };
     lastFrameInset=frameBottomInset();
-    port.postMessage({...prefs,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
+    port.postMessage({...prefs,portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
     if(rewardBuild)port.postMessage({rewardBuild});
   }
   window.addEventListener('message',connected);

@@ -18,7 +18,8 @@ import {keys,valid} from './preferences.mjs';
   }
   port1.onmessage=async event=>{
     port1.onmessage=null;
-    const {desktop,cachedAssets,frameBottom,...settings}=event.data;
+    const {desktop,cachedAssets,frameBottom,portauSocialEnabled,...settings}=event.data;
+    window.codexPortauFriends=!!portauSocialEnabled;
     frameInset(frameBottom);
     const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
     if(cachedAssets&&policy.includes("'sha256-")){

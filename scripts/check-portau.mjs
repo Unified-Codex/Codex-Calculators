@@ -1,3 +1,5 @@
+import './check-portau-social.mjs';
+import {bindings} from './portau-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -135,4 +137,56 @@ console.log('Portau scoring, trades, joker recovery, timer, rematches and 150 co
   assert(!conn.saved&&changes.at(-1).reset);
   assert.equal(timers.size,0);
   console.log('Portau stalled handshake, lost acknowledgement, pause, resume and expiry passed.');
+}
+
+{
+  const rooms=bindings(),dir=rooms.get('social:v1');
+  const call=async(letter,action,name)=>(await dir.fetch(new Request('https://private/social',{
+    method:'POST',body:JSON.stringify({id:letter.repeat(43),action,name})
+  }))).json();
+  const first=(action,name)=>call('a',action,name),second=(action,name)=>call('b',action,name);
+  await first('claim','Alice');await second('claim','Bruce');
+  await first('request','Bruce');await second('accept','Alice');
+  const {seat:a}=await first('invite','Bruce');
+  const room=rooms.get(a.code);
+  const enter=(token,op='join')=>worker.fetch(new Request('https://game.example/rooms/'+a.code+'/'+op,{
+    method:'POST',headers:{Authorization:'Bearer '+token,Origin:'https://unified-tools.com'}
+  }),{ROOMS:rooms});
+  assert.equal((await enter('e'.repeat(32))).status,409);
+  assert.equal((await enter(a.token,a.op)).status,200);
+  for(const path of ['social','reserve','check','cancel','result']){
+    const response=await worker.fetch(new Request('https://game.example/'+path,{
+      method:'POST',headers:{Origin:'https://unified-tools.com'}
+    }),{ROOMS:rooms});
+    assert.equal(response.status,404);
+  }
+  const {seat:b}=await second('join','Alice');
+  const {state}=await (await enter(b.token,b.op)).json();
+  assert.deepEqual(state.players,['Alice','Bruce']);
+  assert(!JSON.stringify(state).includes(a.token));
+  assert(!JSON.stringify(state).includes('b'.repeat(43)));
+  // A rematch, a duplicate alarm and a forfeit must credit exactly two rounds.
+  const send=async(seat,cmd)=>room.webSocketMessage({deserializeAttachment:()=>({seat,active:true})},
+    JSON.stringify({...cmd,round:room.storage.get('room').round,revision:room.storage.get('room').revision}));
+  let turns=0;
+  while(!room.storage.get('room').game.reason){
+    assert(++turns<200);
+    const {game}=room.storage.get('room');
+    await send(game.turn,globalThis.portauBot(game,game.turn));
+  }
+  const finished=room.storage.get('room').game;
+  await send(0,{type:'rematch'});await send(1,{type:'rematch'});
+  await send(1,{type:'leave'});
+  const fetch=dir.fetch.bind(dir);
+  dir.fetch=async req=>{await fetch(req);throw Error('lost reply')};
+  await room.alarm();dir.fetch=fetch;
+  const retry=room.storage.get('room');
+  assert(retry.retryAt);retry.retryAt=0;room.storage.put('room',retry);
+  await room.alarm();await room.alarm();await room.alarm();
+  const result=(await first('list')).profile.stats;
+  assert.equal(result.points,finished.scores[0]);
+  assert.equal(result.wins+result.losses+result.draws,2);
+  assert.equal(result.streak,finished.winner===0?2:1);
+  assert.equal((await second('list')).profile.stats.streak,0);
+  console.log('Private reservations, verified scores, lost result replies and win streaks passed.');
 }

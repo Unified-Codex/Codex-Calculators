@@ -26,6 +26,8 @@
     online=change.online;notice=change.status;
     render();
   });
+  const friends=window.portauSocial($('Social'),conn);
+  const opponent=()=>state?.players?.[1-state.seat]||words[solo?'cpu':'opponent'];
   function reset(){
     clearEffects();lastFrame=null;botReady=0;
     clearCopy();
@@ -199,7 +201,7 @@
     $('ResultTitle').textContent=words[g.winner===-1?'draw':g.winner===seat?'win':'lose'];
     $('ResultMine').textContent=g.scores[seat];
     $('ResultOther').textContent=g.scores[1-seat];
-    $('ResultOpponent').textContent=words[solo?'cpu':'opponent'];
+    $('ResultOpponent').textContent=opponent();
     const reason=g.reason==='timeout'||g.reason==='left'?words[g.reason]:'';
     $('ResultReason').textContent=reason;
     $('ResultReason').hidden=!reason;
@@ -227,12 +229,14 @@
       document.querySelectorAll('#portauApp [data-pt]').forEach(el=>el.textContent=words[el.dataset.pt]);
     }
     const inRoom=!!(state||conn.saved),g=state?.game,seat=state?.seat??0;
+    friends.show(visible()&&!inRoom);
     $('Menu').hidden=inRoom;$('Room').hidden=!inRoom;$('Table').hidden=!g;
     $('Create').hidden=$('Join').hidden=availability!=='ready';
     $('Retry').hidden=availability!=='unavailable';
     $('RoomName').textContent=solo?words.single:roomCode?words.code+' · '+roomCode:'';
+    if(state?.players)$('RoomName').textContent=state.players[seat]+' · '+opponent();
     if(g)$('RoomName').textContent+=' · '+words.round+' '+state.round;
-    $('Copy').hidden=!roomCode||!!solo;
+    $('Copy').hidden=!roomCode||!!solo||!!state?.players;
     $('Leave').disabled=pending&&online;
     $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
     $('Status').textContent=words[notice]||(!inRoom?words[availability]||'':!g&&state?words[state.closed?'closed':'waiting']:'');
@@ -241,7 +245,7 @@
     if(!g)renderResult(g,seat);
     if(!g)return;
     const myTurn=(!!solo||online)&&!pending&&!g.reason&&g.turn===seat;
-    $('Opponent').textContent=words[solo?'cpu':'opponent'];
+    $('Opponent').textContent=opponent();
     $('OtherScore').textContent=g.scores[1-seat];$('MyScore').textContent=g.scores[seat];
     turnOrder(g,seat);
     hand($('OtherHand'),g.hands[1-seat],false,false);

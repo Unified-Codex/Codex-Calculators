@@ -4,16 +4,39 @@
   if(parent===window)return;
   function connect(event){
     if(event.source!==parent||![location.origin,'https://codex-accounts.unified-codex.workers.dev'].includes(event.origin)||
-       event.ports.length!==1||!/^[0-9a-f-]{36}$/.test(event.data?.game))return;
+       ![1,2].includes(event.ports.length)||!/^[0-9a-f-]{36}$/.test(event.data?.game))return;
     window.removeEventListener('message',connect);
-    const [port]=event.ports;
+    const [port,account]=event.ports;
+    let generation=0,active=false;
     const conn=window.portauConnection(change=>port.postMessage({change,saved:conn.saved}),
       'codex-portau-tab-'+event.data.game);
-    port.onmessage=async({data})=>{
+    function social({action,name},reply){
+      if(!reply)return;
+      const serial=generation;
+      const valid=()=>active&&!conn.saved&&serial===generation;
+      if(!account||!valid()){reply.postMessage({problem:'unavailable'});reply.close();return}
+      const request=new MessageChannel();
+      const timeout=setTimeout(()=>{request.port1.close();reply.close()},16000);
+      request.port1.onmessage=({data})=>{
+        clearTimeout(timeout);request.port1.close();
+        if(valid()){
+          // Reserved tokens stay in the relay. Project only display data back.
+          const {profile,problem,seat}=data;
+          const started=!!seat&&['invite','join'].includes(action)&&conn.reserved(seat);
+          if(started)generation++;
+          reply.postMessage({profile,started,problem:seat&&!started?'unavailable':problem});
+        }else reply.postMessage({problem:'unavailable'});
+        reply.close();
+      };
+      account.postMessage({action,name},[request.port2]);
+    }
+    port.onmessage=async({data,ports})=>{
+      if(['create','join','pause','clear'].includes(data?.op))generation++;
       switch(data?.op){
+        case 'social': social(data,ports[0]);break;
         case 'available': port.postMessage({available:await conn.available()});break;
-        case 'resume': conn.resume();break;
-        case 'pause': conn.pause();break;
+        case 'resume': active=true;conn.resume();break;
+        case 'pause': active=false;conn.pause();break;
         case 'clear': conn.clear();break;
         case 'create': conn.connect('create');break;
         case 'join': if(/^[A-HJ-NP-Z2-9]{8}$/.test(data.code))conn.connect('join',data.code);break;
@@ -26,7 +49,7 @@
         }
       }
     };
-    window.addEventListener('pagehide',()=>{conn.pause();port.close()},{once:true});
+    window.addEventListener('pagehide',()=>{active=false;conn.pause();port.close();account?.close()},{once:true});
     port.postMessage({ready:true});
   }
   window.addEventListener('message',connect);

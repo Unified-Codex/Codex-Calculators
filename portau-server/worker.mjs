@@ -1,3 +1,4 @@
+import {social,recordResult,purgeSocial} from './social.mjs';
 import {command, expire, lobby, start, view} from './game.mjs';
 
 const sites = new Set(['https://unified-codex.github.io','https://unified-tools.com']);
@@ -36,14 +37,72 @@ export default {
   }
 };
 
+// Internal endpoints can only be called through a Durable Object binding.
+// The public Worker admits only the four exact /rooms/<code>/... routes above.
+const snapshot=(room,seat)=>({
+  ...view(room,seat),...(room.players?{players:room.players.map(p=>p.name)}:{})
+});
 export class PortauRoom {
-  constructor(ctx){this.ctx=ctx;this.storage=ctx.storage}
+  constructor(ctx,env){this.ctx=ctx;this.storage=ctx.storage;this.env=env}
   async save(room){
-    const when=room.expires || room.game.deadline;
+    let when=room.expires || room.game.deadline;
+    const g=room.game;
+    if(room.players&&g?.reason&&room.reported!==room.round){
+      // Store the outcome in the same write as the move. Alarms deliver in
+      // order, even if both players leave or immediately start a rematch.
+      room.reported=room.round;
+      (room.results??=[]).push({match:room.match,round:room.round,players:room.players,
+        scores:g.scores.slice(),winner:g.winner,reason:g.reason});
+    }
+    if(room.results?.length)when=Math.min(when,room.retryAt||Date.now());
     await Promise.all([this.storage.put('room',room),this.storage.setAlarm(when)]);
   }
+  async flush(room){
+    const next=room.results?.[0];
+    if(!next||room.retryAt>Date.now())return;
+    try{
+      const directory=this.env.ROOMS.get(this.env.ROOMS.idFromName('social:v1'));
+      const res=await directory.fetch(new Request('https://private/result',{
+        method:'POST',body:JSON.stringify(next),signal:AbortSignal.timeout(4000)
+      }));
+      if(!res.ok)throw Error();
+      room.results.shift();room.retryAt=0;room.failures=0;
+    }catch{
+      room.failures=Math.min(6,(room.failures||0)+1);
+      room.retryAt=Date.now()+1000*2**room.failures;
+    }
+    await this.save(room);
+  }
+  async internal(request,op){
+    const data=await request.json();
+    if(op==='social'||op==='result'){
+      if(!await this.storage.get('directory'))await this.storage.put('directory',true);
+      if(op==='result'){
+        await recordResult(this.storage,data);
+        return json({});
+      }
+      return json(await social(this.storage,this.env,data));
+    }
+    const room=await this.current();
+    if(op==='reserve'){
+      if(room)return error('exists',409);
+      const next=lobby(data.tokens[0],Date.now());
+      next.players=data.players;next.match=data.match;next.invited=data.tokens[1];
+      await this.save(next);return json({});
+    }
+    const waiting=room?.invited&&room.match===data.match&&!room.closed&&!room.game;
+    if(op==='check')return waiting?json({}):error('expired',410);
+    if(op==='cancel'){
+      if(waiting){
+        room.closed=true;room.revision++;room.expires=Date.now()+60000;
+        await this.save(room);this.broadcast(room);
+      }
+      return json({});
+    }
+    return error('missing',404);
+  }
   send(socket,room,seat,problem){
-    try{socket.send(JSON.stringify({state:view(room,seat),now:Date.now(),error:problem}))}catch{}
+    try{socket.send(JSON.stringify({state:snapshot(room,seat),now:Date.now(),error:problem}))}catch{}
   }
   broadcast(room){
     for(const socket of this.ctx.getWebSockets()){
@@ -64,7 +123,9 @@ export class PortauRoom {
   }
   fetch(request){
     return this.ctx.blockConcurrencyWhile(async()=>{
-      const op=new URL(request.url).pathname.split('/').pop();
+      const url=new URL(request.url),op=url.pathname.split('/').pop();
+      if(url.hostname==='private'&&url.pathname==='/'+op&&request.method==='POST')
+        return this.internal(request,op);
       const token=op==='connect'?request.headers.get('Sec-WebSocket-Protocol').split(',')[1].trim():
         request.headers.get('Authorization').slice(7);
       let room=await this.current();
@@ -75,11 +136,12 @@ export class PortauRoom {
       else if(op==='create' && seat!==0)return error('exists',409);
       else if(op==='join' && seat===-1){
         if(room.closed)return error('closed',410);
-        if(room.tokens[1])return error('full',409);
+        if(room.tokens[1]||(room.invited&&room.invited!==token))return error('full',409);
+        delete room.invited;
         room.tokens[1]=token;seat=1;start(room,Date.now());await this.save(room);this.broadcast(room);
       }
       if(seat<0)return error('denied',403);
-      if(op!=='connect')return json({state:view(room,seat),now:Date.now()});
+      if(op!=='connect')return json({state:snapshot(room,seat),now:Date.now()});
       const pair=new WebSocketPair(),server=pair[1];
       for(const old of this.ctx.getWebSockets(String(seat))){
         old.serializeAttachment({seat,active:false});
@@ -108,5 +170,11 @@ export class PortauRoom {
   }
   webSocketClose(socket,code){try{socket.close(code===1000?1000:1001)}catch{}}
   webSocketError(socket){try{socket.close(1011)}catch{}}
-  alarm(){return this.ctx.blockConcurrencyWhile(()=>this.current())}
+  alarm(){
+    return this.ctx.blockConcurrencyWhile(async()=>{
+      if(await this.storage.get('directory'))return purgeSocial(this.storage);
+      const room=await this.current();
+      if(room?.results?.length)await this.flush(room);
+    });
+  }
 }

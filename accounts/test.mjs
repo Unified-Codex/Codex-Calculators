@@ -6,7 +6,7 @@ import {fetchSnapshots,supplement} from './rotation-recovery.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,validSnapshot,merge,audioKey} from './preferences.mjs';
-import {digest,random,deviceLifetime} from './identity.mjs';
+import {digest,random,deviceLifetime,cleanPortau} from './identity.mjs';
 import {languages,storageLabels} from './words.mjs';
 import {moveText} from './move-text.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
@@ -520,6 +520,104 @@ test('field policy, merge and translations',()=>{
     assert(words.every(word=>typeof word==='string'&&word.trim()),lang);
     assert(Object.values(storageLabels(lang)).every(Boolean));
   }
+});
+
+async function signedPortau(){
+  const fixture=fake(),{api,env,origin,authorize,callback,users,stores}=fixture;
+  const root={Origin:'https://unified-tools.com'};
+  const id=random(),verifier=random(),challenge=await digest(verifier);
+  const start=await handle(new Request(origin+'/start?site=root&provider=discord&challenge='+challenge),env);
+  const result=await callback(authorize(start.headers.get('Location'),id),cookie(start));
+  const ticket=new URL(result.headers.get('Location')).hash.slice(8);
+  const auth=cookie(await api('claim',{ticket,verifier},'',root));
+  const {binding}=await (await api('load',{},auth,root)).json();
+  const user=users.get(id);
+  const store=[...stores.values()].find(s=>s.get('session')?.binding===binding);
+  const player=await digest('portau:v1:'+user.id),calls=[];
+  const reply={profile:{name:'Rook',friends:[],incoming:[],outgoing:[],blocked:[],invites:[],stats:{}}};
+  env.PORTAU={getByName:key=>({async fetch(request){
+    calls.push([key,request.url,request.method,await request.json(),
+      request.headers.get('Authorization'),request.headers.get('Cookie')]);
+    return Response.json(reply);
+  }})};
+  const social=(body,headers=root)=>api('portau',{binding,...body},auth,headers);
+  return {...fixture,root,auth,binding,store,player,user,calls,reply,social};
+}
+
+test('Portau accepts only a bound root session and fixed commands on the private game binding',async()=>{
+  const {api,env,origin,root,auth,binding,player,user,calls,reply,social,rows}=await signedPortau();
+  for(const Origin of [root.Origin,'https://unified-codex.github.io',origin,'null','https://unified-tools.com.invalid']){
+    const allowed=Origin===root.Origin;
+    const r=await handle(new Request(origin+'/api/portau',{method:'OPTIONS',headers:{Origin}}),env);
+    assert.equal(r.status,allowed?204:403);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'),allowed?Origin:null);
+    if(!allowed)assert.equal((await social({action:'list'},{Origin})).status,403);
+  }
+  assert.equal((await api('portau',{binding,action:'list'},'',root)).status,401);
+  assert.equal((await social({binding:random(),action:'list'})).status,401);
+  for(const body of [{},{binding:null,action:'list'},{action:'erase',name:'Rook'},{action:'delete'},
+    {action:'list',id:player},{action:'join',code:'ABCDEFGH'},{action:'claim',name:'A B'},
+    {action:'claim',name:'ab'},{action:'request',name:'a'.repeat(21)},{action:'claim',name:['Rook']},
+    {action:'join',name:'Rook',op:'resume'},{action:'invite',name:'Rook',score:9},{action:'accept'}])
+    assert.equal((await social(body)).status,400);
+  assert.deepEqual(calls,[]);
+  for(const action of ['list','claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss','erase']){
+    const cmd=['list','erase'].includes(action)?{action}:{action,name:'Rook_01'};
+    if(action==='join')reply.seat={code:'ABCDEFGH',token:'a'.repeat(32),op:'resume'};
+    if(action==='dismiss'){delete reply.seat;reply.problem='expired'}
+    if(action==='erase'){delete reply.problem;reply.profile=null}
+    const r=await social(cmd);
+    assert.equal(r.status,200);
+    assert.match(r.headers.get('Cache-Control'),/no-store/);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'),root.Origin);
+    assert.equal(r.headers.get('Access-Control-Allow-Credentials'),'true');
+    assert.equal(r.headers.get('Set-Cookie'),null);
+    assert.deepEqual(await r.json(),reply);
+    assert.deepEqual(calls.pop(),['social:v1','https://private/social','POST',{id:player,...cmd},null,null]);
+  }
+  assert.equal(rows.size,0);
+  user.email_confirmed_at=null;
+  assert.equal((await social({action:'list'})).status,401);
+  assert.equal((await api('load',{},auth,root)).status,401);
+  assert.deepEqual(calls,[]);
+});
+
+test('Portau outages preserve preferences and leave durable account deletion retries without credentials',async()=>{
+  const {api,env,auth,root,binding,store,player,social,users}=await signedPortau();
+  const commands=[];
+  let down=true;
+  env.PORTAU={getByName:()=>({async fetch(request){
+    commands.push(await request.json());
+    if(down)throw Error('offline');
+    return Response.json({profile:null});
+  }})};
+  assert.equal((await social({action:'list'})).status,503);
+  assert.equal((await api('load',{},auth,root)).status,200);
+  assert.deepEqual(commands.splice(0),[{id:player,action:'list'}]);
+  const remove=()=>api('delete',{binding,confirmation:'DELETE'},auth,root);
+  const record=store.get('session');
+  record.signedAt-=610000;
+  assert.equal((await remove()).status,412);
+  assert.equal(commands.length,0);
+  record.signedAt+=610000;
+  assert.equal((await remove()).status,200);
+  assert.equal(users.size,0);
+  assert.deepEqual(commands,[{id:player,action:'delete'}]);
+  assert.deepEqual(store.get('session'),{portauCleanup:player,attempt:1});
+  assert.ok(store.get('alarm')>Date.now());
+  assert.equal((await social({action:'list'})).status,401);
+  assert.equal((await api('load',{},auth,root)).status,401);
+  const retry=()=>{
+    const {portauCleanup,attempt}=store.get('session');
+    return cleanPortau(store,env,portauCleanup,attempt);
+  };
+  await retry();
+  assert.deepEqual(store.get('session'),{portauCleanup:player,attempt:2});
+  down=false;
+  await retry();
+  assert.deepEqual(commands,Array(3).fill({id:player,action:'delete'}));
+  assert.equal(store.get('session'),undefined);
+  assert.equal(store.get('alarm'),undefined);
 });
 
 test('self deletion requires a recent bound session and does not reduce the public tally',async()=>{

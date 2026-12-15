@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 function memory(){
   const data=new Map();
   return {get:k=>data.get(k),put:(k,v)=>data.set(k,v),deleteAll:()=>data.clear(),
-    setAlarm:time=>data.set('alarm',time)};
+    setAlarm:time=>data.set('alarm',time),deleteAlarm:()=>data.delete('alarm')};
 }
 export function fake(){
   const origin='https://accounts.invalid';

@@ -10,7 +10,10 @@
   "preview_urls": false,
   "observability": { "enabled": false },
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
-  "durable_objects": { "bindings": [{ "name": "VAULT", "class_name": "AccountVault" }] },
+  "durable_objects": { "bindings": [
+    { "name": "VAULT", "class_name": "AccountVault" },
+    { "name": "PORTAU", "class_name": "PortauRoom", "script_name": "codex-portau" }
+  ] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccountVault"] }],
   "ratelimits": [
     { "name": "LOGIN", "namespace_id": "81271", "simple": { "limit": 10, "period": 60 } },

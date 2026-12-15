@@ -12,6 +12,13 @@ function client(req,env){
 }
 const clientCookie=site=>site==='root'?'__Host-codex-root':'__Host-codex-pages';
 const partition=(site,id,ttl)=>clientCookie(site)+'='+id+'; Secure; HttpOnly; SameSite=None; Partitioned; Path=/; Max-Age='+ttl;
+const portauNames=new Set(['claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss']);
+function validPortau(body){
+  if(!proof(body.binding))return false;
+  const size=Object.keys(body).length;
+  if(body.action==='list'||body.action==='erase')return size===2;
+  return size===3&&portauNames.has(body.action)&&typeof body.name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(body.name);
+}
 const proof=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const returnTo=(env,tool,site,moving)=>(site==='root'?root(env):pages(env))+'?account=1'+
   (tools.has(tool)?'&tool='+tool:'')+(moving?'&move=1':'');
@@ -180,19 +187,22 @@ async function route(req,env) {
   const op=path.slice(5);
   if(!(await env.TRAFFIC.limit({key:ip})).success) return json(429);
   if((op==='oauth'&&fromPages)||(op==='claim'&&!fromPages))return bad();
-  if(!['options','claim','oauth','load','save','logout','delete'].includes(op)) return json(404);
+  if(op==='portau'&&fromPages!=='root')return bad();
+  if(!['options','claim','oauth','load','save','logout','delete','portau'].includes(op)) return json(404);
   const body=await parse(req,op==='save'?210000:2048);
   if(!body) return json(400);
   const providers=config(env);
   if(op==='options') return json(200,{providers});
-  if(['load','save','logout','delete'].includes(op)) {
+  if(['load','save','logout','delete','portau'].includes(op)) {
     const id=read(req,fromPages?clientCookie(fromPages):sessionCookie);
     if(!id) return json(401);
     if(op==='delete' && (body.confirmation!=='DELETE'||typeof body.binding!=='string'||Object.keys(body).length!==2)) return json(400);
     if(op==='save' && !valid(body.prefs)) return json(400);
+    if(op==='portau'&&!validPortau(body))return json(400);
     const target=await object(env,'session',id);
     const result=await target.run(op,body,fromPages);
     if(result.status!==200) return json(result.status);
+    if(op==='portau')return json(200,result.social);
     if(op==='logout'||op==='delete') {
       if(fromPages) {
         const out=json(200);
@@ -233,8 +243,10 @@ async function route(req,env) {
 export async function handle(req,env) {
   const url=new URL(req.url);
   const origin=req.headers.get('Origin');
-  const trusted=client(req,env)&&url.origin===env.ORIGIN&&url.protocol==='https:'&&
-    /^\/api\/(?:options|claim|load|save|logout|delete)$/.test(url.pathname)&&!url.search;
+  const site=client(req,env);
+  const trusted=site&&url.origin===env.ORIGIN&&url.protocol==='https:'&&!url.search&&
+    (/^\/api\/(?:options|claim|load|save|logout|delete)$/.test(url.pathname)||
+     (site==='root'&&url.pathname==='/api/portau'));
   let response;
   try {
     if(trusted&&req.method==='OPTIONS') {

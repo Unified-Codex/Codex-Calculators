@@ -255,10 +255,13 @@
       "tools/portau-model.js",
       "tools/portau-bot.js",
       "tools/portau-connection.js",
+      "i18n/tools/portau-social.js",
+      "tools/portau-social.js",
       "tools/portau.js"
     ],
     "styles": [
-      "css/portau.css"
+      "css/portau.css",
+      "css/portau-social.css"
     ]
   }
 }

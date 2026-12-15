@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {session} from './identity.mjs';
+import {session,cleanPortau} from './identity.mjs';
 import {handle} from './routes.mjs';
 
 // RPC methods are available only on the Worker's private binding.
@@ -25,6 +25,7 @@ export class AccountVault extends DurableObject {
       // An alarm queued before a successful renewal may still be delivered.
       const store=this.ctx.storage;
       const record=await store.get('session')||await store.get('flow');
+      if(record?.portauCleanup)return cleanPortau(store,this.env,record.portauCleanup,record.attempt);
       if(record?.until>Date.now())await store.setAlarm(record.until);
       else await store.deleteAll();
     });

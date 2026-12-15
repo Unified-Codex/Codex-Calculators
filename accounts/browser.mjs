@@ -1,3 +1,4 @@
+import {bindings,wireGame} from '../scripts/portau-fixture.mjs';
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {checkDisplay,functionalViewports} from '../scripts/browser/widescreen.mjs';
 import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
@@ -136,11 +137,12 @@ const pin=createHash('sha256').update(spki).digest('base64');
 const args=['--ignore-certificate-errors-spki-list='+pin,'--host-resolver-rules=MAP move.invalid 127.0.0.1'];
 const browser=await chromium.launch({args});
 const issues=[];
-async function setup(size,existing) {
+async function setup(size,existing,rooms) {
   const context=existing||await browser.newContext({viewport:size,screen:size});
   if(!production){
     await context.route(url=>url.origin!==origin&&url.origin!==site&&url.origin!==newOrigin,route=>route.abort());
-    await installLobbies(context,site);
+    if(rooms)await wireGame(context,newOrigin,rooms);
+    else await installLobbies(context,site);
   }
   context.on('page',page=>{
     page.setDefaultTimeout(9000);
@@ -151,9 +153,9 @@ async function setup(size,existing) {
   });
   return context;
 }
-async function open(context,id,provider='google',route=''){
+async function open(context,id,provider='google',route='',base=pages){
   const page=await context.newPage();
-  const start=new URL(route.replace(/^\//,''),pages);
+  const start=new URL(route.replace(/^\//,''),base);
   if(id)start.searchParams.set('account','1');
   await page.goto(start.href);
   if(id) {
@@ -1636,7 +1638,50 @@ async function checkMove(size){
     console.log('Signed-in move retained Riven and Cerberus, isolated guest and cookies, rejected stale revision',size);
   }finally{pauseSave=false;await ctx.close()}
 }
+async function checkFriends(){
+  ({env,rows,authorize}=fake());
+  const rooms=bindings();
+  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination,PORTAU:rooms});
+  const desktop=await setup(desktopSize,null,rooms),mobile=await setup(phone,null,rooms);
+  const action=(frame,name)=>frame.locator('#ptSocial [data-action="'+name+'"]').first();
+  const player=async (context,name)=>{
+    const {frame}=await open(context,random(),'google','/?tool=portau',destination);
+    await frame.locator('#ptSocialToggle').click();
+    await frame.locator('#ptSocialName').fill(name);
+    await action(frame,'claim').click();
+    await action(frame,'request').waitFor();
+    return frame;
+  };
+  try{
+    const a=await player(desktop,'Nova_One'),b=await player(mobile,'Moon_Two');
+    await a.locator('#ptSocialName').fill('moon_two');await action(a,'request').click();
+    await action(a,'cancel').waitFor();
+    await action(b,'list').click();await action(b,'accept').click();
+    await action(b,'invite').waitFor();
+    await action(a,'list').click();await action(a,'invite').click();
+    await a.locator('#ptStatus').filter({hasText:/waiting/i}).waitFor();
+    await action(b,'list').click();await action(b,'join').click();
+    for(const frame of [a,b]){
+      await frame.locator('#ptTable').waitFor();
+      assert(await frame.locator('#ptCopy').isHidden());
+      assert(await frame.locator('#ptTable').evaluate(el=>el.ownerDocument.documentElement.scrollWidth<=innerWidth+1));
+    }
+    assert.equal(await a.locator('#ptOpponent').textContent(),'Moon_Two');
+    await a.locator('#ptLeave:enabled').click();
+    await b.locator('#ptResultDialog[open] #ptResultLeave').click();
+    const streak=b.locator('[data-stat="streak"]');
+    await streak.waitFor();
+    if(await streak.textContent()!=='1')await action(b,'list').click();
+    await streak.filter({hasText:'1'}).waitFor();
+    await action(b,'remove').click();await action(b,'invite').waitFor({state:'hidden'});
+    await action(b,'erase').click();await b.locator('#ptSocialEraseConfirm').click();
+    await action(b,'claim').waitFor();
+    assert([...rows.values()].every(row=>!JSON.stringify(row.preferences).includes('Nova_One')));
+    console.log('Two signed-in players claimed names, accepted friendship, started an invite, recorded a win and erased a profile.');
+  }finally{await desktop.close();await mobile.close()}
+}
 try {
+  await checkFriends();
   for(const size of functionalViewports)await checkSignedFeedback(size);
   for(const size of functionalViewports)await checkSignedRewards(size);
   for(const size of functionalViewports)await checkMove(size);

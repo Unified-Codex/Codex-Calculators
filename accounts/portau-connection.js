@@ -18,6 +18,17 @@ window.portauConnection=function(update){
   }
   return {
     get saved(){return saved},
+    social:window.codexPortauFriends?function(action,name){
+      if(saved||!port)return Promise.resolve({problem:'unavailable'});
+      if(action==='invite'||action==='join')receiving=true;
+      return new Promise(resolve=>{
+        const channel=new MessageChannel();
+        function finish(value){clearTimeout(timer);channel.port1.close();resolve(value)}
+        const timer=setTimeout(()=>finish({problem:'unavailable'}),16500);
+        channel.port1.onmessage=({data})=>finish(data);
+        port.postMessage({op:'social',action,name},[channel.port2]);
+      });
+    }:undefined,
     available(){
       if(!port){attach();receiving=true;send('resume')}
       return new Promise(resolve=>{

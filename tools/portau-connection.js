@@ -75,6 +75,12 @@
         }catch{return false}
       },
       connect(op,input){clear();seat={code:op==='create'?code():input,token:token(),op};store(seat);open(op)},
+      reserved(value){
+        if(seat||!valid.test(value?.code)||!/^[a-f0-9]{32}$/.test(value.token)||
+           !['join','resume'].includes(value.op))return false;
+        clear();seat={code:value.code,token:value.token,op:value.op};store(seat);open(value.op);
+        return true;
+      },
       resume(){if(seat&&!active)open(seat.op||'resume')},
       pause(){active=false;stop()},
       clear,
