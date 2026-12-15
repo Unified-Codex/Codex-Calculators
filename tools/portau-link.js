@@ -10,6 +10,63 @@
     let generation=0,active=false;
     const conn=window.portauConnection(change=>port.postMessage({change,saved:conn.saved}),
       'codex-portau-tab-'+event.data.game);
+    // The event channel is separate from the room socket. Only the relay
+    // receives the one-use ticket. Re-read the list after every handshake
+    // so an event between ticket creation and subscription cannot be missed.
+    let watching=false,epoch=0,feed,grant,timer,failures=0;
+    const signal=state=>port.postMessage({socialUpdate:state});
+    function disconnect(){
+      epoch++;clearTimeout(timer);grant?.close();grant=null;
+      if(feed){feed.onclose=null;feed.close();feed=null}
+    }
+    function eligible(){
+      return account&&watching&&active&&!conn.saved&&!document.hidden&&navigator.onLine!==false;
+    }
+    function retry(){
+      disconnect();
+      if(!eligible())return;
+      if(!failures)signal('offline');
+      // No periodic account reads. Only retry an interrupted connection.
+      if(failures<6)timer=setTimeout(listen,Math.min(30000,700*2**failures++)+Math.random()*400);
+    }
+    function listen(){
+      disconnect();
+      if(!eligible())return;
+      const serial=epoch,request=new MessageChannel();
+      grant=request.port1;
+      timer=setTimeout(retry,16000);
+      grant.onmessage=({data})=>{
+        if(serial!==epoch)return;
+        clearTimeout(timer);grant.close();grant=null;
+        if(!eligible())return;
+        if(data?.problem){retry();return}
+        if(!data?.ticket){signal('empty');return}
+        try{
+          const base=document.querySelector('meta[name="portau-endpoint"]').content;
+          const ws=feed=new WebSocket(base.replace(/^http/,'ws')+'/events',['portau-events',data.ticket]);
+          timer=setTimeout(retry,10000);
+          ws.onmessage=event=>{
+            if(serial!==epoch||!eligible())return;
+            if(event.data==='ready'){
+              clearTimeout(timer);failures=0;signal('ready');
+            }else if(event.data==='changed')signal('changed');
+          };
+          ws.onerror=()=>{};
+          ws.onclose=event=>{
+            if(serial!==epoch)return;
+            if(event.code===4003){disconnect();signal('empty')}
+            else retry();
+          };
+        }catch{retry()}
+      };
+      account.postMessage({action:'watch'},[request.port2]);
+    }
+    function restart(){
+      failures=0;listen();
+    }
+    document.addEventListener('visibilitychange',restart);
+    window.addEventListener('offline',disconnect);
+    window.addEventListener('online',restart);
     function social({action,name},reply){
       if(!reply)return;
       const serial=generation;
@@ -23,7 +80,9 @@
           // Reserved tokens stay in the relay. Project only display data back.
           const {profile,problem,seat}=data;
           const started=!!seat&&['invite','join'].includes(action)&&conn.reserved(seat);
-          if(started)generation++;
+          if(started){generation++;disconnect()}
+          else if(!problem&&action==='claim')restart();
+          else if(action==='list'&&profile&&!feed&&!grant&&failures>=6)restart();
           reply.postMessage({profile,started,problem:seat&&!started?'unavailable':problem});
         }else reply.postMessage({problem:'unavailable'});
         reply.close();
@@ -31,11 +90,12 @@
       account.postMessage({action,name},[request.port2]);
     }
     port.onmessage=async({data,ports})=>{
-      if(['create','join','pause','clear'].includes(data?.op))generation++;
+      if(['create','join','pause','clear'].includes(data?.op)){generation++;disconnect()}
       switch(data?.op){
+        case 'listen': watching=data.enabled===true;restart();break;
         case 'social': social(data,ports[0]);break;
         case 'available': port.postMessage({available:await conn.available()});break;
-        case 'resume': active=true;conn.resume();break;
+        case 'resume': active=true;conn.resume();if(watching&&!feed&&!grant)restart();break;
         case 'pause': active=false;conn.pause();break;
         case 'clear': conn.clear();break;
         case 'create': conn.connect('create');break;
@@ -49,7 +109,10 @@
         }
       }
     };
-    window.addEventListener('pagehide',()=>{active=false;conn.pause();port.close();account?.close()},{once:true});
+    window.addEventListener('pagehide',event=>{
+      active=false;disconnect();conn.pause();
+      if(!event.persisted){port.close();account?.close()}
+    });
     port.postMessage({ready:true});
   }
   window.addEventListener('message',connect);

@@ -1,3 +1,4 @@
+import {consumeWatch} from '../portau-server/social.mjs';
 // Private, in-memory bindings for exercising the real directory and room logic.
 import {PortauRoom} from '../portau-server/worker.mjs';
 function memory(){
@@ -22,7 +23,7 @@ export function bindings(){
   function get(name){
     if(!rooms.has(name)){
       const sockets=[];
-      const ctx={storage:memory(),blockConcurrencyWhile:fn=>fn(),getWebSockets:()=>sockets};
+      const ctx={storage:memory(),blockConcurrencyWhile:fn=>fn(),getWebSockets:tag=>tag?sockets.filter(s=>s.tag===tag):sockets};
       rooms.set(name,new PortauRoom(ctx,{ROOMS:namespace}));
     }
     return rooms.get(name);
@@ -43,6 +44,23 @@ export async function wireGame(context,site,rooms){
     const json=await res.json();
     if(res.ok)seats.set(code,json.state.seat);
     await route.fulfill({status:res.status,headers,json});
+  });
+  // WebSocketRoute omits upgrade headers. Pair the mocked socket with this
+  // synthetic account's ticket. The native runtime tests the actual protocol.
+  let issued;
+  context.on('response',response=>{
+    const request=response.request();
+    if(request.method()==='POST'&&new URL(request.url()).pathname==='/api/portau'&&
+       request.postDataJSON().action==='watch')issued=response.json().catch(()=>null);
+  });
+  await context.routeWebSocket('wss://'+host+'/events',async ws=>{
+    const directory=rooms.get('social:v1'),sockets=directory.ctx.getWebSockets();
+    const id=await consumeWatch(directory.storage,(await issued)?.ticket);
+    if(!id){await ws.close({code:4002});return}
+    const socket={tag:'player:'+id,send:text=>ws.send(text),close:code=>ws.close({code})};
+    sockets.push(socket);
+    ws.onClose(()=>{const i=sockets.indexOf(socket);if(i!==-1)sockets.splice(i,1)});
+    ws.send('ready');
   });
   await context.routeWebSocket('wss://'+host+'/rooms/*/connect',async ws=>{
     const code=new URL(ws.url()).pathname.split('/')[2],room=rooms.get(code),seat=seats.get(code);

@@ -2,11 +2,14 @@
 // goes through a dedicated channel to the existing Pages game client.
 window.portauConnection=function(update){
   let port,ready=false,saved=false,online=false,receiving=false,probe;
+  let listener;
   function send(op,fields){port?.postMessage({op,...fields})}
   function attach(){
     port=window.codexPortauLink();
+    if(listener)send('listen',{enabled:true});
     port.onmessage=({data})=>{
       if(data.ready)ready=true;
+      if(data.socialUpdate)listener?.(data.socialUpdate);
       if(typeof data.available==='boolean')probe?.(data.available);
       // A delayed reconnect must never replace a solo game or a closed lobby.
       if(receiving&&data.change){
@@ -18,6 +21,10 @@ window.portauConnection=function(update){
   }
   return {
     get saved(){return saved},
+    listen(callback){
+      listener=callback;
+      send('listen',{enabled:!!callback});
+    },
     social:window.codexPortauFriends?function(action,name){
       if(saved||!port)return Promise.resolve({problem:'unavailable'});
       if(action==='invite'||action==='join')receiving=true;

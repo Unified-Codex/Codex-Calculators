@@ -558,11 +558,11 @@ test('Portau accepts only a bound root session and fixed commands on the private
   for(const body of [{},{binding:null,action:'list'},{action:'erase',name:'Rook'},{action:'delete'},
     {action:'list',id:player},{action:'join',code:'ABCDEFGH'},{action:'claim',name:'A B'},
     {action:'claim',name:'ab'},{action:'request',name:'a'.repeat(21)},{action:'claim',name:['Rook']},
-    {action:'join',name:'Rook',op:'resume'},{action:'invite',name:'Rook',score:9},{action:'accept'}])
+    {action:'watch',name:'Rook'},{action:'watch',id:player},{action:'join',name:'Rook',op:'resume'},{action:'invite',name:'Rook',score:9},{action:'accept'}])
     assert.equal((await social(body)).status,400);
   assert.deepEqual(calls,[]);
-  for(const action of ['list','claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss','erase']){
-    const cmd=['list','erase'].includes(action)?{action}:{action,name:'Rook_01'};
+  for(const action of ['list','watch','claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss','erase']){
+    const cmd=['list','watch','erase'].includes(action)?{action}:{action,name:'Rook_01'};
     if(action==='join')reply.seat={code:'ABCDEFGH',token:'a'.repeat(32),op:'resume'};
     if(action==='dismiss'){delete reply.seat;reply.problem='expired'}
     if(action==='erase'){delete reply.problem;reply.profile=null}

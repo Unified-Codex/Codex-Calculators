@@ -47,7 +47,7 @@ Deletion requires the current session binding and typed confirmation. The Worker
 
 ## Portau friends
 
-Only the signed-in root site can use the optional Portau profile. Open **Friends & record**, choose a name, and add a friend by exact name. Refresh the panel to see requests or invitations. There is no background polling or public roster. Invitations expire after 30 minutes. Sending a new invitation replaces your previous waiting room.
+Only the signed-in root site can use the optional Portau profile. Open **Friends & record**, choose a name, and add a friend by exact name. Requests and invitations update while the Portau menu is visible, including when the panel is collapsed. The relay opens a read-only socket using a one-time, 30-second ticket. Notifications contain only a change signal. The account service authenticates the list read on connection or after a change. Leaving the menu stops the listener. There is no background polling or public roster. Invitations expire after 30 minutes. Sending a new invitation replaces your previous waiting room.
 
 Only friend matches count. A forfeit or timeout awards a win to the other seat. A loss or draw resets the current win streak. Points and best score use the final board scores. Each rematch counts separately. Erasing a profile frees its username and clears its record. Account deletion also schedules cleanup if the game service cannot be reached.
 

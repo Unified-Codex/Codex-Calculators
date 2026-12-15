@@ -1654,13 +1654,37 @@ async function checkFriends(){
   };
   try{
     const a=await player(desktop,'Nova_One'),b=await player(mobile,'Moon_Two');
+    const listeners=()=>rooms.get('social:v1').ctx.getWebSockets();
+    const waitListeners=async n=>{
+      for(let i=0;i<100&&listeners().length!==n;i++)await new Promise(resolve=>setTimeout(resolve,30));
+      assert.equal(listeners().length,n,'one subscription per signed-in Portau menu');
+    };
+    await waitListeners(2);
+    const field=b.locator('#ptSocialName');
+    await field.fill('Typing_123');
+    await field.evaluate(el=>el.setSelectionRange(2,4));
     await a.locator('#ptSocialName').fill('moon_two');await action(a,'request').click();
     await action(a,'cancel').waitFor();
-    await action(b,'list').click();await action(b,'accept').click();
+    await action(b,'accept').waitFor({timeout:3000});
+    assert.deepEqual(await field.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,document.activeElement===el]),
+      ['Typing_123',2,4,true],'background updates must leave the name field intact');
+    await action(b,'accept').click();
     await action(b,'invite').waitFor();
-    await action(a,'list').click();await action(a,'invite').click();
+    await action(a,'invite').waitFor({timeout:3000});
+    // Drop both feeds. Changes committed during a disconnect must be caught
+    // on re-subscription without a click, a reload or a periodic list read.
+    for(const socket of [...listeners()])await socket.close(4010);
+    await b.locator('#ptSocialToggle').click();
+    await action(a,'invite').click();
     await a.locator('#ptStatus').filter({hasText:/waiting/i}).waitFor();
-    await action(b,'list').click();await action(b,'join').click();
+    await b.locator('#ptSocialBadge').filter({hasText:/Match invites.*Nova_One/}).waitFor({timeout:5000});
+    await b.locator('#ptSocialToggle').click();
+    await action(b,'join').waitFor();
+    await a.locator('#ptLeave:enabled').click();
+    await action(b,'join').waitFor({state:'hidden',timeout:3000});
+    await action(a,'invite').click();
+    await action(b,'join').waitFor({timeout:3000});await action(b,'join').click();
+    await waitListeners(0);
     for(const frame of [a,b]){
       await frame.locator('#ptTable').waitFor();
       assert(await frame.locator('#ptCopy').isHidden());
@@ -1671,13 +1695,14 @@ async function checkFriends(){
     await b.locator('#ptResultDialog[open] #ptResultLeave').click();
     const streak=b.locator('[data-stat="streak"]');
     await streak.waitFor();
-    if(await streak.textContent()!=='1')await action(b,'list').click();
+    // The result may be posted after the menu reopens.
     await streak.filter({hasText:'1'}).waitFor();
     await action(b,'remove').click();await action(b,'invite').waitFor({state:'hidden'});
+    await action(a,'invite').waitFor({state:'hidden',timeout:3000});
     await action(b,'erase').click();await b.locator('#ptSocialEraseConfirm').click();
     await action(b,'claim').waitFor();
     assert([...rows.values()].every(row=>!JSON.stringify(row.preferences).includes('Nova_One')));
-    console.log('Two signed-in players claimed names, accepted friendship, started an invite, recorded a win and erased a profile.');
+    console.log('Live Portau friend requests, acceptance, collapsed invites, reconnects, cancellation, results and removal passed without refresh.');
   }finally{await desktop.close();await mobile.close()}
 }
 try {

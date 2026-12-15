@@ -31,7 +31,7 @@ async function commit(storage,rows,drop=[],until=0,temporary=[]){
 }
 
 // Bound each alarm. A late alarm must not clear a newer invite to the same player.
-export async function purgeSocial(storage){
+export async function purgeSocial(storage,changed){
   const due=await storage.list({prefix:'expiry:',limit:32}),now=Date.now();
   const drop=[];
   for(const [key,targets] of due){
@@ -43,7 +43,10 @@ export async function purgeSocial(storage){
       if(value===until||value?.until===until)drop.push(item);
     }
   }
-  if(drop.length)await commit(storage,{},drop);
+  if(drop.length){
+    await commit(storage,{},drop);
+    for(const key of drop)if(key.startsWith('invite:'))changed?.(key.split(':')[1]);
+  }
   const [next]=(await storage.list({prefix:'expiry:',limit:1})).keys();
   if(next)await storage.setAlarm(Math.max(now+1000,Number(next.split(':')[1])));
   else await storage.deleteAlarm();
@@ -70,11 +73,11 @@ function discard(item,drop){
   drop.push(invite(item.to,item.from),sent(item.from),expiry(item.until,sent(item.from)));
 }
 // A late departure from an older lobby must never cancel its replacement.
-export async function withdraw(storage,{match,from}){
+export async function withdraw(storage,{match,from},changed){
   const item=await storage.get(sent(from));
   if(item&&item.match===match){
     const drop=[];discard(item,drop);
-    await commit(storage,{},drop);
+    await commit(storage,{},drop);changed?.(item.to);
   }
 }
 async function cancelRooms(env,items){
@@ -82,7 +85,7 @@ async function cancelRooms(env,items){
   // the invitation locally prevents release of the other reserved seat.
   await Promise.allSettled(items.map(item=>room(env,item.code,'cancel',{match:item.match})));
 }
-async function erase(storage,env,id,me,permanent){
+async function erase(storage,env,id,me,permanent,changed){
   const drop=[user(id)],rooms=[];
   if(me){
     drop.push(index(me.name));
@@ -103,6 +106,12 @@ async function erase(storage,env,id,me,permanent){
     const until=Date.now()+DAY;
     await commit(storage,{[removed(id)]:until},drop,until,[removed(id)]);
   }else if(me)await commit(storage,{},drop);
+  if(me){
+    changed?.(id,true);
+    for(const peer of new Set(drop.filter(k=>k.startsWith('edge:')).map(k=>k.split(':')[1]))){
+      if(peer!==id)changed?.(peer);
+    }
+  }
   await cancelRooms(env,rooms);
   return {profile:null};
 }
@@ -118,20 +127,38 @@ async function reserve(env,players){
   return null;
 }
 
-export async function social(storage,env,{id,action,name}){
+// Issued by the bound account session only. An upgrade consumes the ticket
+// under the same directory lock used for issuing, erasing and expiring it.
+async function watch(storage,id,me){
+  if(!me)return {profile:null};
+  const ticket=token(),key='watch:'+ticket,until=Date.now()+30000;
+  await commit(storage,{[key]:{id,until,generation:me.key}},[],until,[key]);
+  return {profile:null,ticket};
+}
+export async function consumeWatch(storage,ticket){
+  if(!/^[a-f0-9]{32}$/.test(ticket))return null;
+  const key='watch:'+ticket,entry=await storage.get(key);
+  if(!entry)return null;
+  await commit(storage,{},[key,expiry(entry.until,key)]);
+  if(entry.until<=Date.now()||(await storage.get(user(entry.id)))?.key!==entry.generation)return null;
+  return entry.id;
+}
+
+export async function social(storage,env,{id,action,name},changed){
   if(!validId(id))return {profile:null,problem:'invalid'};
   let me=await storage.get(user(id));
-  if(action==='delete'||action==='erase')return erase(storage,env,id,me,action==='delete');
+  if(action==='delete'||action==='erase')return erase(storage,env,id,me,action==='delete',changed);
   if(await storage.get(removed(id))>Date.now())return {profile:null,problem:'unavailable'};
   const reply=async(problem,seat)=>({profile:await profile(storage,id,me),...(problem?{problem}:{}),...(seat?{seat}:{})});
   if(action==='list')return reply();
+  if(action==='watch')return watch(storage,id,me);
   if(!handle(name))return reply('invalid');
   const peer=await storage.get(index(name));
   if(action==='claim'){
     if(me)return reply(peer===id?null:'invalid');
     if(peer)return reply('taken');
     me={key:crypto.randomUUID(),name,stats:stats()};
-    await commit(storage,{[user(id)]:me,[index(name)]:id});
+    await commit(storage,{[user(id)]:me,[index(name)]:id});changed?.(id);
     return reply();
   }
   if(!me||peer===id)return reply('invalid');
@@ -178,7 +205,11 @@ export async function social(storage,env,{id,action,name}){
     if(previous)discard(previous,drop);
     const key=invite(peer,id);
     await commit(storage,{[sent(id)]:item,[key]:{...item,name:me.name,token:tokens[1]}},drop,item.until,[sent(id),key]);
-    if(previous)await cancelRooms(env,[previous]);
+    changed?.(peer);
+    if(previous){
+      if(previous.to!==peer)changed?.(previous.to);
+      await cancelRooms(env,[previous]);
+    }
     return reply(null,{code:item.code,token:tokens[0],op:'resume'});
   }else if(action==='join'||action==='dismiss'){
     if(!friends)return reply('invalid');
@@ -193,16 +224,19 @@ export async function social(storage,env,{id,action,name}){
       const status=item.until>Date.now()?await room(env,item.code,'check',{match:item.match}):410;
       if(status!==200&&status!==410)return reply('unavailable');
       await commit(storage,{},drop);
+      changed?.(id);
       if(status===410)return reply('expired');
       return reply(null,{code:item.code,token:item.token,op:'join'});
     }
   }else return reply('invalid');
+  changed?.(id);
+  if(!['unblock','dismiss'].includes(action)&&(action!=='block'||right))changed?.(peer);
   return reply();
 }
 
 // Only the private game-room outbox calls this. A profile's random generation
 // changes on erase/recreate, even if the same account reclaims the same name.
-export async function recordResult(storage,{match,round,players,scores,winner,reason}){
+export async function recordResult(storage,{match,round,players,scores,winner,reason},changed){
   if(typeof match!=='string'||!/^[a-f0-9-]{36}$/.test(match)||!Number.isSafeInteger(round)||round<1||
     !Array.isArray(players)||players.length!==2||!players.every(p=>validId(p?.id))||players[0].id===players[1].id||
     !Array.isArray(scores)||scores.length!==2||!scores.every(n=>Number.isInteger(n)&&n>=0&&n<=84)||
@@ -223,5 +257,6 @@ export async function recordResult(storage,{match,round,players,scores,winner,re
     rows[user(id)]=player;
   }
   await commit(storage,rows,[],until,[receipt]);
+  for(const {id} of players)if(rows[user(id)])changed?.(id);
   return true;
 }

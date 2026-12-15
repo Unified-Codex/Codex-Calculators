@@ -16,7 +16,7 @@ const portauNames=new Set(['claim','request','accept','decline','cancel','remove
 function validPortau(body){
   if(!proof(body.binding))return false;
   const size=Object.keys(body).length;
-  if(body.action==='list'||body.action==='erase')return size===2;
+  if(body.action==='list'||body.action==='watch'||body.action==='erase')return size===2;
   return size===3&&portauNames.has(body.action)&&typeof body.name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(body.name);
 }
 const proof=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);

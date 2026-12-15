@@ -1,4 +1,4 @@
-import {social,recordResult,purgeSocial,withdraw} from './social.mjs';
+import {social,recordResult,purgeSocial,withdraw,consumeWatch} from './social.mjs';
 import {command, expire, lobby, start, view} from './game.mjs';
 
 const sites = new Set(['https://unified-codex.github.io','https://unified-tools.com']);
@@ -20,6 +20,14 @@ export default {
     const headers = {Vary:'Origin',...(allowed&&origin?{'Access-Control-Allow-Origin':origin}:{})};
     if(url.pathname==='/health' && request.method==='GET')return json({service:'portau'},200,headers);
     if(!allowed)return json({error:'denied'},403,headers);
+    if(url.pathname==='/events'){
+      if(!local&&origin!=='https://unified-tools.com')return error('denied',403);
+      const protocols=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(p=>p.trim());
+      if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket'||
+        url.search||protocols.length!==2||protocols[0]!=='portau-events'||!validToken.test(protocols[1]))
+        return error('invalid',400);
+      return env.ROOMS.get(env.ROOMS.idFromName('social:v1')).fetch(request);
+    }
     const path = url.pathname.match(roomPath);
     if(!path)return json({error:'missing'},404,headers);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
@@ -38,7 +46,7 @@ export default {
 };
 
 // Internal endpoints can only be called through a Durable Object binding.
-// The public Worker admits only the four exact /rooms/<code>/... routes above.
+// The public Worker admits only game routes and a ticketed read-only event socket.
 const snapshot=(room,seat)=>({
   ...view(room,seat),...(room.players?{players:room.players.map(p=>p.name)}:{})
 });
@@ -76,16 +84,36 @@ export class PortauRoom {
     }
     await this.save(room);
   }
+  // No friend names, requests, credentials or scores travel over this socket.
+  // A change only tells the signed-in client to do an authenticated read.
+  changed=(id,removed=false)=>{
+    for(const socket of this.ctx.getWebSockets('player:'+id)){
+      try{
+        if(removed)socket.close(4003,'profile removed');
+        else socket.send('changed');
+      }catch{}
+    }
+  };
+  async events(request){
+    const ticket=request.headers.get('Sec-WebSocket-Protocol')?.split(',')[1]?.trim();
+    const id=await consumeWatch(this.storage,ticket);
+    if(!id)return error('denied',403);
+    const pair=new WebSocketPair(),server=pair[1];
+    this.ctx.acceptWebSocket(server,['player:'+id]);
+    server.serializeAttachment({events:true});
+    server.send('ready');
+    return new Response(null,{status:101,webSocket:pair[0],headers:{'Sec-WebSocket-Protocol':'portau-events'}});
+  }
   async internal(request,op){
     const data=await request.json();
     if(op==='social'||op==='result'||op==='withdraw'){
-      if(op==='withdraw'){await withdraw(this.storage,data);return json({})}
+      if(op==='withdraw'){await withdraw(this.storage,data,this.changed);return json({})}
       if(!await this.storage.get('directory'))await this.storage.put('directory',true);
       if(op==='result'){
-        await recordResult(this.storage,data);
+        await recordResult(this.storage,data,this.changed);
         return json({});
       }
-      return json(await social(this.storage,this.env,data));
+      return json(await social(this.storage,this.env,data,this.changed));
     }
     const room=await this.current();
     if(op==='reserve'){
@@ -137,6 +165,7 @@ export class PortauRoom {
   fetch(request){
     return this.ctx.blockConcurrencyWhile(async()=>{
       const url=new URL(request.url),op=url.pathname.split('/').pop();
+      if(url.pathname==='/events')return this.events(request);
       if(url.hostname==='private'&&url.pathname==='/'+op&&request.method==='POST')
         return this.internal(request,op);
       const token=op==='connect'?request.headers.get('Sec-WebSocket-Protocol').split(',')[1].trim():
@@ -168,7 +197,8 @@ export class PortauRoom {
   }
   webSocketMessage(socket,raw){
     return this.ctx.blockConcurrencyWhile(async()=>{
-      const {seat,active}=socket.deserializeAttachment();
+      const {seat,active,events}=socket.deserializeAttachment();
+      if(events){socket.close(1008,'read only');return}
       if(!active)return;
       if(typeof raw!=='string'||raw.length>512){socket.close(1008,'invalid message');return}
       let cmd;
@@ -189,7 +219,7 @@ export class PortauRoom {
   webSocketError(socket){try{socket.close(1011)}catch{}}
   alarm(){
     return this.ctx.blockConcurrencyWhile(async()=>{
-      if(await this.storage.get('directory'))return purgeSocial(this.storage);
+      if(await this.storage.get('directory'))return purgeSocial(this.storage,this.changed);
       const room=await this.current();
       if(room?.results?.length)await this.flush(room);
     });

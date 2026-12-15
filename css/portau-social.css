@@ -44,3 +44,22 @@
   #ptSocial li>.pt-social-row{width:100%}
   #ptSocial li button{padding-inline:.55rem;flex:auto}
 }
+
+#ptSocialToggle>span:first-child{flex-shrink:0}
+#ptSocialBadge:empty{display:none}
+#ptSocialBadge{
+  margin-inline-start:auto;padding:.3em .7em;color:var(--text);font-size:.9rem;font-weight:600;
+  border-radius:.65rem;background:color-mix(in srgb,var(--acc) 15%,var(--panel));
+  border:1px solid var(--acc);line-height:1.4;overflow-wrap:anywhere
+}
+#ptSocialToggle.pt-attention::after{border-color:var(--acc)}
+#ptSocial [data-group="invites"],#ptSocial [data-group="incoming"]{
+  margin-block:.7rem;padding:.65rem;border-inline-start:3px solid var(--acc);
+  background:color-mix(in srgb,var(--acc) 6%,var(--panel));border-radius:6px
+}
+#ptSocial [data-group="invites"] h3,#ptSocial [data-group="incoming"] h3{margin-top:0}
+@media(max-width:700px){
+  #ptSocial #ptSocialToggle{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #ptSocialToggle::after{grid-area:1/2}
+  #ptSocialBadge{grid-column:1/-1;margin-inline-start:0;justify-self:stretch}
+}

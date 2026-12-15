@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {social,recordResult,purgeSocial} from '../portau-server/social.mjs';
+import {social,recordResult,purgeSocial,consumeWatch} from '../portau-server/social.mjs';
 
 // The room service and directory are private bindings. No HTTP client, real
 // account, durable data or provider credential is involved in this fixture.
@@ -43,12 +43,20 @@ let clock=now();
 Date.now=()=>clock;
 try{
   assert.equal((await bob()).profile,null);
+  assert.equal((await bob('watch')).ticket,undefined);
   for(const bad of ['ab','es pa','bad/name','<tag>','x'.repeat(21),123]){
     assert.equal((await alice('claim',bad)).problem,'invalid');
   }
   assert.equal((await alice('claim','Alice_1')).profile.name,'Alice_1');
   assert.equal((await bob('claim','aLiCe_1')).problem,'taken');
   assert.equal((await alice('claim','Duplicate')).problem,'invalid');
+  const {ticket}=await alice('watch');
+  assert.equal(await consumeWatch(storage,ticket),'a'.repeat(43));
+  assert.equal(await consumeWatch(storage,ticket),null);
+  const old=await alice('watch');clock+=30001;
+  assert.equal(await consumeWatch(storage,old.ticket),null);
+  const unused=await alice('watch');clock+=30001;await purgeSocial(storage);
+  assert.equal(storage.get('watch:'+unused.ticket),undefined);
   await bob('claim','Bob');await cara('claim','Cara');await dan('claim','Dan');
   assert.equal((await alice('request','alice_1')).problem,'invalid');
   assert.equal((await alice('request','Nobody')).problem,'missing');
@@ -87,7 +95,9 @@ try{
   await alice('invite','Bob');
   clock+=1800001;
   assert.deepEqual((await bob()).profile.invites,[]);
-  await purgeSocial(storage);
+  const expired=[];
+  await purgeSocial(storage,id=>expired.push(id));
+  assert.deepEqual(expired,['b'.repeat(43)]);
   assert.equal(storage.getAlarm(),null);
   assert.equal((await bob('join','Alice_1')).problem,'expired');
 
@@ -121,12 +131,14 @@ try{
   await bob('request','Alice_1');await alice('accept','Bob');
   await cara('block','Alice_1');await dan('request','Alice_1');
   const pending=await bob('invite','Alice_1');
+  const obsolete=await alice('watch');
   assert.deepEqual(await alice('erase'),{profile:null});
   assert(!rooms.has(pending.seat.code));
   assert.deepEqual((await bob()).profile.friends,[]);
   assert.deepEqual((await cara()).profile.blocked,[]);
   assert.deepEqual((await dan()).profile.outgoing,[]);
   assert.equal((await alice('claim','Alice_1')).profile.name,'Alice_1');
+  assert.equal(await consumeWatch(storage,obsolete.ticket),null);
   await game(5,0,[20,10]);
   assert.equal((await alice()).profile.stats.wins,0);
   assert.deepEqual(await alice('delete'),{profile:null});

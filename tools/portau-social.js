@@ -10,6 +10,9 @@ window.portauSocial=function(root,conn){
     return el;
   };
   const toggle=node('button'),panel=node('div'),status=node('p'),body=node('div');
+  const title=node('span'),badge=node('span');
+  badge.id='ptSocialBadge';badge.setAttribute('aria-live','polite');badge.setAttribute('aria-atomic','true');
+  toggle.append(title,badge);
   toggle.type='button';toggle.id='ptSocialToggle';
   panel.id='ptSocialPanel';panel.hidden=true;
   toggle.setAttribute('aria-controls',panel.id);
@@ -19,6 +22,7 @@ window.portauSocial=function(root,conn){
   panel.append(status,body);root.append(toggle,panel);
 
   let words,profile,issue='',draft='',pending=false,visible=false,generation=0;
+  let reading=false,dirty=false,live=false;
   const order=['wins','losses','draws','points','bestScore','streak','bestStreak'];
   const namePattern=/^[A-Za-z0-9_]{3,20}$/;
   function button(action,click,primary=false){
@@ -31,7 +35,66 @@ window.portauSocial=function(root,conn){
     status.textContent=words[key]||'';
     status.classList.toggle('pt-problem',!!key&&key!=='loading');
   }
+  function counts(){
+    const notices=[];
+    for(const key of ['invites','incoming']){
+      const names=profile?.[key];
+      if(names?.length)notices.push(words[key]+' · '+names.length+(names.length===1?' — '+names[0]:''));
+    }
+    const label=notices.join('  /  ');
+    if(badge.textContent!==label)badge.textContent=label;
+    toggle.classList.toggle('pt-attention',!!label);
+  }
+  // Patch only changed sections. An incoming invitation must never steal
+  // focus, clear a partial name or dismiss an open erase confirmation.
+  function apply(next){
+    const previous=profile;profile=next;
+    counts();
+    if(panel.hidden)return;
+    if(!profile&&!previous&&body.querySelector('[data-action="claim"]'))return;
+    if(!profile||!previous||previous.name!==profile.name||!body.querySelector('.pt-record')){
+      draw();return;
+    }
+    for(const [key,actions] of Object.entries(groups)){
+      if(previous[key].join('|')!==profile[key].join('|'))contacts(key,actions);
+    }
+    body.querySelector('.pt-expiry').hidden=!profile.friends.length&&!profile.invites.length;
+    for(const key of order){
+      const el=body.querySelector('[data-stat="'+key+'"]');
+      if(el.textContent!==String(profile.stats[key]))el.textContent=profile.stats[key];
+    }
+  }
+  async function refresh(){
+    if(!visible||pending||reading||!dirty)return;
+    const serial=generation;
+    reading=true;dirty=false;
+    try{
+      const data=await conn.social('list');
+      if(!visible||serial!==generation)return;
+      if(data&&!data.problem&&data.profile!==undefined){
+        if(issue==='unavailable'||issue==='loading')message('');
+        apply(data.profile);
+      }else if(profile===undefined&&!panel.hidden){message('unavailable');draw()}
+    }finally{
+      reading=false;
+      if(dirty)void refresh();
+    }
+  }
+  function update(state){
+    if(!visible)return;
+    if(state==='empty'){
+      live=false;
+      if(!pending){generation++;dirty=false;message('');apply(null)}
+      else dirty=true;
+      return;
+    }
+    live=state!=='offline';
+    dirty=true;void refresh();
+  }
   async function run(action,name){
+    try{await perform(action,name)}finally{if(dirty)void refresh()}
+  }
+  async function perform(action,name){
     if(pending||!visible||panel.hidden)return;
     const serial=++generation;
     const origin=body.contains(document.activeElement)?document.activeElement:null;
@@ -40,7 +103,7 @@ window.portauSocial=function(root,conn){
     message('loading');
     let reply;
     try{reply=await conn.social(action,name)}catch{}
-    // Leaving the menu or closing the panel invalidates an outstanding read.
+    // A result from an earlier menu must not replace a newer session.
     if(serial!==generation)return;
     pending=false;toggle.disabled=false;body.inert=false;body.removeAttribute('aria-busy');
     const problem=reply?.problem;
@@ -97,11 +160,16 @@ window.portauSocial=function(root,conn){
     }
     body.append(stats);
   }
-  function contacts(key,actions){
+  const groups={
+    invites:['join','dismiss'],incoming:['accept','decline','block'],
+    friends:['invite','remove','block'],outgoing:['cancel'],blocked:['unblock']
+  };
+  function contacts(key,actions=groups[key]){
     const names=profile[key];
-    if(!names.length&&key!=='friends')return;
+    const previous=body.querySelector('[data-group="'+key+'"]');
     const group=node('section');
     group.dataset.group=key;
+    group.hidden=!names.length&&key!=='friends';
     group.append(node('h3',words[key]+' · '+names.length));
     if(!names.length)group.append(node('p',words.empty,'pt-note'));
     const list=node('ul');
@@ -117,7 +185,7 @@ window.portauSocial=function(root,conn){
       list.append(item);
     }
     if(names.length)group.append(list);
-    body.append(group);
+    if(previous)previous.replaceWith(group);else body.append(group);
   }
 
   function eraseControls(){
@@ -139,7 +207,9 @@ window.portauSocial=function(root,conn){
   }
 
   function draw(){
+    counts();
     body.replaceChildren();
+    if(panel.hidden)return;
     if(profile===undefined&&!issue)return;
     const heading=node('div',null,'pt-social-row pt-social-head');
     if(profile)heading.append(node('bdi',profile.name));
@@ -150,37 +220,39 @@ window.portauSocial=function(root,conn){
       body.append(node('p',words.disclosure));
       entry();return;
     }
-    if(profile.friends.length||profile.invites.length)body.append(node('p',words.expires,'pt-note'));
-    contacts('invites',['join','dismiss']);
-    contacts('incoming',['accept','decline','block']);
-    contacts('friends',['invite','remove','block']);
-    entry();
-    contacts('outgoing',['cancel']);
-    contacts('blocked',['unblock']);
+    const expiry=node('p',words.expires,'pt-note pt-expiry');
+    expiry.hidden=!profile.friends.length&&!profile.invites.length;body.append(expiry);
+    contacts('invites');contacts('incoming');contacts('friends');
+    entry();contacts('outgoing');contacts('blocked');
     body.append(node('h3',words.record));
     record();eraseControls();
   }
   function clear(){
     generation++;pending=false;toggle.disabled=false;profile=undefined;draft='';
+    dirty=false;live=false;counts();
     body.replaceChildren();body.inert=false;body.removeAttribute('aria-busy');message('');
   }
   toggle.onclick=()=>{
     panel.hidden=!panel.hidden;
     toggle.setAttribute('aria-expanded',String(!panel.hidden));
-    if(panel.hidden)clear();else run('list');
+    if(panel.hidden){body.replaceChildren();return}
+    draw();
+    if(!live&&profile!==undefined&&!pending){dirty=true;void refresh()}
+    else if(profile===undefined&&!pending&&!reading)run('list');
   };
   return {show(show){
     const lang=window.codexResolvedLanguage?.();
     const next=window.portauSocialWords[lang]||window.portauSocialWords.en;
     if(words!==next){
       words=next;root.dir=lang==='ar'?'rtl':'ltr';
-      toggle.textContent=words.title;
+      title.textContent=words.title;counts();
       message(issue);
       if(!panel.hidden)draw();
     }
     if(visible===show)return;
     visible=show;root.hidden=!show;
+    conn.listen(show?update:null);
     if(!show)clear();
-    else if(!panel.hidden)run('list');
+    else if(!panel.hidden){message('loading');dirty=true;void refresh()}
   }};
 };

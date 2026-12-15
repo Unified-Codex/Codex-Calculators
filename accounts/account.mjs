@@ -258,9 +258,9 @@ function attachPortau(link) {
     const [reply]=ports;
     if(!reply||!current()||!onNew)return;
     const {action,name}=data||{};
-    const allowed=['list','claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss','erase'];
+    const allowed=['list','watch','claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss','erase'];
     if(!allowed.includes(action)||new URLSearchParams(location.search).get('tool')!=='portau'||
-       (action!=='list'&&navigator.userActivation?.isActive===false)){
+       (action!=='list'&&action!=='watch'&&navigator.userActivation?.isActive===false)){
       reply.postMessage({problem:'unavailable'});reply.close();return;
     }
     const result=await request('portau',{binding,action,name});
