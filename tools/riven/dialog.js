@@ -128,7 +128,9 @@ function openLoadDialog(){
   setupActions.append(dialogButton('Close',closeSetupDialog));
 }
 document.addEventListener('calculator-view-change',e=>{
-  if(e.detail.view!=='riven'&&!setupOverlay.hidden){setupDialogReturnFocus=null;closeSetupDialog()}
+  if(e.detail.view==='riven')return;
+  if(!setupOverlay.hidden){setupDialogReturnFocus=null;closeSetupDialog()}
+  else setupDialogRevision++; // Discard a pending clipboard fallback on navigation.
 });
 $('saveSetupBtn').addEventListener('click',()=>openSaveDialog());
 $('loadSetupBtn').addEventListener('click',openLoadDialog);

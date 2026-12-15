@@ -340,12 +340,25 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   assert.equal(await subgroup('e','N').count(),1);
   assert.equal(await subgroup('v','N').count(),0);
   assert.equal(Number(await boardPanel('e').locator('time').getAttribute('data-end')),dusk);
+  // Hold a second provider while the latest world response crosses dusk.
+  // Tick must remember to refresh even if the previous request is busy.
+  let release;
+  const delayed=new Promise(resolve=>{release=resolve});
+  await page.route('https://oracle.browse.wf/location-bounties',async route=>{
+    await delayed;await route.fallback();
+  },{times:1});
+  await once(world,timed);
+  const received=page.waitForResponse(world);
+  await $('#btRefresh').click();
+  await received;
   await once(world,timed);
   await page.evaluate(t=>{window.bountyNow=Date.now;Date.now=()=>t},dusk);
   try{
+    await wait(()=>document.querySelector('#btRefresh').disabled&&!document.querySelector('#btBoards [data-board=e] [data-tier=N]'));
+    release();
     await wait(()=>!document.querySelector('#btRefresh').disabled&&document.querySelector('#btBoards [data-board=v] [data-tier=N]'));
     assert.equal(await subgroup('e','N').count(),0);
-  }finally{await page.evaluate(()=>{Date.now=window.bountyNow})}
+  }finally{release();await page.evaluate(()=>{Date.now=window.bountyNow})}
   await refreshBoard();
   const fallback=await page.evaluate(()=>{
     const d=window.bountyDetails.en.split('|'),w=window.bountyWords.en.split('|');

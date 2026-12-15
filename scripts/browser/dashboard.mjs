@@ -215,7 +215,19 @@ export default async function({$,page,wait,overflow,width}){
     await page.keyboard.press('Escape');
   }
   assert(await overflow()<=3,'Calendar or effect overflow '+width);
+  await page.evaluate(async()=>{
+    const key='codex-dashboard-v1';
+    await navigator.locks.request(key,()=>{});
+    const latest=JSON.parse(localStorage.getItem(key));
+    latest.closed=['news'];
+    localStorage.setItem(key,JSON.stringify(latest));
+  });
   await card('fissures').locator('.dash-tab').nth(2).click();
+  assert(await page.evaluate(async()=>{
+    const key='codex-dashboard-v1';
+    await navigator.locks.request(key,()=>{});
+    return JSON.parse(localStorage.getItem(key)).closed.includes('news');
+  }),'Changing a tab keeps another window’s collapsed panels');
   await wait(()=>document.querySelector('#dashGrid [data-panel=fissures]').textContent.includes('Fornax'));
   await card('cycles').locator('.dash-fold').click();
   await card('cycles').locator('.dash-row').first().waitFor({state:'hidden'});

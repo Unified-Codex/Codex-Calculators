@@ -86,7 +86,7 @@ function buildResultEntry(v,k,cfg){
   const doubleRange=doubledLabel?`${fmt(lo*2,u)} ${rivenLabel('to')} ${fmt(hi*2,u)}`:null;
   const rangeText=`${fmt(lo,u)} ${rivenLabel('to')} ${fmt(hi,u)}`;
   return {
-    neg,name:s[0],base,u,e,lo,hi,heavyCrit,bowRate,doubledLabel,doubleRange,
+    neg,name:s[0],base,u,e,lo,hi,fl,heavyCrit,bowRate,doubledLabel,doubleRange,
     rangeText,
     copyRangeText:doubleRange?`${rangeText} | ${doubleRange} (${rivenLabel(doubledLabel)})`:rangeText
   };

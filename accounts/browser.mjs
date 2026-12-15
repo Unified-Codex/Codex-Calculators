@@ -235,6 +235,7 @@ async function checkStartup(context,width){
       }else{
         await Promise.all([detached,page.locator('iframe[title="Unified Tools"]').waitFor({state:'detached'})]);
         assert(frame.isDetached(),'Failed authentication must discard the prepared frame');
+        assert.equal(await page.locator('#entry a[data-t="2"]').getAttribute('href'),'?guest=1&tool=home');
         assert(await page.locator('#entry:not([aria-busy])').isVisible());
         assert.equal(await page.locator('#title').innerText(),'Sign in');
         assert(await page.locator('#desk').isHidden());
@@ -333,6 +334,9 @@ async function checkActions(context,width){
   assert(rejected);assert.equal(await storedZone(),'UTC');
   await Promise.all([page.waitForResponse(origin+'/api/save'),Promise.resolve().then(release)]);
   await page.locator('#status').filter({hasText:'Cannot sync this setting'}).waitFor();
+  await writeZone('UTC');
+  await synced();
+  assert.equal(await storedZone(),'UTC','Undoing an invalid edit clears the sync warning');
   await Promise.all([page.waitForResponse(origin+'/api/save'),writeZone('Europe/Paris')]);
   await synced();
   // The server writes successfully but the reply is lost. Undoing the edit
@@ -1013,6 +1017,11 @@ async function checkRestart(viewport){
     await checkDisplay(resumed.page,viewport);
     await resumed.frame.locator('#ptSolo').waitFor();
     console.log('Remembered sign-in restored Portau after restarting Chromium.');
+    await ctx.route('**/js/generated-bridge.js*',r=>r.abort(),{times:1});
+    await resumed.page.reload();
+    await resumed.page.locator('iframe[title="Unified Tools"][src*="_release_check="]:not([aria-busy])').waitFor();
+    await resumed.frame.locator('#ptSolo').waitFor();
+    console.log('Retried a dropped account bridge download.');
     // Simulate the previous release's handshake without intercepting navigations
     // (the browser needs to retain the frame's private fragment).
     await ctx.route('**/js/generated-bridge.js*',route=>route.fulfill({
@@ -1660,12 +1669,31 @@ async function checkFriends(){
       assert.equal(listeners().length,n,'one subscription per signed-in Portau menu');
     };
     await waitListeners(2);
+    // A hub visit during a solo game pauses the relay. Leaving solo must
+    // restore the live menu without requiring a second navigation.
+    await b.locator('#ptSolo').click();
+    await waitListeners(1);
+    await b.locator('#portauApp [data-calc-back]').click();
+    await b.locator('[data-open-calculator=portau]').click();
+    await b.locator('#ptLeave').click();
+    await waitListeners(2);
+    await action(b,'request').waitFor();
     const field=b.locator('#ptSocialName');
     await field.fill('Typing_123');
     await field.evaluate(el=>el.setSelectionRange(2,4));
+    // Lose the first read after a change, while the socket stays connected.
+    let lost=false;
+    await mobile.route(origin+'/api/portau',route=>{
+      const req=route.request();
+      if(!lost&&req.method()==='POST'&&req.postDataJSON().action==='list'){
+        lost=true;return route.abort();
+      }
+      return route.continue();
+    });
     await a.locator('#ptSocialName').fill('moon_two');await action(a,'request').click();
     await action(a,'cancel').waitFor();
-    await action(b,'accept').waitFor({timeout:3000});
+    await action(b,'accept').waitFor({timeout:5000});
+    assert(lost,'The incoming request recovered from a failed background read');
     assert.deepEqual(await field.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,document.activeElement===el]),
       ['Typing_123',2,4,true],'background updates must leave the name field intact');
     await action(b,'accept').click();

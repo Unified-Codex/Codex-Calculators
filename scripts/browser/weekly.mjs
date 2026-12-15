@@ -67,6 +67,20 @@ export default async function weekly({$,page,wait,welcome}){
     }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
   });
   assert.deepEqual(countsAtReset,[2,1,true]);
+  const staleUndo=await page.evaluate(async()=>{
+    const original=Date.now,next=Date.UTC(2030,0,14);
+    try{
+      Date.now=()=>next-10;
+      await window.codexWeeklies.toggle('catulast',true);
+      const undo=document.querySelector('[data-w-id=catulast][data-w-change=max]');
+      if(undo.closest('[data-weekly-id]').dataset.done!=='true')throw Error('Expected Undo');
+      Date.now=()=>next+10;
+      undo.click();
+      await navigator.locks.request('codex-calcs-weekly-tracker-v1',()=>{});
+      return JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast||0;
+    }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
+  });
+  assert.equal(staleUndo,0,'Undo from the previous week cannot finish the new week');
   const separateResets=await page.evaluate(async()=>{
     const original=Date.now;
     const friday=Date.UTC(2030,0,4);
@@ -84,5 +98,19 @@ export default async function weekly({$,page,wait,welcome}){
     }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
   });
   assert.deepEqual(separateResets,[['archon','conclave'],['archon'],['conclave']]);
+  const hidden=await page.evaluate(async()=>{
+    // A peer has just written, but its storage event has not been delivered yet.
+    const key='codex-calcs-weekly-hidden-v1';
+    localStorage.setItem(key,'["eta"]');
+    document.querySelector('[data-w-hide=eda]').click();
+    await navigator.locks.request(key,()=>{});
+    const both=JSON.parse(localStorage.getItem(key)).sort();
+    for(const id of ['eta','eda']){
+      document.querySelector('[data-w-show='+id+']').click();
+      await navigator.locks.request(key,()=>{});
+    }
+    return both;
+  });
+  assert.deepEqual(hidden,['eda','eta']);
   assert.equal(calls,0,'Repeated countdown updates reused the reset label');
 }

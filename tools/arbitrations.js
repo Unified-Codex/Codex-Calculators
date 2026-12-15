@@ -165,9 +165,23 @@ function updateConfig(){
   $('NewConfig').hidden=!!draft||!dirty||!$('NameForm').hidden;
   $('SaveConfig').hidden=!draft||!$('NameForm').hidden;
 }
-function persistConfigs(next,id){
-  try{localStorage.setItem(configKey,JSON.stringify({entries:[...next],active:id}));return true}
-  catch{$('ConfigError').textContent=words[59];return false}
+function persistConfigs(id,entry,onSaved){
+  window.codexPreferences.edit(configKey,()=>{
+    // A preset switch changes only the active ID. Another tab may already
+    // have added profiles whose storage events are still waiting.
+    const next=engine.profiles(read(configKey,{}).entries);
+    if(entry){
+      if([...next.keys()].some(k=>k.toLowerCase()===id.toLowerCase())){
+        $('ConfigError').textContent=words[58];return;
+      }
+      next.set(id,entry);
+    }
+    try{localStorage.setItem(configKey,JSON.stringify({entries:[...next],active:id}))}
+    catch{$('ConfigError').textContent=words[59];return}
+    configs.clear();
+    for(const [key,items] of next)configs.set(key,items);
+    onSaved?.();configOptions();
+  });
 }
 function closeName(){
   $('NameForm').hidden=true;$('ConfigName').value='';$('ConfigError').textContent='';
@@ -179,13 +193,13 @@ function askName(copy){
 }
 function loadConfig(id){
   active=id;draft='';selected=baseline();closeName();
-  persistConfigs(configs,id);configOptions();matrix();change();
+  persistConfigs(id);configOptions();matrix();change();
 }
 function saveConfig(name){
-  const id='c:'+name,next=new Map(configs);
-  next.set(id,[...selected]);
-  if(!persistConfigs(next,id))return;
-  configs.set(id,next.get(id));active=id;draft='';closeName();configOptions();$('Config').focus();
+  const id='c:'+name;
+  persistConfigs(id,[...selected],()=>{
+    active=id;draft='';closeName();$('Config').focus();
+  });
 }
 on('Config',()=>{
   const id=$('Config').value;

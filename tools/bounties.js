@@ -31,7 +31,7 @@
   const visible=()=>document.documentElement.dataset.calculatorView==='bounties'&&!document.hidden;
   const active=()=>visible()||(alerts.enabled()&&saved.some(f=>f.mission&&f.tier&&!hidden.has(f.board)));
   const expanded=new Set(),openRewards=new Map();
-  let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,timer,next=0,failed=false,cached=true;
+  let w,d,lang,payout,extra,legacyFavorite,rows=[],busy=false,expiredDuringRefresh=false,timer,next=0,failed=false,cached=true;
   const feeds=sources.map((_,i)=>{
     const a=read('-boards-'+i,null);
     if(a&&!Number.isFinite(a.stamp))return {rows:[],stamp:0};
@@ -397,7 +397,7 @@
   // in for the regular board. Keep unexpired slots from the same rotation.
   async function refresh(){
     if(busy||!active())return;
-    busy=true;status();
+    busy=true;expiredDuringRefresh=false;status();
     const changed=new Set();
     const backup=window.codexBackupRequest();
     const results=await Promise.allSettled(sources.map(async([url,parse],i)=>{
@@ -460,7 +460,9 @@
     failed=results.some(x=>x.status==='rejected'||x.value);
     cached=feeds.some((f,i)=>f.rows.some(r=>r.end>Date.now()&&
       (results[i].status==='rejected'||r.retained)));
-    next=Date.now()+(failed?60000:300000);
+    // A job can roll over while another provider's response is pending.
+    // Preserve the request made by tick() for the next available second.
+    next=expiredDuringRefresh?0:Date.now()+(failed?60000:300000);
     if(changed.size)rebuild(changed);else status();
     alerts.observe(rows,r=>!r.retained&&initialized[r.source]&&results[r.source].status==='fulfilled'&&
       !hidden.has(r.board)&&saved.some(f=>alertMatch(r,f)),active(),
@@ -479,6 +481,7 @@
     alerts.flush();
     if(feeds.some(f=>f.rows.some(r=>r.end<=Date.now()))){
       for(const f of feeds)f.rows=f.rows.filter(r=>r.end>Date.now());
+      if(busy)expiredDuringRefresh=true;
       next=0;rebuild();
     }
     else if(visible())clocks();

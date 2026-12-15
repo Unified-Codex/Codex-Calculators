@@ -339,7 +339,13 @@
   function leave(){
     if(!solo&&state&&!state.closed&&online){
       leaving=true;act({type:'leave'});
-    }else{reset();render()}
+    }else{
+      // The relay was paused if we navigated away during solo play.
+      const resume=solo&&visible();
+      reset();
+      if(resume)conn.resume();
+      render();
+    }
   }
   $('Leave').onclick=$('ResultLeave').onclick=leave;
   $('Trade').onclick=()=>act({type:'trade',card:chosen});

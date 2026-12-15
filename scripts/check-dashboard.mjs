@@ -87,6 +87,10 @@ const old={id:'old',tier:'Lith',node:'Old (Earth)',missionType:'Capture',isHard:
   activation:new Date(now-120000).toISOString(),expiry:new Date(end).toISOString()};
 assert.equal(fx.observe([old],now-60000,true).rows.length,0,'An older fallback cannot revive a cancelled mission');
 
+const tauRaw={...old,node:'TauNode155',tier:'Omnia',isHard:true};
+const tauLabel={...tauRaw,node:'Coral (Perita)',id:'mirror'};
+const otherPath={...tauLabel,isHard:false,id:'normal'};
+assert.deepEqual(Array.from(fx.recoverRotation([tauRaw],[tauLabel,otherPath],now),m=>m.id).sort(),['normal','old']);
 const circuit=window.codexCircuitRotation,honors=window.codexHonorsRotation;
 for(const monday of [Date.UTC(2026,2,9),Date.UTC(2026,10,2)]){
   assert.equal(honors.stateAt(monday-1).end,monday);
@@ -156,6 +160,31 @@ for(const monday of [Date.UTC(2026,2,9),Date.UTC(2026,10,2)]){
   assert.equal(resumed.state.world.sortie.boss,'New','An older backup must not replace a newer panel');
   assert.equal(resumed.state.world.archonHunt.missions[0].type,'Defense');
   assert.equal(resumed.state.world.duviriCycle.state,'joy');
+  const previous=storage.get(key);
+  storage.clear();
+  const cycles=window.createDashboardFeed(()=>{});
+  cycles.selectFeeds({order:['cycles'],hidden:[]});
+  payload={...primary,cetusCycle:{...active,state:'day',isDay:false},vallisCycle:{...active,state:'warm',isWarm:false}};
+  backup.cetusCycle={...active,state:'night',isDay:false};
+  backup.cetusTime=now-10500;
+  await cycles.refresh(true);
+  assert.equal(cycles.state.world.cetusCycle.state,'night','A contradictory clock cannot block a healthy mirror');
+  assert.equal(cycles.state.world.vallisCycle.state,'cold');
+  assert.equal(cycles.state.boards[3].length,2);
+  payload={...primary,timestamp:date(-1000),cetusCycle:{...active,isDay:true},vallisCycle:{...active,isWarm:true}};
+  await cycles.refresh(true);
+  assert.equal(cycles.state.world.cetusCycle.state,'day');
+  assert.equal(cycles.state.world.vallisCycle.state,'warm');
+  payload=null;
+  storage.clear();
+  backup.fissureTime=now;
+  backup.fissures=Array.from({length:4},(_,i)=>({...old,id:'backup'+i,node:'Station '+i}));
+  const mirror=window.createDashboardFeed(()=>{});
+  mirror.selectFeeds({order:['fissures'],hidden:[]});
+  await mirror.refresh(true);
+  assert.equal(mirror.state.missions.length,4);
+  assert.equal(mirror.status().time,backup.fissureTime);
+  storage.set(key,previous);
   let respond;
   window.codexRotations=()=>new Promise(done=>{respond=done});
   const late=window.createDashboardFeed(()=>{});

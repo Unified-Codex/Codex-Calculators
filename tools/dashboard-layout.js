@@ -10,11 +10,29 @@ window.createDashboardLayout=(paint)=>{
     return {order:[...new Set([...valid(saved.order),...ids])],hidden:valid(saved.hidden),closed:valid(saved.closed),selection};
   }
   const state=restore(prefs.readJSON(key,{})),list=$('dashOrder'),dialog=$('dashDialog');
-  function save(){prefs.writeJSON(key,state);paint()}
+  let revision=0;
+  function save(apply){
+    // Keep controls responsive while serializing only this edit against the
+    // latest layout. A slow write must not undo a later local interaction.
+    const current=++revision;
+    apply(state);
+    paint();
+    prefs.edit(key,()=>{
+      const next=restore(prefs.readJSON(key,{}));
+      apply(next);
+      if(!prefs.writeJSON(key,next)||current!==revision||JSON.stringify(state)===JSON.stringify(next))return;
+      Object.assign(state,next);
+      if(dialog.open&&!drag)render();
+      paint();
+    });
+  }
   function toggle(group,id){
-    const set=new Set(state[group]);
-    if(!set.delete(id))set.add(id);
-    state[group]=[...set];save();
+    const include=!state[group].includes(id);
+    save(next=>{
+      const set=new Set(next[group]);
+      if(include)set.add(id);else set.delete(id);
+      next[group]=[...set];
+    });
   }
   let cards,w,drag;
   function move(from,to){
@@ -26,7 +44,8 @@ window.createDashboardLayout=(paint)=>{
       item.querySelector('.dash-up').disabled=i===0;
       item.querySelector('.dash-down').disabled=i===state.order.length-1;
     }
-    save();
+    const order=state.order.slice();
+    save(next=>{next.order=order});
   }
   function render(){
     list.replaceChildren();
@@ -71,13 +90,13 @@ window.createDashboardLayout=(paint)=>{
   list.onlostpointercapture=()=>{drag?.row.classList.remove('moving');drag=null};
   $('dashEdit').onclick=()=>{render();dialog.showModal();list.scrollTop=0};
   $('dashDone').onclick=()=>dialog.close();
-  $('dashReset').onclick=()=>{Object.assign(state,restore());render();save()};
+  $('dashReset').onclick=()=>{save(next=>Object.assign(next,restore()));render()};
   prefs.watch(key,()=>{
     Object.assign(state,restore(prefs.readJSON(key,{})));
     if(dialog.open)render();
     paint();
   });
-  return {state,toggle,select(id,value){state.selection[id]=value;save()},
+  return {state,toggle,select(id,value){save(next=>{next.selection[id]=value})},
     update(next,words){
       const changed=w!==words;
       cards=next;w=words;

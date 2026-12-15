@@ -41,17 +41,21 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
   function save(){
     try{localStorage.setItem(KEY,JSON.stringify(state));dirty=false}catch(e){if(!dirty)window.codexPreferences.warn();dirty=true}
   }
+  let hiddenDirty=false;
   function restoreHidden(){
     try {
       const saved=JSON.parse(localStorage.getItem(HIDDEN_KEY)||'[]');
       hidden=new Set(Array.isArray(saved)?saved.filter(id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(valid,id)):[]);
     }catch(e){hidden=new Set()}
   }
-  function saveHidden(){window.codexPreferences.write(HIDDEN_KEY,JSON.stringify([...hidden]))}
   function setHidden(id,hide){
     if(!Object.prototype.hasOwnProperty.call(valid,id))return;
-    if(hide)hidden.add(id);else hidden.delete(id);
-    saveHidden();render();
+    window.codexPreferences.edit(HIDDEN_KEY,()=>{
+      if(!hiddenDirty)restoreHidden();
+      if(hide)hidden.add(id);else hidden.delete(id);
+      hiddenDirty=!window.codexPreferences.writeJSON(HIDDEN_KEY,[...hidden]);
+      render();
+    });
   }
   function restore(){
     // Removing the saved entry must also clear the previous tab's in-memory copy.
@@ -218,7 +222,10 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   list.addEventListener('click',e=>{
     const btn=e.target.closest('[data-w-change]');if(!btn)return;
     const task=valid[btn.dataset.wId];if(!task)return;
-    update(task.id,btn.dataset.wChange);
+    // Preserve the action the player clicked even if a reset or another tab
+    // changes the value before the write lock is granted.
+    const action=btn.dataset.wChange;
+    update(task.id,action==='max'?btn.closest('[data-weekly-id]').dataset.done!=='true':action);
   });
   wrap.querySelectorAll('[data-weekly-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.weeklyFilter;render()}));
   $('weeklyClear').addEventListener('click',()=>{
@@ -237,7 +244,7 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
   document.addEventListener('calculator-view-change',watchWeek);
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
   window.codexPreferences.watch(KEY,()=>{if(!dirty)restore();inform('');render()});
-  window.codexPreferences.watch(HIDDEN_KEY,()=>{restoreHidden();render()});
+  window.codexPreferences.watch(HIDDEN_KEY,()=>{hiddenDirty=false;restoreHidden();render()});
   // The dashboard edits the same validated weekly state, including Friday resets.
   window.codexWeeklies={
     summary(){

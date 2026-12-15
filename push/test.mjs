@@ -901,6 +901,47 @@ test('a trusted future adapter inherits timing, future activation guards and bou
   assert(!h.engine.get('recent-'+feed).some(([id])=>id===event.id));
   event={...event,topics:['fixture-future|a',topic]};await h.tick(h.target+7500);assert.equal(h.posts.length,3);
 });
+test('late field sites reach only newly matching favorites across restart',async t=>{
+  const data=feedFixture('field'),hour=3600000;
+  let phase=0;
+  const h=timedHarness(t,'field',data.filters,time=>{
+    const raw=data.raw(0,h.target+(phase?2:1)*hour);
+    if(phase>=2)raw.CetusSyndicate.TentC=raw.CetusSyndicate.TentA;
+    if(phase===3)delete raw.CetusSyndicate.TentA;
+    return parse('field',raw,time);
+  });
+  const broad=h.record(411),specific=h.record(412),both=h.record(413);
+  specific.filters.bounties[0].search='Tent C';
+  both.filters.bounties.push(specific.filters.bounties[0]);
+  for(const record of [broad,specific,both])await h.engine.api(record);
+  await h.tick(h.target);assert.equal(h.posts.length,0);
+  phase=1;await h.tick(h.target+hour+4000);
+  assert.deepEqual(h.posts.map(p=>p.sub.endpoint),[broad.endpoint,both.endpoint]);
+  phase=2;h.reopen();await h.tick(h.engine.get('times').field);
+  assert.equal(h.posts.length,3);assert.equal(h.posts[2].sub.endpoint,specific.endpoint);
+  assert.match(h.posts[2].msg.body,/Tent C/);assert.equal(h.posts[2].msg.tag,h.posts[0].msg.tag);
+  phase=3;h.reopen();await h.tick(h.engine.get('times').field);
+  phase=4;await h.tick(h.engine.get('times').field);assert.equal(h.posts.length,3);
+  const legacy=h.engine.get('recent-field').map(row=>row.slice(0,2));
+  h.engine.put('recent-field',legacy);h.reopen();
+  await h.tick(h.engine.get('times').field);assert.equal(h.posts.length,3);
+});
+test('delayed test is canceled only when its own tracker is disabled',async()=>{
+  const {engine,posts}=harness(),{record}=fixture(414);
+  const other=feedFixture('fissures').filters;
+  const both={...record,filters:{...record.filters,...other}};
+  assert((await engine.api(both)).ok);
+  assert((await engine.api({...record,op:'test',scope:'arbitrations',delay:15})).ok);
+  await engine.api(record);
+  assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,1);
+  await engine.api(both);
+  await engine.api({...record,filters:other});
+  assert.equal(engine.one('SELECT count(*) n FROM test_jobs').n,0);
+  assert.equal(engine.one('SELECT count(*) n FROM test_results').n,0);
+  await engine.api(both);
+  await engine.drainTests(Date.now()+16000);
+  assert.equal(posts.length,0);
+});
 test('delayed lock-screen test survives the page closing, respects limits and cancels on opt-out',async()=>{
   const {engine,posts,s,env}=harness(),{record}=fixture(11);
   await engine.api(record);await engine.run();

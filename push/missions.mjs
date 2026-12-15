@@ -183,7 +183,9 @@ export function describe(event,prefs){
   }else if(scope==='bounties'){
     const b=bounty(lang);
     const rows=r.sites?r.sites.map(site=>b.decorate({...r,site})):[b.decorate(r)];
-    const matches=rows.filter(item=>filters.bounties?.some(rule=>!prefs.hidden.includes(r.board)&&bt.alertMatch(item,rule)));
+    const wanted=item=>filters.bounties?.some(rule=>!prefs.hidden.includes(r.board)&&bt.alertMatch(item,rule));
+    if(event.priorSites?.some(site=>wanted(b.decorate({...r,site}))))return null;
+    const matches=rows.filter(wanted);
     if(!matches.length)return null;
     parts=[b.boardName(r.board),b.tierName(r.tier),matches[0].name,matches[0].objective,matches.map(m=>m.location).filter(Boolean).join(', ')];
   }else return null;

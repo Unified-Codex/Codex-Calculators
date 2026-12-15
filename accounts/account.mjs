@@ -11,6 +11,7 @@ const moveFlag=onNew&&new URLSearchParams(location.search).get('move');
 const guestLanguage=(navigator.languages?.[0]||navigator.language).split('-')[0];
 const tool=new URLSearchParams(location.search).get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
+if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool));
 let words,moveLabels;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:'en';
@@ -26,7 +27,8 @@ language(guestLanguage);
 $('moveAccount').hidden=!onOld;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
-let signingOut=false,rejected=false,active=false,expired=null,owner,recovering=null;
+const rejected=new Set();
+let signingOut=false,active=false,expired=null,owner,recovering=null;
 let unconfirmed=new Set();
 let collisions=new Set(),manualRetry=false;
 function collide(...names){
@@ -126,7 +128,7 @@ function claimAlert({claim,events,scope},source){
 function status(index,risk=false) {
   if(index===3||index===10){
     if(conflict){index=9;risk=true}
-    else if(rejected){index=11;risk=true}
+    else if(rejected.size){index=11;risk=true}
     else if(manualRetry&&dirty()){index=6;risk=true}
     else if(dirty())index=5;
     else if(stale.size)index=10;
@@ -167,7 +169,7 @@ function reset() {
   desktop?.stop();desktop=null;
   active=false;clearTimeout(timer);port?.close();port=null;
   peers?.close();peers=null;sessionName='';reading++;stale.clear();
-  conflict=false;rejected=false;refreshAfterSave=false;
+  conflict=false;rejected.clear();refreshAfterSave=false;
   for(const release of holds.values())release();
   heard.clear();
   $('surface').replaceChildren();
@@ -292,6 +294,7 @@ function mount(route=target,retry=false,preparing=false) {
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   desktop?.stop();desktop=null;
   port?.close();port=null;stale.clear();
+  if(rejected.size){rejected.clear();status(3)}
   const frame=document.createElement('iframe'),nonce=crypto.randomUUID();
   frame.title='Unified Tools';
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
@@ -399,22 +402,29 @@ function mount(route=target,retry=false,preparing=false) {
         return;
       }
       if(data.remount&&tools.has(data.remount)){mount('?tool='+data.remount);return}
-      if(data.rejected){rejected=true;status(11,true);return}
+      if(keys.includes(data.rejected)){
+        if(!$('retry').hidden&&dirty())manualRetry=true;
+        rejected.add(data.rejected);status(3);return;
+      }
+      if(keys.includes(data.restored)){
+        if((prefs[data.restored]??null)===data.value&&rejected.delete(data.restored))status(3);
+        return;
+      }
       if(data.error){status(10,true);return}
       if(data.desktop){void desktop.handle(data.desktop);return}
       if(data.claim){claimAlert(data,port);return}
       if(data.portau===true&&ports.length===1){attachPortau(ports[0]);return}
       const {key,value,previous}=data;
       if(!keys.includes(key) || (value!==null && typeof value!=='string'))return;
-      if((prefs[key]??null)===value){stale.delete(key);return}
+      if((prefs[key]??null)===value){stale.delete(key);if(rejected.delete(key))status(3);return}
       const next={...prefs};
       if(value===null)delete next[key];else next[key]=value;
       if(!valid(next)){
         port.postMessage({patch:[{key,previous:value,value:prefs[key]??null}]});
-        rejected=true;status(11,true);return;
+        rejected.add(key);status(3);return;
       }
       if((prefs[key]??null)!==previous)collide(key);
-      prefs=next;rejected=false;
+      prefs=next;rejected.delete(key);
       if(key==='rc-pal')window.codexChromePalette?.(value);
       if(conflict){clearTimeout(timer);status(9,true);return}
       if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
@@ -746,7 +756,7 @@ $('moveDialog').addEventListener('cancel',stopAttempt);
 $('moveStop').onclick=cancelMove;
 function cleanSource(attempt){
   return active&&attempt===outgoing&&$('moveDialog').open&&binding===attempt.session&&
-    !signingOut&&!dirty()&&!pending&&!conflict&&!rejected&&!stale.size;
+    !signingOut&&!dirty()&&!pending&&!conflict&&!rejected.size&&!stale.size;
 }
 function moveStopped(message){
   stopAttempt();
@@ -926,9 +936,9 @@ async function boot(){
 }
 // Only public, release-versioned assets and validated catalogs use this cache.
 window.codexOffline(async()=>{
-  if(expired||recovering||busy||signingOut||conflict||rejected)return false;
+  if(expired||recovering||busy||signingOut||conflict||rejected.size)return false;
   if(!active)return !$('oauth').hidden;
   if(pending||dirty())await sync();
-  return active&&!signingOut&&!expired&&!pending&&!dirty()&&!conflict&&!rejected;
+  return active&&!signingOut&&!expired&&!pending&&!dirty()&&!conflict&&!rejected.size;
 });
 boot();

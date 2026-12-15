@@ -96,6 +96,22 @@ function harness(login='',configure=()=>{}){
   };
 }
 
+for(const op of ['test','delayedTest'])test(op+' releases controls after a stalled subscription lookup',async()=>{
+  const h=harness(),reply=deferred();
+  await h.idle();
+  h.state.getSubscription=()=>reply.promise;
+  const pending=h.host.handle({scope:'bounties',op});
+  await h.idle();
+  assert(h.snapshot().working);
+  await h.advance(21000);
+  assert(!h.snapshot().working);
+  await pending;
+  reply.resolve(h.state.native);await h.idle();
+  assert.deepEqual(h.ops(),[]);
+  assert.deepEqual(h.record(),h.initial);
+  h.host.stop();
+});
+
 // Only model DOM behavior used by these controls. Real guest and opaque-frame
 // interaction is also exercised by the browser regression gate.
 function controlsHarness(h){

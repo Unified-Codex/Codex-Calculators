@@ -21,6 +21,14 @@
   const setSlots=frames=>slots.forEach((s,i)=>s.value=frames?.[i]||'');
   let lang,w,rotation=week(),publicView=false,running,result,notice='',personal=null;
   const saved=prefs.readJSON(store);
+  // An older tab must not restore an opted-out name or overwrite another
+  // player's history when a prediction finishes after a storage change.
+  let remembered=JSON.stringify(saved);
+  prefs.watch(store,()=>{
+    const current=JSON.stringify(prefs.readJSON(store));
+    if(remembered!==current)remember.checked=false;
+    remembered=current;
+  });
   if(typeof saved?.name==='string'&&saved.name.length<=64){
     name.value=saved.name;remember.checked=true;
     const prior=model.history(saved,rotation);
@@ -97,7 +105,9 @@
   function storeInputs(){
     const username=model.clean(name.value);
     if(!remember.checked||!username)return;
-    prefs.writeJSON(store,{name:username,week:rotation,mode:mode.value,slots:mode.value==='auto'?[]:slots.map(s=>s.value)});
+    if(remembered!==JSON.stringify(prefs.readJSON(store))){remember.checked=false;return}
+    const entry={name:username,week:rotation,mode:mode.value,slots:mode.value==='auto'?[]:slots.map(s=>s.value)};
+    if(prefs.writeJSON(store,entry))remembered=JSON.stringify(entry);
   }
   async function submit(){
     if(rotation!==week()){rollover();localize();return}
@@ -139,8 +149,10 @@
   mode.onchange=()=>{setSlots(mode.value==='current'&&result?model.suitNames(result.offers):[]);reset()};
   for(const s of slots)s.onchange=reset;
   remember.onchange=()=>{
-    if(remember.checked){if(result)storeInputs()}
-    else try{localStorage.removeItem(store)}catch{prefs.warn()}
+    if(remember.checked){
+      remembered=JSON.stringify(prefs.readJSON(store));
+      if(result)storeInputs();
+    }else if(prefs.write(store,null))remembered=JSON.stringify(null);
   };
   $('invCorrect').onclick=()=>{
     mode.value='current';setSlots(model.suitNames(result.offers));reset();

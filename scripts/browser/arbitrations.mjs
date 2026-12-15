@@ -46,15 +46,26 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await mirror.check();
   assert.deepEqual([...new Set(await $('#arbRows .ar-place b').allTextContents())],['Tyana Pass']);
   await $('#arbSaveConfig').click();
+  const settleProfiles=()=>page.evaluate(()=>navigator.locks.request('codex-arbitrations-v1-configs',()=>{}));
+  await settleProfiles();
   assert.equal(await config.inputValue(),'c:Mirror');
   await mirror.uncheck();
   assert(await newConfig.isVisible());
   assert.equal(await rows.count(),total);
   await mirror.check();assert(await newConfig.isHidden());
   await grid.first().check();await newConfig.click();await nameField.fill('Pair');await $('#arbConfirmName').click();
+  await settleProfiles();
   assert.equal((await checked()).length,2);
   await config.selectOption('c:Mirror');assert.deepEqual(await checked(),['Mirror Defense · S']);
+  await settleProfiles();
+  await page.evaluate(()=>{
+    const key='codex-arbitrations-v1-configs',latest=JSON.parse(localStorage.getItem(key));
+    latest.entries.push(['c:Overnight',[]]);
+    localStorage.setItem(key,JSON.stringify(latest));
+  });
   await config.selectOption('all');
+  await settleProfiles();
+  assert.equal(await config.locator('option[value="c:Overnight"]').count(),1);
   await grid.first().check();
   await $('#arbReset').click();
   assert.deepEqual(await checked(),basics);

@@ -42,6 +42,9 @@ function syncExclusions(){const hidden=physical.map(n=>{const i=STAT_INDEX.get(n
 function labels(){
  t=dict[locale()]||dict.en;
  ['rollTitle','rollIntro','rollLayoutLabel','rollCyclesLabel','rollBudgetLabel','rollIPTitle','rollIPInfo','rollCompute'].forEach((id,i)=>{$(id).textContent=t[i]});
+ for(const {id,p,n} of layouts){
+   $('rollLayout').querySelector('[value="'+id+'"]').textContent=p+' '+t[8]+' / '+n+' '+t[9];
+ }
  $('rollCostOpen').textContent=t[0];$('rollCostClose').setAttribute('aria-label',t[23]);
  $('rollIPChecks').querySelectorAll('label span').forEach((el,i)=>el.textContent=t[24+i]);
  const parts=rollExtras[locale()]||rollExtras.en;
@@ -201,7 +204,7 @@ function renderResult({start,budget,pairs},result){
  line('small',words[5]);
 }
 
-function open(){lastFocus=document.activeElement;labels();$('rollLayout').value=C[st.c]?.id||'3/1';syncExclusions();chosen=[];previousLayout=null;const cfg=layout();for(let k=0;k<cfg.p+cfg.n;k++){const i=st.sel[k];chosen.push(new Set(Number.isInteger(i)&&i>=0?[i]:[]))}buildSlots();$('rollOutput').replaceChildren();overlay.dataset.priorOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';$('rollCostClose').focus()}
+function open(){setupDialogRevision++;lastFocus=document.activeElement;labels();$('rollLayout').value=C[st.c]?.id||'3/1';syncExclusions();chosen=[];previousLayout=null;const cfg=layout();for(let k=0;k<cfg.p+cfg.n;k++){const i=st.sel[k];chosen.push(new Set(Number.isInteger(i)&&i>=0?[i]:[]))}buildSlots();$('rollOutput').replaceChildren();overlay.dataset.priorOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';$('rollCostClose').focus()}
 function close(focus=true){
   if(overlay.hidden)return;
   invalidate();worker?.terminate();worker=null;
@@ -217,5 +220,5 @@ function close(focus=true){
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
  });
 $('rollClear').addEventListener('click',()=>{chosen=chosen.map(()=>new Set());syncExclusions();buildSlots();$('rollOutput').replaceChildren()});$('rollCostOpen').addEventListener('click',open);$('rollCostClose').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close()});document.addEventListener('keydown',e=>{if(!overlay.hidden&&e.key==='Escape')close()});for(const field of ['rollCycles','rollBudget'])$(field).addEventListener('input',invalidate);
-$('rollLayout').addEventListener('change',buildSlots);$('rollIPChecks').addEventListener('change',buildSlots);$('rollCompute').addEventListener('click',compute);$('rivenLanguage')?.addEventListener('change',()=>{labels();if(!overlay.hidden)buildSlots()});labels();
+$('rollLayout').addEventListener('change',buildSlots);$('rollIPChecks').addEventListener('change',buildSlots);$('rollCompute').addEventListener('click',compute);document.addEventListener('codex-language-changed',()=>{labels();if(!overlay.hidden)buildSlots()});labels();
 })();

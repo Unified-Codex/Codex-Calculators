@@ -22,7 +22,7 @@ window.portauSocial=function(root,conn){
   panel.append(status,body);root.append(toggle,panel);
 
   let words,profile,issue='',draft='',pending=false,visible=false,generation=0;
-  let reading=false,dirty=false,live=false;
+  let reading=false,dirty=false,live=false,stale=false,retry;
   const order=['wins','losses','draws','points','bestScore','streak','bestStreak'];
   const namePattern=/^[A-Za-z0-9_]{3,20}$/;
   function button(action,click,primary=false){
@@ -64,17 +64,31 @@ window.portauSocial=function(root,conn){
       if(el.textContent!==String(profile.stats[key]))el.textContent=profile.stats[key];
     }
   }
-  async function refresh(){
+  async function refresh(allowRetry=true){
     if(!visible||pending||reading||!dirty)return;
+    clearTimeout(retry);
     const serial=generation;
     reading=true;dirty=false;
     try{
-      const data=await conn.social('list');
+      let data;
+      try{data=await conn.social('list')}catch{}
       if(!visible||serial!==generation)return;
       if(data&&!data.problem&&data.profile!==undefined){
+        stale=false;
         if(issue==='unavailable'||issue==='loading')message('');
         apply(data.profile);
-      }else if(profile===undefined&&!panel.hidden){message('unavailable');draw()}
+      }else{
+        stale=true;
+        if(!panel.hidden){
+          message('unavailable');
+          if(profile===undefined)draw();
+        }
+        // Retry only the missed snapshot. Never repeat a player action or poll an idle menu.
+        if(allowRetry&&!dirty)retry=setTimeout(()=>{
+          if(!visible||serial!==generation)return;
+          dirty=true;void refresh(false);
+        },1000);
+      }
     }finally{
       reading=false;
       if(dirty)void refresh();
@@ -84,7 +98,7 @@ window.portauSocial=function(root,conn){
     if(!visible)return;
     if(state==='empty'){
       live=false;
-      if(!pending){generation++;dirty=false;message('');apply(null)}
+      if(!pending){generation++;dirty=false;stale=false;clearTimeout(retry);message('');apply(null)}
       else dirty=true;
       return;
     }
@@ -96,6 +110,7 @@ window.portauSocial=function(root,conn){
   }
   async function perform(action,name){
     if(pending||!visible||panel.hidden)return;
+    clearTimeout(retry);
     const serial=++generation;
     const origin=body.contains(document.activeElement)?document.activeElement:null;
     pending=true;body.inert=true;body.setAttribute('aria-busy','true');
@@ -117,7 +132,7 @@ window.portauSocial=function(root,conn){
     }
     message('');
     if(reply.started)return;
-    profile=reply.profile;
+    profile=reply.profile;stale=false;
     if(['claim','request','erase'].includes(action))draft='';
     draw();
     if(origin&&document.activeElement===document.body){
@@ -229,7 +244,7 @@ window.portauSocial=function(root,conn){
   }
   function clear(){
     generation++;pending=false;toggle.disabled=false;profile=undefined;draft='';
-    dirty=false;live=false;counts();
+    clearTimeout(retry);dirty=false;live=false;stale=false;counts();
     body.replaceChildren();body.inert=false;body.removeAttribute('aria-busy');message('');
   }
   toggle.onclick=()=>{
@@ -237,7 +252,7 @@ window.portauSocial=function(root,conn){
     toggle.setAttribute('aria-expanded',String(!panel.hidden));
     if(panel.hidden){body.replaceChildren();return}
     draw();
-    if(!live&&profile!==undefined&&!pending){dirty=true;void refresh()}
+    if((!live||stale)&&profile!==undefined&&!pending){dirty=true;void refresh()}
     else if(profile===undefined&&!pending&&!reading)run('list');
   };
   return {show(show){

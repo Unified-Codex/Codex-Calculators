@@ -35,6 +35,19 @@ export default async function({page,$,overflow}){
   assert.deepEqual(calls.at(-1).s,confirmed);
   assert.match(await cards.nth(2).innerText(),/Wukong/);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-invigorations-v1')).slots[2]),'Wukong');
+  // Simulate a second tab opting out just before this prediction completes.
+  await page.evaluate(()=>localStorage.removeItem('codex-invigorations-v1'));
+  await predict.click();await ready();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('codex-invigorations-v1')),null);
+  assert(!await $('#invRemember').isChecked());
+  await $('#invRemember').check();
+  await page.evaluate(()=>{
+    const key='codex-invigorations-v1';
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}));
+  });
+  assert(!await $('#invRemember').isChecked());
+  assert.equal(await name.inputValue(),'Test_Tenno#123');
   missingCurrent=true;
   await predict.click();
   await cards.first().filter({hasText:'Unknown'}).waitFor();

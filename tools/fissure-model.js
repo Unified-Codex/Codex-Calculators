@@ -3,7 +3,8 @@ window.codexFissureModel=(()=>{
   const key=(mode,node)=>mode+'|'+fold(node);
   const group=m=>m.isStorm?2:m.isHard?1:0;
   // Mirrors can use different IDs or timestamp precision for the same occurrence.
-  const identity=m=>JSON.stringify([key(group(m),m.node),m.tier,
+  const tauNode=m=>window.codexTauFissures.get(m.node)||window.codexTauFissures.get(m.nodeKey);
+  const identity=m=>JSON.stringify([key(group(m),tauNode(m)?.[0]||m.node),m.tier,
     Math.floor(Date.parse(m.activation)/1000),Math.floor(Date.parse(m.expiry)/1000)]);
   // Tau is a display tab. Keep actual paths for stars, saved nodes and alerts.
   const TAU=3;
@@ -71,7 +72,7 @@ window.codexFissureModel=(()=>{
       // Difficulty variants of a single storm share one card and one alert.
       const id=m.isStorm?JSON.stringify(['storm',m.node,m.tier,end]):m.id;
       const row={...m,id,start,end};
-      const tau=window.codexTauFissures.get(m.node)||window.codexTauFissures.get(m.nodeKey);
+      const tau=tauNode(m);
       if(tau){
         [row.node,row.missionType]=tau;
         if(/^TauNode\d+$/.test(row.enemy))delete row.enemy;

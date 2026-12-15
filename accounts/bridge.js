@@ -46,16 +46,23 @@ import {keys,valid} from './preferences.mjs';
     }
     const data=new Map(Object.entries(settings));
     window.codexDesktop.connect(request=>port1.postMessage({desktop:request}),desktop||{});
+    const invalid=new Set();
     function write(key,value) {
       const previous=data.get(key)??null;
-      if(previous===value)return;
+      if(previous===value){
+        // Undo can restore the last accepted value without a new save.
+        if(invalid.delete(key))port1.postMessage({restored:key,value});
+        return;
+      }
       if(synced.has(key)){
         const candidate=Object.fromEntries(keys.filter(k=>data.has(k)).map(k=>[k,data.get(k)]));
         if(value===null)delete candidate[key];else candidate[key]=value;
         if(!valid(candidate)){
-          port1.postMessage({rejected:true});
+          invalid.add(key);
+          port1.postMessage({rejected:key});
           throw new DOMException('Invalid account setting','DataError');
         }
+        invalid.delete(key);
         port1.postMessage({key,value,previous});
       }
       if(value===null)data.delete(key);else data.set(key,value);

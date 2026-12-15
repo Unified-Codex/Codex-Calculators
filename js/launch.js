@@ -147,7 +147,13 @@
   let resume=false;
   try{resume=parent===window&&localStorage.getItem('codex-account-enabled-v1')==='1'}catch{}
   if(sandbox){
-    void load(account.querySelector('script[src*="bridge"]'));
+    void load(account.querySelector('script[src*="bridge"]')).catch(()=>{
+      // Use the parent's existing single retry for an unusable frame. No
+      // version means the parent discards this port before sending settings.
+      const {port1,port2}=new MessageChannel();
+      parent.postMessage({nonce:location.hash.slice(1)},new URL(location.href).origin,[port2]);
+      port1.close();
+    });
   }else if(parent===window&&!params.has('guest')&&!/^#setup=/.test(location.hash)&&
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
     for(const sheet of document.querySelectorAll('link[rel="stylesheet"]'))sheet.remove();

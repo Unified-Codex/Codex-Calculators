@@ -133,7 +133,12 @@ $('shareSetupBtn').addEventListener('click',()=>{
   let code;
   try{code=encodeRivenCode(setupSnapshot());}
   catch(e){setStatus(window.rivenLocalizeCodeError?.(e.message)||e.message);return;}
-  copyText(code).then(()=>setStatus(rivenUi('Riven Code copied! Share it with anyone to restore this setup, even offline.'))).catch(()=>{
+  const revision=++setupDialogRevision;
+  const current=()=>revision===setupDialogRevision&&document.documentElement.dataset.calculatorView==='riven';
+  copyText(code).then(()=>{
+    if(current())setStatus(rivenUi('Riven Code copied! Share it with anyone to restore this setup, even offline.'));
+  }).catch(()=>{
+    if(!current())return;
     showSetupDialog('Copy Riven Code','Copy this compact, self-contained code. It works in both online and offline calculators without any server.');
     const field=document.createElement('input');field.type='text';field.readOnly=true;field.value=code;field.setAttribute('aria-label',rivenUi('Copy Riven Code'));
     setupContent.appendChild(field);

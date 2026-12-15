@@ -25,10 +25,20 @@ window.createDashboardFeed=paint=>{
       String(x?.typeKey||x?.type||'').toUpperCase().replace(/[^A-Z]/g,'')===name);
     return data?.[name];
   }
+  // Use the explicit boolean when a feed omits its phase name, but don't
+  // let contradictory clocks outrank a valid observation from another feed.
+  function cycleValue(name,value){
+    if(!value||typeof value!=='object'||!['cetusCycle','vallisCycle'].includes(name))return value;
+    const cetus=name==='cetusCycle',flag=cetus?value.isDay:value.isWarm;
+    const state=String(value.state??'').trim().toLowerCase();
+    if(typeof flag!=='boolean')return {...value,state};
+    const phase=cetus?(flag?'day':'night'):(flag?'warm':'cold');
+    return state&&state!==phase?null:{...value,state:phase};
+  }
   const recent=t=>Number.isSafeInteger(t)&&t<=now+minute&&t>now-day;
   for(const name of [...names,'cetusCycle']){
     const t=saved.observed?.[name]??saved.world?.[name]?.observed??saved.time;
-    if(section(saved.world,name)&&recent(t))observed[name]=t;
+    if(recent(t)&&cycleValue(name,section(saved.world,name)))observed[name]=t;
   }
   const valid=recent(saved.time);
   const fx=window.codexFissureModel;
@@ -38,7 +48,7 @@ window.createDashboardFeed=paint=>{
     nodes.every(id=>typeof id==='string'&&/^(?:Sol|Clan|Settlement|Tau)Node\d+$/.test(id))&&
     new Set(nodes).size===nodes.length;
   const state={
-    world:Object.fromEntries(Object.keys(observed).map(name=>[name,section(saved.world,name)])), time:valid?saved.time:0,
+    world:Object.fromEntries(Object.keys(observed).map(name=>[name,cycleValue(name,section(saved.world,name))])), time:valid?saved.time:0,
     missions:initial?.rows||[],missionTime:initial?.time||0,
     boards:[[],[],[],[]],boardTimes:[0,0,0,0],schedule:window.arbitrationSchedule.watch(next=>{
       state.schedule=next;
@@ -128,6 +138,7 @@ window.createDashboardFeed=paint=>{
     return Array.isArray(jobs)&&jobs.length>0&&jobs.every(job=>(arch(name)||job?.node)&&(job?.type||job?.missionType));
   }
   function accept(name,value,stamp,backup=false){
+    value=cycleValue(name,value);
     const now=Date.now(),prior=state.world[name],clock=name.endsWith('Cycle');
     if(!usable(name,value,now)){
       // An expired phase can anchor the estimated clock while the feed
@@ -227,10 +238,12 @@ window.createDashboardFeed=paint=>{
     flush();
   }
   function status(){
-    const stamps={world:Math.max(state.time,...Array.from(visibleFields,k=>observed[k]||0)),oracle:state.boardTimes[1],field:state.boardTimes[2],
+    const world=Math.max(state.time,needFissures?state.missionTime:0,needBoards?state.boardTimes[0]:0,
+      needCetus?Math.max(observed.cetusCycle||0,state.boardTimes[3]):0,...Array.from(visibleFields,k=>observed[k]||0));
+    const stamps={world,oracle:state.boardTimes[1],field:state.boardTimes[2],
       arbitration:(state.schedule?.checked||0)*1000,incursions:state.incursions?state.incursions.end-day:0};
     const names=[...wanted];
-    return {active:!!names.length,time:Math.max(0,...names.map(k=>state.updated[k]||stamps[k])),
+    return {active:!!names.length,time:Math.max(0,...names.map(k=>Math.max(state.updated[k]||0,stamps[k]))),
       cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-stamps.world>5*minute,
       failed:names.some(k=>state.failed.has(k))};
   }
@@ -242,7 +255,7 @@ window.createDashboardFeed=paint=>{
     return [...visibleFields].every(key=>{
       const field=other.dashboard?.[key];
       return field&&Number.isSafeInteger(field.time)&&field.time<=now+minute&&
-        field.time>=Math.max(now-minute,observed[key]||0)&&usable(key,field.value,now);
+        field.time>=Math.max(now-minute,observed[key]||0)&&usable(key,cycleValue(key,field.value),now);
     });
   }
   async function recover(task,fallback,missing={fissures:true,boards:true,cetus:true},primary){

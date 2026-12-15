@@ -246,7 +246,8 @@ export class Dispatch {
     const gone=[...old].filter(t=>!topics.has(t)),added=[...topics].filter(([t])=>!old.has(t));
     const starting=[...new Set(added.map(([,feed])=>feed))]
       .filter(feed=>!this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed));
-    budget.edits+=6+4*(gone.length+added.length);
+    const removedScopes=saved?Object.keys(JSON.parse(saved.prefs).filters).filter(scope=>!Object.hasOwn(prefs.filters,scope)):[];
+    budget.edits+=6+4*(gone.length+added.length)+2*removedScopes.length;
     if(budget.edits>MAX_EDITS)return limited('edits',((budget.day+1)*DAY-now)/1000);
     if(!saved&&this.one('SELECT count(*) AS n FROM devices').n>=1000)
       return limited('devices',(this.one('SELECT expires FROM devices ORDER BY expires LIMIT 1').expires-now)/1000);
@@ -254,6 +255,12 @@ export class Dispatch {
       this.put('budget',budget);
       const {id}=this.one('INSERT INTO devices(name,owner,sub,prefs,expires) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET sub=excluded.sub,prefs=excluded.prefs,expires=excluded.expires RETURNING id',
         name,owner,json(sub),json(prefs),now+90*DAY);
+      // Switching a tracker off also cancels its delayed test, even when
+      // another tracker keeps the same browser subscription active.
+      for(const scope of removedScopes){
+        this.sql('DELETE FROM test_jobs WHERE id=? AND scope=?',id,scope);
+        this.sql('DELETE FROM test_results WHERE id=? AND scope=?',id,scope);
+      }
       for(const t of gone)this.sql('DELETE FROM watch WHERE topic=? AND id=?',t,id);
       for(const [t,feed] of added)this.sql('INSERT INTO watch(topic,id,feed,armed) VALUES(?,?,?,?)',t,id,feed,now);
       // A feed that was unwatched needs a new baseline. Retain its queued jobs
@@ -338,19 +345,33 @@ export class Dispatch {
         }
       }
       const seen=new Set(recent.map(([id])=>id)),aliases=new Set(recent.map(row=>row[2]).filter(Boolean));
+      const fieldSites=feed==='field'?new Map(recent.map(row=>[row[0],row])):null;
       const fresh=[];
       for(const e of events){
         // Future activations stay unseen. A slow fetch can outlive a mission.
         if(!validEvent(e)||e.end<=Math.max(now,Date.now())||Number.isFinite(e.start)&&e.start>now||
-          seen.has(e.id)||aliases.has(e.alias))continue;
+          aliases.has(e.alias))continue;
+        if(seen.has(e.id)){
+          // A partial field response can add locations for the same mission.
+          // Keep pre-upgrade records and the initial silent baseline silent.
+          const prior=fieldSites?.get(e.id);
+          if(!Array.isArray(prior?.[3])||!Array.isArray(e.row?.sites))continue;
+          const sites=[...new Set(e.row.sites)].filter(site=>!prior[3].includes(site));
+          if(!sites.length)continue;
+          fresh.push({...e,priorSites:prior[3],row:{...e.row,sites}});
+          prior[3]=[...prior[3],...sites];
+          if(fresh.length===128)break;
+          continue;
+        }
         seen.add(e.id);if(e.alias)aliases.add(e.alias);
         fresh.push(e);
         if(fresh.length===128)break;
       }
       const ceiling=this.one('SELECT max(id) AS id FROM devices').id;
       for(const e of fresh){
-        recent.push(feed==='fissures'?[e.id,e.end,e.alias??null]:[e.id,e.end]);
         const start=eventStart(e),firstSample=first||!!primed&&!primed.includes(e.group);
+        if(!e.priorSites)recent.push(feed==='fissures'?[e.id,e.end,e.alias??null]:
+          fieldSites&&!firstSample&&Array.isArray(e.row?.sites)?[e.id,e.end,null,[...new Set(e.row.sites)]]:[e.id,e.end]);
         // An already-active first snapshot stays silent. A delayed first alarm
         // can recover any occurrence with a reliable start after watch arming.
         if(!ceiling||firstSample&&start===null)continue;
@@ -359,7 +380,11 @@ export class Dispatch {
           this.one('SELECT 1 FROM watch WHERE topic=? LIMIT 1',t));
         if(!eligible)continue;
         const tag=await hash(e.scope+':'+(e.alias??e.id));
-        this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',tag,json({...e,capturedAt:now,firstSample}),e.end,0,ceiling,now);
+        // A recovered location needs a separate delivery cursor, but shares
+        // the original tag so the same mission never stacks notifications.
+        const name=e.priorSites?await hash(tag+':'+json(e.priorSites)):tag;
+        this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',name,json({...e,capturedAt:now,firstSample,
+          ...(e.priorSites?{deliveryTag:tag}:{})}),e.end,0,ceiling,now);
       }
       // A successful empty snapshot establishes a baseline too. Retry times
       // alone cannot prove that a first feed read ever succeeded.
@@ -442,7 +467,7 @@ export class Dispatch {
         const message=Object.hasOwn(prefs.filters,event.scope)&&this.render(event,prefs);
         if(!message){delivery.canceled++;return}
         if(event.end<=Date.now()){delivery.expired++;return}
-        const result=await this.sendMessage(JSON.parse(row.sub),{...message,lang:prefs.lang,tag:'codex-'+job.name},key);
+        const result=await this.sendMessage(JSON.parse(row.sub),{...message,lang:prefs.lang,tag:'codex-'+(event.deliveryTag||job.name)},key);
         countOutcome(delivery,result);
         if(result.status===404||result.status===410)this.remove(id);
       }));

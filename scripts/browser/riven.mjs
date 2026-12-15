@@ -4,6 +4,7 @@ export default async function riven({$,page,wait}){
   const rank=page.getByRole('combobox',{name:'Riven rank',exact:true});
   assert.equal(await rank.inputValue(),'8');
   assert.deepEqual(await rank.locator('option').allTextContents(),Array.from({length:9},(_,i)=>'R'+i));
+  assert.match(await $('#res .card.n .mid').innerText(),/81\.0%.*-0\.75 × \(-1\)/);
   await rank.selectOption('0');
   assert.match(await $('#res').innerText(),/16\.9%/);
   assert(await page.evaluate(()=>decodeRivenCode(encodeRivenCode(setupSnapshot())).rank===0));
@@ -17,8 +18,17 @@ export default async function riven({$,page,wait}){
   assert.equal(await base.locator('td').last().innerText(),'84.4% to 103.1%');
   await crit.locator('.grade-toggle').click();
   await $('#bb').click();
+  await page.evaluate(()=>{
+    const original=window.codexCopyText;
+    window.codexCopyText=()=>new Promise((_,reject)=>{window.failCopy=reject});
+    document.querySelector('#shareSetupBtn').click();
+    window.codexCopyText=original;
+  });
   await $('#saveSetupBtn').click();
-  await $('#setupNameInput').fill('Rank four');await $('#setupNameInput').press('Enter');
+  await $('#setupNameInput').fill('Rank four');
+  await page.evaluate(()=>{window.failCopy(Error('clipboard denied'));delete window.failCopy});
+  assert.equal(await $('#setupNameInput').inputValue(),'Rank four');
+  await $('#setupNameInput').press('Enter');
   await $('#setupOverlay').waitFor({state:'hidden'});
   await rank.selectOption('7');
   const code=await page.evaluate(()=>encodeRivenCode(setupSnapshot()));
@@ -107,7 +117,21 @@ export default async function riven({$,page,wait}){
   await $('#s1').fill('Radiation Damage');
   await $('#s1 + ul li').getByText('Radiation Damage',{exact:true}).click();
   assert.equal(await $('#res .ammo-cap').count(),0);
+  await $('#rivenLanguage').selectOption('auto',{force:true});
   await $('#rollCostOpen').click();
+  try{
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'languages',{configurable:true,value:['fr']});
+      window.dispatchEvent(new Event('languagechange'));
+    });
+    await wait(()=>document.documentElement.lang==='fr');
+    await $('#rollTitle').filter({hasText:'Calculer le coût des cycles'}).waitFor();
+    assert.match(await $('#rollLayout option:checked').textContent(),/Positif.*Négatif/);
+  }finally{
+    await page.evaluate(()=>{delete navigator.languages;window.dispatchEvent(new Event('languagechange'))});
+  }
+  await wait(()=>document.documentElement.lang==='en');
+  await $('#rollTitle').filter({hasText:'Calculate Roll Cost'}).waitFor();
   await $('#rollClear').click();
   await $('#rollLayout').selectOption('3/1');
   const slots=$('#rollSlots .roll-slot');

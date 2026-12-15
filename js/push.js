@@ -317,7 +317,7 @@
           if(op==='test'||op==='delayedTest'){
             if(Notification.permission!=='granted'){if(await turnOff(s))notice='permission';return}
             const reg=await registration();
-            const sub=await reg.pushManager.getSubscription();
+            const sub=await nativeStep(reg.pushManager.getSubscription());
             if(!alive()||stopped||!same(read(),s))return;
             if(!sub||sub.endpoint!==s.endpoint){if(await turnOff(s))notice='expired';return}
             clearTimeout(testTimer);
