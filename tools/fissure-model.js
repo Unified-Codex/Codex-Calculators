@@ -38,7 +38,7 @@ window.codexFissureModel=(()=>{
   // Compare occurrences, not ordering or transport metadata.
   let signature,unchangedSince;
   function needsCheck(raw,now=Date.now()){
-    if(suspiciousRotation(raw,now,snapshot()?.rows))return true;
+    if(suspiciousRotation(raw,now,snapshot(false)?.rows))return true;
     const next=raw.map(identity).sort().join('\n');
     if(next!==signature||now<unchangedSince){signature=next;unchangedSince=now}
     return now-unchangedSince>=10*60000;
@@ -97,7 +97,8 @@ window.codexFissureModel=(()=>{
     const now=Date.now();
     return s&&Number.isFinite(s.time)&&s.time<=now+300000&&s.time>now-86400000&&Array.isArray(s.rows);
   }
-  function snapshot(){
+  const partialKey='codex-fissures-partial-v1';
+  function snapshot(includePartial=true){
     const prefs=window.codexPreferences;
     let disk=prefs.readJSON(snapshotKey,null);
     if(!usable(disk)){
@@ -109,15 +110,38 @@ window.codexFissureModel=(()=>{
         typeof m?.id==='string'&&typeof m.node==='string'&&typeof m.tier==='string'&&
         typeof m.missionType==='string'&&Number.isSafeInteger(m.start)&&Number.isSafeInteger(m.end))};
     }
-    return usable(memory)?memory:null;
+    const confirmed=usable(memory)?memory:null;
+    // A reload between tools must retain valid new rows even if the rest of
+    // the rotation could not be verified. Never use these as an alert baseline
+    // or let them block a slightly older, complete snapshot from another feed.
+    if(includePartial)try{
+      const pending=JSON.parse(sessionStorage.getItem(partialKey)),now=Date.now();
+      if(pending&&pending.base===(confirmed?.time??0)&&Number.isSafeInteger(pending.time)&&
+         pending.time<=now+60000&&now-pending.time<600000){
+        const data=normalize(pending.rows,confirmed?.rows,now,true);
+        return {time:confirmed?.time??pending.time,rows:data.rows,partial:true,backup:false};
+      }
+    }catch{/* Unavailable storage or expired provisional rows. */}
+    return confirmed;
   }
   function observe(raw,time,backup=false,unverified=false){
-    const previous=snapshot();
+    const previous=snapshot(false);
     const data=normalize(raw,previous?.rows,Date.now(),unverified);
     if(previous&&time<previous.time&&(!previous.rows.length||previous.rows.some(m=>live(m,Date.now()))))return {...previous,fresh:new Set()};
     // If recovery failed, display what remains without dating a stale feed
     // as fresh and blocking the next successful, slightly older mirror.
-    if(data.stale||unverified)return {...data,time:previous?.time??time,backup};
+    if(data.stale||unverified){
+      const rows=data.rows.filter(m=>data.fresh.has(m.id)&&live(m,Date.now()));
+      if(rows.length){
+        try{sessionStorage.setItem(partialKey,JSON.stringify({base:previous?.time??0,time,rows}))}catch{}
+        window.dispatchEvent(new Event(snapshotKey));
+      }else{
+        const last=snapshot();
+        if(last?.partial)return {...last,fresh:new Set()};
+      }
+      return {...data,time:previous?.time??time,backup};
+    }
+    try{sessionStorage.removeItem(partialKey)}catch{}
     memory={rows:data.rows,time,backup,partial:data.partial};
     try{localStorage.setItem(snapshotKey,JSON.stringify(memory))}catch{}
     window.dispatchEvent(new Event(snapshotKey));
@@ -130,7 +154,7 @@ window.codexFissureModel=(()=>{
         return observe([],Math.min(stamp,now),true);
       try{
         const rows=recoverRotation(primary,other.fissures,now);
-        const prior=snapshot()?.rows?.filter(m=>live(m,now)).length||0;
+        const prior=snapshot(false)?.rows?.filter(m=>live(m,now)).length||0;
         // A second sparse feed may be echoing the first provider. Don't
         // silently drop the rest of a known rotation on that evidence.
         const result=observe(rows,Math.min(stamp,now),true,rows.length*2<prior);

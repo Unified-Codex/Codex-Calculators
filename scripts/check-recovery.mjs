@@ -42,6 +42,16 @@ assert.equal(window.codexRotationTime({boardTime:now-600001,time:now},'boardTime
 assert.equal(window.codexRotationTime({cetusTime:now+60001,time:now},'cetusTime'),0);
 const old=fx.recoverSnapshot([],now,{time:now,fissureTime:now-600001,fissures:[copy]});
 assert.equal(old.fresh.size,0);
+const tab=new Map();
+context.sessionStorage={setItem:(k,v)=>tab.set(k,v),getItem:k=>tab.get(k)??null,removeItem:k=>tab.delete(k)};
+const extra={...rows[0],node:'New',id:'extra'};
+fx.recoverSnapshot([extra],now,null);
+assert.equal(fx.snapshot().rows[0].id,'extra');
+assert.equal(fx.snapshot(false).rows.length,14);
+assert.equal(fx.recoverSnapshot([],now,null).rows[0].id,'extra');
+assert.equal(fx.recoverSnapshot([],now,{time:now,fissures:[],emptyConfirmed:true}).rows.length,0);
+assert.equal(tab.size,0);
+fx.observe(rows,now);
 now+=600000;
 assert(fx.needsCheck([...rows].reverse()),'Frozen responses need a second source even when reordered');
 const changed=[...rows,{...rows[0],id:'new',node:'New',activation:iso(-1000)}];

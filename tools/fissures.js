@@ -136,7 +136,7 @@
   }
   function restoreSnapshot(){
     const saved=snapshot();
-    if(!saved||saved.time<=updated)return;
+    if(!saved||saved.time<=updated&&!saved.partial&&!failed)return;
     missions=saved.rows;backup=saved.backup;updated=saved.time;failed=saved.partial;received.clear();
   }
   function sharedChange(){if(!pending){restoreSnapshot();if(active())render()}}

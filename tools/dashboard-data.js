@@ -75,7 +75,7 @@ window.createDashboardFeed=paint=>{
   restoreBoards();
   function store(){
     const {world,time,boards,boardTimes,incursions}=state;
-    const confirmed=fx.snapshot(),missions=confirmed?.rows||[],missionTime=confirmed?.time||0;
+    const confirmed=fx.snapshot(false),missions=confirmed?.rows||[],missionTime=confirmed?.time||0;
     try{localStorage.setItem(key,JSON.stringify({world,time,observed,missions,missionTime,boards,boardTimes,incursions}))}catch{}
   }
   function merge(i,parse,data,stamp=Date.now(),primary){
@@ -361,7 +361,7 @@ window.createDashboardFeed=paint=>{
   }
   function restoreMissions(){
     const observed=fx.snapshot();
-    if(observed&&observed.time>state.missionTime){state.missions=observed.rows;state.missionTime=observed.time;paint()}
+    if(observed&&(observed.partial||observed.time>=state.missionTime)){state.missions=observed.rows;state.missionTime=observed.time;paint()}
   }
   window.addEventListener(fx.snapshotKey,restoreMissions);
   window.codexPreferences.watch(fx.snapshotKey,restoreMissions);

@@ -212,6 +212,12 @@ export default async function preferences(browser,url,viewport){
     await open(a,'dashboard');
     await dash.filter({hasText:'Standalone node'}).waitFor();
     standalone=[];await open(a,'fissures');
+    await a.waitForFunction(()=>!document.querySelector('#fxRefresh').disabled);
+    await fxRows.filter({hasText:'Standalone node'}).waitFor();
+    // A second source must confirm the empty list before clearing both views.
+    await a.route('**/api/rotations',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},
+      json:{time:Date.now(),emptyConfirmed:true,fissures:[],syndicateMissions:[]}}));
+    await a.locator('#fxRefresh').click();
     await a.waitForFunction(()=>document.querySelector('#fxRows p')&&!document.querySelector('#fxRefresh').disabled);
     await open(a,'dashboard');
     await a.waitForFunction(()=>!document.querySelector('[data-panel=fissures] .dash-row')&&!document.querySelector('#dashRefresh').disabled);
