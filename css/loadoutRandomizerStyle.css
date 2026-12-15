@@ -95,7 +95,7 @@
 #dropsApp .dd-footer p{margin:0 0 10px}
 #dropsApp .dd-footer a{color:var(--acc);font-weight:750;text-decoration:underline;text-underline-offset:3px}
 #dropsApp .dd-footer small{font-size:.71rem}
-@media(max-width:660px){#dropsApp{padding:14px 13px 48px}#dropsApp .dd-search-panel{padding:13px}#dropsApp .dd-controls{grid-template-columns:repeat(2,minmax(0,1fr))}#dropsApp .dd-controls label:first-child{grid-column:span 2}#dropsApp .dd-symbol{min-width:43px;width:43px;height:43px;border-radius:12px}#dropsApp .dd-symbol svg{width:25px;height:25px}#dropsApp .dd-head{gap:11px}#dropsApp .dd-overview{gap:7px}#dropsApp .dd-overview>div{padding:9px}#dropsApp .dd-overview strong{font-size:1rem}#dropsApp .dd-overview span{font-size:.67rem}#dropsApp .dd-entry{padding:12px;gap:8px}#dropsApp .dd-rate strong{font-size:1.15rem}#dropsApp .dd-rate{min-width:73px}}
+@media(max-width:660px){#dropsApp{padding:14px 13px 48px}#dropsApp .dd-search-panel{padding:13px}#dropsApp .dd-controls{grid-template-columns:repeat(2,minmax(0,1fr))}#dropsApp .dd-controls label:first-child{grid-column:span 2}#dropsApp .dd-symbol{min-width:43px;width:43px;height:43px;border-radius:12px}#dropsApp .dd-symbol svg{width:25px;height:25px}#dropsApp .dd-head{gap:11px}#dropsApp .dd-entry{padding:12px;gap:8px}#dropsApp .dd-rate strong{font-size:1.15rem}#dropsApp .dd-rate{min-width:73px}}
 @media(max-width:340px){#dropsApp .dd-controls{grid-template-columns:1fr}#dropsApp .dd-controls label:first-child{grid-column:auto}#dropsApp .dd-entry{grid-template-columns:1fr}#dropsApp .dd-rate{text-align:left;max-width:125px}}
 
 
@@ -223,4 +223,16 @@ html:has(#ddChance[open]){overflow:hidden}
   #ddChanceMath:not([hidden]){display:flex;flex-direction:column;gap:.35rem;padding:.7rem}
   #ddChance .dd-odds-term{flex-direction:row;align-items:baseline;text-align:start}
   #ddChance .dd-odds-sign{display:none}
+}
+
+/* Keep the first mobile drop rate next to the filters, with help after the list. */
+@media(max-width:660px),(max-width:960px) and (max-height:500px){
+  #dropsApp .dd-shell{display:flex;flex-direction:column}
+  #dropsApp .dd-overview{display:none}
+  #dropsApp .dd-results-head{align-items:center;flex-wrap:nowrap;gap:8px;margin:8px 0}
+  #dropsApp .dd-results-head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #dropsApp .dd-results-head>div,#dropsApp .dd-refresh{min-width:0;overflow-wrap:anywhere}
+  #dropsApp .dd-refresh{padding:7px 10px;min-height:40px}
+  #dropsApp .dd-tip,#dropsApp #ddChanceHint{order:1;margin:12px 0 0}
+  #dropsApp .dd-footer{order:2;margin-top:16px}
 }

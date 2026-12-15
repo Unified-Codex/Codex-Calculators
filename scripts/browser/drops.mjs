@@ -39,8 +39,8 @@ async function odds({$,page}){
       }
       return catalog;
     };
-    document.getElementById('ddRefresh').click();
   },examples);
+  await $('#ddRefresh').click();
   await $('#ddRefresh:enabled').waitFor();
   await $('#ddSearch').fill('Odds fixture');
   const entries=$('#ddResults .dd-entry');
@@ -162,6 +162,7 @@ async function odds({$,page}){
     const code=lang==='auto'?'en':lang;
     await page.waitForFunction(code=>document.documentElement.lang===code&&
       !document.getElementById('rivenLanguage').hasAttribute('aria-busy'),code);
+    assert(await $('#dropsApp .dd-results-head').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Drop controls overflow in '+code);
     await open('Focus Fire','Enter');
     const labels=await page.evaluate(code=>window.codexDropChanceLabels[code].split('|'),code);
     assert.equal(await $('#ddChanceLabel').textContent(),labels[0]);
@@ -191,6 +192,25 @@ async function odds({$,page}){
 export default async function drops({$,page,wait,dropRequests}){
   await $('#ddSearch').fill('Calda Toroid');await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));
   assert.equal(dropRequests(),1);
+  const layout=await page.evaluate(()=>{
+    const box=selector=>document.querySelector('#dropsApp '+selector).getBoundingClientRect();
+    const results=box('.dd-results');
+    return {
+      width:innerWidth,summary:box('.dd-overview').height,heading:box('.dd-results-head h2').height,
+      gap:Math.round(box('.dd-entry').top-box('.dd-search-panel').bottom),
+      helpBelow:[...document.querySelectorAll('#dropsApp .dd-tip')].every(p=>p.getBoundingClientRect().top>=results.bottom-1),
+      rate:box('.dd-rate').width,refresh:box('#ddRefresh').width,count:box('#ddResultCount').width
+    };
+  });
+  assert(layout.rate>0&&layout.refresh>0&&layout.count>0,'Drop rates, update button and result count stay visible');
+  if(layout.width<=660){
+    assert.equal(layout.summary,0);
+    assert(layout.heading<=1&&layout.helpBelow,'Keep mobile help and headings out of the way of rates');
+    assert(layout.gap>=0&&layout.gap<=72,'Excess space before the first drop rate: '+layout.gap);
+    console.log('Mobile drop results start '+layout.gap+'px below filters at '+layout.width+'px');
+  }else if(layout.width>960){
+    assert(layout.summary>0&&layout.heading>1&&!layout.helpBelow,'Keep desktop drop summary and tips');
+  }
   assert((await $('#ddResults').innerText()).includes('Scyto Raknoid'));
   // Check the displayed enemy odds against both components, without
   // hard-coding today's percentages into tomorrow's catalog release.
