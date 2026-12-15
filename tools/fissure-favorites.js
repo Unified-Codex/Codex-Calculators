@@ -4,7 +4,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(()=>audible()),clips=window.fissureClips;
   const read=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key));return value&&typeof value==='object'&&!Array.isArray(value)?value:fallback}catch{return fallback}};
   const prefs=read(storageKey,{}),favorites=new Map(),history=read(historyKey,{});
-  const {key,fold:normalize}=window.codexFissureModel;
+  const {key,fold:normalize,identity}=window.codexFissureModel;
   function readNodes(prefs){
     favorites.clear();
     if(Array.isArray(prefs.nodes))for(const item of prefs.nodes){
@@ -68,22 +68,23 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   let pendingAudio=false;
   function check(current,words){
     if(desktop.enabled('fissures'))for(const m of current){
-      if(watched(m))desktop.notify('fissures',m.id,m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '),
+      if(watched(m))desktop.notify('fissures',identity(m),m.end,[words[2+group(m)],m.tier,names(m.missionType),m.node].join(' · '),
         {start:m.start,matches:()=>watched(m)&&isCurrent(m)});
     }
     pendingAudio=audible()&&(!player.ready()||clipLoading);
     if(!audible()||pendingAudio)return;
     const now=Date.now();
-    if(!current.some(m=>watched(m)&&!(history[m.id]>now)))return;
-    const eligible=current.filter(m=>watched(m)&&!(history[m.id]>now));
-    window.codexAlerts.once('fissures',eligible.map(m=>[m.id,m.end]),()=>{
+    const eligible=current.filter(m=>watched(m)&&!(history[m.id]>now||history[identity(m)]>now));
+    if(!eligible.length)return;
+    window.codexAlerts.once('fissures',eligible.map(m=>[identity(m),m.end]),()=>{
       if(!audible()||!player.ready()||clipLoading)return;
       const heard=read(historyKey,{});
       let fresh=false;
       for(const m of eligible){
-        if(!watched(m)||history[m.id]>now||m.end<=Date.now())continue;
-        if(heard[m.id]>now){history[m.id]=heard[m.id];continue}
-        history[m.id]=heard[m.id]=m.end;fresh=true;
+        const occurrence=identity(m);
+        if(!watched(m)||history[occurrence]>now||m.end<=Date.now())continue;
+        if(heard[m.id]>now||heard[occurrence]>now){history[occurrence]=m.end;continue}
+        history[occurrence]=heard[occurrence]=heard[m.id]=m.end;fresh=true;
       }
       if(!fresh)return;
       for(const id in heard)if(!(heard[id]>now))delete heard[id];

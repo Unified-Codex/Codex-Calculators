@@ -25,7 +25,7 @@ export const additional={
 export const focus={
   dashboard:{
     freshness:['tools/dashboard-data.js#function restoreMissions','tools/fissure-model.js#function observe','tools/fissures.js#function restoreSnapshot','scripts/browser/fissures.mjs'],
-    feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','scripts/browser/feeds.mjs'],
+    feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','js/rotations.js','accounts/rotations.mjs','accounts/rotation-recovery.mjs','scripts/check-dashboard.mjs','scripts/browser/feeds.mjs'],
     layout:['tools/dashboard-layout.js','tools/dashboard.js','css/dashboard.css','scripts/browser/dashboard.mjs','scripts/browser/startup.mjs'],
     cards:['tools/dashboard-panels.js','tools/dashboard-details.js','data/archimedea-effects.js','i18n/tools/dashboard.js','templates/dashboard.html']
   },

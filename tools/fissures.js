@@ -13,7 +13,7 @@
   const terms=window.codexMissionTerms,en=terms.en.split('|');
   let vocabulary=new Map();
   const names=s=>vocabulary.get(s)||window.rivenLongTranslate?.(s)||s;
-  const {group,isTau,TAU,live,staleRotation,recoverRotation,observe,snapshot,snapshotKey}=window.codexFissureModel;
+  const {group,isTau,TAU,live,identity,needsCheck,suspiciousRotation,recoverSnapshot,observe,snapshot,snapshotKey}=window.codexFissureModel;
   let backup=false;
   const missing=()=>!updated||(!missions.length?failed:!missions.some(m=>live(m,Date.now())));
   function status(){
@@ -30,7 +30,7 @@
     }
   }
   const favorites=window.createFissureFavorites({get,group,isTau,TAU,names,render,visibility,
-    current:m=>missions.some(row=>row.id===m.id&&row.node===m.node&&group(row)===group(m)&&live(row,Date.now()))});
+    current:m=>missions.some(row=>identity(row)===identity(m)&&live(row,Date.now()))});
   let boundary=Infinity,received=new Set();
   function checkAlerts(current){
     if(!pending&&Date.now()<nextCheck&&active()&&favorites.armed()&&received.size){
@@ -99,28 +99,25 @@
     pending=controller;status();
     const timeout=setTimeout(()=>controller.abort(),12000);
     try{
-      let data,stale;
+      const fallback=window.codexBackupRequest();
+      let data,raw,other;
       try{
-        const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-        if(!response.ok)throw Error('Feed unavailable');
-        const raw=await response.json();
+        const result=await window.codexRotationRead('fissures',controller,async()=>{
+          const response=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+          if(!response.ok)throw Error('Feed unavailable');
+          return response.json();
+        },fallback,b=>window.codexRotationTime(b,'fissureTime')>=Math.max(updated,started-60000)&&
+          !suspiciousRotation(b.fissures,Date.now(),missions));
         if(controller!==pending)return;
-        if(staleRotation(raw))stale=raw;
-        else data=observe(raw,started);
-      }catch{/* A failed or invalid primary also gets one backup attempt. */}
+        raw=result.primary;other=result.other;
+        if(!other&&!needsCheck(raw))data=observe(raw,started);
+      }catch{/* Retry via the same shared fallback. */}
+      if(controller!==pending)return;
+      if(!other)window.codexRotationResult('fissures',!!data);
       if(!data){
+        other??=await fallback();
         if(controller!==pending)return;
-        try{
-          const other=await window.codexRotations();
-          if(controller!==pending)return;
-          // The fallback can be several minutes old. Its fetch time must not
-          // outrank a newer observation from the Dashboard or another tab.
-          data=observe(recoverRotation(stale,other.fissures),Math.min(other.time,started),true);
-        }catch(error){
-          if(controller!==pending)return;
-          if(!stale)throw error;
-          data=observe(stale,started);
-        }
+        data=recoverSnapshot(raw,started,other);
       }
       backup=data.backup;
       missions=data.rows;received=data.fresh;failed=data.partial;

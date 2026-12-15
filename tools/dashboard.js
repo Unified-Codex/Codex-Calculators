@@ -232,11 +232,11 @@
   function queue(){
     if(visible()&&!frame)frame=requestAnimationFrame(render);
   }
-  function settingsChanged(){
+  function settingsChanged(force=false){
     if(!visible())return;
-    feed.selectFeeds(state);feed.refresh();queue();
+    feed.selectFeeds(state);feed.refresh(force===true);queue();
   }
-  function watch(){
+  function watch(event){
     clearInterval(timer);timer=null;
     if(!visible()){
       if(document.documentElement.dataset.calculatorView!=='dashboard')finishIntro();
@@ -244,7 +244,7 @@
       if($('dashDialog').open)$('dashDialog').close();
       return;
     }
-    feed.restoreMissions();feed.restoreBoards();settingsChanged();
+    feed.restoreMissions();feed.restoreBoards();settingsChanged(event?.type==='online');
     timer=setInterval(()=>{
       const now=Date.now();
       if(now>=boundary)queue();else tick(now);

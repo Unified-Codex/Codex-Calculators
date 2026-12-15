@@ -10,11 +10,11 @@ const storage=new Map([[key,saved],[tracker,{stamp:now-30000,rows:[row('1'),row(
 const watchers=new Map(),requests=[];
 const window=Object.assign(new EventTarget(),{
   codexPreferences:{readJSON:(key,fallback)=>structuredClone(storage.get(key)??fallback),watch:(key,fn)=>watchers.set(key,fn)}});
-const context=vm.createContext({window,navigator:{onLine:true},AbortController,setTimeout,clearTimeout,Event,
+const context=vm.createContext({window,navigator:{onLine:true},AbortController,AbortSignal,setTimeout,clearTimeout,Event,
   Date:class extends Date{static now(){return now}},
   localStorage:{setItem:(key,value)=>storage.set(key,JSON.parse(value))},
   fetch:async url=>{requests.push(new URL(url).pathname);return {ok:false}}});
-for(const path of ['data/bounties.js','tools/bounty-boards.js','tools/dashboard-data.js',
+for(const path of ['js/rotations.js','data/bounties.js','tools/bounty-boards.js','tools/dashboard-data.js',
   'data/arbitrations.js','i18n/tools/arbitrations.js','tools/arbitration-schedule.js',
   'data/fissure-nodes.js','tools/fissure-model.js','data/incarnon.js','tools/weekly-rotations.js']){
   vm.runInContext(fs.readFileSync(new URL('../'+path,import.meta.url),'utf8'),context);
@@ -48,9 +48,9 @@ storage.set('codex-bounties-v1',[{board:'z',tier:'2',mission:'SolNode231'}]);
 await expectRequests(['favorites'],['/bounty-cycle']);
 storage.set('codex-fissure-favorites-v1',{nodes:[{node:'Test',mode:0}]});
 storage.set('codex-arbitrations-v1',{favorites:['SolNode25']});
-await expectRequests(['favorites'],['/pc','/arbys.txt']);
+await expectRequests(['favorites'],['/pc','/arbys.txt','/api/rotations']);
 await expectRequests(['weekly'],[],true);
-await expectRequests(['bounties','arb','incursions'],['/pc','/arbys.txt','/bounty-cycle','/location-bounties','/sp-incursions.txt'],true);
+await expectRequests(['bounties','arb','incursions'],['/pc','/arbys.txt','/bounty-cycle','/location-bounties','/sp-incursions.txt','/api/rotations'],true);
 // A tracker refresh must replace an already-open dashboard's schedule in
 // memory. A refresh from another tab must do the same without another poll.
 const engine=window.arbitrationSchedule,seconds=Math.floor(now/1000);

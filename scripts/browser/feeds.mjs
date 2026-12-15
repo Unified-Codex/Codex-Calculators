@@ -82,15 +82,16 @@ export async function installFeeds(ctx,arbitrationTime=Date.now){
     EntratiLabSyndicate:[{node:'SolNode716',challenge:'/EntratiLabLootCratesChallenge'},...jobs(715,717,718,719)],
     HexSyndicate:[{node:'SolNode854',challenge:'/VaniaDestroyPropsEasy',ally:'/ArthurAllyAgent'},...jobs(850,851,852,856,858,850)]
   }}));
-  let fissureRequests=0;
+  let fissureRequests=0,fissureEpoch;
   await ctx.route('https://api.warframestat.us/pc/fissures',route=>{
     fissureRequests++;
     if(fissureRequests===3)return route.abort();
+    const epoch=fissureEpoch??=Date.now();
     const sample=Array.from({length:6},(_,i)=>({
       id:String(i),node:'Test '+i+' (Earth)',missionType:'Capture',enemy:'Grineer',
       isHard:i%2===1,isStorm:i===2||i===3,tier:'Lith',tierNum:1,
-      activation:new Date(Date.now()+(i===5?60000:-60000)).toISOString(),
-      expiry:new Date(Date.now()+(i===4?-1000:1800000)).toISOString()
+      activation:new Date(epoch+(i===5?60000:-60000)).toISOString(),
+      expiry:new Date(epoch+(i===4?-1000:1800000)).toISOString()
     }));
     sample[3]={...sample[2],id:'3',isHard:true};
     return route.fulfill({json:sample.filter(m=>m.id!=='3'||fissureRequests===1),headers:{'access-control-allow-origin':'*'}});

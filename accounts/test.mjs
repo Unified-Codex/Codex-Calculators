@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {rotations} from './rotations.mjs';
+import {publicRotations,rotations} from './rotations.mjs';
+import {fetchSnapshots,supplement} from './rotation-recovery.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,validSnapshot,merge,audioKey} from './preferences.mjs';
@@ -332,7 +333,7 @@ test('saving and deletion still wait for identity verification before writing',a
   }
 });
 test('account artifacts contain no server credentials or guest service worker',()=>{
-  const sources=['rotations.mjs','dashboard.mjs','routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
+  const sources=['rotations.mjs','rotation-recovery.mjs','dashboard.mjs','routes.mjs','worker.mjs','identity.mjs','account.html','account.css','account.mjs','preferences.mjs','bridge.js','words.mjs','wrangler.jsonc'];
   for(const source of sources){
     const body=fs.readFileSync(new URL('./'+source,import.meta.url),'utf8');
     assert.ok(!/(?:sb_(?:publishable|secret)_[\w-]{15,}|eyJ[\w-]{10,}\.[\w-]{8,}|-----BEGIN .*PRIVATE KEY|https:\/\/[a-z0-9]{20}\.supabase\.co|(?:password|access_token|refresh_token|client_secret|api_key)\s*[:=]\s*['"][^'"]{5,}['"])/i.test(body),source);
@@ -676,13 +677,143 @@ test('an independent, fresh global snapshot restores storms, active jobs and the
     alerts:[],events:[],dailyDeals:[],invasions:[],calendar:{...live,days:[{date:'1999-01-02',events:[]}]},
     archimedeas:['CTLAB','CTHEX'].map(typeKey=>({...live,typeKey,missions:[{missionType:'Defense'}]}))
   };
-  primary={...data,...sections};
+  primary={...data,...sections,fissures:Array.from({length:6},(_,i)=>({...data.fissures[0],id:'storm'+i}))};
   assert.deepEqual(await (await request()).json(),rotations(primary,null,now));
-  assert.equal(urls.length,5,'A healthy complete feed does not call the alternate host');
+  const alternateCalls=()=>urls.filter(u=>u.includes('warframe-nexus')).length;
+  assert.equal(alternateCalls(),1,'A healthy complete feed does not call the alternate host');
+  const complete=primary.fissures;
+  primary.fissures=complete.slice(0,3);
+  assert.equal((await (await request()).json()).fissures.length,4,'A sparse rotation prompts independent verification');
+  assert.equal(alternateCalls(),2);
+  primary.fissures=complete;
   Object.assign(data,sections);
   delete primary.sortie;
   assert.equal((await (await request()).json()).dashboard.sortie.value.variants[0].node,mission.node);
-  assert.equal(urls.length,8,'A missing Sortie is recovered even with intact bounty and fissure feeds');
+  assert.equal(alternateCalls(),3,'A missing Sortie is recovered even with intact bounty and fissure feeds');
+});
+
+test('recovery ages public data across cache hits, simultaneous source failure and reconnection',async t=>{
+  const base=Date.now(),at=d=>new Date(base+d).toISOString();
+  let now=base,calls=0;
+  t.mock.method(Date,'now',()=>now);
+  const prior=globalThis.caches;
+  t.after(()=>{if(prior===undefined)delete globalThis.caches;else globalThis.caches=prior});
+  const store=new Map();
+  globalThis.caches={default:{
+    match:async key=>store.has(key)?Response.json(store.get(key)):null,
+    put:async(key,response)=>store.set(key,await response.json())
+  }};
+  const live={activation:at(-60000),expiry:at(1800000)};
+  const fissure={...live,id:'kept',node:'Earth',tier:'Lith',isStorm:false,isHard:false,missionType:'Rescue'};
+  const start={timestamp:at(0),fissures:[fissure,{...fissure,id:'short',expiry:at(30000)},
+    {...fissure,id:'future',activation:at(30000)},{...fissure,id:'bad',activation:'oops'}],
+    cetusCycle:{...live,isDay:true,expiry:at(30000)},syndicateMissions:[{...live,id:'123CetusSyndicate',
+      jobs:[{id:'Capture',type:'Capture',enemyLevels:[5,15]}]}],
+    sortie:{...live,variants:[{node:'Test',missionType:'Spy'}]},events:[{...live,description:'short',expiry:at(30000)}],
+    private:'must not persist'};
+  let primary=start;
+  t.mock.method(globalThis,'fetch',async url=>{
+    calls++;
+    if(primary&&url==='https://api.warframestat.us/pc')return Response.json(primary);
+    return new Response(null,{status:503});
+  });
+  const providers=new Map();
+  const get=async()=>publicRotations('https://test.example',providers);
+  const body=async()=>await (await get()).json();
+  const first=await body();
+  assert.deepEqual(first.fissures.map(r=>r.id),['kept','short']);
+  assert.equal(first.fissureTime,base);
+  assert.equal(store.size,1);
+  assert.doesNotMatch(JSON.stringify([...store.values()]),/must not persist|future/);
+  primary=null;
+  now+=30001;
+  const second=await body();
+  assert.equal(calls,3,'fast hit does not contact any provider');
+  assert.deepEqual(second.fissures.map(r=>r.id),['kept']);
+  assert(!second.cetusCycle&&!second.dashboard.events,'expired fields disappear before the next probe');
+  now=base+60000;
+  const outage=await body();
+  assert.equal(calls,6);
+  assert.equal(outage.time,base);
+  assert.equal(outage.dashboard.sortie.time,base);
+  assert.equal(outage.boardTime,base);
+  now=base+120000;
+  primary={timestamp:at(120000),fissures:[{...fissure,id:'new'}]};
+  const partial=await body();
+  assert.deepEqual(partial.fissures.map(r=>r.id),['new'],'a cancelled mission is not resurrected');
+  assert.equal(partial.fissureTime,now);
+  assert.equal(partial.boardTime,base,'missing boards retain their original time');
+  assert.equal(partial.dashboard.sortie.time,base);
+  primary=null;
+  now=base+600001;
+  const expired=await body();
+  assert.deepEqual(expired.fissures.map(r=>r.id),['new']);
+  assert(!expired.boardTime&&!expired.dashboard.sortie);
+  now=base+720001;
+  assert.equal((await get()).status,503,'a succession of cache hits cannot renew stale data');
+  now=base+86400000;
+  primary={timestamp:at(86400000),fissures:[{...fissure,id:'recovered',activation:at(86370000),expiry:at(87000000)}]};
+  assert.deepEqual((await body()).fissures.map(r=>r.id),['recovered']);
+});
+
+test('an empty response needs a second current source and cannot override live mirror rows',()=>{
+  const now=Date.now(),world={timestamp:new Date(now).toISOString(),fissures:[]};
+  const meta={region:'global',lang:'en',upstream:'https://api.warframe.com/cdn/worldState.php',fetchedAtMs:now,stale:false};
+  assert.throws(()=>rotations(world,null,now));
+  assert.throws(()=>rotations(world,null,now,{meta:{...meta,stale:true},data:world}));
+  const empty=rotations(world,null,now,{meta,data:world});
+  assert.equal(empty.emptyConfirmed,true);
+  assert.equal(empty.fissureTime,now);
+  const time=Math.floor(now/1000);
+  const mirror={time,fissures:{data:[{id:'one',start:time-60,end:time+120,hard:false,tier:'Lith',
+    location:'Neptune/Galatea',missionType:'Capture'}]}};
+  const recovered=rotations(world,mirror,now,{meta,data:world});
+  assert.equal(recovered.emptyConfirmed,undefined);
+  assert.equal(recovered.fissures[0].id,'one');
+});
+
+test('a recent alternate does not renew old rows or repopulate a cancelled board slot',()=>{
+  const now=Date.now(),iso=d=>new Date(now+d).toISOString(),timing={activation:iso(-900000),expiry:iso(900000)};
+  const mission={...timing,isStorm:false,isHard:false,node:'Earth',tier:'Lith',missionType:'Spy'};
+  const job={type:'Capture',enemyLevels:[5,15]};
+  const board=(id,name)=>({...timing,id:id+'Syndicate',jobs:[{...job,id:name}]});
+  const meta={region:'global',lang:'en',upstream:'https://api.warframe.com/cdn/worldState.php',fetchedAtMs:now,stale:false};
+  const original=rotations({timestamp:iso(-590000),fissures:[{...mission,id:'old'}],
+    syndicateMissions:[board('Cetus','old')]},null,now,{meta,data:{
+    timestamp:iso(0),fissures:[{...mission,id:'new'}],syndicateMissions:[board('Solaris','new')]}});
+  const later=supplement(null,original,now+11000);
+  assert.deepEqual(later.fissures.map(r=>r.id),['new']);
+  assert.deepEqual(later.syndicateMissions.map(b=>b.id),['SolarisSyndicate']);
+  const updated=rotations({timestamp:iso(5000),syndicateMissions:[board('Cetus','replacement')]},null,now+5000);
+  assert.deepEqual(supplement(updated,original,now+5000).syndicateMissions.map(b=>b.jobs[0].id),['replacement','new']);
+});
+
+test('upstream failure cooldown is bounded and an independent probe covers a slow primary',async t=>{
+  const urls={full:'main',tenno:'mirror',alternate:'extra'},calls=[],health=new Map();
+  let slow=false,failed=true,finish;
+  t.mock.method(globalThis,'fetch',async url=>{
+    calls.push(url);
+    if(url==='main'&&slow)return new Promise(resolve=>{finish=resolve});
+    if(url==='extra'&&slow)finish(Response.json('main'));
+    return url==='main'&&failed?new Response(null,{status:503}):Response.json(url);
+  });
+  const read=()=>fetchSnapshots(health,urls,()=> 'ok');
+  for(let i=0;i<3;i++)assert.deepEqual(await read(),[null,'mirror','extra']);
+  assert(health.get('main').retryAt>Date.now());
+  calls.length=0;
+  assert.deepEqual(await read(),[null,'mirror','extra']);
+  assert(!calls.includes('main'));
+  health.get('main').retryAt=0;
+  failed=false;
+  slow=true;
+  calls.length=0;
+  assert.deepEqual(await read(),['main','mirror',null]);
+  assert.deepEqual(calls,['main','mirror','extra']);
+  assert.equal(health.get('main').failures,0);
+  slow=false;
+  calls.length=0;
+  await read();
+  assert.deepEqual(calls,['main','mirror']);
 });
 
 test('world panels use their own source times, reject invalid snapshots and strip unused fields',()=>{

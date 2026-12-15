@@ -52,8 +52,10 @@ export function preferences(input){
 export function parse(feed,raw,now,backupBoards){
   if(feed==='fissures'){
     const {rows,partial}=fx.normalize(raw,[],now);
-    const live=rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000);
-    return {next:now+60000,incomplete:partial,events:live.map(r=>({scope:'fissures',id:r.id,end:r.end,start:bt.activation(r.activation),
+    const live=rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000&&
+      bt.activation(r.activation)===r.start&&bt.activation(r.expiry)===r.end);
+    return {next:now+60000,incomplete:partial||fx.suspiciousRotation(live,now),
+      events:live.map(r=>({scope:'fissures',id:r.id,alias:fx.identity(r),end:r.end,start:r.start,
       topics:[fx.key(fx.group(r),r.node)],row:{node:r.node,tier:r.tier,type:r.missionType,path:fx.group(r)}}))};
   }
   if(feed==='arbitrations'){
@@ -85,12 +87,32 @@ export function parse(feed,raw,now,backupBoards){
   });
   return {events,groups,incomplete,next:Math.max(now+30000,Math.min(...ends)+3000)};
 }
-async function fetchFeed(url){
+async function fetchFeed(url,signal=AbortSignal.timeout(7000)){
   // Keep this compatible with the deployed Worker and reject every redirect.
-  const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(7000),
+  const response=await fetch(url,{redirect:'manual',signal,
     headers:{'User-Agent':'UnifiedTools/10.1 (+https://unified-tools.com/)'}});
   if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error('feed')}
   return response;
+}
+const stampOf=(feed,backup)=>
+  (feed==='world'?backup?.boardTime:feed==='cetus'?backup?.cetusTime:backup?.fissureTime)??backup?.time;
+function recover(feed,now,backup,primary,raw){
+  const stamp=stampOf(feed,backup);
+  if(!Number.isSafeInteger(stamp)||stamp<now-600000||stamp>now+60000||
+    primary?.events.some(e=>e.start>stamp))throw Error('Stale rotations');
+  // The snapshot time is never a substitute for a mission's activation.
+  const active=row=>{
+    const start=bt.activation(row?.activation),end=bt.activation(row?.expiry);
+    return start<=Math.min(now,stamp)&&end>now&&end<=now+93600000;
+  };
+  if(feed==='cetus'){
+    if(!active(backup.cetusCycle))throw Error('Invalid Cetus rotation');
+    return parse(feed,backup.cetusCycle,now);
+  }
+  if(feed==='world')return parse(feed,primary?raw:[],now,backup.syndicateMissions.filter(active));
+  if(backup.emptyConfirmed===true&&Array.isArray(backup.fissures)&&!backup.fissures.length&&!primary?.events.length)
+    return {events:[],incomplete:false,next:now+60000};
+  return parse(feed,fx.recoverRotation(primary&&raw,backup.fissures.filter(active),now),now);
 }
 export async function poll(feed,now,schedule,cycle={}){
   if(feed==='arbitrations'){
@@ -112,32 +134,39 @@ export async function poll(feed,now,schedule,cycle={}){
     }
     return {...parse(feed,schedule.slots,now),schedule};
   }
-  const read=async url=>(await fetchFeed(url)).json();
+  const read=async(url,signal)=>(await fetchFeed(url,signal)).json();
   if(!['world','cetus','fissures'].includes(feed))return parse(feed,await read(feeds[feed]),now);
-  let raw,primary;
+  const mirror=()=>cycle.rotations??=read('https://codex-accounts.unified-codex.workers.dev/api/rotations');
+  const controller=new AbortController();
+  const limit=setTimeout(()=>controller.abort(),7000);
+  const request=read(feeds[feed],controller.signal).then(raw=>({raw,primary:parse(feed,raw,now)})).catch(()=>({}));
+  // Only a fresh, complete rotation can beat a slow primary. Give partial
+  // or older data a chance to merge. All three feeds share one mirror read.
+  let timer;
+  const hedge=new Promise(resolve=>{
+    timer=setTimeout(()=>{
+      mirror().then(backup=>{
+        if(stampOf(feed,backup)<now-60000)return;
+        const early=recover(feed,now,backup);
+        if(!early.incomplete&&(feed!=='fissures'||early.events.length))resolve({early});
+      }).catch(()=>{/* The primary may still succeed. */});
+    },2000);
+  });
+  const {raw,primary,early}=await Promise.race([request,hedge]);
+  clearTimeout(timer);clearTimeout(limit);
+  if(early){
+    controller.abort();
+    if(feed==='fissures')cycle.checked=true;
+    return early;
+  }
+  const probe=feed==='fissures'&&(now>=cycle.fissureCheck||primary?.events.length*2<cycle.fissureSize);
+  if(primary&&!primary.incomplete&&!probe)return primary;
   try{
-    raw=await read(feeds[feed]);
-    primary=parse(feed,raw,now);
-    if(!primary.incomplete)return primary;
-  }catch{/* Failed reads and partial rotations share one recovery attempt. */}
-  try{
-    const backup=await (cycle.rotations??=read('https://codex-accounts.unified-codex.workers.dev/api/rotations'));
-    const stamp=backup?.time;
-    if(!Number.isSafeInteger(stamp)||stamp<now-600000||stamp>now+60000||
-      primary?.events.some(e=>e.start>stamp))throw Error('Stale rotations');
-    // The snapshot time is never a substitute for a mission's activation.
-    const active=row=>{
-      const start=bt.activation(row?.activation),end=bt.activation(row?.expiry);
-      return start<=Math.min(now,stamp)&&end>now&&end<=now+93600000;
-    };
-    if(feed==='cetus'){
-      if(!active(backup.cetusCycle))throw Error('Invalid Cetus rotation');
-      return parse(feed,backup.cetusCycle,now);
-    }
-    if(feed==='world')return parse(feed,primary?raw:[],now,backup.syndicateMissions.filter(active));
-    return parse(feed,fx.recoverRotation(primary&&raw,backup.fissures.filter(active),now),now);
+    const result=recover(feed,now,await mirror(),primary,raw);
+    if(feed==='fissures')cycle.checked=true;
+    return result;
   }catch(error){
-    if(primary)return primary;
+    if(primary&&(feed!=='fissures'||primary.events.length))return primary;
     throw error;
   }
 }

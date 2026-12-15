@@ -31,9 +31,12 @@ async function decrypt(body){
 }
 const redirect=status=>new Response('{"reason":"BadJwtToken"}',{status,
   headers:{Location:'https://redirect-target.invalid/never-follow','Content-Type':'application/json'}});
-const fissures=()=>[{id:'native-runtime-fissure',node:'Hepit (Void)',tier:'Lith',missionType:'Capture',
+// A sparse rotation now asks for a second opinion. Keep the direct-feed
+// fixture healthy, with exactly one mission matching the test subscriber.
+const rotation=first=>[first,...['Ukko','Ani','Mot'].map(node=>({...first,id:node,node:node+' (Void)'}))];
+const fissures=()=>rotation({id:'native-runtime-fissure',node:'Hepit (Void)',tier:'Lith',missionType:'Capture',
   isStorm:false,isHard:false,activation:new Date(Date.now()-1000).toISOString(),
-  expiry:new Date(Date.now()+600000).toISOString()}];
+  expiry:new Date(Date.now()+600000).toISOString()});
 
 export default {async fetch(request){
   const url=new URL(request.url);
@@ -94,8 +97,8 @@ export default {async fetch(request){
       return time+','+id;
     }).join('\n'));
     const timing={activation:new Date(target).toISOString(),expiry:new Date(target+3600000).toISOString()};
-    return Response.json(alarmFeed==='fissures'?[{...timing,id:'native-first-fissure',node:'Hepit (Void)',tier:'Lith',
-      missionType:'Capture',isStorm:false,isHard:false}]:['Cetus','Solaris','Entrati'].map(board=>({
+    return Response.json(alarmFeed==='fissures'?rotation({...timing,id:'native-first-fissure',node:'Hepit (Void)',tier:'Lith',
+      missionType:'Capture',isStorm:false,isHard:false}):['Cetus','Solaris','Entrati'].map(board=>({
       ...timing,id:board+'Syndicate',jobs:[{id:'CaptureBountyCapTwo'+(target+3600000),type:'Capture',enemyLevels:[5,15]}]})));
   }
   const primary=request.url==='https://api.warframestat.us/pc/fissures';

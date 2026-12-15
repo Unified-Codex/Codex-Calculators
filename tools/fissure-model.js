@@ -2,6 +2,9 @@ window.codexFissureModel=(()=>{
   const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const key=(mode,node)=>mode+'|'+fold(node);
   const group=m=>m.isStorm?2:m.isHard?1:0;
+  // Mirrors can use different IDs or timestamp precision for the same occurrence.
+  const identity=m=>JSON.stringify([key(group(m),m.node),m.tier,
+    Math.floor(Date.parse(m.activation)/1000),Math.floor(Date.parse(m.expiry)/1000)]);
   // Tau is a display tab. Keep actual paths for stars, saved nodes and alerts.
   const TAU=3;
   const isTau=m=>!m.isStorm&&(/^TauNode\d+$/.test(m.nodeKey)||/^TauNode\d+$/.test(m.node)||/\((?:Fornax|Perita|Tau)\)$/.test(m.node));
@@ -20,28 +23,51 @@ window.codexFissureModel=(()=>{
     }
     return expired>=4&&expired>raw.length/2;
   }
+  function suspiciousRotation(raw,now=Date.now(),previous=[]){
+    if(!Array.isArray(raw)||staleRotation(raw,now))return true;
+    const active=new Set();
+    for(const m of raw){
+      if(!mission(m))return true;
+      const start=Date.parse(m.activation),end=Date.parse(m.expiry);
+      if(!(start<end)||end>now+26*3600000)return true;
+      if(start<=now&&now<end)active.add(m.id);
+    }
+    return active.size<4||active.size*2<previous.filter(m=>live(m,now)).length;
+  }
+  // A plausible but frozen feed can keep returning 200 well after it stalls.
+  // Compare occurrences, not ordering or transport metadata.
+  let signature,unchangedSince;
+  function needsCheck(raw,now=Date.now()){
+    if(suspiciousRotation(raw,now,snapshot()?.rows))return true;
+    const next=raw.map(identity).sort().join('\n');
+    if(next!==signature||now<unchangedSince){signature=next;unchangedSince=now}
+    return now-unchangedSince>=10*60000;
+  }
   function recoverRotation(primary,backup,now=Date.now()){
-    const current=new Map();
+    const byId=new Map(),preferred=new Map();
     function add(rows){
       if(!Array.isArray(rows))return;
-      for(const m of rows)if(mission(m)&&Date.parse(m.activation)<=now&&now<Date.parse(m.expiry))
-        current.set(m.id,m);
+      for(const m of rows){
+        if(!mission(m)||!(Date.parse(m.activation)<=now&&now<Date.parse(m.expiry)&&Date.parse(m.expiry)<=now+26*3600000))continue;
+        byId.set(m.id,m);
+        preferred.set(identity(m),m);
+      }
     }
     add(backup);
-    if(!current.size)throw Error('Missing backup fissures');
+    if(!byId.size)throw Error('Missing backup fissures');
     // Keep the primary's path metadata and any live missions missing from
     // the mirror. normalize() still combines difficulty variants of a storm.
     add(primary);
-    return [...current.values()];
+    return [...byId.values()].filter(m=>preferred.get(identity(m))===m);
   }
-  function normalize(data,missions=[],now=Date.now()){
+  function normalize(data,missions=[],now=Date.now(),unverified=false){
     if(!Array.isArray(data))throw Error('Expected missions');
     const byId=new Map(),stale=staleRotation(data,now);
-    let partial=stale;
+    let partial=stale||unverified;
     for(const m of data){
       if(!mission(m)){partial=true;continue}
       const start=Date.parse(m.activation),end=Date.parse(m.expiry);
-      if(!(start<end)){partial=true;continue}
+      if(!(start<end)||end>now+26*3600000){partial=true;continue}
       // Difficulty variants of a single storm share one card and one alert.
       const id=m.isStorm?JSON.stringify(['storm',m.node,m.tier,end]):m.id;
       const row={...m,id,start,end};
@@ -55,12 +81,13 @@ window.codexFissureModel=(()=>{
     if(data.length&&!byId.size)throw Error('Invalid missions');
     // A successful HTTP response can contain an entire expired rotation.
     // Do not overwrite a newer live snapshot or reset alert history with it.
-    // An explicit empty list is authoritative. An expired rotation is not.
+    // Callers cross-check unexpected empty lists before committing a snapshot.
     if(data.length&&![...byId.values()].some(m=>live(m,now)))throw Error('No current fissures');
     // A damaged response can add missions but cannot silently cancel live ones.
     const fresh=new Set(byId.keys());
-    if(partial)for(const m of missions){
-      if(m.end>now&&!byId.has(m.id))byId.set(m.id,m);
+    if(partial){
+      const seen=new Set([...byId.values()].map(identity));
+      for(const m of missions)if(live(m,now)&&!byId.has(m.id)&&!seen.has(identity(m)))byId.set(m.id,m);
     }
     return {rows:[...byId.values()],partial,fresh,stale};
   }
@@ -84,17 +111,33 @@ window.codexFissureModel=(()=>{
     }
     return usable(memory)?memory:null;
   }
-  function observe(raw,time,backup=false){
+  function observe(raw,time,backup=false,unverified=false){
     const previous=snapshot();
-    const data=normalize(raw,previous?.rows);
+    const data=normalize(raw,previous?.rows,Date.now(),unverified);
     if(previous&&time<previous.time&&(!previous.rows.length||previous.rows.some(m=>live(m,Date.now()))))return {...previous,fresh:new Set()};
     // If recovery failed, display what remains without dating a stale feed
     // as fresh and blocking the next successful, slightly older mirror.
-    if(data.stale)return {...data,time:previous?.time??time,backup};
+    if(data.stale||unverified)return {...data,time:previous?.time??time,backup};
     memory={rows:data.rows,time,backup,partial:data.partial};
     try{localStorage.setItem(snapshotKey,JSON.stringify(memory))}catch{}
     window.dispatchEvent(new Event(snapshotKey));
     return {...memory,fresh:data.fresh};
   }
-  return {fold,key,group,isTau,TAU,live,staleRotation,recoverRotation,normalize,snapshot,observe,snapshotKey};
+  function recoverSnapshot(primary,time,other){
+    const now=Date.now(),stamp=other?.fissureTime??other?.time;
+    if(Number.isSafeInteger(stamp)&&stamp<=now+60000&&stamp>=now-600000){
+      if(other.emptyConfirmed===true&&other.fissures?.length===0&&(!primary||!primary.length))
+        return observe([],Math.min(stamp,now),true);
+      try{
+        const rows=recoverRotation(primary,other.fissures,now);
+        const prior=snapshot()?.rows?.filter(m=>live(m,now)).length||0;
+        // A second sparse feed may be echoing the first provider. Don't
+        // silently drop the rest of a known rotation on that evidence.
+        const result=observe(rows,Math.min(stamp,now),true,rows.length*2<prior);
+        if(!primary||result.fresh.size)return result;
+      }catch{/* Keep any usable primary rows if the backup is damaged. */}
+    }
+    return observe(primary,time,false,true);
+  }
+  return {fold,key,group,isTau,TAU,live,identity,staleRotation,suspiciousRotation,needsCheck,recoverRotation,recoverSnapshot,normalize,snapshot,observe,snapshotKey};
 })();

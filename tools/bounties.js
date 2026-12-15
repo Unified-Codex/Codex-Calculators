@@ -399,28 +399,44 @@
     if(busy||!active())return;
     busy=true;status();
     const changed=new Set();
-    let backup;
+    const backup=window.codexBackupRequest();
     const results=await Promise.allSettled(sources.map(async([url,parse],i)=>{
       const controller=new AbortController(),stop=setTimeout(()=>controller.abort(),12000);
       const damaged=new Set();
-      let incoming=[];
-      try{
+      const recoverable=parse===world||parse===cetus;
+      const source=parse===world?'boards':'cetus',field=source==='boards'?'boardTime':'cetusTime';
+      const read=async()=>{
         const reply=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
         if(!reply.ok)throw Error();
-        incoming=parse(await reply.json(),Date.now(),damaged);
+        return reply.json();
+      };
+      const coversBoard=other=>{
+        const now=Date.now();
+        if(window.codexRotationTime(other,field)<Math.max(feeds[i].stamp,now-60000))return false;
+        const rows=parse(parse===world?other.syndicateMissions:other.cetusCycle,now);
+        return rows.length&&rows.every(validRow)&&(parse===cetus||!missingWorld(rows,now).length);
+      };
+      let incoming=[],alternate;
+      try{
+        const result=recoverable?await window.codexRotationRead(source,controller,read,backup,coversBoard):{primary:await read()};
+        alternate=result.other;
+        if(!alternate)incoming=parse(result.primary,Date.now(),damaged);
         if(parse===world)incoming=incoming.filter(validRow);
       }catch(error){
         if(parse!==world&&parse!==cetus)throw error;
       }finally{clearTimeout(stop)}
       let stamp=Date.now();
-      if((parse===world&&missingWorld(incoming,stamp).length)||(parse===cetus&&!incoming.length)){
+      const needsBackup=parse===world?missingWorld(incoming,stamp).length:parse===cetus&&!incoming.length;
+      if(recoverable&&!alternate)window.codexRotationResult(source,!needsBackup);
+      if(needsBackup){
         // Both requests share one attempt, even if a slow primary fails after
         // the other request's fallback already failed.
-        const other=await (backup??=window.codexRotations()).catch(()=>null);
-        if(other){
-          const now=Date.now(),older=other.time<feeds[i].stamp;
+        const other=alternate||await backup();
+        const observed=window.codexRotationTime(other,field);
+        if(observed){
+          const now=Date.now(),older=observed<feeds[i].stamp;
           const saved=feeds[i].rows.filter(r=>r.end>now);
-          if(!incoming.length)stamp=Math.max(saved.length?feeds[i].stamp:0,Math.min(other.time,now));
+          if(!incoming.length)stamp=Math.max(saved.length?feeds[i].stamp:0,observed);
           if(parse===world){
             // An older snapshot can fill a gap, never replace a saved slot
             // or displace a newer rotation on the same board.

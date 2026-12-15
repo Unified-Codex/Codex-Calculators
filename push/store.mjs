@@ -13,6 +13,7 @@ const text=(value,limit)=>typeof value==='string'&&value.length>0&&value.length<
 const eventStart=event=>Number.isSafeInteger(event.start)&&event.start>=0&&event.start<event.end?event.start:null;
 const capturedAt=event=>Number.isSafeInteger(event.capturedAt)&&event.capturedAt>=0&&event.capturedAt<event.end?event.capturedAt:null;
 const validEvent=event=>event&&text(event.id,1024)&&text(event.scope,64)&&
+  (event.alias===undefined||text(event.alias,1024))&&
   Number.isSafeInteger(event.end)&&Array.isArray(event.topics)&&event.topics.length>0&&event.topics.length<=2&&
   event.topics.every(topic=>text(topic,2048))&&event.row&&typeof event.row==='object'&&!Array.isArray(event.row);
 
@@ -261,6 +262,7 @@ export class Dispatch {
       for(const feed of starting){
         this.sql('DELETE FROM meta WHERE k=?','recent-'+feed);
         if(Object.hasOwn(times,feed)){delete times[feed];delete times['retry-'+feed];changed=true}
+        if(feed==='fissures'){delete times.fissureCheck;delete times.fissureSize}
       }
       if(changed)this.put('times',times);
     });
@@ -306,9 +308,15 @@ export class Dispatch {
       }));
     }
   }
-  async capture(feed,now,cycle){
-    if(this.get('times')?.[feed]>now||!this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))return;
-    let deadline,partial;
+  async capture(feed,now,cycle={}){
+    const due=this.get('times')||{};
+    if(due[feed]>now||!this.one('SELECT 1 FROM watch WHERE feed=? LIMIT 1',feed))return;
+    // Probe even a plausible response if the feed stops adding missions,
+    // or loses more than half its active entries between successive reads.
+    if(feed==='fissures'){
+      cycle.fissureCheck=due.fissureCheck;cycle.fissureSize=due.fissureSize;
+    }
+    let deadline,partial,check,size;
     try{
       const {events,next,schedule,groups,incomplete}=await this.read(feed,now,feed==='arbitrations'?this.get('arb'):null,cycle);
       const saved=this.get('recent-'+feed),first=!Array.isArray(saved);
@@ -316,13 +324,32 @@ export class Dispatch {
       // absent then cannot inherit proof of an earlier scan from another one.
       const primed=groups&&this.get('primed-'+feed);
       const recent=(first?[]:saved).filter(([,until])=>until>now);
-      const seen=new Set(recent.map(([id])=>id));
-      const fresh=events.filter(e=>validEvent(e)&&e.end>now&&
-        // A future activation is not an unknown start and must not be marked seen.
-        !(Number.isFinite(e.start)&&e.start>now)&&!seen.has(e.id)).slice(0,128);
+      // Old releases keyed jobs solely by the provider ID. Seed aliases once
+      // from still-live jobs without touching their tags or delivery cursors.
+      const upgrade=feed==='fissures'&&recent.some(row=>row.length===2);
+      if(upgrade){
+        const byId=new Map(recent.map(row=>[row[0],row]));
+        for(const row of recent)row[2]=null;
+        for(const {event} of this.sql('SELECT event FROM jobs WHERE expires>?',now)){
+          const e=JSON.parse(event),prior=byId.get(e.id);
+          if(e.scope!=='fissures'||!prior||eventStart(e)===null||!e.row?.node)continue;
+          prior[2]=model.codexFissureModel.identity({...e.row,isStorm:e.row.path===2,isHard:e.row.path===1,
+            activation:new Date(e.start).toISOString(),expiry:new Date(e.end).toISOString()});
+        }
+      }
+      const seen=new Set(recent.map(([id])=>id)),aliases=new Set(recent.map(row=>row[2]).filter(Boolean));
+      const fresh=[];
+      for(const e of events){
+        // Future activations stay unseen. A slow fetch can outlive a mission.
+        if(!validEvent(e)||e.end<=Math.max(now,Date.now())||Number.isFinite(e.start)&&e.start>now||
+          seen.has(e.id)||aliases.has(e.alias))continue;
+        seen.add(e.id);if(e.alias)aliases.add(e.alias);
+        fresh.push(e);
+        if(fresh.length===128)break;
+      }
       const ceiling=this.one('SELECT max(id) AS id FROM devices').id;
       for(const e of fresh){
-        recent.push([e.id,e.end]);
+        recent.push(feed==='fissures'?[e.id,e.end,e.alias??null]:[e.id,e.end]);
         const start=eventStart(e),firstSample=first||!!primed&&!primed.includes(e.group);
         // An already-active first snapshot stays silent. A delayed first alarm
         // can recover any occurrence with a reliable start after watch arming.
@@ -331,12 +358,16 @@ export class Dispatch {
           this.one('SELECT 1 FROM watch WHERE topic=? AND armed<=? AND (?=0 OR armed>0) LIMIT 1',t,start,+firstSample):
           this.one('SELECT 1 FROM watch WHERE topic=? LIMIT 1',t));
         if(!eligible)continue;
-        const tag=await hash(e.scope+':'+e.id);
+        const tag=await hash(e.scope+':'+(e.alias??e.id));
         this.sql('INSERT OR IGNORE INTO jobs VALUES(?,?,?,?,?,?)',tag,json({...e,capturedAt:now,firstSample}),e.end,0,ceiling,now);
       }
       // A successful empty snapshot establishes a baseline too. Retry times
       // alone cannot prove that a first feed read ever succeeded.
-      if(fresh.length||first)this.put('recent-'+feed,recent.slice(-512));
+      if(fresh.length||first||upgrade)this.put('recent-'+feed,recent.slice(-512));
+      if(feed==='fissures'){
+        size=events.length;
+        check=first||fresh.length||cycle.checked||!due.fissureCheck?now+600000:due.fissureCheck;
+      }
       if(groups&&(first||primed)){
         if(!incomplete){
           if(primed)this.sql('DELETE FROM meta WHERE k=?','primed-'+feed);
@@ -350,6 +381,7 @@ export class Dispatch {
     // A save may have re-armed a different feed while this request or an
     // occurrence hash was pending. Never restore its obsolete deadline.
     const times=this.get('times')||{},retry='retry-'+feed;
+    if(check){times.fissureCheck=check;times.fissureSize=size}
     // Give a delayed board a quick second look. Prolonged partial outages
     // back off to 15 minutes, never beyond the normal rotation boundary.
     const delay=Math.min(900000,(times[retry]||45000)*2);

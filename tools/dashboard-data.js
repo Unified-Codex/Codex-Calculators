@@ -74,7 +74,8 @@ window.createDashboardFeed=paint=>{
   }
   restoreBoards();
   function store(){
-    const {world,time,missions,missionTime,boards,boardTimes,incursions}=state;
+    const {world,time,boards,boardTimes,incursions}=state;
+    const confirmed=fx.snapshot(),missions=confirmed?.rows||[],missionTime=confirmed?.time||0;
     try{localStorage.setItem(key,JSON.stringify({world,time,observed,missions,missionTime,boards,boardTimes,incursions}))}catch{}
   }
   function merge(i,parse,data,stamp=Date.now(),primary){
@@ -101,8 +102,7 @@ window.createDashboardFeed=paint=>{
     state.boards[i]=result.rows;state.boardTimes[i]=stamp;
     return result.incomplete;
   }
-  function observeMissions(raw,stamp,backup=false){
-    const observed=fx.observe(raw,stamp,backup);
+  function observeMissions(observed){
     state.missions=observed.rows;state.missionTime=observed.time;
     return observed.partial;
   }
@@ -155,7 +155,7 @@ window.createDashboardFeed=paint=>{
     if(!Number.isFinite(stamp)||stamp>Date.now()+minute||stamp<Date.now()-30*minute||stamp<state.time||
        !Array.isArray(data.fissures)&&!data.cetusCycle&&!names.some(name=>section(data,name)!=null))throw Error('Invalid world state');
     const stale=Date.now()-stamp>5*minute,panels=[];
-    const missing={fissures:stale||fx.staleRotation(data.fissures),boards:stale,cetus:stale,panels};
+    const missing={fissures:stale||fx.needsCheck(data.fissures),boards:stale,cetus:stale,panels};
     for(const name of names){
       const ok=accept(name,section(data,name),stamp);
       if(visibleFields.has(name)&&(!ok||stale))panels.push(name);
@@ -164,7 +164,7 @@ window.createDashboardFeed=paint=>{
     // A stranded mission in an expired rotation must not supersede the tracker's
     // last good snapshot before the independent feed has had a chance to respond.
     if(!missing.fissures){
-      try{missing.fissures=observeMissions(data.fissures,stamp)}catch{missing.fissures=true}
+      try{missing.fissures=observeMissions(fx.observe(data.fissures,stamp))}catch{missing.fissures=true}
     }
     for(const [id,i,parser,part] of [['boards',0,boards.world,data.syndicateMissions],['cetus',3,boards.cetus,data.cetusCycle]]){
       try{if(merge(i,parser,part,stamp))missing[id]=true}catch{missing[id]=true}
@@ -234,18 +234,32 @@ window.createDashboardFeed=paint=>{
       cached:!navigator.onLine||!names.some(k=>state.updated[k])||wanted.has('world')&&Date.now()-stamps.world>5*minute,
       failed:names.some(k=>state.failed.has(k))};
   }
-  async function recover(task,missing={fissures:true,boards:true,cetus:true},primary){
+  function coversVisible(other){
+    const now=Date.now(),recent=(key,last)=>window.codexRotationTime(other,key)>=Math.max(now-minute,last||0);
+    if(needFissures&&(!recent('fissureTime',state.missionTime)||fx.suspiciousRotation(other.fissures,now,state.missions)))return false;
+    if(needBoards&&(!recent('boardTime',state.boardTimes[0])||boards.missingWorld(boards.world(other.syndicateMissions,now),now).length))return false;
+    if(needCetus&&(!recent('cetusTime',observed.cetusCycle)||!boards.cetus(other.cetusCycle,now).length))return false;
+    return [...visibleFields].every(key=>{
+      const field=other.dashboard?.[key];
+      return field&&Number.isSafeInteger(field.time)&&field.time<=now+minute&&
+        field.time>=Math.max(now-minute,observed[key]||0)&&usable(key,field.value,now);
+    });
+  }
+  async function recover(task,fallback,missing={fissures:true,boards:true,cetus:true},primary){
     const missions=needFissures&&missing.fissures,board=needBoards&&missing.boards,cetus=needCetus&&missing.cetus;
     const panels=(missing.panels??[...visibleFields]).filter(name=>visibleFields.has(name));
     if(!missions&&!board&&!cetus&&!panels.length)return;
     const started=Date.now();
-    const other=await window.codexRotations().catch(()=>null);
+    const other=await fallback();
     if(task!==pending.get('world'))return;
-    if(!other){
-      if(missions&&primary)observeMissions(primary.fissures,state.time);
-      return;
+    if(missions&&needFissures){
+      try{
+        const result=fx.recoverSnapshot(primary?.fissures,state.time,other);
+        observeMissions(result);
+        if(!result.partial)dirty=true;
+      }catch{/* Keep the last usable rotation. */}
     }
-    const stamp=Math.min(started,other.time);
+    if(!other)return;
     for(const name of panels){
       const field=other.dashboard?.[name];
       if(!visibleFields.has(name)||!Number.isSafeInteger(field?.time)||field.time>started+minute||started-field.time>10*minute)continue;
@@ -255,21 +269,14 @@ window.createDashboardFeed=paint=>{
       }
     }
     // A damaged backup section must not prevent other panels from recovering.
-    if(missions){
-      try{
-        observeMissions(fx.recoverRotation(primary?.fissures,other.fissures),stamp,true);
-        dirty=true;
-      }catch{
-        if(primary)try{observeMissions(primary.fissures,state.time)}catch{}
-      }
+    const stamp=window.codexRotationTime(other,'boardTime');
+    if(board&&needBoards&&stamp&&other.syndicateMissions?.length){
+      try{merge(0,boards.world,other.syndicateMissions,Math.min(started,stamp),primary?.syndicateMissions);dirty=true}catch{}
     }
-    if(board&&other.syndicateMissions.length){
-      try{merge(0,boards.world,other.syndicateMissions,stamp,primary?.syndicateMissions);dirty=true}catch{}
-    }
-    if(cetus&&other.cetusCycle){
+    if(cetus&&needCetus&&other.cetusCycle){
       const cycle=other.cetusCycle,prior=state.world.cetusCycle;
-      const cycleTime=Math.min(started,other.cetusTime??stamp);
-      if(!Number.isSafeInteger(cycleTime)||started-cycleTime>10*minute)return;
+      const cycleTime=Math.min(started,window.codexRotationTime(other,'cetusTime'));
+      if(!cycleTime)return;
       if(Date.parse(prior?.expiry)>Date.now()&&
          (cycleTime<prior.observed||Date.parse(cycle.expiry)<Date.parse(prior.expiry)))return;
       // Only an explicit live clock can create hunts. Estimated phases remain display-only.
@@ -306,11 +313,21 @@ window.createDashboardFeed=paint=>{
       const [url,parse,text]=urls[name],task=new AbortController();
       pending.set(name,task);
       const timeout=setTimeout(()=>task.abort(),12000);
-      try{
+      const fallback=window.codexBackupRequest();
+      const read=async()=>{
         const response=await fetch(url,{cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:task.signal});
         if(!response.ok)throw Error();
-        const payload=await (text?response.text():response.json());
+        return text?response.text():response.json();
+      };
+      try{
+        const {primary:payload,other}=name==='world'?
+          await window.codexRotationRead(name,task,read,fallback,coversVisible):{primary:await read()};
         if(pending.get(name)!==task)return;
+        if(other){
+          state.failed.add(name);
+          await recover(task,fallback);
+          return;
+        }
         const result=parse(payload),incomplete=name==='world'?result.partial:result;
         dirty=true;
         if(incomplete)state.failed.add(name);else state.failed.delete(name);
@@ -319,7 +336,8 @@ window.createDashboardFeed=paint=>{
         if(name==='incursions')due[name]=state.incursions.end;
         else if(name==='arbitration')due[name]=now+360*minute;
         else if(name==='world'){
-          if(incomplete)await recover(task,result.missing,payload).catch(()=>{});
+          window.codexRotationResult(name,!incomplete);
+          if(incomplete)await recover(task,fallback,result.missing,payload).catch(()=>{});
         }else{
           due[name]=Math.min(now+10*minute,Math.max(now+15000,Number(payload.expiry)+1000||now+minute));
           if(incomplete)due[name]=Math.min(due[name],now+minute);
@@ -327,7 +345,10 @@ window.createDashboardFeed=paint=>{
       }catch{
         if(pending.get(name)!==task)return;
         state.failed.add(name);due[name]=Date.now()+minute;
-        if(name==='world')await recover(task).catch(()=>{});
+        if(name==='world'){
+          window.codexRotationResult(name,false);
+          await recover(task,fallback).catch(()=>{});
+        }
       }finally{
         clearTimeout(timeout);
         if(pending.get(name)===task){

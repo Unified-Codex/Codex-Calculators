@@ -209,11 +209,112 @@ test('a stranded live fissure triggers one mirror read, retaining its own ID, pa
     assert.deepEqual((await poll('fissures',now)).events.map(e=>e.id),[live.id]);
     assert.deepEqual(requests,['fissures','rotations']);
   }
-  for(const healthy of [[],[live],[...expired.slice(0,1),live]]){
-    requests.length=0;replies.fissures=healthy;
-    assert.equal((await poll('fissures',now)).events.length,+!!healthy.length);
-    assert.deepEqual(requests,['fissures']);
+  for(const sparse of [[],[live],[...expired.slice(0,1),live]]){
+    requests.length=0;replies.fissures=sparse;
+    replies.rotations={time:now,fissures:[other]};
+    const result=await poll('fissures',now);
+    assert.equal(result.events.length,sparse.length?2:1);
+    assert.deepEqual(requests,['fissures','rotations']);
   }
+});
+const rotation=(start,end,count=4)=>Array.from({length:count},(_,i)=>{
+  const [row]=feedFixture('fissures').raw(start,end);
+  return i?{...row,id:'row-'+i,node:'Other '+i}:row;
+});
+test('empty primary must be confirmed; a stale fissure stamp cannot borrow a fresh clock',async t=>{
+  const {replies}=rotationFixture(t);
+  replies.fissures=[];
+  replies.rotations={time:now,fissureTime:now-600001,fissures:rotation(now-700000,now+60000)};
+  await assert.rejects(poll('fissures',now),/Stale rotations/);
+  replies.rotations={time:now,fissures:[]};
+  await assert.rejects(poll('fissures',now),/Missing backup/);
+  replies.rotations.emptyConfirmed=true;
+  assert.deepEqual((await poll('fissures',now)).events,[]);
+});
+test('a slow primary yields to a complete fallback after two seconds and releases the losing request',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let reads=0,canceled=false;
+  t.mock.method(globalThis,'fetch',async(url,{signal})=>{
+    reads++;
+    if(url.endsWith('/rotations'))return Response.json({time:now,fissures:rotation(now-1000,now+600000)});
+    return new Promise((_,reject)=>signal.addEventListener('abort',()=>{canceled=true;reject(Error('aborted'))}));
+  });
+  const task=poll('fissures',now);
+  t.mock.timers.tick(1999);assert.equal(reads,1);
+  t.mock.timers.tick(1);assert.equal(reads,2);
+  assert.equal((await task).events.length,4);assert(canceled);
+});
+test('older fallback cannot beat a delayed healthy primary or schedule another read',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let release,reads=0;
+  const pending=new Promise(resolve=>{release=resolve});
+  t.mock.method(globalThis,'fetch',async url=>{
+    reads++;
+    return url.endsWith('/rotations')?
+      Response.json({time:now,fissureTime:now-75000,fissures:rotation(now-90000,now+60000)}):pending;
+  });
+  const task=poll('fissures',now);
+  t.mock.timers.tick(2000);await new Promise(resolve=>setImmediate(resolve));
+  release(Response.json(rotation(now-1000,now+600000)));
+  assert.equal((await task).events[0].start,now-1000);assert.equal(reads,2);
+});
+test('unparseable activations and expiry during fetch never turn into eligible push jobs',async t=>{
+  const {engine,posts}=harness(),{filters,raw}=feedFixture('fissures');
+  let clock=now-1000;
+  t.mock.method(Date,'now',()=>clock);
+  await engine.api({...fixture(345).record,filters});
+  const [live]=raw(now,now+500);
+  engine.read=async()=>{
+    clock=now+1000;
+    return parse('fissures',[live,{...live,id:'invalid',activation:new Date(now).toUTCString(),
+      expiry:new Date(now+600000).toISOString()}],now);
+  };
+  clock=now;await engine.run();
+  assert.equal(posts.length,0);assert.equal(engine.one('SELECT count(*) AS n FROM jobs').n,0);
+  assert.deepEqual(engine.get('recent-fissures'),[]);
+});
+test('a frozen or abruptly shortened rotation gets checked even above the sparse threshold',async t=>{
+  const {replies,requests}=rotationFixture(t),{engine,posts,s}=harness();
+  let clock=now-1000;
+  t.mock.method(Date,'now',()=>clock);engine.read=poll;
+  const {filters}=feedFixture('fissures');
+  await engine.api({...fixture(341).record,filters});
+  clock=now;
+  replies.fissures=rotation(now-30000,now+2000000,10).slice(1);
+  await engine.run();assert.deepEqual(requests,['fissures']);
+  replies.rotations={time:now+600000,fissures:rotation(now+500000,now+3000000)};
+  requests.length=0;clock+=600000;
+  const restarted=new Dispatch(s,{},engine.send,poll);
+  await restarted.run();assert.deepEqual(requests,['fissures','rotations']);
+  assert.equal(posts.length,1);
+  clock+=60000;requests.length=0;replies.fissures=replies.fissures.slice(0,4);
+  await restarted.run();assert.deepEqual(requests,['fissures','rotations']);assert.equal(posts.length,1);
+});
+test('outage recovery delivers only active favorites and deduplicates provider switches across restart',async t=>{
+  const {replies}=rotationFixture(t),{engine,posts,s}=harness();
+  let clock=now-500;
+  t.mock.method(Date,'now',()=>clock);engine.read=poll;
+  const {filters,raw}=feedFixture('fissures');
+  const early={...fixture(342).record,filters};
+  await engine.api(early);clock=now;await engine.run();
+  assert.equal(engine.get('recent-fissures'),null);
+  clock+=30000;await engine.api({...fixture(343).record,filters});
+  clock=now+90000;
+  const [live]=raw(now+10000,now+600000);
+  replies.rotations={time:clock,fissures:[live,...raw(now+5000,clock-1),...raw(clock+10,now+700000)]};
+  await engine.run();
+  assert.deepEqual(posts.map(p=>p.sub.endpoint),[early.endpoint]);
+  delete replies.rotations;
+  replies.fissures=[{...live,id:'alternate-id'}];
+  clock+=60000;
+  const restarted=new Dispatch(s,{},engine.send,poll);
+  await restarted.run();assert.equal(posts.length,1);
+  // Simulate an upgrade with the old provider ID and a live, completed job.
+  restarted.put('recent-fissures',[[live.id,now+600000]]);
+  clock+=60000;await restarted.run();assert.equal(posts.length,1);
+  replies.fissures=raw(clock+1000,now+1200000);
+  clock+=60000;await restarted.run();
+  assert.equal(posts.length,3,'both watches are eligible for the next occurrence');
 });
 test('partial world recovery fills missing boards only and skips ambiguous or unverified rotations',async t=>{
   const {replies,requests}=rotationFixture(t),[e]=feedFixture('world').raw(now-30000,now+3600000);
@@ -225,6 +326,9 @@ test('partial world recovery fills missing boards only and skips ambiguous or un
   assert.equal(filled.incomplete,false);
   assert.deepEqual(filled.events.map(e=>e.group).sort(),['d','e','v']);
   assert(filled.events.every(e=>e.start===now-30000&&e.end===now+3600000));
+  replies.rotations.boardTime=now-600001;
+  assert.deepEqual((await poll('world',now)).events.map(e=>e.group),['e']);
+  delete replies.rotations.boardTime;
   replies.rotations.syndicateMissions=[{...v,activation:undefined},d,{...d,expiry:new Date(now+900000).toISOString()}];
   const partial=await poll('world',now);
   assert.equal(partial.incomplete,true);assert.deepEqual(partial.events.map(e=>e.group),['e']);
@@ -243,7 +347,8 @@ test('an expired or unavailable Cetus clock only recovers verified day/night int
   delete replies.cetusCycle;
   replies.rotations.cetusCycle={...current,isDay:true};
   assert.deepEqual((await poll('cetus',now)).events,[]);
-  for(const backup of [{time:now-600001,cetusCycle:current},{time:now,cetusCycle:{...current,activation:undefined}},
+  for(const backup of [{time:now-600001,cetusCycle:current},{time:now,cetusTime:now-600001,cetusCycle:current},
+    {time:now,cetusCycle:{...current,activation:undefined}},
     {time:now,cetusCycle:data.raw(now+1000,now+90000)},{time:now,cetusCycle:{...current,state:'day'}}]){
     replies.rotations=backup;
     await assert.rejects(poll('cetus',now));

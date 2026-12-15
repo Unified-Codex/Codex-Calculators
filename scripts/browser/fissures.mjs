@@ -165,24 +165,44 @@ export default async function fissures({$,page,wait,overflow}){
     return fixture;
   });
   try{
+    const healthy=current.slice(4,12);
+    await refresh(healthy);
+    assert.equal(await recovery.evaluate(f=>f.calls),0,'A complete rotation avoids the backup');
+    const snapshot=()=>page.evaluate(()=>window.codexFissureModel.snapshot());
+    const countNode=i=>$('#fxRows article b').filter({hasText:new RegExp('^Live '+i+'$')}).count();
+    const saved=await snapshot();
+    assert.equal(saved.rows.length,healthy.length);
     await refresh([]);
-    assert.equal(await $('#fxRows article').count(),0);
-    await refresh([...old.map(row=>({...row,expiry:date(-5000)})),current[1]]);
-    assert.equal(await $('#fxRows article').count(),1);
-    await refresh([current[1]]);
-    assert.equal(await recovery.evaluate(f=>f.calls),0,'Healthy, empty and just-expired rotations avoid backup calls');
-    await refresh(mixed);
     assert.equal(await recovery.evaluate(f=>f.calls),1);
+    assert.equal(await $('#fxRows article').count(),healthy.length,'Unverified emptiness cannot clear a live snapshot');
     assert.match(await $('#fxStatus').textContent(),/Last known/);
-    assert.equal(await $('#fxRows article').count(),2,'Keep the remaining live row and still-live previous mission');
-    await recovery.evaluate((f,rows)=>{f.reply={time:Date.now()-120000,fissures:rows}},current);
+    for(let n=1;n<=3;n++){
+      await refresh(current.slice(0,n));
+      assert.equal(await recovery.evaluate(f=>f.calls),1+n,'Check sparse rotations independently');
+      assert.equal(await countNode(0),1,'Show valid new rows during a backup outage');
+      assert.equal(await countNode(4),1,'Keep still-live rows from the confirmed snapshot');
+      assert.equal((await snapshot()).time,saved.time,'Partial results cannot advance the confirmed timestamp');
+    }
+    await refresh([...old.map(row=>({...row,expiry:date(-5000)})),...healthy]);
+    assert.equal(await recovery.evaluate(f=>f.calls),4,'Allow ordinary overlap at a rotation boundary');
     await refresh(mixed);
-    assert.equal(await $('#fxRows article').count(),1,'An older mirror cannot replace the confirmed snapshot');
-    assert.match(await $('#fxRows').innerText(),/Live 1/);
+    assert.equal(await recovery.evaluate(f=>f.calls),5);
+    assert.match(await $('#fxStatus').textContent(),/Last known/);
+    assert.equal(await $('#fxRows article').count(),healthy.length+1,'Keep the surviving primary and previous live missions');
+    const mirror=current.map(row=>({...row,id:'mirror-'+row.id}));
+    await recovery.evaluate((f,rows)=>{f.reply={time:Date.now()-120000,fissures:rows,syndicateMissions:[]}},mirror);
+    await refresh(mixed);
+    assert.equal(await countNode(4),1);
+    assert.equal(await countNode(24),0,'An older mirror cannot replace the confirmed snapshot');
     await recovery.evaluate(f=>{f.reply.time=Date.now()});
     await refresh(mixed);
-    assert.equal(await recovery.evaluate(f=>f.calls),3);
+    assert.equal(await recovery.evaluate(f=>f.calls),7);
     assert.match(await $('#fxStatus').textContent(),/Backup feed/);
-    assert.equal(await $('#fxRows article').count(),25,'One card per current mission, including the surviving primary ID');
+    assert.equal(await $('#fxRows article').count(),25,'The same mission on two providers with different IDs gets one card');
+    assert.equal(await countNode(0),1);
+    await recovery.evaluate(f=>{f.reply={time:Date.now(),fissures:[],syndicateMissions:[],emptyConfirmed:true}});
+    await refresh([]);
+    assert.equal(await $('#fxRows article').count(),0,'Independent confirmation allows an empty rotation');
+    assert.equal((await snapshot()).rows.length,0);
   }finally{await recovery.evaluate(f=>f.restore());await recovery.dispose()}
 }
