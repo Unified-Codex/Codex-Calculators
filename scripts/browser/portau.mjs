@@ -26,6 +26,55 @@ async function checkResult(page,opponent){
   assert(await dialog.getByRole('button',{name:'Rematch',exact:true}).isEnabled());
 }
 
+async function checkTurnAndFlight(page){
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  try{
+    await page.locator('#ptSolo').evaluate(button=>{
+      Object.defineProperty(crypto,'getRandomValues',{configurable:true,value:array=>array.fill(0)});
+      try{button.click()}finally{delete crypto.getRandomValues}
+    });
+    assert.equal(await page.locator('#ptTurn').innerText(),'Your turn');
+    assert.equal(await page.locator('.pt-side[aria-current=true]').getAttribute('id'),'ptHome');
+    assert.equal(await page.locator('#ptAwayOrder').textContent(),'Up next');
+    const play=async(card,slot)=>page.evaluate(({card,slot})=>{
+      const hand=()=>document.querySelector('#ptHand [data-card="'+card+'"]');
+      hand().click();
+      const source=hand().getBoundingClientRect();
+      const target=()=>document.querySelector('#ptBoard [data-slot="'+slot+'"]');
+      target().click();
+      const flight=document.querySelector('#ptEffects .pt-flight');
+      const anim=flight.getAnimations()[0];
+      anim.pause();anim.currentTime=0;
+      const start=flight.getBoundingClientRect(),end=target().getBoundingClientRect();
+      const distance=(a,b)=>Math.hypot(a.left-b.left,a.top-b.top);
+      const label=flight.textContent;
+      anim.currentTime=anim.effect.getTiming().duration;
+      const landed=flight.getBoundingClientRect();
+      anim.finish();
+      return {from:distance(source,start),to:distance(end,landed),label,
+        active:document.querySelector('.pt-side[aria-current=true]').id,
+        turn:document.querySelector('#ptTurn').textContent,
+        perfect:flight.classList.contains('pt-perfect')};
+    },{card,slot});
+    // The fixed shuffle deals two Jokers. The computer puts its Joker on 3,
+    // leaving the 4 exactly between it and the first Joker on 5.
+    const first=await play(54,4);
+    assert(first.from<2&&first.to<2&&!first.perfect&&first.label==='Joker',JSON.stringify(first));
+    assert.equal(first.active,'ptAway');assert.equal(first.turn,'Computer’s turn');
+    await page.locator('#ptHome[aria-current=true] button:enabled').first().waitFor();
+    assert.equal(await page.locator('#ptOtherScore').innerText(),'4');
+    const second=await play(52,3);
+    assert(second.perfect&&second.from<2&&second.to<2,JSON.stringify(second));
+    await page.locator('#ptEffects .pt-burst').waitFor();
+    assert.match(await page.locator('.pt-gain.pt-perfect').textContent(),/Perfect\s+\+7/);
+    assert.equal(await page.locator('#ptMyScore').innerText(),'9');
+  }finally{
+    await page.locator('#ptLeave').click();
+    await page.emulateMedia({reducedMotion:'reduce'});
+  }
+  assert.equal(await page.locator('#ptEffects > *').count(),0);
+}
+
 async function checkCardLayout(page){
   const original=page.viewportSize();
   // Exercise the real solo deal and play with a Joker in each hand.
@@ -36,6 +85,7 @@ async function checkCardLayout(page){
   await page.locator('#ptHand button').filter({hasText:'Joker'}).first().click();
   await page.locator('#ptBoard button:enabled').first().click();
   await page.locator('#ptBoard .pt-joker').first().waitFor();
+  assert.equal(await page.locator('.pt-flight,.pt-burst').count(),0,'Reduced motion skips flights and bursts');
   try{
     for(const width of [320,393,768,1440,2048,2560,3840]){
       const height=width===3840?2160:900;
@@ -96,6 +146,7 @@ export default async function portau({page,ctx,$}){
     assert(await $('#ptCreate').isHidden());
     assert.match(await $('#ptStatus').innerText(),/unavailable/i);
   }
+  await checkTurnAndFlight(page);
   await checkCardLayout(page);
   await $('#ptTable').waitFor();
   await rules.click();
@@ -155,6 +206,8 @@ export default async function portau({page,ctx,$}){
       await Promise.race([page,guest].map(p=>p.waitForFunction(()=>document.querySelector('#ptHand button:enabled, #ptResultDialog[open]'))));
       if(await $('#ptAgain').isVisible())break;
       const actor=await page.locator('#ptHand button:enabled').count()?page:guest;
+      assert.equal(await actor.locator('#ptTable').getAttribute('data-turn'),'home');
+      assert.equal(await actor.locator('#ptTurn').innerText(),'Your turn');
       const before=await actor.locator('#ptBoard button:not(.pt-empty)').count();
       await play(actor);
       await actor.waitForFunction(old=>document.querySelectorAll('#ptBoard button:not(.pt-empty)').length!==old||!document.querySelector('#ptHand button:enabled'),before);

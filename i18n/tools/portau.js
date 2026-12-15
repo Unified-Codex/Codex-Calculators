@@ -192,10 +192,24 @@
     "قواعد Warframe الرسمية"
   ]
 };
+  const turns={
+    "en": "Now|Up next|Computer’s turn|Perfect|Playing…",
+    "es": "Ahora|A continuación|Turno del ordenador|Perfecto|Jugando…",
+    "pt": "Agora|A seguir|Vez do computador|Perfeito|Jogando…",
+    "fr": "En jeu|À suivre|Tour de l’ordinateur|Parfait|Coup en cours…",
+    "ru": "Ходит|Далее|Ход компьютера|Идеально|Ход…",
+    "de": "Am Zug|Danach|Computer am Zug|Perfekt|Zug läuft…",
+    "it": "Di turno|Poi|Turno del computer|Perfetto|Mossa in corso…",
+    "pl": "Teraz|Następnie|Ruch komputera|Idealnie|Zagrywanie…",
+    "zh": "当前|下一位|电脑的回合|完美|出牌中…",
+    "ja": "手番|次の番|コンピューターの番|パーフェクト|プレイ中…",
+    "ar": "الآن|التالي|دور الحاسوب|مثالي|جارٍ اللعب…"
+  };
   window.portauWords={};
   for(const [lang,row] of Object.entries(rows)){
     const words=row.split('|');
-    window.portauWords[lang]={title:'Portau',...Object.fromEntries(keys.map((k,i)=>[k,words[i]]))};
+    const [now,next,cpuTurn,perfect,playing]=turns[lang].split('|');
+    window.portauWords[lang]={title:'Portau',now,next,cpuTurn,perfect,playing,...Object.fromEntries(keys.map((k,i)=>[k,words[i]]))};
     ruleKeys.forEach((key,i)=>{window.portauWords[lang][key]=rules[lang][i]});
   }
 })();

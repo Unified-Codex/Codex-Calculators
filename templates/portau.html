@@ -27,12 +27,18 @@
       <div class="pt-heading"><span id="ptRoomName"></span><div class="pt-row"><button type="button" id="ptCopy" data-pt="copy" aria-live="polite"></button><button type="button" id="ptLeave" data-pt="leave"></button></div></div>
       <label id="ptManual" class="pt-row" hidden><span data-pt="manual"></span><input id="ptManualCode" readonly dir="ltr" size="10" autocomplete="off"></label>
       <section id="ptTable" class="pt-panel" hidden>
-        <div class="pt-heading"><h2 id="ptOpponent"></h2><strong id="ptOtherScore"></strong></div>
-        <div id="ptOtherHand" class="pt-hand"></div>
-        <div class="pt-heading"><strong id="ptTurn" role="status"></strong><span id="ptClock" dir="ltr"></span></div>
+        <div class="pt-side" id="ptAway">
+          <div class="pt-heading"><h2 id="ptOpponent"></h2><span id="ptAwayOrder" class="pt-order"></span><strong id="ptOtherScore"></strong></div>
+          <div id="ptOtherHand" class="pt-hand"></div>
+        </div>
+        <div id="ptTurnBar"><strong id="ptTurn" role="status" aria-atomic="true"></strong><span id="ptClock" dir="ltr"></span></div>
         <div id="ptBoard" dir="ltr"></div>
-        <div class="pt-heading"><h2 data-pt="you"></h2><strong id="ptMyScore"></strong></div>
-        <div id="ptHand" class="pt-hand"></div><p id="ptHint"></p>
+        <div class="pt-side" id="ptHome">
+          <div class="pt-heading"><h2 data-pt="you"></h2><span id="ptHomeOrder" class="pt-order"></span><strong id="ptMyScore"></strong></div>
+          <div id="ptHand" class="pt-hand"></div>
+        </div>
+        <div id="ptEffects" aria-hidden="true"></div>
+        <p id="ptHint"></p>
         <div class="pt-row"><button type="button" id="ptTrade"></button><button type="button" id="ptTradeAll" data-pt="all"></button><button type="button" id="ptViewResult" data-pt="viewResult" aria-haspopup="dialog" aria-controls="ptResultDialog" hidden></button></div>
       </section>
     </div>
