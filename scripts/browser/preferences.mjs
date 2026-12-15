@@ -130,6 +130,13 @@ export default async function preferences(browser,url,viewport){
     await a.waitForFunction(()=>document.querySelector('#hiddenToolsCount').textContent==='2');
     await b.close();
     await open(a,'arbitrations');
+    // Keep the profile lock occupied until navigation destroys this renderer.
+    // The pending edit still has to be durable when the new document starts.
+    await a.evaluate(()=>new Promise(held=>{
+      void navigator.locks.request('codex-arbitrations-v1-configs',()=>{
+        held();return new Promise(()=>{});
+      });
+    }));
     await a.selectOption('#arbConfig','all',{force:true});
     await open(a,'arbitrations');
     assert.equal(await a.inputValue('#arbConfig'),'all');

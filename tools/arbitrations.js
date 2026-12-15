@@ -168,7 +168,13 @@ function updateConfig(){
 let configSequence=0;
 function persistConfigs(id,entry,onSaved){
   const sequence=++configSequence;
-  window.codexPreferences.edit(configKey,()=>{
+  // Navigation can discard an outstanding Web Lock request. Flush only
+  // pending changes on pagehide, in order, and never replay them on return.
+  let pending=true;
+  function commit(){
+    if(!pending)return;
+    pending=false;
+    window.removeEventListener('pagehide',commit);
     // A preset switch changes only the active ID. Another tab may already
     // have added profiles whose storage events are still waiting.
     const next=engine.profiles(read(configKey,{}).entries);
@@ -185,7 +191,9 @@ function persistConfigs(id,entry,onSaved){
     // A later selection wins while a different tab holds the lock.
     if(sequence===configSequence)onSaved?.();
     configOptions();
-  });
+  }
+  window.addEventListener('pagehide',commit,{once:true});
+  window.codexPreferences.edit(configKey,commit);
 }
 function closeName(){
   $('NameForm').hidden=true;$('ConfigName').value='';$('ConfigError').textContent='';
