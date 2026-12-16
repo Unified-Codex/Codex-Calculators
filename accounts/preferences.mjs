@@ -47,7 +47,7 @@ export function valid(prefs) {
       if(Object.hasOwn(options,key)) return options[key].test(value);
       const item=JSON.parse(value);
       if(key===audioKey)return !!item&&Object.keys(item).length===2&&
-        ['','void','sonar','orokin','surge'].includes(item.sound)&&
+        ['','void','sonar','orokin','surge','zarium','cache','duviri','clem','ordis','wally','arbiter'].includes(item.sound)&&
         Number.isFinite(item.volume)&&item.volume>=1&&item.volume<=100;
       return item && typeof item==='object' && Array.isArray(item)===lists.includes(key) && safe(item,key);
     });

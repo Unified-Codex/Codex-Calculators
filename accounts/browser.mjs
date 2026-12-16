@@ -498,6 +498,19 @@ async function checkNative(context,mode,root,host){
       window.codexRestoreHostClicks=()=>{for(const type of ['pointerdown','pointerup','click'])document.removeEventListener(type,capture,true)};
     });
     const sound=root.locator('#btSound'),priorSound=await sound.inputValue();
+    // Exercise both the isolated signed-in player and the guest path.
+    await sound.evaluate(el=>{
+      const proto=AudioBufferSourceNode.prototype,start=proto.start;
+      window.clipSeconds=0;
+      proto.start=function(...args){
+        if(this.buffer?.length>1)window.clipSeconds=this.buffer.duration;
+        return start.apply(this,args);
+      };
+      window.restoreClipSource=()=>{proto.start=start};
+    });
+    await sound.selectOption('ordis');
+    await root.locator('#btPreview').click();
+    assert(await sound.evaluate(()=>{window.restoreClipSource();return window.clipSeconds>2}));
     await sound.selectOption('orokin');
     const popup=root.locator('.codex-alert-popup');
     // The in-app popup appears before the native display request has

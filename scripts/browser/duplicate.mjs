@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export default async function duplicate({$,wait,page}){
   const labels=await page.evaluate(async()=>{
     const select=document.getElementById('rivenLanguage'),saved=select.value;
-    const text=()=>['#dupeBuildHeading','label:has(#dupeBase)','label:has(#dupeRiven)','#dupeModMenu summary','#dupeArcMenu summary']
+    const text=()=>['#dupeBondHint','#dupeBuildHeading','label:has(#dupeBase)','label:has(#dupeRiven)','#dupeModMenu summary','#dupeArcMenu summary']
       .map(sel=>document.querySelector(sel).firstChild.textContent.trim());
     const en=text(),missing=[];
     const choose=async lang=>{
@@ -31,7 +31,22 @@ export default async function duplicate({$,wait,page}){
   await $('#dupeRiven').fill('100');
   await $('#dupeGalvSteel').evaluate(el=>el.click());
   assert.match(await $('#dupeRankResults').textContent(),/Galvanized Steel R4Normal 125\.0%/);
+  const bond=$('#dupeTenaciousBond');
+  assert(!await bond.isChecked());
+  await bond.check();
+  assert.equal(await $('#duplicateCritMultiplier').inputValue(),'3');
+  assert.equal(await $('#dupeEffective').innerText(),'3× → 4.2×');
+  assert.equal(await $('#duplicateOptimalCC').textContent(),'134.4%');
+  assert.equal(await $('#duplicateExpectedDamage').textContent(),'8.78x');
+  assert.equal(await $('#dupeCurrent strong').first().innerText(),'134.4%');
+  assert.match(await $('#dupeRankResults').textContent(),/Galvanized Steel R6Normal 135\.0%/);
+  await $('#duplicateCritMultiplier').fill('0');
+  assert.equal(await $('#dupeEffective').textContent(),'');
+  assert.equal(await $('#dupeRankResults').textContent(),'');
   await $('#duplicateCritMultiplier').fill('2');
+  assert.equal(await $('#duplicateOptimalCC').textContent(),'127.3%');
+  await bond.uncheck();
+  assert.equal(await $('#dupeEffective').textContent(),'');
   await wait(()=>document.querySelector('#duplicateExpectedDamage').textContent.includes('4.00'));
   await $('#duplicateCritMultiplier').fill('0');
   assert.equal(await $('#duplicateCritMultiplier').getAttribute('aria-invalid'),'true');

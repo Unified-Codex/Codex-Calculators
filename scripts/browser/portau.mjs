@@ -78,6 +78,20 @@ async function checkDrag(page){
       const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints});
       try{
         await session.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+        const original=page.viewportSize();
+        try{
+          await page.setViewportSize({width:393,height:310});
+          await card(54).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+          const r=await card(54).boundingBox(),x=Math.round(r.x+r.width/2);
+          assert((await slot(0).boundingBox()).y<0,'First row starts above the short display');
+          await touch('touchStart',{x,y:Math.round(r.y+r.height/2)});
+          await touch('touchMove',{x,y:10});
+          await page.waitForFunction(()=>document.querySelector('#ptBoard').getBoundingClientRect().top>=-1);
+          await touch('touchCancel');
+          await floats.waitFor({state:'detached'});
+        }finally{await page.setViewportSize(original)}
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         const [a,b]=await dragPath(page,card(54),slot(4));
         await touch('touchStart',a);await touch('touchMove',b);
         await page.locator('#ptBoard .pt-drop').waitFor();

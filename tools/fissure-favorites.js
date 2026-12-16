@@ -16,7 +16,8 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   }
   readNodes(prefs);
   const watched=m=>favorites.has(key(group(m),m.node));
-  const ids=['','void','sonar','orokin','surge','custom'];
+  const ids=['','void','sonar','orokin','surge','custom',...(window.warframeCues?.ids||[])];
+  const cueLabel=id=>window.warframeCues?.label(id,window.codexResolvedLanguage?.()||'en')??labels[3+ids.indexOf(id)];
   let pathLabels=[];
   let cue=ids.includes(prefs.sound)?prefs.sound:'void',only=false,labels,mode=0,custom=null,clipLoading=false;
   volume.value=Number(prefs.volume)||55;
@@ -50,7 +51,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   const armed=()=>audible()||!!(favorites.size&&desktop.enabled('fissures'));
   desktop.bind('fissures',visibility,()=>play(true));
   function summary(){
-    get('Summary').textContent=labels[2]+' · '+labels[3+ids.indexOf(cue)]+(desktop.enabled('fissures')?' · '+document.querySelector('[data-desktop=fissures] span').textContent:'')+(audible()&&!player.ready()?' · '+labels[17]:'');
+    get('Summary').textContent=labels[2]+' · '+cueLabel(cue)+(desktop.enabled('fissures')?' · '+document.querySelector('[data-desktop=fissures] span').textContent:'')+(audible()&&!player.ready()?' · '+labels[17]:'');
     get('Preview').disabled=!cue;
     get('Delete').hidden=!custom;
     saved.textContent='★ '+labels[1]+' · '+favorites.size;
@@ -136,7 +137,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   }
   function options(){
     sound.replaceChildren();
-    ids.forEach((id,i)=>{if(id!=='custom'||custom)sound.add(new Option(labels[3+i],id))});
+    ids.forEach(id=>{if(id!=='custom'||custom)sound.add(new Option(cueLabel(id),id))});
     sound.value=cue;summary();
   }
   function translate(lang){

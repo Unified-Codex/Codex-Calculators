@@ -13,7 +13,8 @@
  const selected=id=>Boolean(el(id)?.checked);
  const fmt=value=>Number.isFinite(value)?value.toFixed(1)+'%':'—';
  const targetCrit=()=>{
-  const mult=Number(critMulti.value);if(!Number.isFinite(mult)||mult<=0)return NaN;
+  const mult=window.CodexDuplicateMath.finalMultiplier(critMulti.value,selected('dupeTenaciousBond'));
+  if(!Number.isFinite(mult))return NaN;
   return window.CodexDuplicateMath.optimalChance(mult).bestChance*100;
  };
  const ranks={dupeBloodRush:10,dupeGalvSteel:10,dupeTrueSteel:5,dupeSacSteel:10};
@@ -81,6 +82,7 @@
    draw();
   });
  }
+ el('dupeTenaciousBond').addEventListener('change',draw);
  document.addEventListener('codex-language-changed',draw);
  for(const control of [base,riven,combo,critMulti])control.addEventListener('input',draw);
  el('duplicateCalculatorForm')?.addEventListener('submit',()=>queueMicrotask(draw));

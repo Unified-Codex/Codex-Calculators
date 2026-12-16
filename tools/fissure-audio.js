@@ -1,4 +1,40 @@
-// Original synthesized cues. No samples, external requests or microphone access.
+// Warframe audio © Digital Extremes. Sources and edits in assets/alerts/README.md.
+// Decode only the chosen clip, synchronously, so the first tap can play on iOS.
+window.warframeCues=(()=>{
+  const rows={
+    en:"Zarium pickup|Rare cache|Duviri fragment|Clem|Ordis|Wally|Arbiter",
+    es:"Recogida de Zarium|Alijo raro|Fragmento de Duviri|Clem|Ordis|Wally|Árbitro",
+    pt:"Coleta de Zarium|Caixa rara|Fragmento de Duviri|Clem|Ordis|Wally|Árbitro",
+    fr:"Collecte de Zarium|Cache rare|Fragment de Duviri|Clem|Ordis|Wally|Arbitre",
+    de:"Zarium-Fund|Seltener Behälter|Duviri-Fragment|Clem|Ordis|Wally|Schiedsrichter",
+    it:"Raccolta Zarium|Cassa rara|Frammento di Duviri|Clem|Ordis|Wally|Arbitro",
+    pl:"Podniesienie Zarium|Rzadka skrytka|Fragment Duviri|Clem|Ordis|Wally|Arbiter",
+    ru:"Подбор Зариума|Редкий тайник|Фрагмент Дувири|Клем|Ордис|Человек в стене|Арбитр",
+    zh:"拾取扎里姆|稀有储藏箱|双衍王境碎片|克莱姆|奥迪斯|墙中人|仲裁者",
+    ja:"Zarium 取得|レアコンテナ|デュヴィリ断片|クレム|Ordis|壁の中の者|仲裁者",
+    ar:"التقاط زاريوم|مخبأ نادر|شظية دوفيري|كليم|أورديس|رجل الجدار|المُحكّم"
+  };
+  const pcm=window.codexAlertPCM||{},ids=Object.freeze(Object.keys(pcm)),cache=new Map();
+  function label(id,lang){
+    const index=ids.indexOf(id);
+    if(index<0)return;
+    const name=(rows[lang]||rows.en).split('|')[index];
+    return 'WF · '+name+(index>=3&&lang!=='en'&&id!=='clem'?' (EN)':'');
+  }
+  function samples(id){
+    if(!Object.hasOwn(pcm,id))return;
+    if(!cache.has(id)){
+      const bytes=atob(pcm[id]),out=new Float32Array(bytes.length/2);
+      for(let i=0;i<out.length;i++){
+        const n=bytes.charCodeAt(2*i)|(bytes.charCodeAt(2*i+1)<<8);
+        out[i]=(n>=32768?n-65536:n)/32768;
+      }
+      cache.set(id,out);
+    }
+    return cache.get(id);
+  }
+  return {ids,label,samples};
+})();
 window.createFissureAudio=function(enabled=()=>false){
   let ctx,output,active,custom,resuming,primed=false,serial=0,media,mediaURL,fallbackReady=false,mediaMode=false;
   const touch=navigator.maxTouchPoints>0;
@@ -122,8 +158,14 @@ window.createFissureAudio=function(enabled=()=>false){
       env.gain.exponentialRampToValueAtTime(.0001,at+length);
       osc.connect(env);env.connect(bus);osc.start(at);osc.stop(at+length+.015);
     }
-    if(id==='custom'&&custom){
-      const source=ctx.createBufferSource();source.buffer=custom;source.connect(bus);source.start(start);
+    const clip=window.warframeCues.samples(id);
+    if(clip||id==='custom'&&custom){
+      const source=ctx.createBufferSource();
+      if(clip){
+        source.buffer=ctx.createBuffer(1,clip.length,16000);
+        source.buffer.copyToChannel(clip,0);
+      }else source.buffer=custom;
+      source.connect(bus);source.start(start);
     }else notes(id,tone);
     return true;
   }
@@ -152,10 +194,10 @@ window.createFissureAudio=function(enabled=()=>false){
   // background playback loop, external URL or additional service request.
   function waveFile(id,value){
     const rate=16000,list=[];
-    const uploaded=id==='custom'&&custom;
-    if(!uploaded)notes(id,(...note)=>list.push(note));
+    const clip=window.warframeCues.samples(id),uploaded=id==='custom'&&custom;
+    if(!uploaded&&!clip)notes(id,(...note)=>list.push(note));
     const seconds=uploaded?custom.duration:Math.max(.1,...list.map(([delay,,,length])=>delay+length));
-    const length=Math.max(1,Math.ceil(seconds*rate)),pcm=new Float32Array(length);
+    const length=clip?.length??Math.max(1,Math.ceil(seconds*rate)),pcm=clip??new Float32Array(length);
     if(uploaded){
       for(let ch=0;ch<custom.numberOfChannels;ch++){
         const samples=custom.getChannelData(ch);

@@ -35,6 +35,24 @@ export default async function fissures({$,page,wait,overflow}){
     await settle();
     assert(await page.evaluate(()=>window.cueCount)>count);
   }
+  const clips=['zarium','cache','duviri','clem','ordis','wally','arbiter'];
+  await page.evaluate(()=>{
+    const proto=AudioBufferSourceNode.prototype,start=proto.start;
+    window.clipStarts=[];
+    proto.start=function(...args){
+      if(this.buffer?.length>1)window.clipStarts.push([this.buffer.sampleRate,this.buffer.duration,
+        this.buffer.getChannelData(0).some(x=>Math.abs(x)>.1)]);
+      return start.apply(this,args);
+    };
+    window.restoreClips=()=>{proto.start=start};
+  });
+  for(const name of clips){
+    await $('#fxSound').selectOption(name);await settle();
+    assert.match(await $('#fxSummary').textContent(),/WF ·/);
+  }
+  const played=await page.evaluate(()=>{window.restoreClips();return window.clipStarts});
+  assert.equal(played.length,clips.length);
+  assert(played.every(([hz,sec,audible])=>hz===16000&&sec>.5&&sec<5&&audible));
   await $('#fxFile').setInputFiles(testClip());
   await wait(()=>document.querySelector('#fxSound').value==='custom');
   await settle();

@@ -1,6 +1,6 @@
 // Only new feed occurrences can alert. Filtering, starring and language changes never trigger audio.
 window.createBountyAlerts=function($,read,write,key,view,describe){
-  const player=window.createFissureAudio(()=>!!cue),ids=['','void','sonar','orokin','surge'];
+  const player=window.createFissureAudio(()=>!!cue),ids=['','void','sonar','orokin','surge',...(window.warframeCues?.ids||[])];
   const sound=$('Sound'),volume=$('Volume'),preview=$('Preview'),prefs=read('-audio',{})||{};
   let cue=ids.includes(prefs.sound)?prefs.sound:'',note='',unlock='';
   volume.value=Number(prefs.volume)||55;
@@ -29,7 +29,7 @@ window.createBountyAlerts=function($,read,write,key,view,describe){
     $('SoundLabel').textContent=words[2];$('VolumeLabel').textContent=words[9];
     preview.textContent=words[10];unlock=words[17];
     note=window.arbitrationWords[lang].split('|')[13];
-    sound.replaceChildren(...ids.map((id,i)=>new Option(words[3+i],id)));
+    sound.replaceChildren(...ids.map((id,i)=>new Option(window.warframeCues?.label(id,lang)??words[3+i],id)));
     sound.value=cue;status();
   }
   window.codexPreferences.watch(key+'-audio',()=>{

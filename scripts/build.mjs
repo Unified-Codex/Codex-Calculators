@@ -65,6 +65,24 @@ const ivSource='data/invigorations.js';
 assert(ivScripts.includes(ivSource));
 output('js/generated-invigorations.js',read(ivSource)+'\nObject.assign(window.invigorationsData.frames,'+JSON.stringify(frames)+');\n');
 ivScripts[ivScripts.indexOf(ivSource)]='js/generated-invigorations.js';
+// The signed-in sandbox can load pinned scripts offline. Package the same
+// mono PCM once for all trackers and keep iOS playback synchronous on a tap.
+const clips={};
+for(const id of globalThis.codexAlertClipIds){
+  const wave=fs.readFileSync('assets/alerts/'+id+'.wav');
+  assert(wave.toString('ascii',0,4)==='RIFF'&&wave.toString('ascii',8,16)==='WAVEfmt '&&
+    wave.readUInt32LE(16)===16&&wave.readUInt16LE(20)===1&&wave.readUInt16LE(22)===1&&
+    wave.readUInt32LE(24)===16000&&wave.readUInt16LE(34)===16&&wave.toString('ascii',36,40)==='data'&&
+    wave.readUInt32LE(40)===wave.length-44&&wave.length%2===0&&wave.length>44&&wave.length<=160044,
+    'Invalid alert clip '+id);
+  clips[id]=wave.subarray(44).toString('base64');
+}
+const clipScript='js/generated-alert-clips.js';
+output(clipScript,'window.codexAlertPCM=Object.freeze('+JSON.stringify(clips)+');\n');
+for(const {scripts} of Object.values(registry)){
+  const player=scripts.indexOf('tools/fissure-audio.js');
+  if(player>=0)scripts.splice(player,0,clipScript);
+}
 const dash=registry.dashboard.scripts;
 const firstDashboard=dash.indexOf('tools/dashboard-data.js');
 const exclusive=dash.slice(firstDashboard);

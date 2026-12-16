@@ -107,6 +107,9 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   const tyana=$('#arbNext article').filter({hasText:'Tyana Pass'}),terra=$('#arbNext article').filter({hasText:'Terrorem'});
   assert.equal(await terra.locator('.ar-tone label').innerText(),'Alert sound');
   assert(await terra.locator('.ar-tone label').evaluate(l=>l.control===l.parentElement.querySelector('select')));
+  await $('#arbAudio').selectOption('duviri');
+  await terra.locator('select').selectOption('arbiter');
+  assert.equal(await terra.locator('select').inputValue(),'arbiter');
   await terra.locator('select').selectOption('orokin');
   await tyana.locator('select').selectOption({value:''});
   await $('#arbAudio').selectOption('void');

@@ -16,6 +16,11 @@
           <button class="dupe-submit" type="button">Calculate</button>
         </div>
         <p class="dupe-error" id="duplicateInputError" role="alert"></p>
+        <div class="dupe-bond" data-localized>
+          <label><input id="dupeTenaciousBond" type="checkbox" aria-describedby="dupeBondHint"> Tenacious Bond <bdi dir="ltr">+1.2×</bdi></label>
+          <output id="dupeEffective" for="duplicateCritMultiplier dupeTenaciousBond" dir="ltr"></output>
+        </div>
+        <p id="dupeBondHint" data-localized hidden></p>
       </form>
       <div class="dupe-divider"></div>
       <p class="dupe-results-label">Calculated results</p>

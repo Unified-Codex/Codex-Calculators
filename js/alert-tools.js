@@ -10,7 +10,10 @@
   };
   const list=value=>Array.isArray(value)?value:[];
   const select=(item,fields)=>Object.fromEntries(fields.filter(key=>typeof item?.[key]==='string').map(key=>[key,item[key]]));
-  const tone=value=>['void','sonar','orokin','surge','custom'].includes(value);
+  // The monitor only needs the IDs. PCM stays in the three lazy tracker views.
+  const clips=Object.freeze(['zarium','cache','duviri','clem','ordis','wally','arbiter']);
+  root.codexAlertClipIds=clips;
+  const tone=value=>['void','sonar','orokin','surge','custom'].includes(value)||clips.includes(value);
   // These pure adapters read only their public favorite and sound settings.
   // Server validation remains separate and authoritative. The local monitor
   // retains each tracker's existing audio rules, including local-only bounties.

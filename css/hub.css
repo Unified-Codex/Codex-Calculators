@@ -47,6 +47,12 @@
 #duplicateApp .dupe-submit:hover{filter:brightness(1.13)}
 #duplicateApp .dupe-error{margin:8px 0;color:var(--neg);font-size:.83rem}
 #duplicateApp .dupe-error:empty{display:none}
+#duplicateApp .dupe-bond{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem .85rem;margin-top:6px;font-size:.91rem}
+#duplicateApp .dupe-bond label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+#dupeTenaciousBond{margin:0;width:18px;height:18px;accent-color:var(--acc)}
+#dupeEffective{color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700;overflow-wrap:anywhere}
+#dupeEffective:empty{display:none}
+#dupeBondHint{margin:.15rem 0 0;color:var(--mute);font-size:.85rem;line-height:1.45}
 #duplicateApp .dupe-divider{height:1px;background:var(--line);margin:26px 0 21px}
 #duplicateApp .dupe-results-label{margin:0 0 11px;color:var(--mute);font-weight:700;font-size:.73rem;letter-spacing:.12em;text-transform:uppercase}
 #duplicateApp .dupe-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

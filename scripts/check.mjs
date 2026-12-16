@@ -383,6 +383,8 @@ for(const [userAgent,platform,mobile] of [
     codexDesktop:{bind(_scope,_view,preview){remotePreview=preview}}};
   const ctx=vm.createContext({window,document,navigator,Blob,
     URL:{createObjectURL(blob){waves.push(blob);return 'blob:fixture-'+waves.length},revokeObjectURL(){}},setTimeout(){}});
+  ctx.atob=atob;
+  vm.runInContext(read('js/generated-alert-clips.js'),ctx);
   vm.runInContext(read('tools/fissure-audio.js'),ctx);
   const create=window.createFissureAudio;window.createFissureAudio=(...args)=>(player=create(...args));
   vm.runInContext(read('tools/bounty-alerts.js'),ctx);
@@ -415,6 +417,21 @@ for(const [userAgent,platform,mobile] of [
   assert.equal(mediaPlays,6,'A receipt may reuse an already primed element');assert.equal(oscillators,0);
   fields.get('Sound').value='';fields.get('Sound').onchange();fields.get('Preview').onclick();
   assert.equal(mediaPlays,6,'Selecting Silent never invokes media playback');
+  const clips=window.warframeCues;
+  assert.deepEqual([...clips.ids],['zarium','cache','duviri','clem','ordis','wally','arbiter']);
+  for(const id of clips.ids){
+    for(const lang of ['en',...localeIds])assert(!clips.label(id,lang).includes('undefined'));
+    const samples=clips.samples(id),before=mediaPlays;
+    assert(samples.length>8000&&samples.some(x=>Math.abs(x)>.1));
+    assert(player.preview(id,100));
+    assert.equal(mediaPlays,before+1,'Synchronous iOS preview for '+id);
+    const view=new DataView(await waves.at(-1).arrayBuffer());
+    assert.equal(view.byteLength,44+2*samples.length);
+    assert.equal(view.getUint32(24,true),16000);
+    const peak=samples.findIndex(x=>Math.abs(x)>.1);
+    assert.equal(view.getInt16(44+2*peak,true),Math.round(samples[peak]*.48*32767));
+  }
+  assert.equal(oscillators,0);
 }
 // An Arbitration claim may settle after the phone was hidden. Recheck the
 // actual player before consuming its local heard marker or starting a cue.
@@ -528,6 +545,14 @@ run('js/calculator-math.js');
 const {expectedDamage,optimalChance}=context.window.CodexDuplicateMath;
 assert.equal(expectedDamage(1,2),4);
 assert.equal(optimalChance(2).bestChance,1);
+const {finalMultiplier}=context.window.CodexDuplicateMath;
+assert.equal(finalMultiplier('3',true),4.2);
+assert.equal(expectedDamage(2,finalMultiplier('3',true)),7.4);
+assert.equal(expectedDamage(3,finalMultiplier('3',true)),1+3*(4.2-1));
+assert.equal(finalMultiplier('3',false),3);
+assert.equal(expectedDamage(1,finalMultiplier('4',true)),10.4);
+assert.equal(optimalChance(finalMultiplier('3',true)).bestChance,1.34375);
+for(const raw of ['',0,-1,Infinity,'bad'])assert(Number.isNaN(finalMultiplier(raw,true)));
 for(const m of [.1,.4,.8,1,1.95,2,2.1,3,4.6,10,50]){
   const {bestChance,bestDamage}=optimalChance(m);
   assert(bestChance>=0&&bestChance<=2);

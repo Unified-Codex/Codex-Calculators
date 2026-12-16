@@ -18,7 +18,12 @@
     return {bestChance,bestDamage};
   }
   const odds={rare:{intact:.02,exceptional:.04,flawless:.06,radiant:.1},uncommon:{intact:.11,exceptional:.13,flawless:.17,radiant:.20},common:{intact:.76/3,exceptional:.70/3,flawless:.60/3,radiant:.50/3}};
-  window.CodexDuplicateMath={expectedDamage,optimalChance};
+  // The max-rank companion buff adds to modded crit damage before tier scaling.
+  function finalMultiplier(value,bond){
+    const m=Number(value);
+    return Number.isFinite(m)&&m>0?m+(bond?1.2:0):NaN;
+  }
+  window.CodexDuplicateMath={expectedDamage,optimalChance,finalMultiplier};
   window.CodexRelicMath={
     perRelic:(rarity,refine)=>typeof rarity==='string'&&typeof refine==='string'&&
       Object.hasOwn(odds,rarity)&&Object.hasOwn(odds[rarity],refine)?odds[rarity][refine]:undefined,

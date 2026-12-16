@@ -454,6 +454,7 @@ test('recover only the same user and store Bounty tone separately from rules',as
   assert.equal(next.owner,initial.owner);
   assert.notEqual(next.owner,(await load(cookie(await sign(random())))).owner);
   assert.notEqual(next.owner,(await (await api('load',{challenge:crypto.randomUUID()},first)).json()).owner);
+  for(const sound of ['zarium','cache','duviri','clem','ordis','wally','arbiter'])assert(valid({[audioKey]:JSON.stringify({sound,volume:48})}));
   assert(!valid({[audioKey]:'{"sound":"custom","volume":48}'}));
   assert(valid({'riven-calculator-saved-setups-v1':'[{"name":"Crit > Damage"}]','codex-arbitrations-v1':'{"q":"level > 80"}'}));
 });

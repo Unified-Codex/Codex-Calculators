@@ -6,7 +6,8 @@ const {grades}=engine,key='codex-arbitrations-v1';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const strings=a=>Array.isArray(a)?a.filter(v=>typeof v==='string'):[];
 const pairs=(a,valid)=>Array.isArray(a)?a.filter(v=>Array.isArray(v)&&v.length===2&&typeof v[0]==='string'&&valid(v[1])):[];
-const isTone=v=>['','void','sonar','orokin','surge'].includes(v);
+const clips=window.warframeCues?.ids||[];
+const isTone=v=>['','void','sonar','orokin','surge'].includes(v)||clips.includes(v);
 const prefs=read(key,{}),favorites=new Set(strings(prefs.favorites)),plan=new Set(strings(prefs.plan));
 const paletteKey=key+'-palette';
 const defaults={S:'#eab84f',A:'#57bf91',B:'#66aaff',C:'#b594ed',D:'#ed945f',F:'#e65a75'};
@@ -19,7 +20,8 @@ for(const g of Object.keys(defaults)){
 const overrides=Object.fromEntries(Object.entries(prefs.grades||{}).filter(([,g])=>grades.includes(g))),hidden=new Set(strings(prefs.hidden));
 const tones=new Map(pairs(prefs.tones,isTone));
 const toneFor=id=>tones.get(id)??sound;
-const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge']];
+const choices=()=>[['',words[11]],['void','Void'],['sonar','Railjack'],['orokin','Orokin'],['surge','Surge'],
+  ...clips.map(id=>[id,window.warframeCues.label(id,lang)])];
 const desktop=window.codexDesktop;
 const audible=()=>[...favorites].some(toneFor);
 const armed=()=>audible()||!!(favorites.size&&desktop.enabled('arbitrations'));
