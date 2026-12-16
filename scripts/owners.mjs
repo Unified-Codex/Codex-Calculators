@@ -54,7 +54,7 @@ export const focus={
   },
   circuit:{wishlist:['tools/weekly-rotations.js#function getGroups','tools/circuit.js#function toggleWanted','data/incarnon.js']},
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
-  arbitrations:{alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/arbitrations.js#function notify('],schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
+  arbitrations:{sharing:['tools/arbitrations.js#codexShareTypes.arbitrations','tools/arbitration-schedule.js#parseFilter','templates/arbitrations.html','scripts/browser/arbitrations.mjs'],alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/arbitrations.js#function notify('],schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
   fissures:{
     tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissure-model.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
     alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
@@ -62,7 +62,7 @@ export const focus={
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
   relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},
   gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
-  teshin:{rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
+  teshin:{alerts:['tools/teshin.js#function observeWeek(','js/alert-tools.js','js/alerts.js','js/push-controls.js','push/missions.mjs','scripts/browser/teshin.mjs'],rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
   nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
   offline:{
     catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs'],

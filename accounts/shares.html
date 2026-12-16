@@ -1,0 +1,40 @@
+<button id="openInbox" type="button" aria-haspopup="dialog" hidden>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3.5 6 8.5 7 8.5-7"/></svg>
+  <span data-inbox="inbox"></span><b id="inboxBadge" hidden></b>
+</button>
+<dialog class="panel" id="shareDialog" aria-labelledby="inboxTitle">
+  <div class="inbox-bar">
+    <h1 id="inboxTitle"></h1>
+    <button id="closeInbox" autofocus type="button" data-inbox="close"></button>
+  </div>
+  <div id="shareTabs" class="inbox-bar">
+    <button id="inboxTab" type="button" aria-controls="inboxList" aria-pressed="true" data-inbox="inbox"></button>
+    <button id="friendsTab" type="button" aria-controls="friendPane" aria-pressed="false" data-inbox="friends"></button>
+    <button id="inboxRefresh" type="button" data-inbox="refresh"></button>
+  </div>
+  <p id="inboxStatus" role="status"></p>
+  <div id="nameNeeded" hidden><button type="button" id="shareClaim" data-inbox="name"></button></div>
+  <div id="inboxPane" hidden>
+    <div id="inboxList"></div>
+    <small data-inbox="expires"></small>
+  </div>
+  <div id="friendPane" hidden>
+    <label for="friendField" data-inbox="user"></label>
+    <div class="inbox-bar">
+      <input id="friendField" type="text" dir="ltr" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="20">
+      <button id="friendAdd" type="button" data-inbox="add"></button>
+    </div>
+    <div id="friendList"></div>
+  </div>
+  <div id="shareCompose" hidden>
+    <p id="shareAuthor"></p>
+    <label for="shareRecipient" data-inbox="choose"></label>
+    <select id="shareRecipient" dir="ltr"></select>
+    <div class="actions">
+      <button id="shareContacts" type="button" data-inbox="friends"></button>
+      <button id="shareSend" class="inbox-primary" type="button" data-inbox="send" disabled></button>
+    </div>
+  </div>
+  <button type="button" id="backToShare" data-inbox="share" hidden></button>
+</dialog>
+<div id="shareToast" role="status" hidden></div>

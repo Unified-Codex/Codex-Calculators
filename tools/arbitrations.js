@@ -50,7 +50,62 @@ const on=(name,fn)=>$(name).addEventListener('change',fn);
 const button=(text,title,fn,klass)=>{const e=el('button',text,klass);e.type='button';e.title=title;e.setAttribute('aria-label',title);e.onclick=fn;return e};
 const opt=(name,values,value)=>{const box=$(name);box.replaceChildren(...values.map(([id,label])=>new Option(label,id)));box.value=String(value);if(box.selectedIndex<0)box.selectedIndex=0};
 const filters=()=>({hidden:[...hidden],days:$('Days').value,quiet:$('Exclude').checked,from:$('From').value,until:$('Until').value,q:$('Search').value});
-const profile=()=>({favorites:[...favorites],plan:[...plan],grades:{...overrides},tones:[...tones],sound,...filters(),compare:$('Compare').value});
+
+// Personal filters stay in their existing preference. The editor swaps to
+// an isolated working copy only when the recipient selects a shared preset.
+let personal,scope,lastCode,personalMatrix;
+function currentFilter(){
+  return {...filters(),view:$('View').value,grades:{...overrides}};
+}
+function displayFilter(data){
+  hidden.clear();for(const id of strings(data.hidden))hidden.add(id);
+  for(const id of Object.keys(overrides))delete overrides[id];
+  for(const [id] of nodes)if(grades.includes(data.grades?.[id]))overrides[id]=data.grades[id];
+  $('View').value=data.view||'all';
+  $('Days').value=[1,3,7,30,60,90].includes(+data.days)?data.days:30;
+  $('Search').value=data.q||'';$('From').value=data.from??'22:00';$('Until').value=data.until??'06:00';
+  $('Exclude').checked=!!data.quiet;
+  editor();
+}
+function profile(){
+  const {view,...filter}=personal||currentFilter();
+  return {favorites:[...favorites],plan:[...plan],tones:[...tones],sound,...filter,compare:$('Compare').value};
+}
+const filterPayload=(matrix=selected)=>engine.encodeFilter({...currentFilter(),selected:matrix,hidden,base:scope?.base});
+function switchScope(config,id){
+  const data=engine.shared(config,id);
+  if(data&&!scope){
+    personal=currentFilter();
+    personalMatrix={id:active,selection:new Set(selected)};
+  }
+  scope=data;
+  if(scope){
+    displayFilter(scope);
+    lastCode=filterPayload(engine.baseline(id,configs));
+  }else if(personal){
+    displayFilter(personal);
+    personal=null;
+  }
+}
+function choose(config,id){
+  switchScope(config,id);
+  active=id;
+  selected=!scope&&personalMatrix?.id===active?personalMatrix.selection:baseline();
+  if(!scope)personalMatrix=null;
+}
+const chunks=s=>s.match(/.{1,480}/g);
+function saveSharedFilter(){
+  const id=active,code=filterPayload(baseline());
+  if(lastCode===code)return;
+  lastCode=code;
+  window.codexPreferences.edit(configKey,()=>{
+    const current=read(configKey,{}),entry=current.shared?.[engine.shareKey(id)];
+    if(!entry)return;
+    entry.working=chunks(code);
+    try{localStorage.setItem(configKey,JSON.stringify(current));window.dispatchEvent(new Event(key))}
+    catch{lastCode='';window.codexPreferences.warn()}
+  });
+}
 let previous,revision=0;
 // Apply only this gesture's changes. A second tab can edit stars, plans or
 // tones before its storage event reaches a tab that's still typing a search.
@@ -76,7 +131,10 @@ function reconcile(before,after,latest){
   return next;
 }
 function save(){
-  const before=previous,after=profile(),ticket=++revision;
+  if(scope)saveSharedFilter();
+  const before=previous,after=profile();
+  if(scope&&JSON.stringify(before)===JSON.stringify(after))return;
+  const ticket=++revision;
   previous=after;
   window.codexPreferences.edit(key,()=>{
     const next=reconcile(before,after,read(key,{})),encoded=JSON.stringify(next);
@@ -89,7 +147,8 @@ function save(){
     if(ticket===revision&&(previous!==after||encoded!==JSON.stringify(after)))restoreProfile();
   });
 }
-const rank=n=>overrides[n.id]||n.grade;
+const baseGrade=n=>scope?.base[n.id]||n.grade;
+const rank=n=>overrides[n.id]||baseGrade(n);
 const rankName=g=>g==='?'?words[35]:g;
 const moment=t=>new Date(t*1000);
 function formatters(){
@@ -102,7 +161,7 @@ function formatters(){
 }
 function editor(){
   const n=items[+$('Node').value];if(!n)return;
-  opt('Grade',[['',words[36]+' · '+rankName(n.grade)],...grades.map(g=>[g,rankName(g)])],overrides[n.id]||'');
+  opt('Grade',[['',words[36]+' · '+rankName(baseGrade(n))],...grades.map(g=>[g,rankName(g)])],overrides[n.id]||'');
   $('Hidden').checked=hidden.has(n.id);
 }
 const reflectComparison=window.codexTime.bindComparison($('ZonePicker'),()=>{formatters();change()});
@@ -150,7 +209,7 @@ function configure(refresh=true){
   opt('Node',sorted,$('Node').value||sorted[0][0]);
   reflectComparison(comparisonReady?compare:prefs.compare||'',words[41],words[27]);
   comparisonReady=true;
-  $('Test').disabled=!sound;editor();configOptions();colorControls();matrix();formatters();if(refresh&&inView())render();
+  $('Test').disabled=!sound;editor();configOptions();colorControls();matrix();formatters();shareLabels();if(refresh&&inView())render();
 }
 function configOptions(){
   const options=[['basic',words[52]],['all',words[17]],...Array.from(configs.keys(),id=>[id,id.slice(2)])];
@@ -164,13 +223,14 @@ function configOptions(){
   updateConfig();
 }
 function updateConfig(){
+  $('ShowShared').hidden=!scope;
   const original=baseline(),dirty=original.size!==selected.size||[...selected].some(k=>!original.has(k));
   $('NewConfig').hidden=!!draft||!dirty||!$('NameForm').hidden;
   $('SaveConfig').hidden=!draft||!$('NameForm').hidden;
 }
 let configSequence=0;
 function persistConfigs(id,entry,onSaved){
-  const sequence=++configSequence;
+  const sequence=++configSequence,copy=entry&&scope?engine.shareKey(active):null;
   // Navigation can discard an outstanding Web Lock request. Flush only
   // pending changes on pagehide, in order, and never replay them on return.
   let pending=true;
@@ -180,14 +240,15 @@ function persistConfigs(id,entry,onSaved){
     window.removeEventListener('pagehide',commit);
     // A preset switch changes only the active ID. Another tab may already
     // have added profiles whose storage events are still waiting.
-    const next=engine.profiles(read(configKey,{}).entries);
+    const current=read(configKey,{}),next=engine.profiles(current.entries);
     if(entry){
       if([...next.keys()].some(k=>k.toLowerCase()===id.toLowerCase())){
         $('ConfigError').textContent=words[58];return;
       }
       next.set(id,entry);
+      if(copy&&current.shared?.[copy])current.shared[engine.shareKey(id)]={...current.shared[copy]};
     }
-    try{localStorage.setItem(configKey,JSON.stringify({entries:[...next],active:id}))}
+    try{localStorage.setItem(configKey,JSON.stringify({...current,entries:[...next],active:id}))}
     catch{$('ConfigError').textContent=words[59];return}
     configs.clear();
     for(const [key,items] of next)configs.set(key,items);
@@ -207,7 +268,7 @@ function askName(copy){
   $('ConfirmName').textContent=copy?words[23]:words[57];updateConfig();$('ConfigName').focus();
 }
 function loadConfig(id){
-  active=id;draft='';selected=baseline();closeName();
+  choose(read(configKey,{}),id);draft='';closeName();
   persistConfigs(id);configOptions();matrix();change();
 }
 function saveConfig(name){
@@ -231,9 +292,143 @@ window.codexFormAction($('NameForm'),$('ConfirmName'),$('ConfigName'),()=>{
   }
   if(copying){saveConfig(name);return}
   configSequence++;
-  draft=name;active='draft';selected.clear();closeName();configOptions();matrix();change();
+  switchScope({},'draft');personalMatrix=null;draft=name;active='draft';selected.clear();closeName();configOptions();matrix();change();
 });
 $('SaveConfig').onclick=()=>{if(draft)saveConfig(draft)};
+const shareWords=()=>window.arbitrationShare[lang]||window.arbitrationShare.en;
+function reviewFilter(data){
+  const w=shareWords(),{choices,base,grades:custom,hidden,days,quiet,from,until,q,view}=data;
+  const summary=[words[{all:17,fav:8,plan:18}[view]],days+' '+words[16]];
+  if(quiet)summary.push(words[25]+' '+(from||'22:00')+'–'+(until||'06:00'));
+  if(q)summary.push('“'+q+'”');
+  $('Summary').textContent=summary.join(' · ');
+  const rules=[];
+  for(const id of new Set(nodes.map(n=>n[3]))){
+    const list=grades.filter(g=>choices.has(id+':'+g));
+    if(list.length)rules.push(window.arbitrationData.labels[lang]?.[id]||window.arbitrationData.labels.en[id],list.join(' '));
+  }
+  $('Criteria').textContent=rules.length?rules.join(' · '):words[17];
+  const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+  for(const title of [words[44],w[1],w[2]])head.append(el('th',title));
+  const order=n=>custom[n.id]?0:hidden.includes(n.id)?1:2;
+  for(const n of [...items].sort((a,b)=>order(a)-order(b)||a.node.localeCompare(b.node,lang))){
+    const row=body.insertRow();
+    const title=el('th',n.node+' · '+n.planet);
+    title.scope='row';title.append(el('small',n.type+(hidden.includes(n.id)?' · '+w[3]:'')));
+    row.append(title,el('td',base[n.id]),el('td',custom[n.id]||'—',custom[n.id]?'ar-custom':''));
+  }
+  $('Ratings').replaceChildren(table);$('Ratings').scrollTop=0;
+}
+function parsePlan(payload){
+  const list=JSON.parse(payload);
+  if(!Array.isArray(list)||!list.length||list.length>10||new Set(list).size!==list.length||!list.every(slot=>{
+    if(typeof slot!=='string'||!/^\d{10}-(?:SolNode|SettlementNode|ClanNode)\d{1,5}$/.test(slot))return false;
+    const [t,id]=slot.split('-');
+    return +t%3600===0&&nodes.some(n=>n[0]===id);
+  }))throw Error('Invalid plan');
+  return list;
+}
+function reviewPlan(slots){
+  $('Summary').textContent='';$('Criteria').textContent='';
+  $('Ratings').replaceChildren(...slots.map(key=>{
+    const [time,id]=key.split('-'),n=items.find(n=>n.id===id),date=moment(+time);
+    const row=el('div',n.node+' · '+n.planet+' · '+n.type,'ar-slot');
+    row.append(el('small',dateFmt.format(date)+' · '+timeFmt.format(date)));
+    return row;
+  }));
+}
+const plansFor=c=>Array.isArray(c.friendPlans)?c.friendPlans.filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.slots)):[];
+function planOptions(config){
+  const plans=plansFor(config);
+  $('FriendPlans').hidden=!plans.length;
+  opt('FriendPlan',plans.map(p=>[p.id,p.name+' · '+p.by]),$('FriendPlan').value);
+}
+let incoming;
+function shareLabels(){
+  const w=shareWords(),label=window.codexShareText;
+  $('Send').textContent=$('SendPlan').textContent=label('send');
+  $('Send').hidden=$('SendPlan').hidden=!window.codexSendShare;
+  $('SignInHint').textContent=window.codexSendShare?'':label('signin');
+  $('ShowShared').textContent=w[4];
+  $('FriendPlansLabel').textContent=w[6];
+  $('ShowPlan').textContent=words[12];
+  $('ImportLabel').textContent=words[22];$('ImportWarning').textContent=w[5];
+  $('CloseShare').textContent=label('close');$('Apply').textContent=label('accept');
+  if(incoming){
+    $('By').textContent=w[0]+' · '+incoming.by;
+    $('ShareTitle').textContent=incoming.slots?words[47]:words[19];
+    if(incoming.slots)reviewPlan(incoming.slots);else reviewFilter(incoming.data);
+  }
+}
+function nameTaken(name,config){
+  const target=name.toLowerCase();
+  return Array.from($('Config').options).some(o=>o.text.trim().toLowerCase()===target)||
+    plansFor(config).some(p=>p.name.toLowerCase()===target)||
+    [...engine.profiles(config.entries).keys()].some(k=>k.slice(2).toLowerCase()===target);
+}
+function openReview(item){
+  incoming=item;
+  $('ShareStatus').textContent='';
+  $('ImportFields').hidden=$('Apply').hidden=!item.id;
+  $('Apply').disabled=false;
+  if(item.id){
+    const config=read(configKey,{});let name=item.by,i=2;
+    while(nameTaken(name,config))name=item.by+' '+i++;
+    $('ImportName').value=name;
+  }
+  shareLabels();
+  $('ShareDialog').showModal();$('ShareDialog').scrollTop=0;
+}
+$('CloseShare').onclick=()=>$('ShareDialog').close();
+$('ShareDialog').onclose=()=>{
+  if(!$('ShareDialog').open){incoming=null;$('Ratings').replaceChildren()}
+};
+$('Send').onclick=()=>window.codexSendShare('arbitrations',filterPayload());
+$('SendPlan').onclick=()=>window.codexSendShare('plan',JSON.stringify(scheduledPlan.slice(0,10).map(r=>r.key)));
+$('ShowShared').onclick=()=>{
+  const entry=read(configKey,{}).shared?.[engine.shareKey(active)];
+  if(entry)openReview({by:entry.by,data:engine.parseFilter(entry.source.join(''))});
+};
+$('ShowPlan').onclick=()=>{
+  const entry=plansFor(read(configKey,{})).find(p=>p.id===$('FriendPlan').value);
+  if(entry)openReview({by:entry.by,slots:entry.slots});
+};
+window.codexShareTypes.arbitrations=async(payload,by,id)=>openReview({by,id,data:engine.parseFilter(payload),payload});
+window.codexShareTypes.plan=async(payload,by,id)=>openReview({by,id,slots:parsePlan(payload)});
+// Always append to the latest inactive list. In particular, don't run
+// loadConfig() or save() here — both would change the recipient's view.
+$('Apply').onclick=()=>{
+  const item=incoming,name=$('ImportName').value.trim(),error=$('ShareStatus');
+  if(!item?.id||$('Apply').disabled)return;
+  if(!name||/[<>\x00-\x1f]/.test(name)){
+    error.textContent=words[59];$('ImportName').focus();return;
+  }
+  $('Apply').disabled=true;
+  window.codexPreferences.edit(configKey,async()=>{
+    try{
+      const config=read(configKey,{}),plans=plansFor(config);
+      const known=plans.some(p=>p.id===item.id)||Object.values(config.shared||{}).some(p=>p?.id===item.id);
+      if(!known){
+        if(nameTaken(name,config)){error.textContent=words[58];$('ImportName').focus();return}
+        const id='c:'+name,record={id:item.id,by:item.by};
+        if(item.slots)config.friendPlans=[...plans,{...record,name,slots:item.slots}];
+        else{
+          config.entries=[...engine.profiles(config.entries),[id,[...item.data.choices]]];
+          config.shared={...config.shared,[engine.shareKey(id)]:{...record,source:chunks(item.payload)}};
+        }
+        localStorage.setItem(configKey,JSON.stringify(config));
+        if(item.slots)planOptions(config);
+        else{
+          configs.set(id,[...item.data.choices]);
+          configOptions();
+        }
+      }
+      if(await window.codexShareAccepted(item.id)&&incoming===item)$('ShareDialog').close();
+    }catch{if(incoming===item)error.textContent=words[59]}
+    finally{if(incoming===item)$('Apply').disabled=false}
+  });
+};
+
 function matrix(){
   const table=el('table'),head=el('tr');head.append(el('th',words[43]));
   for(const g of grades){const h=el('th',g);h.title=rankName(g);head.append(h)}
@@ -250,6 +445,7 @@ function matrix(){
   $('Matrix').replaceChildren(table,el('small','? = '+words[35]+' · '+words[51]));
 }
 function resetFilters(){
+  if(scope){loadConfig('basic');return}
   hidden.clear();editor();
   $('View').value='all';$('Exclude').checked=false;$('From').value='22:00';$('Until').value='06:00';
   $('Search').value='';$('Days').value=30;loadConfig('basic');
@@ -296,9 +492,9 @@ function searchFavorites(){
   host.scrollTop=0;
 }
 function missionCopy(r,n){
-  const copy=button(words[30],words[30]+' · '+n.node,()=>copyText(discord(r),copy),'ar-copy');
-  copy.disabled=!r;
-  return copy;
+  if(!window.codexSendShare||!r)return document.createDocumentFragment();
+  const label=window.codexShareText('send');
+  return button(label,label+' · '+n.node,()=>window.codexSendShare('plan',JSON.stringify([r.key])),'ar-copy');
 }
 function upcoming(t){
   const next=$('Next'),first=new Map();
@@ -332,9 +528,8 @@ function upcoming(t){
 let scheduledPlan=[];
 function planned(t){
   scheduledPlan=plan.size?all.filter(r=>plan.has(r.key)):[];
-  const [bulk,limitLabel]=window.arbitrationBulkCopy[lang]||window.arbitrationBulkCopy.en;
-  $('Copy').textContent=bulk;
-  $('CopyLimit').textContent=scheduledPlan.length>10?limitLabel:'';
+  const limitLabel=window.arbitrationPlanLimit[lang]||window.arbitrationPlanLimit.en;
+  $('CopyLimit').textContent=!window.codexSendShare?window.codexShareText('signin'):scheduledPlan.length>10?limitLabel:'';
   $('Planned').hidden=!scheduledPlan.length;
   $('PlannedTitle').textContent=(window.arbitrationPlanTitle[lang]||window.arbitrationPlanTitle.en)+' ('+scheduledPlan.length+')';
   const frame=document.createDocumentFragment();
@@ -362,7 +557,7 @@ function schedule(t){
   if(!visible.length)frame.append(el('p',words[34]));
   host.replaceChildren(frame);$('More').hidden=visible.length>=matches.length;
   $('Count').textContent=visible.length+' / '+matches.length+' · '+words[18]+' '+scheduledPlan.length;
-  $('PlanAll').disabled=!visible.length;$('Copy').disabled=$('Clear').disabled=!scheduledPlan.length;
+  $('PlanAll').disabled=!visible.length;$('SendPlan').disabled=$('Clear').disabled=!scheduledPlan.length;
 }
 function notify(current){
   if(!current||!favorites.has(current.id))return;
@@ -399,7 +594,6 @@ function render(){
     }
   }
   const current=all.find(r=>r.epoch<=t&&t<r.epoch+3600),head=el('div',null,'ar-line');
-  $('Manual').hidden=true;
   $('Now').replaceChildren(head);$('Refresh').disabled=busy;
   $('Status').textContent=(cache?.checked&&!error?words[3]+' '+dateFmt.format(moment(cache.checked))+' '+timeFmt.format(moment(cache.checked)):words[4])+(busy?' …':'');
   if(current){
@@ -459,24 +653,8 @@ function visibility(){
     if(armed()&&(desktop.enabled('arbitrations')||audio.ready()))checkCurrent();
   },1000);
 }
-function discord(r){
-  const n=items[r.index];
-  return '<t:'+r.epoch+':F> (<t:'+r.epoch+':R>) — '+n.node+' ('+n.planet+') · '+n.type+' · '+n.faction+' · '+n.tile+' · '+rankName(rank(n));
-}
-async function copyText(text,target){
-  const label=target.textContent;
-  try{
-    await window.codexCopyText(text);
-    $('Manual').hidden=true;$('Manual').value='';
-    target.textContent=words[32];target.disabled=true;
-    setTimeout(()=>{target.textContent=label;target.disabled=target===$('Copy')&&!scheduledPlan.length},1600);
-  }catch{
-    const box=$('Manual');box.hidden=false;box.value=text;box.focus();box.select();
-  }
-}
-$('Copy').onclick=()=>copyText(scheduledPlan.slice(0,10).map(discord).join('\n'),$('Copy'));
 $('PlanAll').onclick=()=>{for(const r of visible)plan.add(r.key);change()};
-$('Clear').onclick=()=>{plan.clear();$('Manual').hidden=true;change()};
+$('Clear').onclick=()=>{plan.clear();change()};
 $('More').onclick=()=>{limit+=48;schedule(now())};
 $('Refresh').onclick=()=>sync(true);
 $('Reset').onclick=resetFilters;
@@ -513,17 +691,15 @@ window.addEventListener('online',()=>{if(inView()||armed())void sync()});
 $('Filters').open=matchMedia('(min-width: 1200px)').matches;
 function restoreProfile(){
   const next=read(key,{});
-  for(const [target,values] of [[favorites,next.favorites],[plan,next.plan],[hidden,next.hidden]]){
+  for(const [target,values] of [[favorites,next.favorites],[plan,next.plan]]){
     target.clear();for(const value of strings(values))target.add(value);
   }
   tones.clear();for(const [id,value] of pairs(next.tones,isTone))tones.set(id,value);
-  for(const id of Object.keys(overrides))delete overrides[id];
-  for(const n of nodes)if(grades.includes(next.grades?.[n[0]]))overrides[n[0]]=next.grades[n[0]];
+  if(scope){
+    personal={hidden:strings(next.hidden),grades:next.grades||{},days:next.days||'30',q:next.q||'',from:next.from??'22:00',until:next.until??'06:00',quiet:!!next.quiet,view:personal.view};
+  }else displayFilter({...next,view:$('View').value});
   sound=isTone(next.sound)?next.sound:'';
   $('Audio').value=sound;$('Test').disabled=!sound;
-  $('Days').value=[1,3,7,30,60,90].includes(+next.days)?next.days:30;
-  $('Search').value=next.q||'';$('From').value=next.from||'22:00';$('Until').value=next.until||'06:00';
-  $('Exclude').checked=!!next.quiet;
   reflectComparison(typeof next.compare==='string'?next.compare:'',words[41],words[27]);
   previous=profile();
   editor();matrix();limit=48;visibility();
@@ -534,13 +710,16 @@ window.codexPreferences.watch(configKey,()=>{
   configs.clear();
   for(const [id,list] of engine.profiles(next.entries))configs.set(id,list);
   if(!draft&&$('NameForm').hidden){
-    active=selectedConfig(next.active);
-    selected=new Set(baseline());matrix();
+    const target=selectedConfig(next.active);
+    if(target!==active)choose(next,target);
+    else if(scope||engine.shared(next,target))switchScope(next,target);
+    matrix();
   }
-  configOptions();render();
+  planOptions(next);configOptions();render();
 });
 desktop.bind('arbitrations',visibility,()=>{if(sound)previewAudio(sound)});
 configure(false);
+switchScope(savedConfigs,active);updateConfig();planOptions(savedConfigs);
 previous=profile();
 if(armed())visibility();
 })();

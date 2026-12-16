@@ -56,7 +56,7 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbitrationsApp #arbColorSave{border-color:var(--acc);color:var(--acc)}
 #arbitrationsApp #arbColorReset{margin-inline-end:auto}
 #arbitrationsApp button.ar-rank[data-grade="?"]{color:var(--mute)}
-#arbManual{width:100%;min-height:100px}
+
 #arbMore{width:100%;margin-top:12px}
 #arbitrationsApp footer{margin-top:32px;border-top:1px solid var(--line);padding-top:17px}
 #arbitrationsApp footer div{margin:6px 0}
@@ -111,3 +111,22 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbitrationsApp #arbConfig{flex-basis:200px}
 #arbitrationsApp #arbNameForm{border-inline-start:3px solid var(--acc);padding-inline-start:12px}
 #arbitrationsApp #arbConfigError{color:var(--acc)}
+
+
+#arbitrationsApp .ar-transfer{gap:8px}
+#arbitrationsApp .ar-transfer button{flex:1 1 auto;padding:7px 10px;font-size:.9rem}
+#arbShareDialog{box-sizing:border-box;width:min(620px,95vw);max-height:92dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:clamp(12px,3vw,22px)}
+#arbShareDialog::backdrop{background:#0009}
+#arbitrationsApp #arbShareDialog input{box-sizing:border-box;display:block;width:100%;margin:10px 0}
+#arbRatings .ar-slot{padding:9px 12px;border-bottom:1px solid var(--line)}
+#arbRatings{overflow:auto;max-height:33dvh;border:1px solid var(--line);border-radius:9px;margin:12px 0}
+#arbRatings table{width:100%;table-layout:fixed;border-spacing:0;font-size:.9rem}
+#arbRatings :is(th,td){text-align:center;width:24%;padding:7px;border-bottom:1px solid var(--line)}
+#arbRatings th:first-child{width:auto;text-align:start}
+#arbRatings thead th{position:sticky;top:0;background:var(--panel2)}
+#arbRatings tbody th{font-weight:500}
+#arbRatings .ar-custom,#arbBy,#arbShareStatus{color:var(--acc);font-weight:700}
+#arbShareDialog #arbSummary{margin:6px 0}
+#arbShareDialog #arbImportWarning{margin-bottom:8px}
+#arbitrationsApp #arbShareDialog .ar-controls{justify-content:flex-end;margin-bottom:0}
+#arbitrationsApp #arbShareDialog #arbApply{border-color:var(--acc);color:var(--acc)}

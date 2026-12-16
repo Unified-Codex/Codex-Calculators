@@ -156,17 +156,17 @@ self.addEventListener('message',event=>{
 });
 
 const latePushWords={
-  en:'An alert arrived late. Open the tracker for current missions.',
-  es:'Un aviso llegó tarde. Abre el rastreador para ver las misiones actuales.',
-  pt:'Um alerta chegou atrasado. Abra o rastreador para ver as missões atuais.',
-  fr:'Une alerte est arrivée en retard. Ouvrez le suivi pour voir les missions actuelles.',
-  ru:'Оповещение пришло с задержкой. Откройте трекер, чтобы увидеть текущие миссии.',
-  de:'Eine Benachrichtigung kam verspätet an. Öffne den Tracker für aktuelle Missionen.',
-  it:'Un avviso è arrivato in ritardo. Apri il tracker per le missioni attuali.',
-  pl:'Powiadomienie dotarło z opóźnieniem. Otwórz tracker, aby sprawdzić aktualne misje.',
-  zh:'通知延迟送达。打开追踪器查看当前任务。',
-  ja:'通知の到着が遅れました。現在のミッションはトラッカーで確認してください。',
-  ar:'وصل تنبيه متأخرًا. افتح المتتبع للاطلاع على المهام الحالية.'
+  en:'An alert arrived late. Open the tracker to see what’s available now.',
+  es:'Un aviso llegó tarde. Abre el rastreador para ver qué hay disponible ahora.',
+  pt:'Um alerta chegou atrasado. Abra o rastreador para ver o que está disponível agora.',
+  fr:'Une alerte est arrivée en retard. Ouvrez le suivi pour voir ce qui est disponible en ce moment.',
+  ru:'Оповещение пришло с задержкой. Откройте трекер, чтобы узнать, что доступно сейчас.',
+  de:'Eine Benachrichtigung kam verspätet an. Öffne den Tracker, um zu sehen, was jetzt verfügbar ist.',
+  it:'Un avviso è arrivato in ritardo. Apri il tracker per vedere cosa è disponibile ora.',
+  pl:'Powiadomienie dotarło z opóźnieniem. Otwórz tracker, aby zobaczyć, co jest teraz dostępne.',
+  zh:'通知延迟送达。打开追踪器查看当前可用内容。',
+  ja:'通知の到着が遅れました。現在利用できる内容はトラッカーで確認してください。',
+  ar:'وصل تنبيه متأخرًا. افتح المتتبع لمعرفة ما هو متاح الآن.'
 };
 const pushText=(value,limit)=>value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,limit);
 async function reportPush(receipt){

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export default async function arbitrations({$,page,wait,overflow,width,ctx,checkOffsets,requests}){
+export default async function arbitrations({$,page,wait,overflow,width,checkOffsets,requests}){
   // A click can return before another renderer releases the preference lock.
   const settle=()=>page.evaluate(()=>navigator.locks.request('codex-arbitrations-v1',()=>{}));
   await wait(()=>document.querySelector('#arbNow').textContent.includes('Callisto')&&!document.querySelector('#arbRefresh').disabled);
@@ -116,11 +116,17 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await settle();
   assert.equal(await terra.locator('select').inputValue(),'orokin');
   assert(await tyana.locator('.ar-tone button').isDisabled());
-  await ctx.grantPermissions(['clipboard-read','clipboard-write']);
+  assert(await $('#arbSend').isHidden());
+  assert.equal(await terra.locator('.ar-copy').count(),0);
+  await page.evaluate(()=>{
+    window.codexSendShare=(kind,payload)=>window.sentFilter={kind,payload};
+    window.codexShareAccepted=async id=>!!id;
+    document.dispatchEvent(new Event('codex-language-changed'));
+  });
   await terra.locator('.ar-copy').click();
-  await wait(()=>[...document.querySelectorAll('#arbNext .ar-copy')].some(b=>b.textContent==='Copied'));
-  const copied=await page.evaluate(()=>navigator.clipboard.readText());
-  assert(copied.includes('Terrorem')&&!copied.includes('Tyana Pass')&&copied.startsWith('<t:'));
+  const sent=await page.evaluate(()=>window.sentFilter);
+  assert.equal(sent.kind,'plan');
+  assert.equal(JSON.parse(sent.payload).length,1);
   await $('#arbRows input').first().check();
   await settle();
   assert.equal(await $('#arbPlannedTitle').innerText(),'Planned Arbitrations (1)');
@@ -144,6 +150,68 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await $('#arbGrade').selectOption({value:''});
   await settle();
   assert.equal(await $('#arbMatrix input:checked').count(),0);
+  // Simulate an inbox delivery with an unsaved personal matrix. Acceptance
+  // must not touch any active selection or personal preference.
+  await $('#arbGrade').selectOption('A');
+  await $('#arbHidden').check();
+  await $('#arbDays').selectOption('7');
+  await $('#arbExclude').check();
+  await grid.first().check();
+  await settle();
+  await $('#arbSend').click();
+  const {kind,payload}=await page.evaluate(()=>window.sentFilter);
+  assert.equal(kind,'arbitrations');
+  assert.match(payload,/^UA1-/);
+  assert(payload.length<2000);
+  await $('#arbGrade').selectOption({value:''});
+  await $('#arbHidden').uncheck();
+  await $('#arbDays').selectOption('30');
+  await $('#arbExclude').uncheck();
+  await grid.first().uncheck();await grid.nth(1).check();
+  await settleProfiles();await settle();
+  const prefs=()=>page.evaluate(()=>localStorage.getItem('codex-arbitrations-v1'));
+  const before=await prefs(),unsaved=await checked();
+  const open=()=>page.evaluate(code=>window.codexShareTypes.arbitrations(code,'Filter_Author','1dbcca4f-4765-49d2-957e-e1f8584a5888'),payload);
+  await open();
+  assert.match(await $('#arbBy').innerText(),/Filter_Author/);
+  const review=$('#arbRatings tbody tr').first();
+  assert.match(await review.innerText(),/Terrorem/);
+  assert.deepEqual(await review.locator('td').allTextContents(),['?','A']);
+  assert.match(await review.innerText(),/Hidden/);
+  assert.equal(await $('#arbRatings tbody tr').count(),88);
+  assert(await $('#arbShareDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  await $('#arbImportName').fill('Mirror');await $('#arbApply').click();
+  await $('#arbShareStatus').filter({hasText:/already/i}).waitFor();
+  await $('#arbImportName').fill('Shared');await $('#arbApply').click();
+  await $('#arbShareDialog').waitFor({state:'hidden'});
+  await open();await $('#arbApply').click();
+  await $('#arbShareDialog').waitFor({state:'hidden'});
+  assert.equal(await config.locator('option[value="c:Filter_Author"]').count(),0);
+  assert.equal(await config.inputValue(),'all');
+  assert.deepEqual(await checked(),unsaved);
+  assert.equal(await prefs(),before);
+  await config.selectOption('c:Shared');await settleProfiles();
+  assert.equal(await $('#arbGrade').inputValue(),'A');
+  assert(await $('#arbHidden').isChecked());
+  assert(await $('#arbExclude').isChecked());
+  assert.equal(await $('#arbDays').inputValue(),'7');
+  await $('#arbGrade').selectOption('B');
+  await settleProfiles();
+  assert.equal(await page.evaluate(()=>{
+    const data=window.arbitrationSchedule.shared(JSON.parse(localStorage.getItem('codex-arbitrations-v1-configs')));
+    return Object.values(data.grades)[0];
+  }),'B');
+  await $('#arbShowShared').click();
+  assert.deepEqual(await review.locator('td').allTextContents(),['?','A']);
+  assert(await $('#arbApply').isHidden());
+  await $('#arbCloseShare').click();
+  await config.selectOption('all');await settleProfiles();await settle();
+  assert.equal(await prefs(),before);
+  assert.deepEqual(await checked(),unsaved);
+  assert.equal(await $('#arbGrade').inputValue(),'');
+  assert.equal(await $('#arbDays').inputValue(),'30');
+  assert(!await $('#arbHidden').isChecked());
+  await grid.nth(1).uncheck();
   await $('#arbCompareSearch').click();
   await checkOffsets('#arbCompareResults');
   await $('#arbCompareSearch').fill('Tokyo');
@@ -194,19 +262,21 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   for(const host of ['#arbNow','#arbRows','#arbPlannedRows']){
     const first=$(host+' article').first();
     await first.locator('.ar-copy').click();
-    await first.locator('.ar-copy').filter({hasText:'Copied'}).waitFor();
-    const line=await page.evaluate(()=>navigator.clipboard.readText());
-    assert(line.includes(await first.locator('.ar-place b').innerText())&&!line.includes('\n'));
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(window.sentFilter.payload)),[await first.getAttribute('data-slot')]);
   }
-  await $('#arbCopy').click();
-  await $('#arbCopy').filter({hasText:'Copied'}).waitFor();
-  const lines=(await page.evaluate(()=>navigator.clipboard.readText())).split('\n');
-  assert.equal(lines.length,10);
-  const names=await $('#arbPlannedRows .ar-place b').allTextContents();
-  assert(lines.every((line,i)=>line.includes(' — '+names[i]+' (')));
-  const epochs=lines.map(line=>Number(line.match(/^<t:(\d+):F>/)[1]));
-  assert(epochs.every((epoch,i)=>!i||epoch>epochs[i-1]));
-  assert.equal(names.length,plannedCount);
+  await $('#arbSendPlan').click();
+  const slots=await page.evaluate(()=>JSON.parse(window.sentFilter.payload));
+  assert.deepEqual(slots,await $('#arbPlannedRows article').evaluateAll(rows=>rows.slice(0,10).map(el=>el.dataset.slot)));
+  await page.evaluate(()=>window.codexShareTypes.plan(window.sentFilter.payload,'Test_Friend','22998e0e-b29c-4dbd-9f80-8ea3c97a66cf'));
+  assert.equal(await $('#arbRatings .ar-slot').count(),10);
+  await $('#arbApply').click();
+  await $('#arbShareDialog').waitFor({state:'hidden'});
+  assert.equal(await $('#arbPlannedRows article').count(),plannedCount);
+  await $('#arbFriendPlansLabel').click();
+  await $('#arbShowPlan').click();
+  assert.equal(await $('#arbRatings .ar-slot').count(),10);
+  await $('#arbCloseShare').click();
+  await page.evaluate(()=>{delete window.codexSendShare;delete window.codexShareAccepted});
   await $('#arbClear').click();
   await settle();
   await $('#arbFiltersLabel').click();

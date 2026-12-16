@@ -128,3 +128,11 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
 .patch-note.major a:hover{color:#fff0cb}
 @media(max-width:480px){.patch-note.major{padding:15px 14px}.patch-note.major h3{font-size:1.05rem}}
 
+
+#setupDialogTitle,#rivenSharePreview{overflow-wrap:anywhere}
+#rivenSharePreview{display:grid;gap:8px}
+#rivenSharePreview div{display:grid;gap:4px;padding:9px 12px;border-radius:8px;background:var(--panel2);font-size:.92rem}
+#rivenSharePreview strong{color:var(--pos)}
+#rivenSharePreview .negative strong{color:var(--neg)}
+@media(min-width:621px){#rivenApp .tool-actions:has(#shareSetupBtn[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){#rivenApp .tool-actions:has(#shareSetupBtn[hidden]) #copyStatsBtn{grid-column:1 / -1}}

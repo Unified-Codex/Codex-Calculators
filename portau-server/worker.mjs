@@ -18,7 +18,7 @@ export default {
     }
     const allowed = sites.has(origin)||local;
     const headers = {Vary:'Origin',...(allowed&&origin?{'Access-Control-Allow-Origin':origin}:{})};
-    if(url.pathname==='/health' && request.method==='GET')return json({service:'portau'},200,headers);
+    if(url.pathname==='/health' && request.method==='GET')return json({service:'portau',inbox:true},200,headers);
     if(!allowed)return json({error:'denied'},403,headers);
     if(url.pathname==='/events'){
       if(!local&&origin!=='https://unified-tools.com')return error('denied',403);

@@ -159,7 +159,10 @@ async function open(context,id,provider='google',route='',base=pages){
   if(id)start.searchParams.set('account','1');
   await page.goto(start.href);
   if(id) {
-    assert.equal(await page.locator('input:not(#confirmDelete),form').count(),0);
+    assert.equal(await page.locator('input:not(#confirmDelete,#handleField,#friendField),form').count(),0);
+    assert(await page.locator('#shareDialog #friendField').isHidden());
+    const field=page.locator('#handleDialog input#handleField[type=text]');
+    assert(await field.isHidden()&&await field.isDisabled());
     assert.equal(await page.locator('#entry input').count(),0);
     assert(await page.locator('#accountDialog input#confirmDelete[type=text]').isHidden());
     await page.locator('#'+provider).waitFor();
@@ -1675,12 +1678,38 @@ async function checkFriends(){
   Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination,PORTAU:rooms});
   const desktop=await setup(desktopSize,null,rooms),mobile=await setup(phone,null,rooms);
   const action=(frame,name)=>frame.locator('#ptSocial [data-action="'+name+'"]').first();
+  const waitName=async(frame,name)=>{
+    const getter=()=>frame.locator('body').evaluate(()=>window.codexShareUsername());
+    for(let i=0;i<80&&await getter()!==name;i++)await new Promise(resolve=>setTimeout(resolve,40));
+    assert.equal(await getter(),name);
+  };
   const player=async (context,name)=>{
-    const {frame}=await open(context,random(),'google','/?tool=portau',destination);
-    await frame.locator('#ptSocialToggle').click();
-    await frame.locator('#ptSocialName').fill(name);
-    await action(frame,'claim').click();
+    const {frame,page}=await open(context,random(),'google','/?tool=portau',destination);
+    const prompt=page.locator('#handleDialog[open]');
+    await prompt.waitFor();
+    assert(await prompt.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const field=page.locator('#handleField');
+    if(context===desktop){
+      await field.fill('bad name');await field.press('Enter');
+      await page.locator('#handleError').filter({hasText:'3–20'}).waitFor();
+      await field.fill(name);await page.click('#handleSave');
+      await prompt.waitFor({state:'hidden'});
+      await waitName(frame,name);
+      await frame.locator('#ptSocialToggle').click();
+    }else{
+      await page.click('#handleLater');
+      await page.click('#manage');await page.click('#chooseHandle');
+      await field.fill('nova_ONE');await field.press('Enter');
+      await page.locator('#handleError').filter({hasText:'taken'}).waitFor();
+      await page.click('#handleLater');await page.click('#cancelDelete');
+      // A name claimed through the existing Portau entry is also sitewide.
+      await frame.locator('#ptSocialToggle').click();
+      await frame.locator('#ptSocialName').fill(name);
+      await action(frame,'claim').click();
+    }
     await action(frame,'request').waitFor();
+    await waitName(frame,name);
+    assert(await page.evaluate(n=>!JSON.stringify([localStorage,sessionStorage]).includes(n),name));
     return frame;
   };
   try{
@@ -1756,10 +1785,74 @@ async function checkFriends(){
     await streak.waitFor();
     // The result may be posted after the menu reopens.
     await streak.filter({hasText:'1'}).waitFor();
+    // Reopen an existing Portau account through a direct shared Riven link.
+    // No second claim and no profile migration write should be required.
+    const shared=await open(mobile,null,'google','/?tool=riven#setup=RV2-eCyCnlNvbWEgUHJpbWUegg',destination);
+    await waitName(shared.frame,'Moon_Two');
+    assert(await shared.page.locator('#handleDialog').isHidden());
+    await shared.page.click('#manage');
+    await shared.page.locator('#profileValue').filter({hasText:'Moon_Two'}).waitFor();
+    assert(await shared.page.locator('#chooseHandle').isHidden());
+    await shared.page.click('#cancelDelete');
+    const rank=shared.frame.getByRole('combobox',{name:'Riven rank',exact:true});
+    await rank.waitFor();
+    for(let i=0;i<60&&await rank.inputValue()!=='0';i++)await new Promise(resolve=>setTimeout(resolve,40));
+    assert.equal(await rank.inputValue(),'0');
+    await shared.page.evaluate(()=>{location.hash='setup=RV1-OCyCnlNvbWEgUHJpbWU1PQ'});
+    for(let i=0;i<60&&await rank.inputValue()!=='8';i++)await new Promise(resolve=>setTimeout(resolve,40));
+    assert.equal(await rank.inputValue(),'8');
+    const receiver=await open(desktop,null,'google','/?tool=weekly',destination);
+    await waitName(receiver.frame,'Nova_One');
+    await shared.frame.locator('#shareSetupBtn').click();
+    await shared.page.locator('#shareRecipient').selectOption('Nova_One');
+    assert((await shared.page.locator('#shareAuthor').textContent()).includes('Moon_Two'));
+    await shared.page.click('#shareSend');
+    await shared.page.locator('#shareToast').filter({hasText:'Nova_One'}).waitFor();
+    const {frame,page}=receiver;
+    await page.locator('#inboxBadge').filter({hasText:'1'}).waitFor();
+    await page.click('#openInbox');
+    const review=page.locator('#inboxList [data-review]').first();
+    await review.waitFor();
+    const message=await review.getAttribute('data-review');
+    await review.click();
+    await frame.locator('#rivenSharePreview').filter({hasText:'Soma Prime'}).waitFor();
+    assert((await frame.locator('#setupDialogTitle').textContent()).includes('Moon_Two'));
+    const key='riven-calculator-saved-setups-v1';
+    const saved=()=>[...rows.values()].flatMap(row=>JSON.parse(row.preferences[key]||'[]')).filter(item=>item.shareId===message);
+    assert.equal(saved().length,0,'Opening a share must not change cloud saves');
+    assert.equal(await frame.locator('body').evaluate(()=>window.codexShareAccepted(crypto.randomUUID())),false);
+
+    // Failing the first save leaves the item in the inbox. A second review
+    // after sync recovery must finish this same share without duplicating it.
+    let failed=false;
+    await page.route(origin+'/api/save',route=>{
+      const req=route.request();
+      if(!failed&&req.method()==='POST'&&req.postDataJSON().prefs[key]){
+        failed=true;return route.abort();
+      }
+      return route.continue();
+    });
+    await frame.locator('#acceptRiven').click();
+    await page.locator('#shareToast').filter({hasText:'Could not confirm'}).waitFor();
+    assert(failed);assert.equal(saved().length,0);
+    await page.click('#retry');
+    await page.locator('#status').filter({hasText:'Synced'}).waitFor();
+    assert.equal(saved().length,1);
+    assert.equal(saved()[0].sharedBy,'Moon_Two');
+    assert.equal(saved()[0].weaponName,'Soma Prime');
+    await page.click('#openInbox');await review.waitFor();
+    assert.equal(await review.getAttribute('data-review'),message);
+    await review.click();await frame.locator('#acceptRiven').click();
+    await page.locator('#shareToast').filter({hasText:'Saved separately'}).waitFor();
+    await page.locator('#inboxBadge').waitFor({state:'hidden'});
+    assert.equal(saved().length,1);
+    await shared.page.close();await page.close();
+    console.log('Signed-in Riven send, private review, failed-save recovery and duplicate prevention passed.');
     await action(b,'remove').click();await action(b,'invite').waitFor({state:'hidden'});
     await action(a,'invite').waitFor({state:'hidden',timeout:3000});
     await action(b,'erase').click();await b.locator('#ptSocialEraseConfirm').click();
     await action(b,'claim').waitFor();
+    await waitName(b,'');
     assert([...rows.values()].every(row=>!JSON.stringify(row.preferences).includes('Nova_One')));
     console.log('Live Portau friend requests, acceptance, collapsed invites, reconnects, cancellation, results and removal passed without refresh.');
   }finally{await desktop.close();await mobile.close()}

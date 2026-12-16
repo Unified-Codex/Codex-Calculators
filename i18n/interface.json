@@ -478,5 +478,29 @@
     "zh": "完成 3 次",
     "ja": "3回",
     "ar": "3 جولات"
+  },
+  "Riven from {name}": {
+    "es": "Riven de {name}",
+    "pt": "Riven de {name}",
+    "fr": "Riven de {name}",
+    "ru": "Мод Разлома от {name}",
+    "de": "Riven von {name}",
+    "it": "Riven di {name}",
+    "pl": "Riven od {name}",
+    "zh": "来自 {name} 的裂罅",
+    "ja": "{name} からの Riven",
+    "ar": "ريفن من {name}"
+  },
+  "Accept to save a new setup. Your current selections will stay the same.": {
+    "es": "Acepta para guardar una nueva configuración. Tu selección actual se mantendrá.",
+    "pt": "Aceite para salvar uma nova configuração. Suas escolhas atuais serão mantidas.",
+    "fr": "Acceptez pour enregistrer une nouvelle configuration. Votre sélection actuelle sera conservée.",
+    "ru": "Примите, чтобы сохранить новую конфигурацию. Текущие настройки не изменятся.",
+    "de": "Nimm an, um eine neue Konfiguration zu speichern. Deine aktuelle Auswahl bleibt erhalten.",
+    "it": "Accetta per salvare una nuova configurazione. Le selezioni attuali resteranno invariate.",
+    "pl": "Zaakceptuj, aby zapisać nową konfigurację. Bieżące ustawienia pozostaną bez zmian.",
+    "zh": "接受后将保存为新配置，当前选择保持不变。",
+    "ja": "承認すると新しい構成として保存され、現在の設定は変わりません。",
+    "ar": "اقبل لحفظ إعداد جديد. ستبقى اختياراتك الحالية كما هي."
   }
 }

@@ -107,14 +107,14 @@ function controller(name,files,shared='') {
   output('js/generated-'+name+'.js',"(()=>{\n'use strict';\n"+shared+"\n;\n"+code+"\n})();\n");
 }
 const verification=JSON.parse(read('i18n/interface.json'))['Complete spam verification before submitting.'];
-controller('profile',['move-text.mjs','account.mjs'],read('js/feedbackScript.js')+
+controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],read('js/feedbackScript.js')+
   '\nconst feedbackVerification='+JSON.stringify(verification)+';');
-controller('bridge',['portau-connection.js','bridge.js']);
-output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css'));
+controller('bridge',['share-protocol.js','portau-connection.js','bridge.js']);
+output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('accounts/shares.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css'));
 for(const name of ['privacy.html','terms.html']){
   output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
 }
-let html = fill(template('shell'),{version,social,account:read('accounts/account.html'),'view:home':fill(template('home'),{cards}),views});
+let html = fill(template('shell'),{version,social,account:read('accounts/account.html')+'\n'+read('accounts/shares.html'),'view:home':fill(template('home'),{cards}),views});
 // Preserve cascade order and relative image paths. All local styles live in css/.
 const styles=[];
 html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{

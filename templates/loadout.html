@@ -1,6 +1,7 @@
 <main id="loadoutApp" aria-labelledby="loadoutTitle">
   <div class="lr-top">{{shortBack}}</div>
   <header class="lr-header"><h1 id="loadoutTitle">Loadout Randomizer</h1><p>Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.</p></header>
+  <label id="lrPresetField" class="lr-form-label" data-localized hidden><span id="lrPresetLabel"></span><select id="lrPreset"></select></label>
   <div class="lr-toolbar"><button type="button" id="lrRollAll" class="lr-main-action">⤨ Randomize Full Loadout</button><button type="button" id="lrClearRoll" class="lr-button">Clear Results</button></div>
   <div id="lrDataStatus" class="lr-status" aria-live="polite">Checking equipment catalog…</div>
   <div class="lr-slot-grid" id="lrSlotGrid" aria-label="Randomized loadout">
@@ -27,7 +28,14 @@
   <section class="lr-panel lr-exclusions" aria-labelledby="lrExclusionsTitle"><div class="lr-panel-heading"><div><h2 id="lrExclusionsTitle">Exclude Unowned Equipment</h2><p class="lr-small">Check an equipment family to exclude all its variants. Search also recognizes variant names.</p></div><span id="lrExcludedCount" class="lr-count-pill">0 excluded</span></div>
     <div class="lr-exclusion-controls"><label class="lr-form-label">Category<select id="lrExcludeCategory"><option value="warframe">Warframes</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="melee">Melee</option><option value="companion">Companions</option><option value="archgun">Archguns</option></select></label><label class="lr-form-label lr-search-label">Search equipment<input id="lrExcludeSearch" type="search" autocomplete="off" placeholder="Type a name…"></label></div>
     <div id="lrExcludeList" class="lr-exclude-list" aria-live="polite"></div><button id="lrMoreItems" class="lr-button" type="button" hidden>Show more</button>
-    <div class="lr-import-export"><button id="lrExport" type="button" class="lr-button">Export Exclusions</button><label class="lr-button lr-file-button">Import Exclusions<input type="file" id="lrImport" accept="application/json,.json"></label><button id="lrResetExclusions" type="button" class="lr-text-button">Clear exclusions</button></div>
+    <div class="lr-import-export"><button id="lrSend" type="button" data-localized class="lr-button" hidden></button><label class="lr-button lr-file-button">Import Exclusions<input type="file" id="lrImport" accept="application/json,.json"></label><button id="lrResetExclusions" type="button" class="lr-text-button">Clear exclusions</button></div>
   </section>
   <footer class="lr-footer"><p>Companions include beasts and sentinels. Archguns are supported; Archmelee is intentionally excluded.</p><p><span class="lr-subtle">WFCD equipment data</span> · <a href="https://github.com/WFCD/warframe-items" target="_blank" rel="noopener noreferrer">WFCD Warframe Items</a>. Updates are checked once per 24 hours and cached for offline use after a successful download.</p></footer>
+  <dialog id="lrReview" aria-labelledby="lrReviewTitle" data-localized>
+    <h2 id="lrReviewTitle"></h2>
+    <p id="lrReviewHint"></p>
+    <div id="lrReviewDetails"></div>
+    <p id="lrReviewStatus" role="status"></p>
+    <div class="lr-review-actions"><button id="lrClose" class="lr-button" type="button"></button><button id="lrAccept" type="button" class="lr-main-action"></button></div>
+  </dialog>
 </main>

@@ -1,5 +1,5 @@
 import {keys,valid,validSnapshot,merge,tools,audioKey} from './preferences.mjs';
-import {languages} from './words.mjs';
+import {languages,handleLabels} from './words.mjs';
 import {moveText} from './move-text.mjs';
 const $=id=>document.getElementById(id);
 const oldSite=new URL(document.documentElement.dataset.oldSite||'https://unified-codex.github.io/Codex-Calculators/');
@@ -9,19 +9,22 @@ const onOld=localSite===oldSite.href&&oldSite.origin!==newSite.origin;
 const onNew=localSite===newSite.href&&oldSite.origin!==newSite.origin;
 const moveFlag=onNew&&new URLSearchParams(location.search).get('move');
 const guestLanguage=(navigator.languages?.[0]||navigator.language).split('-')[0];
-const tool=new URLSearchParams(location.search).get('tool');
+let sharedRiven=window.codexRivenFragment(location.hash);
+const tool=sharedRiven?'riven':new URLSearchParams(location.search).get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
-if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool));
-let words,moveLabels;
+if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool)+sharedRiven);
+let words,moveLabels,handles;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:'en';
   words=languages[key];
-  moveLabels=moveText(key);
+  moveLabels=moveText(key);handles=handleLabels(key);
   document.documentElement.lang=key;
   document.documentElement.dir=key==='ar'?'rtl':'ltr';
   document.dispatchEvent(new Event('codex-language-changed'));
   for(const el of document.querySelectorAll('[data-t]')) el.textContent=words[el.dataset.t];
   for(const el of document.querySelectorAll('[data-move]'))el.textContent=moveLabels[el.dataset.move];
+  for(const el of document.querySelectorAll('[data-handle]'))el.textContent=handles[el.dataset.handle];
+  if(!$('publicProfile').hidden)renderHandle();
 }
 language(guestLanguage);
 $('moveAccount').hidden=!onOld;
@@ -75,6 +78,7 @@ async function connectTabs(id){
   peers.onmessage=({data})=>{
     if(!active||binding!==id||!data)return;
     if(data.type==='deleted'){exit();return}
+    if(data.type==='profile'){void readProfile();return}
     if(data.type==='expired'){expire();return}
     if(data.type==='saved'){
       if(pending)refreshAfterSave=true;else void refresh(true);
@@ -154,6 +158,7 @@ async function request(op,body={}) {
   } catch {return {error:503}}
 }
 function reset() {
+  clearHandle();
   cancelMove();
   closeReview();
   for(const cancel of peerChecks)cancel(true);
@@ -242,6 +247,143 @@ function schedule(delay=1200) {
   manualRetry=false;
   if(!conflict&&!signingOut){status(5);timer=setTimeout(sync,delay)}
 }
+// Reuse the existing unique Portau claim. A directory outage must never block
+// sign-in, start a second profile, or expose a provider's name as a fallback.
+// null = unknown, '' = the directory confirmed this account has no public name.
+const handleDialog=$('handleDialog'),handleField=$('handleField');
+const handleSkip='codex-handle-prompt-v1';
+let publicName=null,profileGeneration=0,claiming=false;
+function renderHandle(){
+  $('publicProfile').hidden=!onNew;
+  $('profileValue').textContent=publicName||'';
+  $('profileValue').parentElement.hidden=!publicName;
+  $('chooseHandle').hidden=!!publicName;
+  $('chooseHandle').textContent=publicName===null?words[7]:handles.title;
+}
+function clearHandle(){
+  profileGeneration++;publicName=null;claiming=false;
+  resetSharing();activeReview=null;
+  if(handleDialog.open)handleDialog.close();
+  handleField.value='';handleField.disabled=true;
+  $('profileValue').textContent='';$('publicProfile').hidden=true;
+  try{sessionStorage.removeItem(handleSkip)}catch{}
+}
+function acceptProfile(result,notify=false){
+  const next=result.profile===null&&!result.problem?'':result.profile?.name;
+  if(typeof next!=='string'||(next!==''&&!/^[A-Za-z0-9_]{3,20}$/.test(next)))return false;
+  if(publicName!==next){
+    publicName=next;profileGeneration++;
+    port?.postMessage({publicName});
+    if(notify)peers?.postMessage({type:'profile'});
+    if(publicName&&handleDialog.open)handleDialog.close();
+    renderHandle();
+  }
+  refreshInboxCount(result.profile);
+  return true;
+}
+function showHandle(){
+  if(!active||signingOut||!onNew||publicName!==''||handleDialog.open||claiming)return;
+  handleField.value='';handleField.disabled=$('handleSave').disabled=$('handleLater').disabled=false;
+  $('handleError').textContent='';
+  handleDialog.showModal();
+}
+async function readProfile(prompt=false){
+  if(!onNew||!active||signingOut||claiming)return;
+  const session=binding,serial=profileGeneration;
+  const reply=await request('portau',{binding,action:'list'});
+  if(!active||signingOut||session!==binding||serial!==profileGeneration||claiming)return;
+  if(!acceptProfile(reply)){
+    if(publicName===null)$('profileValue').parentElement.hidden=false;
+    if(publicName===null)$('profileValue').textContent=words[14];
+    return;
+  }
+  if(!prompt||publicName||$('desk').inert||document.querySelector('dialog[open]'))return;
+  try{if(sessionName&&sessionStorage.getItem(handleSkip)===sessionName)return}catch{}
+  showHandle();
+}
+$('chooseHandle').onclick=async()=>{
+  if(publicName===null)await readProfile();
+  if(dialog.open)showHandle();
+};
+handleDialog.oncancel=e=>{if(claiming)e.preventDefault()};
+handleDialog.onclose=()=>{
+  handleField.value='';handleField.disabled=true;
+  if(active&&publicName===''&&sessionName)try{sessionStorage.setItem(handleSkip,sessionName)}catch{}
+};
+$('handleLater').onclick=()=>handleDialog.close();
+handleField.oninput=()=>{$('handleError').textContent=''};
+handleField.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.repeat&&!e.isComposing){e.preventDefault();$('handleSave').click()}
+};
+$('handleSave').onclick=async()=>{
+  if(!onNew||!active||signingOut||!handleDialog.open||claiming||publicName!=='')return;
+  const name=handleField.value.trim();
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(name)){
+    $('handleError').textContent=handles.format;
+    handleField.focus();return;
+  }
+  const session=binding;
+  profileGeneration++;claiming=true;
+  handleField.disabled=$('handleSave').disabled=$('handleLater').disabled=true;
+  const result=await request('portau',{binding,action:'claim',name});
+  if(!active||signingOut||session!==binding)return;
+  claiming=false;
+  // Another tab may already have claimed a name. Adopt the directory's result.
+  if(acceptProfile(result,true)&&publicName)return;
+  handleField.disabled=$('handleSave').disabled=$('handleLater').disabled=false;
+  $('handleError').textContent=result.problem==='taken'?handles.taken:words[14];
+  handleField.focus();handleField.select();
+};
+// A review is valid for one frame of one authenticated session. A click in
+// a tool can only open a recipient picker in this trusted account document.
+let activeReview=null;
+function currentReview(item){
+  return active&&onNew&&!signingOut&&activeReview===item&&item.source===port&&item.session===binding;
+}
+async function sendReview(share){
+  if(!active||!onNew||signingOut||!port||activeReview?.finishing||!validShareReview(share))return false;
+  const {id,kind,from,payload,created}=share;
+  const item=activeReview={id,source:port,session:binding,opened:false,finishing:false};
+  const channel=new MessageChannel();
+  const shown=await new Promise(resolve=>{
+    function done(ok){clearTimeout(timer);channel.port1.close();resolve(ok)}
+    const timer=setTimeout(()=>done(false),20000);
+    channel.port1.onmessage=({data})=>done(data===true);
+    item.source.postMessage({shareReview:{id,kind,from,payload,created}},[channel.port2]);
+  });
+  if(!currentReview(item))return false;
+  if(!shown){activeReview=null;return false}
+  item.opened=true;
+  return true;
+}
+async function finishReview(source,id,reply){
+  const item=activeReview;
+  if(!item?.opened||source!==item.source||id!==item.id||item.finishing||!currentReview(item)){
+    reply.postMessage(false);reply.close();return;
+  }
+  item.finishing=true;
+  let ok=false;
+  try{
+    // Frame writes arrive in order before this request. A previously started
+    // save can acknowledge an older snapshot, so drain any subsequent edits.
+    // Leave the original in the inbox on conflicts, rejected or lost writes.
+    while(currentReview(item)&&(pending||dirty())){
+      if(conflict||manualRetry||rejected.size)return;
+      await sync();
+      if(!currentReview(item)||(!$('retry').hidden&&dirty()))return;
+    }
+    if(!currentReview(item)||conflict||manualRetry||rejected.size)return;
+    const result=await request('portau',{binding,action:'finishShare',id});
+    ok=currentReview(item)&&result.ok===true;
+  }finally{
+    item.finishing=false;
+    reply.postMessage(ok);reply.close();
+    if(currentReview(item)){
+      if(ok)activeReview=null;
+      shareSaveResult(ok);
+    }
+  }
+}
 // Portau accepts connections from Pages. Only this fixed Pages helper
 // gets a separate game channel. No preferences or account data are forwarded.
 function attachPortau(link) {
@@ -265,8 +407,14 @@ function attachPortau(link) {
        (action!=='list'&&action!=='watch'&&navigator.userActivation?.isActive===false)){
       reply.postMessage({problem:'unavailable'});reply.close();return;
     }
+    const generation=profileGeneration;
     const result=await request('portau',{binding,action,name});
-    if(current())reply.postMessage(result.error?{problem:'unavailable'}:result);
+    if(current()){
+      if(!claiming&&(action==='claim'||action==='erase'||action==='list'&&generation===profileGeneration)){
+        acceptProfile(result,action!=='list');
+      }
+      reply.postMessage(result.error?{problem:'unavailable'}:result);
+    }
     reply.close();
   };
   relay.addEventListener('load',()=>{
@@ -336,6 +484,7 @@ function mount(route=target,retry=false,preparing=false) {
   let waiting,released=!preparing;
   let feedback;
   discardFrame=()=>{
+    activeReview=null;
     feedback?.dispose();feedback=null;
     $('desk').inert=false;
     window.removeEventListener('message',connected);
@@ -363,7 +512,16 @@ function mount(route=target,retry=false,preparing=false) {
     desktop=window.codexDesktopHost(sessionName,state=>source.postMessage({desktop:state}),
       ()=>active&&!signingOut&&source===port);
     port.onmessage=({data,ports})=>{
+      if(data?.shareAccepted!==undefined&&ports.length===1){
+        void finishReview(source,data.shareAccepted,ports[0]);return;
+      }
       if(!active || signingOut || !data)return;
+      if(data.sendShare===true){
+        if(onNew&&source===port&&!$('desk').inert&&!$('desk').hidden&&!document.querySelector('dialog[open]')&&
+          navigator.userActivation?.isActive!==false&&validShareBody(data.kind,data.payload))
+          void openSend(data.kind,data.payload);
+        return;
+      }
       if(data.feedback===true){
         // Only an open request crosses the sandbox. The form, verification
         // token and anonymous submission stay in the first-party document.
@@ -387,8 +545,10 @@ function mount(route=target,retry=false,preparing=false) {
       if(data.asset&&ports.length===1){void asset(data.asset,ports[0]);return}
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
       if(tools.has(data.view)){
-        // Only a known tool ID may enter the public URL. Preserve the tab's game ID.
-        history.replaceState(history.state,'','./?tool='+data.view);
+        // Keep only an already validated parent fragment, never a URL from the frame.
+        if(data.view!=='riven')sharedRiven='';
+        history.replaceState(history.state,'','./?tool='+data.view+sharedRiven);
+        inboxViewChanged(data.view);
         return;
       }
       if(data.ready){
@@ -432,7 +592,7 @@ function mount(route=target,retry=false,preparing=false) {
       schedule();
     };
     lastFrameInset=frameBottomInset();
-    port.postMessage({...prefs,portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
+    port.postMessage({...prefs,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
     if(rewardBuild)port.postMessage({rewardBuild});
   }
   window.addEventListener('message',connected);
@@ -455,7 +615,7 @@ function start(data,recovered,releaseFrame) {
   entryReady();
   $('moveHelp').hidden=$('moveRetry').hidden=true;
   remember(true);
-  history.replaceState(history.state,'','./'+target);
+  history.replaceState(history.state,'','./'+target+sharedRiven);
   owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
   prefs=recovered?.prefs||{...base};
   collide(...(recovered?.conflicts||[]));
@@ -464,7 +624,11 @@ function start(data,recovered,releaseFrame) {
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
   status(3);void connectTabs(binding).finally(()=>{
-    if(active&&binding===data.binding){if(releaseFrame)releaseFrame();else mount()}
+    if(active&&binding===data.binding){
+      renderHandle();
+      void readProfile(!incoming&&!restored&&!recovered);
+      if(releaseFrame)releaseFrame();else mount();
+    }
   });
   if(dirty()&&!conflict)schedule();
 }
@@ -478,7 +642,7 @@ function check(data) {
 // still advance the server revision. Detect stale edits via the frame's previous value.
 const liveKeys=new Set([audioKey,'codex-fissure-favorites-v1','codex-bounties-v1','codex-bounties-v1-hidden',
   'codex-arbitrations-v1','codex-arbitrations-v1-configs','codex-calcs-weekly-tracker-v1',
-  'codex-calcs-weekly-hidden-v1','codex-teshin-weekly-purchase-v1','codex-dashboard-v1',
+  'codex-calcs-weekly-hidden-v1','codex-teshin-weekly-purchase-v1','codex-teshin-v1','codex-dashboard-v1',
   'codex-circuit-wishlist-v1','codex-hidden-tools-v1','codex-tool-order-v2','codex-tools-default-page-v1',
   'codex-calcs-relic-settings-v1','codex-loadout-settings-v1','riven-language-preference','codex-timezone-preference-v1']);
 function adopt(r,snapshot=base){
@@ -705,6 +869,7 @@ $('manage').onclick=()=>{
   $('remove').disabled=true;
   $('deleteError').textContent='';
   dialog.showModal();
+  void readProfile();
 };
 $('cancelDelete').onclick=()=>dialog.close();
 dialog.oncancel=e=>{if(signingOut)e.preventDefault()};
@@ -886,9 +1051,14 @@ for(const provider of allowed)$(provider).onclick=async()=>{
     $('notice').textContent=words[14];busy=false;
   }
 };
+window.addEventListener('hashchange',()=>{
+  if(!active||signingOut||!port)return;
+  sharedRiven=window.codexRivenFragment(location.hash);
+  if(sharedRiven)port.postMessage({sharedRiven});
+});
 async function boot(){
   const ticket=location.hash.match(/^#finish=([\w-]{43})$/)?.[1];
-  let failed=new URLSearchParams(location.search).has('error')||!!location.hash&&!ticket;
+  let failed=new URLSearchParams(location.search).has('error')||!!location.hash&&!ticket&&!sharedRiven;
   if(failed||ticket)history.replaceState(null,'','./?account=1'+(target?'&tool='+tool:'')+(moveFlag?'&move=1':''));
   if(moveFlag){
     if(!await beginMove().catch(()=>false)){
@@ -924,6 +1094,11 @@ async function boot(){
       return verifyMove(data,serial).catch(()=>moveError(moveLabels.expired));
     }
     start(data,undefined,releaseFrame);return;
+  }
+  if(sharedRiven&&!failed){
+    // An expired login or an unavailable account service must not strand a shared link.
+    if(data.error===401)remember(false);
+    location.replace('./?guest=1&tool=riven'+sharedRiven);return;
   }
   discardFrame();entryReady();window.codexLaunchComplete();
   if(data.error!==401){if(incoming)return moveError(words[14],true);$('notice').textContent=words[14];return}

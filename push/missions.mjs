@@ -1,6 +1,9 @@
 import model from './generated.mjs';
 const {arbitrationData:arb,codexFissureModel:fx,bountyBoards:bt,codexAlertWords:labels,codexAlertTools:tools}=model;
 const scopes=Object.keys(tools);
+const honors=model.codexHonorsRotation;
+const rewards=new Map(honors.REWARDS.map(item=>[item.id,item]));
+const rewardTopic=id=>'teshin|'+id;
 const feeds={
   fissures:'https://api.warframestat.us/pc/fissures',
   world:'https://api.warframestat.us/pc/syndicateMissions',
@@ -24,11 +27,15 @@ export function preferences(input){
     const list=filters[scope];
     if(!list)continue;
     if(!Array.isArray(list)||list.length>256)throw Error('favorites');
+    if(scope==='teshin'&&(list.length>rewards.size||new Set(list).size!==list.length))throw Error('rewards');
     saved[scope]=list;
     for(const item of list){
       if(scope==='arbitrations'){
         if(!ids.has(item))throw Error('node');
         topics.set(item,scope);
+      }else if(scope==='teshin'){
+        if(!rewards.has(item))throw Error('reward');
+        topics.set(rewardTopic(item),scope);
       }else if(scope==='fissures'){
         if(![0,1,2].includes(item.mode)||typeof item.node!=='string'||!item.node||item.node.length>150)throw Error('fissure');
         topics.set(fx.key(item.mode,model.codexTauFissures.get(item.node)?.[0]||item.node),scope);
@@ -41,7 +48,7 @@ export function preferences(input){
       }else throw Error('scope');
     }
     // An empty list still needs an implemented backend adapter.
-    if(!['fissures','bounties','arbitrations'].includes(scope))throw Error('scope');
+    if(!['fissures','bounties','arbitrations','teshin'].includes(scope))throw Error('scope');
   }
   if(topics.size>320)throw Error('too many');
   const hidden=Array.isArray(input.hidden)?bt.order.filter(x=>input.hidden.includes(x)):[];
@@ -50,6 +57,14 @@ export function preferences(input){
   return {prefs:{lang,guest,hidden,filters:saved,zone:'UTC',quiet:[0,0]},topics};
 }
 export function parse(feed,raw,now,backupBoards){
+  if(feed==='teshin'){
+    // Teshin's offer lasts a week. Only notify during the first hour after
+    // reset, using the same occurrence and cutoff as the open-site tracker.
+    const {number,start,end:next}=honors.stateAt(now),end=start+3600000;
+    const reward=honors.REWARDS[number].id;
+    return {next,events:now>=end?[]:[{scope:feed,id:'teshin|'+start,start,end,
+      topics:[rewardTopic(reward)],row:{reward}}]};
+  }
   if(feed==='fissures'){
     const {rows,partial}=fx.normalize(raw,[],now);
     const live=rows.filter(r=>fx.live(r,now)&&r.end<=now+93600000&&
@@ -115,6 +130,7 @@ function recover(feed,now,backup,primary,raw){
   return parse(feed,fx.recoverRotation(primary&&raw,backup.fissures.filter(active),now),now);
 }
 export async function poll(feed,now,schedule,cycle={}){
+  if(feed==='teshin')return parse(feed,null,now);
   if(feed==='arbitrations'){
     if(!schedule||now>=schedule.next){
       const hour=Math.floor(now/3600000)*3600;
@@ -180,6 +196,10 @@ export function describe(event,prefs){
   }else if(scope==='arbitrations'){
     const [,node,planet,type]=arb.nodes[r.index],names=arb.labels[lang]||arb.labels.en;
     parts=[names[node],names[planet],names[type]];
+  }else if(scope==='teshin'){
+    const reward=rewards.get(r.reward);
+    if(!reward||!filters.teshin?.includes(reward.id))return null;
+    parts=[reward.name,reward.price+' '+model.codex_teshin_strings.TEXT[lang].essence];
   }else if(scope==='bounties'){
     const b=bounty(lang);
     const rows=r.sites?r.sites.map(site=>b.decorate({...r,site})):[b.decorate(r)];

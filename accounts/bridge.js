@@ -18,7 +18,71 @@ import {keys,valid} from './preferences.mjs';
   }
   port1.onmessage=async event=>{
     port1.onmessage=null;
-    const {desktop,cachedAssets,frameBottom,portauSocialEnabled,...settings}=event.data;
+    const {desktop,cachedAssets,frameBottom,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
+    const validName=value=>typeof value==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(value)?value:'';
+    let handle=validName(publicName);
+    window.codexShareUsername=()=>handle;
+    // No recipient selection, roster or account tokens in this frame. Only
+    // a confirmed review from the parent can finish an item in its inbox.
+    let reviewing;
+    if(portauSocialEnabled){
+      window.codexSendShare=(kind,payload)=>{
+        if(!validShareBody(kind,payload))return false;
+        port1.postMessage({sendShare:true,kind,payload});
+        return true;
+      };
+      window.codexShareAccepted=async id=>{
+        if(!reviewing||id!==reviewing.id||reviewing.saving)return false;
+        const item=reviewing,channel=new MessageChannel();
+        item.saving=true;
+        const ok=await new Promise(resolve=>{
+          function done(value){clearTimeout(timer);channel.port1.close();resolve(value)}
+          const timer=setTimeout(()=>done(false),120000);
+          channel.port1.onmessage=({data})=>done(data===true);
+          port1.postMessage({shareAccepted:id},[channel.port2]);
+        });
+        item.saving=false;
+        if(ok&&reviewing===item)reviewing=null;
+        return ok;
+      };
+    }
+    async function reviewShare(share,reply){
+      let shown=false;
+      try{
+        if(!portauSocialEnabled||!validShareReview(share)||reviewing?.saving)return;
+        const {kind,payload,from,id}=share,tool=kind==='plan'?'arbitrations':kind;
+        const item=reviewing={id,saving:false};
+        const view=document.getElementById(tool+'App');
+        const deadline=performance.now()+18000;
+        // A prior navigation may already be loading the same lazy scripts.
+        // Wait for their completion instead of starting a second copy.
+        if(view.hasAttribute('aria-busy')){
+          await new Promise(resolve=>{
+            const watcher=new MutationObserver(()=>{if(!view.hasAttribute('aria-busy'))done()});
+            function done(){clearTimeout(timer);watcher.disconnect();resolve()}
+            const timer=setTimeout(done,18000);
+            watcher.observe(view,{attributes:true,attributeFilter:['aria-busy']});
+          });
+        }else await window.loadCodexTool(tool);
+        if(reviewing!==item||performance.now()>=deadline||view.hasAttribute('aria-busy')||
+           view.querySelector('[data-tool-retry]')||typeof window.codexShareTypes?.[kind]!=='function')return;
+        if(document.documentElement.dataset.calculatorView!==tool)
+          document.querySelector('[data-open-calculator="'+tool+'"]')?.click();
+        if(document.documentElement.dataset.calculatorView!==tool)return;
+        shown=await window.codexShareTypes[kind](payload,from,id)!==false;
+      }catch{
+        // A malformed share or unavailable tool leaves the item in the inbox.
+      }finally{
+        reply.postMessage(shown);reply.close();
+      }
+    }
+    function applyRiven(hash){
+      const fragment=window.codexRivenFragment(hash);
+      if(!fragment)return false;
+      history.replaceState(history.state,'','#tool=riven&'+fragment.slice(1));
+      return true;
+    }
+    applyRiven(sharedRiven);
     window.codexPortauFriends=!!portauSocialEnabled;
     frameInset(frameBottom);
     const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
@@ -97,7 +161,20 @@ import {keys,valid} from './preferences.mjs';
       pending.set(claim,play);
       port1.postMessage({claim,scope,events});
     };
-    port1.onmessage=({data:message})=>{
+    port1.onmessage=({data:message,ports})=>{
+      if(message.shareReview&&ports.length===1){void reviewShare(message.shareReview,ports[0]);return}
+      if(Object.hasOwn(message,'publicName')){
+        const next=validName(message.publicName);
+        if(handle!==next){handle=next;window.dispatchEvent(new Event('codex-username-change'))}
+        return;
+      }
+      if(Object.hasOwn(message,'sharedRiven')){
+        if(applyRiven(message.sharedRiven)){
+          if(document.documentElement.dataset.calculatorView!=='riven')window.dispatchEvent(new PopStateEvent('popstate'));
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        }
+        return;
+      }
       if(message.feedbackClosed===true){
         // Firefox can still be restoring focus to the frame after it was inert.
         // Don't override a new keyboard or pointer selection in the meantime.

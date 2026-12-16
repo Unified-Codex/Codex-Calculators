@@ -88,7 +88,7 @@ await emitPush({tag:'invalid'});
 await emitPush({tag:'push-test-'+'1'.repeat(65)});
 await emitPush({end:NaN});
 assert.equal(pushed.length,0);
-const lateEnglish='An alert arrived late. Open the tracker for current missions.';
+const lateEnglish='An alert arrived late. Open the tracker to see what’s available now.';
 for(const guest of [true,false])for(const tag of ['codex-'+'x'.repeat(43),'push-test-12345']){
   await emitPush({end:Date.now()-1,tool:'bounties',guest,tag});
   const notice=pushed.pop();
@@ -104,8 +104,8 @@ for(const [title,shown] of [['Codex Calcs · Bounty','Unified Tools · Bounty'],
   await emitPush({title,tag:'push-test-12345'});
   assert.equal(pushed.pop().title,shown);
 }
-await emitPush({end:Date.now()-1,lang:'ja'});
-assert.equal(pushed.pop().body,'通知の到着が遅れました。現在のミッションはトラッカーで確認してください。');
+await emitPush({end:Date.now()-1,lang:'ja',tool:'teshin'});
+assert.equal(pushed.pop().body,'通知の到着が遅れました。現在利用できる内容はトラッカーで確認してください。');
 for(const lang of ['__proto__',null,{},'unsupported']){
   await emitPush({end:Date.now()-1,lang});
   assert.equal(pushed.pop().body,lateEnglish);

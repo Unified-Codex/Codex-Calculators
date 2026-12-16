@@ -11,11 +11,12 @@ const lists = [
   'codex-hidden-tools-v1','codex-tool-order-v2','codex-calcs-weekly-hidden-v1',
   'codex-bounties-v1-hidden','codex-bounties-v1','riven-calculator-saved-setups-v1'
 ];
+export const purchaseKey='codex-teshin-weekly-purchase-v1',honorsKey='codex-teshin-v1';
 const objects = [
-  'codex-dashboard-v1','codex-calcs-weekly-tracker-v1','codex-teshin-weekly-purchase-v1',
+  'codex-dashboard-v1','codex-calcs-weekly-tracker-v1',purchaseKey,
   'codex-circuit-wishlist-v1','codex-calcs-relic-settings-v1','codex-loadout-settings-v1',
   'codex-arbitrations-v1','codex-arbitrations-v1-configs','codex-arbitrations-v1-palette',
-  'codex-fissure-favorites-v1'
+  honorsKey,'codex-fissure-favorites-v1'
 ];
 export const audioKey='codex-bounties-v1-audio';
 export const keys = [...Object.keys(options),...lists,...objects,audioKey];
@@ -46,9 +47,16 @@ export function valid(prefs) {
       if(!keys.includes(key) || typeof value!=='string') return false;
       if(Object.hasOwn(options,key)) return options[key].test(value);
       const item=JSON.parse(value);
-      if(key===audioKey)return !!item&&Object.keys(item).length===2&&
-        ['','void','sonar','orokin','surge','zarium','cache','duviri','clem','ordis','wally','arbiter'].includes(item.sound)&&
-        Number.isFinite(item.volume)&&item.volume>=1&&item.volume<=100;
+      // Only the server packs these two settings into one database slot.
+      if(key===purchaseKey&&item&&Object.hasOwn(item,'honors'))return false;
+      if(key===audioKey||key===honorsKey){
+        if(!item||!['','void','sonar','orokin','surge','zarium','cache','duviri','clem','ordis','wally','arbiter'].includes(item.sound)||
+          !Number.isFinite(item.volume)||item.volume<1||item.volume>100)return false;
+        if(key===audioKey)return Object.keys(item).length===2;
+        const ids=item.favorites;
+        return Object.keys(item).length===3&&Array.isArray(ids)&&ids.length<=8&&new Set(ids).size===ids.length&&
+          ids.every(id=>['umbra','kuva','kitgun','forma','zaw','endo','rifle','shotgun'].includes(id));
+      }
       return item && typeof item==='object' && Array.isArray(item)===lists.includes(key) && safe(item,key);
     });
   } catch { return false; }

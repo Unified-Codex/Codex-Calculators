@@ -1,5 +1,6 @@
 // Rotation models shared by the Dashboard and the two weekly calendar views.
-window.codexCircuitRotation=(()=>{
+// The alert Worker includes only the Honors calendar, without the Circuit catalog.
+if(window.codexGenesisWeeks)window.codexCircuitRotation=(()=>{
 // Source-checked October 2026 rotation; local date arithmetic avoids relying on a third-party API.
 // Reference week: Monday 2026-10-26T00:00:00Z = Steel Path I, Normal 7.
 const ANCHOR=Date.UTC(2026,9,26), WEEK=7*86400000;
@@ -28,14 +29,14 @@ const WEEK=7*24*60*60*1000;
 // Monday at 00:00 UTC is the authoritative rotation boundary; never use local Mondays.
 const REFERENCE=Date.UTC(2026,10,2,0,0,0);
 const REWARDS=[
- {name:'Umbra Forma Blueprint',price:150},
- {name:'50,000 Kuva',price:55},
- {name:'Kitgun Riven Mod',price:75},
- {name:'3× Forma',price:75},
- {name:'Zaw Riven Mod',price:75},
- {name:'30,000 Endo',price:150},
- {name:'Rifle Riven Mod',price:75},
- {name:'Shotgun Riven Mod',price:75}
+ {id:'umbra',name:'Umbra Forma Blueprint',price:150},
+ {id:'kuva',name:'50,000 Kuva',price:55},
+ {id:'kitgun',name:'Kitgun Riven Mod',price:75},
+ {id:'forma',name:'3× Forma',price:75},
+ {id:'zaw',name:'Zaw Riven Mod',price:75},
+ {id:'endo',name:'30,000 Endo',price:150},
+ {id:'rifle',name:'Rifle Riven Mod',price:75},
+ {id:'shotgun',name:'Shotgun Riven Mod',price:75}
 ];
 const stateAt=now=>{
  const delta=Math.floor((now-REFERENCE)/WEEK);

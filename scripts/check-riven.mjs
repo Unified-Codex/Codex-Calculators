@@ -67,4 +67,23 @@ for(const badRank of [0,8,9,255]){
   bytes.writeUInt16BE(run('rivenCrc16('+JSON.stringify([...bytes.subarray(0,-2)])+')'),bytes.length-2);
   assert.throws(()=>run('decodeRivenCode('+JSON.stringify('RV3-'+bytes.toString('base64url'))+')'),/invalid or incompatible/);
 }
+// Received values stay independent of active selections and stale saved names.
+ctx.message='bbedcb46-0088-4204-af43-a2a19ce3667e';
+ctx.sender='Friend_1';
+const initial=run('JSON.stringify(setupSnapshot())');
+for(const payload of ['RV1-OCyCnlNvbWEgUHJpbWU1PQ','RV2-eCyCnlNvbWEgUHJpbWUegg',code]){
+  ctx.payload=payload;
+  ctx.received=run('receivedRiven(payload,sender,message)');
+  assert.equal(ctx.received.sharedBy,ctx.sender);
+  assert.equal(ctx.received.shareId,ctx.message);
+  assert.equal(run("encodeRivenCode(decodeSharedSetupUrl('#setup='+payload))"),payload);
+  const name=run('receivedRivenName(received,[])');
+  ctx.previous=[{name:name.toUpperCase()},{name:name+' (2)'}];
+  assert.equal(run('receivedRivenName(received,previous)'),name+' (3)');
+  run('received.sel.forEach((v,k)=>buildResultEntry(v,k,C[received.c],received))');
+  assert.equal(run('JSON.stringify(setupSnapshot())'),initial);
+  assert.throws(()=>run("receivedRiven(payload+'~Name',sender,message)"));
+  assert.throws(()=>run("receivedRiven(payload,'<b>',message)"));
+  assert.throws(()=>run("receivedRiven(payload,sender,'not-an-id')"));
+}
 console.log('Riven grade and code checks',counts);

@@ -32,19 +32,20 @@ export default async function alarmTest(env){
   const report=async()=>(await env.FIXTURE.fetch('https://fixture.internal/report')).json();
   const cases=[];
   try{
-    for(const name of ['normal-hour','boundary-first-watch','delayed-first-capture','already-active','fissure-first-watch','bounty-first-watch']){
-      const feed=name==='fissure-first-watch'?'fissures':name==='bounty-first-watch'?'world':'arbitrations';
+    for(const name of ['normal-hour','boundary-first-watch','delayed-first-capture','already-active','fissure-first-watch','bounty-first-watch','honors-reset']){
+      const feed=name==='honors-reset'?'teshin':name==='fissure-first-watch'?'fissures':name==='bounty-first-watch'?'world':'arbitrations';
       const scope=feed==='world'?'bounties':feed;
+      const activation=feed==='teshin'?Date.UTC(2027,0,4):target;
       const keys=await (await env.FIXTURE.fetch('https://fixture.internal/alarms',{
         method:'POST',body:JSON.stringify({feed})})).json();
       const actor=env.PUSH.getByName(name);
       const start=name==='normal-hour'?target-4500:name==='delayed-first-capture'?target-600000:
-        name==='already-active'?target+100:target-500;
+        name==='already-active'?target+100:activation-500;
       await actor.clock(start);
       const record={op:'save',endpoint:'https://web.push.apple.com/disposable-runtime-alarm',
-        token:'a'.repeat(43),keys,lang:'en',guest:true,
+        token:'a'.repeat(43),keys,lang:'en',guest:feed!=='teshin',
         ...(name==='normal-hour'?{zone:'America/New_York',quiet:[0,1439]}:{}),
-        filters:{[scope]:feed==='fissures'?[{mode:0,node:'Hepit (Void)'}]:feed==='world'?
+        filters:{[scope]:feed==='teshin'?['umbra']:feed==='fissures'?[{mode:0,node:'Hepit (Void)'}]:feed==='world'?
           [{board:'e',tier:'1',mission:'CaptureBountyCapTwo'}]:['SolNode81']}};
       assert((await actor.handle(record)).ok,'disposable mission enrollment failed');
       try{
@@ -60,16 +61,17 @@ export default async function alarmTest(env){
         }
         const expected=name==='already-active'?0:1,state=await actor.summary(),automatic=await report();
         assert(automatic.pushes===expected,'first-watch delivery regression: '+name);
-        assert(automatic.feedReads===1,'one native feed request, with the Arbitration schedule retained across alarms');
+        assert(automatic.feedReads===(feed==='teshin'?0:1),'only remote mission feeds need a network request');
         assert(state.alarms===(name==='normal-hour'?2:1),'exercise actual Durable Object alarms');
         assert(state.attempts===expected,'no duplicate automatic attempts');
         if(expected){
           assert(state.delivery?.accepted===1&&state.delivery.unconfirmed===0,'one confirmed fixture submission');
           const message=automatic.messages[0];
-          const body=feed==='arbitrations'?message?.body==='Palus · Pluto · Survival':
+          const body=feed==='teshin'?message?.body==='Umbra Forma Blueprint · 150 Steel Essence':
+            feed==='arbitrations'?message?.body==='Palus · Pluto · Survival':
             message?.body.includes(feed==='fissures'?'Hepit (Void)':'Cetus');
           assert(message?.tool===scope&&message.tag.startsWith('codex-')&&body&&
-            message.end===target+3600000,'decrypt the exact automatic mission, not a test payload');
+            message.end===activation+3600000,'decrypt the exact automatic mission, not a test payload');
         }
         const test=await actor.handle({...record,op:'test',scope});
         assert(test.ok,'explicit native test failed');

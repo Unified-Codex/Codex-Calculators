@@ -247,6 +247,12 @@ window.portauSocial=function(root,conn){
     clearTimeout(retry);dirty=false;live=false;stale=false;counts();
     body.replaceChildren();body.inert=false;body.removeAttribute('aria-busy');message('');
   }
+  // A name can also be chosen in Account while this menu is already open.
+  window.addEventListener('codex-username-change',()=>{
+    if(!visible||pending||(profile?.name||'')===window.codexShareUsername?.())return;
+    clear();conn.listen(update);
+    if(!panel.hidden){dirty=true;void refresh()}
+  });
   toggle.onclick=()=>{
     panel.hidden=!panel.hidden;
     toggle.setAttribute('aria-expanded',String(!panel.hidden));

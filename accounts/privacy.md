@@ -1,6 +1,6 @@
 # Unified Tools · Privacy Policy
 
-Last updated December 15, 2026
+Last updated December 16, 2026
 
 Unified Tools is a free collection of Warframe tools maintained by Unified Codex.
 
@@ -8,9 +8,9 @@ Unified Tools is a free collection of Warframe tools maintained by Unified Codex
 
 You can use every tool without signing in. Your browser stores local settings separately from your account. Signing in does not upload those settings. Clearing site data can erase them. Custom audio and notification permissions stay on your device.
 
-## Optional mission alerts
+## Optional alerts
 
-When you enable alerts while closed, Cloudflare stores a private browser push subscription, a device token hash, selected mission filters (including saved bounty search terms and hidden boards), language and whether tapping an alert should open the tools with or without an account. This record is separate from your account. It contains no login, email, custom sound or other saves. Your browser’s push service delivers encrypted notifications. Anyone who can see your lock screen may see the mission.
+When you enable alerts while closed, Cloudflare stores a private browser push subscription, a device token hash, selected mission filters (including saved bounty search terms and hidden boards), favorite Steel Path Honors items, language and whether tapping an alert should open the tools with or without an account. This record is separate from your account. It contains no login, email, custom sound or other saves. Your browser’s push service delivers encrypted notifications. Anyone who can see your lock screen may see the mission or item.
 
 Enable separately on each device. Enabled alerts can arrive at any hour. Older registrations may keep unused time zone and quiet hour settings until refreshed or removed. Temporary counts of dispatch outcomes help diagnose delivery problems. New favorites sync to alerts when this device opens the site and receives them. To remove a subscription, use Stop all push alerts on that device. Signing out also requests removal of that session’s alerts on this device. Other devices are independent. Offline requests may need a reconnect. Inactive registrations expire after 90 days without renewal. Clearing site data or deleting an account may leave an independent registration until it expires.
 
@@ -20,7 +20,7 @@ When you choose Google or Discord, the provider sends our authentication service
 
 ## 3. What syncs
 
-Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Unified Tools account. Custom audio, feedback and optional Portau profiles are separate from preference sync.
+Supported preferences include theme, language, timezone, tool order, hidden tools, default page, dashboard and tracker settings, favorites, weekly progress and saved Riven setups. These are associated with your Unified Tools account. Custom audio, feedback, public usernames and Portau profiles are separate from preference sync.
 
 ## 4. How data is used
 
@@ -34,17 +34,17 @@ When your browser connects to a service, that service may process network inform
 
 ## 6. Cookies and device storage
 
-The account service uses a short-lived sign-in cookie and a secure, HTTP-only session cookie to remember your sign-in in this browser. It lasts up to 400 days and renews during use. Signing out ends the session. Clearing browser data or losing access to a session may require signing in again. The site keeps a temporary sign-in verifier in the tab and a flag on this device to resume signed-in mode. Blocking cross-site cookies can prevent sign-in. Public tool files and reference data may be cached for offline use. Account responses are not cached. We use no advertising cookies. On a shared device, sign out when you finish.
+The account service uses a short-lived sign-in cookie and a secure, HTTP-only session cookie to remember your sign-in in this browser. It lasts up to 400 days and renews during use. Signing out ends the session. Clearing browser data or losing access to a session may require signing in again. The site keeps a temporary sign-in verifier in the tab and a flag on this device to resume signed-in mode. The tab remembers if you skipped the username prompt for this sign-in. Blocking cross-site cookies can prevent sign-in. Public tool files and reference data may be cached for offline use. Account responses are not cached. We use no advertising cookies. On a shared device, sign out when you finish.
 
-## 7. Feedback and multiplayer
+## 7. Feedback, public usernames and multiplayer
 
 Feedback you submit, including its category and message, is forwarded through Discord separately from your account. Cloudflare Turnstile helps prevent spam. Leave private information and login details out of feedback. Portau temporarily handles multiplayer lobbies and game state so players can connect and play. Solo games and rooms joined by code do not require a profile or affect your friend match record.
 
-If you sign in and choose a Portau username, Cloudflare stores it with a separate identifier linked to your account. Other players can find you by exact username and send a friend request. Use a name you are comfortable sharing. Your email and Google or Discord details stay private.
+Your optional Unified Tools username is public. Existing Portau usernames now apply across the site. Cloudflare stores your username with a separate identifier linked to your account. Only friends can send each other setups, filters and plans through Unified Tools. Cloudflare stores the sender, recipient, content and creation time for pending shares for up to 30 days. The recipient sees your username before accepting. Accepted copies can remain in the recipient’s account after you erase your profile. Other players can find you by exact username and send a friend request. Use a name you are comfortable sharing. Your email and Google or Discord details stay private.
 
 We store pending requests, mutual friendships and your block list. Only friends can send you private match invitations, which expire within 30 minutes. For friend matches we keep total points, best score, wins, losses, draws and current and best win streaks. A random match receipt prevents duplicate results for seven days. During outages, undelivered results can be retried for up to one day after the room expires.
 
-You can erase your Portau profile without deleting your Unified Tools account. We retain the profile and its records until you erase it or delete your account. Erasing it removes your name, requests, friendships, blocks, invitations and statistics. Other players keep their own match totals. If the game service is unavailable when your account is deleted, we keep a separate identifier to retry cleanup until it succeeds. A temporary identifier prevents pending requests from restoring a deleted account’s profile for 24 hours after cleanup.
+You can erase your username and Portau profile together in Portau without deleting your Unified Tools account. We retain the profile and its records until you erase it or delete your account. Erasing it removes your name, requests, friendships, blocks, invitations, pending shares and statistics. Other players keep their own match totals. If the game service is unavailable when your account is deleted, we keep a separate identifier to retry cleanup until it succeeds. A temporary identifier prevents pending requests from restoring a deleted account’s profile for 24 hours after cleanup.
 
 ## 8. Security
 

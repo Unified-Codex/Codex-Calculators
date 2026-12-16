@@ -150,5 +150,78 @@ try{
   assert.equal(storage.getAlarm(),null);
   assert.equal(storage.list({prefix:'result:'}).size,0);
   assert.equal(storage.list({prefix:'deleted:'}).size,0);
+
+// Friend shares use the authenticated identity, never a submitted byline.
+{
+  const db=memory(),events=[];
+  const act=(who,action,fields={})=>social(db,env,{id:who.repeat(43),action,...fields},id=>events.push(id));
+  const pair=async()=>{
+    await act('a','request',{name:'Bravo'});
+    await act('b','accept',{name:'Alpha'});
+  };
+  for(const [id,name] of [['a','Alpha'],['b','Bravo'],['c','Charlie']])await act(id,'claim',{name});
+  const submit=(kind,payload)=>act('a','sendShare',{name:'BRAVO',kind,payload});
+  const plan=i=>JSON.stringify([(1796706000+i*3600)+'-SolNode87']);
+  const code=extra=>{
+    const bytes=new TextEncoder().encode(JSON.stringify({matrix:[['Defense','SA']],days:'7',quiet:false,
+      q:'',from:'22:00',until:'06:00',view:'all',ranks:'s87?S0.t10AF1',...extra}));
+    let hash=2166136261;
+    for(const byte of bytes)hash=Math.imul(hash^byte,16777619);
+    return 'UA1-'+(hash>>>0).toString(16).padStart(8,'0')+'-'+Buffer.from(bytes).toString('base64url');
+  };
+  const clear=()=>{
+    for(const prefix of ['inbox:','outbox:','payload:'])assert.equal(db.list({prefix}).size,0,prefix);
+    assert(![...db.list({prefix:'expiry:'}).keys()].some(key=>key.includes(':inbox:')));
+  };
+  assert.equal((await submit('plan',plan(0))).problem,'missing');
+  await pair();
+  for(const [kind,payload] of [['riven','RV1-OCyCnlNvbWEgUHJpbWU1PQ~Fake~abcd'],['riven','RV1-OCyCnlNvbWEgUHJpbWU1PA'],
+    ['arbitrations',code({by:'Pretend'})],['arbitrations',code({ranks:'garbage'})],['plan','[]'],['plan','["fake"]'],
+    ['plan',JSON.stringify(['1796706000-SolNode87','1796706000-SolNode87'])],['loadout','{"token":"private"}'],
+    ['message','Hello']])assert.equal((await submit(kind,payload)).problem,'invalid',kind);
+  clear();events.length=0;
+  for(const [kind,payload] of [['riven','RV1-OCyCnlNvbWEgUHJpbWU1PQ'],['riven','RV2-eCyCnlNvbWEgUHJpbWUegg'],
+    ['arbitrations',code({})],['plan',plan(1)]]){
+    clock++;assert.deepEqual(await submit(kind,payload),{ok:true});
+    assert.deepEqual(await submit(kind,payload),{ok:true});
+    const {inbox}=await act('b','inbox');
+    assert.equal(inbox.length,1);
+    const [{id}]=inbox;
+    assert.deepEqual(inbox,[{id,kind,created:clock,from:'Alpha'}]);
+    assert.equal((await act('b','list')).profile.inboxCount,1);
+    assert.deepEqual((await act('c','reviewShare',{shareId:id})),{problem:'missing'});
+    assert.deepEqual((await act('a','finishShare',{shareId:id})),{problem:'missing'});
+    assert.deepEqual((await act('b','reviewShare',{shareId:id})).share,{...inbox[0],payload});
+    assert.deepEqual(await act('b','finishShare',{shareId:id}),{ok:true});
+    assert.deepEqual(await act('b','inbox'),{inbox:[]});
+    clear();
+  }
+  assert.deepEqual(events,Array(8).fill('b'.repeat(43)),'one inbox event per send or removal');
+  await submit('plan',plan(2));
+  const [{id}]=(await act('b','inbox')).inbox;
+  const edge='edge:'+'a'.repeat(43)+':'+'b'.repeat(43),saved=db.get(edge);
+  db.delete([edge]);
+  assert.deepEqual(await act('b','inbox'),{inbox:[]});
+  assert.deepEqual(await act('b','reviewShare',{shareId:id}),{problem:'missing'});
+  assert.equal((await submit('plan',plan(3))).problem,'missing');
+  db.put({[edge]:saved});
+  clock+=30*86400000;
+  assert.deepEqual(await act('b','inbox'),{inbox:[]});
+  assert.deepEqual(await act('b','reviewShare',{shareId:id}),{problem:'missing'});
+  events.length=0;await purgeSocial(db,id=>events.push(id));
+  assert.deepEqual(events,['b'.repeat(43)]);clear();
+  for(let i=0;i<10;i++)assert.deepEqual(await submit('plan',plan(i)),{ok:true});
+  assert.deepEqual(await submit('plan',plan(10)),{problem:'limit'});
+  for(const action of ['remove','block','erase','delete']){
+    await submit('plan',plan(0));
+    assert.deepEqual(await act('b','sendShare',{name:'Alpha',kind:'plan',payload:plan(0)}),{ok:true});
+    await act('b',action,{name:'Alpha'});
+    clear();
+    if(action==='delete')break;
+    if(action==='block')await act('b','unblock',{name:'Alpha'});
+    if(action==='erase')await act('b','claim',{name:'Bravo'});
+    await pair();
+  }
+}
 }finally{Date.now=now}
-console.log('Portau directory, private invitations, erasure, expiry, score receipts and streaks passed.');
+console.log('Portau directory, friend shares, private invitations, erasure, expiry, score receipts and streaks passed.');

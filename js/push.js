@@ -90,7 +90,10 @@
     }
     let result;
     try{result=await res.json()}catch{}
-    if(data?result?.ok!==true:typeof result?.publicKey!=='string')
+    // During a rolling deploy, the previous Worker can accept a mixed save
+    // while skipping unknown scopes. Require explicit confirmation for Honors.
+    const missingHonors=data?.op==='save'&&Array.isArray(data.filters?.teshin)&&result?.teshin!==true;
+    if(missingHonors||(data?result?.ok!==true:typeof result?.publicKey!=='string'))
       throw unavailable(undefined,{code:'unavailable',reason:'ClientResponse'});
     return result;
   }

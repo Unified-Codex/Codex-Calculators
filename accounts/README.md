@@ -45,9 +45,15 @@ Deletion requires the current session binding and typed confirmation. The Worker
 4. Set the Worker secret ENABLED to yes for testing behind access controls. Check real sign-ins on both providers, cancellation, replay, logout, refresh, settings, different users, mobile and desktop, log redaction, live tracker feeds, privacy disclosures and the account removal process.
 5. Coordinate releases with the account Worker. Verify redirects, warm-cache startup, sign-in, alerts and account recovery on Unified Tools. Preserve the database, Worker storage and signing keys.
 
-## Portau friends
+## Public usernames and Portau friends
 
-Only the signed-in root site can use the optional Portau profile. Open **Friends & record**, choose a name, and add a friend by exact name. Requests and invitations update while the Portau menu is visible, including when the panel is collapsed. The relay opens a read-only socket using a one-time, 30-second ticket. Notifications contain only a change signal. The account service authenticates the list read on connection or after a change. Leaving the menu stops the listener. There is no background polling or public roster. Invitations expire after 30 minutes. Sending a new invitation replaces your previous waiting room.
+Unified Tools uses the existing Portau directory for optional public usernames. Existing names, friends and records stay on their original accounts. Unnamed players can choose a name at sign-in, later under **Account**, or in Portau. To add a friend, open **Inbox**, choose **Friends** and enter their exact username.
+
+The sender picks a recipient before sending a setup, filter or plan. The directory verifies both accounts and their friendship. The calculator receives the reviewed item only when the recipient opens it. Accepting removes the pending copy after preferences sync successfully. Pending items expire after 30 days. Each account can have up to 32 incoming and 32 outgoing items, with at most 10 pending per sender and recipient pair in each direction. Sending an identical item while it is pending does not create a duplicate.
+
+The visible site updates the inbox using a read-only socket with a one-time, 30-second ticket. Portau uses its own listener while its menu is open, including when the panel is collapsed. Notifications contain only a change signal. The account service authenticates the list read on connection or after a change. There is no background polling or public roster. Match invitations expire after 30 minutes. Sending a new invitation replaces your previous waiting room.
+
+The codex-portau health check at `/health` returns `inbox: true` when the Worker supports inbox transfers.
 
 Only friend matches count. A forfeit or timeout awards a win to the other seat. A loss or draw resets the current win streak. Points and best score use the final board scores. Each rematch counts separately. Erasing a profile frees its username and clears its record. Account deletion also schedules cleanup if the game service cannot be reached.
 

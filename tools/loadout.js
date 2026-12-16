@@ -1,5 +1,5 @@
 
-/* Loadout Randomizer — no user identity, login or tracking. */
+/* Loadout Randomizer. Only the site account host can send or acknowledge shares. */
 (()=>{'use strict';
 const app=document.getElementById('loadoutApp');if(!app)return;
 const $=id=>document.getElementById(id);
@@ -60,7 +60,18 @@ function reconcileIncarnonModifier(){
  });
 }
 function setStatus(value){lastStatus=typeof value==='function'?value:()=>tr(value);dom.status.textContent=lastStatus();}
-function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s||typeof s!=='object')return;
+// Only the selected preset lives in the original fields. Keep other profiles
+// (including the player's own rolls and locks) separately when switching.
+const own={id:'own',from:''};
+const validSender=(id,from)=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)
+ &&typeof from==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(from);
+let presets=[],activePreset=own.id,snapshot;
+function loadSettings(){
+ snapshot=saved(KEY);
+ const s=parseJSON(snapshot);
+ presets=Array.isArray(s?.presets)?s.presets.filter(row=>row&&(row.id===own.id||validSender(row.id,row.from))):[];
+ activePreset=presets.some(p=>p.id===s.activePreset)?s.activePreset:own.id;
+ settings=defaults();if(!s||typeof s!=='object')return;
  settings.excluded=canonicalExclusions(s.excluded);
  settings.genesis=canonicalExclusions(s.genesis);
  settings.modifiers=Array.isArray(s.modifiers)?[...new Set(s.modifiers.filter(x=>MODS.some(m=>m[0]===x)))]:[];
@@ -70,7 +81,21 @@ function loadSettings(){settings=defaults();const s=parseJSON(saved(KEY));if(!s|
  for(const p of ['companion','archgun'])settings[p]=s[p]!==false;
  reconcileSlots();
 }
-function save(){window.codexPreferences.write(KEY,JSON.stringify(settings));}
+function encode(value=settings,rows=presets,active=activePreset){
+ return JSON.stringify(rows.length?{...value,presets:rows,activePreset:active}:value);
+}
+function persist(value){
+ // A delayed edit must not discard a newly accepted preset in another tab.
+ if(saved(KEY)!==snapshot)return false;
+ if(!window.codexPreferences.write(KEY,value)||saved(KEY)!==value){
+  if(window.codexMemory&&saved(KEY)===snapshot)window.codexPreferences.write(KEY,snapshot);
+  return false;
+ }
+ snapshot=value;return true;
+}
+function save(){
+ if(!persist(encode())){restore();setStatus('failed')}
+}
 // Apply launch additions to starter, offline and daily catalogs. Prefer provider entries.
 const launchFamilies={warframe:['Brysko'],primary:['Vondar'],melee:['Dabormu','Rain & Shine']};
 function validate(data,strict=true){if(!data||typeof data!=='object'||!data.categories||typeof data.categories!=='object')return null;
@@ -201,8 +226,101 @@ function syncForm(){for(const id of ['companion','archgun']){
  el.addEventListener('change',()=>{settings[id]=el.checked;reconcileIncarnonModifier();save();renderSlots();renderMods();});}
  for(const radio of dom.only){radio.checked=settings.only===radio.value;radio.addEventListener('change',()=>{if(radio.checked){settings.only=radio.value;reconcileIncarnonModifier();save();renderMods();renderSlots();}});}
  renderMods();renderSlots();}
-function saveFile(){const payload=JSON.stringify({version:2,exported_at:new Date().toISOString(),excluded:settings.excluded,genesis:settings.genesis,modifiers:settings.modifiers,only:settings.only,companion:settings.companion,archgun:settings.archgun},null,2);
- const blob=new Blob([payload],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Codex_Loadout_Exclusions.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+const preset=$('lrPreset'),review=$('lrReview'),accept=$('lrAccept');
+const shareText=window.codexShareText;
+function renderPresets(){
+ $('lrPresetField').hidden=!presets.length;
+ $('lrPresetLabel').textContent=tr('preset');
+ preset.replaceChildren(...presets.map((p,i)=>new Option(p.id===own.id?tr('mine'):'@'+p.from+' · '+i,p.id)));
+ preset.value=activePreset;
+ $('lrSend').hidden=!window.codexSendShare;
+ $('lrSend').textContent=shareText('send');
+}
+function restore(){
+ loadSettings();reconcileIncarnonModifier();syncFormValues();renderSlots();renderMods();renderExcluded();renderPresets();
+}
+preset.onchange=()=>{
+ const selected=presets.find(p=>p.id===preset.value);
+ if(!selected?.value||selected.id===activePreset)return;
+ const next=presets.map(p=>p===selected?{id:p.id,from:p.from}:p.id===activePreset?{...p,value:settings}:p);
+ if(!persist(encode(selected.value,next,selected.id)))setStatus('failed');
+ restore();
+};
+// Keep author, saved profiles, rolled gear and local lock state out of the wire format.
+function decodeShare(payload){
+ if(typeof payload!=='string'||payload.length>48000||new TextEncoder().encode(payload).length>48000)return null;
+ const data=parseJSON(payload);
+ const gear=id=>typeof id==='string'&&/^(warframe|primary|secondary|melee|companion|archgun)\|[^|<>\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]{1,95}$/.test(id)&&id.split('|')[1].trim();
+ const unique=(a,test)=>Array.isArray(a)&&a.length<=5000&&new Set(a).size===a.length&&a.every(test);
+ if(data?.version!==2||JSON.stringify(data)!==payload||Object.keys(data).length!==7||
+    !unique(data.excluded,gear)||!unique(data.genesis,gear)||!unique(data.modifiers,id=>MODS.some(m=>m[0]===id))||
+    !['none','primary','secondary','melee'].includes(data.only)||
+    typeof data.companion!=='boolean'||typeof data.archgun!=='boolean')return null;
+ const {excluded,genesis,modifiers,only,companion,archgun}=data;
+ return {excluded,genesis,modifiers,only,companion,archgun};
+}
+$('lrSend').onclick=()=>{
+ if(!window.codexSendShare)return;
+ const {excluded,genesis,modifiers,only,companion,archgun}=settings;
+ const payload=JSON.stringify({version:2,excluded,genesis,modifiers,only,companion,archgun});
+ if(!decodeShare(payload)){setStatus('shareError');return}
+ window.codexSendShare('loadout',payload);
+};
+function describe(value,from){
+ $('lrReviewTitle').textContent=tr('preset')+' · @'+from;
+ $('lrReviewHint').textContent=tr('review');
+ $('lrClose').textContent=shareText('close');accept.textContent=shareText('accept');
+ const details=$('lrReviewDetails');details.replaceChildren();
+ function group(label,items){
+  const heading=document.createElement('strong'),line=document.createElement('p');
+  heading.textContent=label+' · '+items.length;
+  line.textContent=items.join(' · ')||'—';details.append(heading,line);
+ }
+ const names=new Map();
+ for(const cat of CAT)for(const item of catalog?.categories[cat]||[])names.set(keyOf(cat,item),item.name);
+ const display=id=>displayEquipment(names.get(id)||id.split('|')[1]);
+ group(tr('excluded'),value.excluded.map(display));
+ group(tr('genesis'),value.genesis.map(display));
+ group(app.querySelector('.lr-active-heading strong').textContent,
+  value.modifiers.map(id=>modifierBoxes.find(box=>box.value===id).parentElement.textContent.trim()));
+ const options=document.createElement('p');
+ options.textContent=[dom.only.find(radio=>radio.value===value.only).parentElement.textContent.trim(),
+  ...['companion','archgun'].map(cat=>(value[cat]?'✓ ':'✕ ')+dom.category.querySelector('[value="'+cat+'"]').textContent)].join(' · ');
+ details.append(options);
+}
+let pending;
+$('lrClose').onclick=()=>review.close();
+review.oncancel=event=>{if(accept.disabled)event.preventDefault()};
+review.onclose=()=>{if(!review.open)pending=null};
+window.codexShareTypes.loadout=async(payload,from,id)=>{
+ const value=decodeShare(payload);
+ if(!value||!validSender(id,from)||!window.codexShareAccepted||review.open)return false;
+ pending={id,from,value};describe(value,from);$('lrReviewStatus').textContent='';
+ review.showModal();$('lrClose').focus();
+ return true;
+};
+accept.onclick=async()=>{
+ if(!pending||accept.disabled)return;
+ const {id,from,value}=pending;
+ accept.disabled=$('lrClose').disabled=true;
+ try{
+  if(saved(KEY)!==snapshot)restore();
+  const original=snapshot===null?settings:parseJSON(snapshot);
+  if(!original||typeof original!=='object'||Array.isArray(original)||
+    (original.presets!==undefined&&(!Array.isArray(original.presets)||original.presets.length!==presets.length))){
+   $('lrReviewStatus').textContent=tr('failed');return;
+  }
+  if(!presets.some(p=>p.id===id)){
+   const next=[...(presets.length?presets:[own]),{id,from,value}];
+   if(!persist(encode(original,next))){restore();$('lrReviewStatus').textContent=tr('failed');return}
+   presets=next;renderPresets();
+  }
+  // A failed inbox acknowledgement can be retried without adding a duplicate.
+  if(await window.codexShareAccepted(id))review.close();
+  else $('lrReviewStatus').textContent=tr('failed');
+ }catch{$('lrReviewStatus').textContent=tr('failed')}
+ finally{accept.disabled=$('lrClose').disabled=false}
+};
 async function importFile(file){if(!file||file.size>1024*1024){setStatus('fileSize');return;}
  const data=parseJSON(await file.text());
  const validKeys=a=>Array.isArray(a)&&a.length<=5000&&a.every(k=>{
@@ -225,15 +343,13 @@ async function importFile(file){if(!file||file.size>1024*1024){setStatus('fileSi
    companion:data.companion??prior.companion,archgun:data.archgun??prior.archgun};
  try{
    reconcileIncarnonModifier();
-   if(!setSaved(KEY,JSON.stringify(settings)))throw Error();
+   if(!persist(encode()))throw Error();
  }catch(error){settings=prior;throw error}
  syncFormValues();renderExcluded();renderMods();renderSlots();setStatus(()=>tr('imported')+' · '+settings.excluded.length);
 }
 function syncFormValues(){for(const id of ['companion','archgun'])$({companion:'lrEnableCompanion',archgun:'lrEnableArchgun'}[id]).checked=settings[id];for(const radio of dom.only)radio.checked=settings.only===radio.value;}
-loadSettings();syncForm();
-window.codexPreferences.watch(KEY,()=>{
- loadSettings();reconcileIncarnonModifier();syncFormValues();renderSlots();renderMods();renderExcluded();
-});
+loadSettings();syncForm();renderPresets();
+window.codexPreferences.watch(KEY,restore);
 app.querySelectorAll('[data-lr-roll]').forEach(btn=>btn.addEventListener('click',()=>{
  const wasLinked=linked();
  roll(btn.dataset.lrRoll,true);
@@ -249,7 +365,6 @@ dom.category.addEventListener('change',()=>{shown=90;dom.search.value='';renderE
 dom.search.addEventListener('input',()=>{shown=90;renderExcluded();});
 dom.more.addEventListener('click',()=>{shown+=90;renderExcluded();});
 dom.refresh.addEventListener('click',()=>{check(true);});
-$('lrExport').addEventListener('click',saveFile);
 $('lrImport').addEventListener('change',async e=>{try{await importFile(e.target.files[0]);}catch{setStatus('fileError');}e.target.value='';});
 $('lrResetExclusions').addEventListener('click',()=>{if(!settings.excluded.length)return;if(!confirm(window.rivenLongTranslate('Clear equipment exclusions?')+' ('+settings.excluded.length+')'))return;settings.excluded=[];save();renderExcluded();renderSlots();});
 // Load once on page initialization. The in-browser 24-hour window prevents repeated downloads.
@@ -271,7 +386,8 @@ function storageNote(){
 }
 storageNote();
 document.addEventListener('codex-language-changed',()=>{
- storageNote();
+ storageNote();renderPresets();
+ if(review.open&&pending)describe(pending.value,pending.from);
  dom.status.textContent=lastStatus();renderSlots();renderExcluded();renderMods();
 });
 window.addEventListener('online',()=>{if(retry&&document.documentElement.dataset.calculatorView==='loadout')check(true)});

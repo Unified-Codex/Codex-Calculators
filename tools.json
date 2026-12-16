@@ -87,7 +87,7 @@
   },
   "arbitrations": {
     "title": "Arbitration Tracker",
-    "description": "Plan hourly Arbitrations, track favorite nodes and share your schedule on Discord.",
+    "description": "Plan hourly Arbitrations, track favorite nodes and share filters and plans with friends.",
     "pageTitle": "Arbitration Tracker | Unified Tools",
     "scripts": [
       "data/arbitrations.js",
@@ -149,6 +149,8 @@
       "data/incarnon.js",
       "i18n/tools/teshin.js",
       "tools/weekly-rotations.js",
+      "i18n/tools/fissure-favorites.js",
+      "tools/fissure-audio.js",
       "tools/teshin.js"
     ],
     "styles": [

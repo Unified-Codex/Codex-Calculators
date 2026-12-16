@@ -1,0 +1,36 @@
+#bar #openInbox{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;position:relative;min-width:42px}
+#inboxBadge{background:var(--accent);color:#10151c;border-radius:1rem;padding:0 .38rem;font-size:.77rem}
+#shareDialog.panel{width:min(34rem,calc(100% - var(--safe-left) - var(--safe-right) - 16px));padding:clamp(14px,3vw,24px);overflow-wrap:anywhere}
+#shareDialog h1{font-size:1.26rem}
+#shareDialog h2{color:var(--accent);font-size:.94rem;margin-top:1.25rem}
+#shareDialog button{max-width:100%;font-size:.9rem;min-width:0;overflow-wrap:anywhere}
+#shareDialog small{display:block;color:var(--muted);margin-block:.28rem .6rem}
+#shareTabs,#backToShare{margin-top:1rem}
+#shareTabs{border-bottom:1px solid var(--stroke);padding-bottom:.7rem}
+#shareTabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+#shareTabs button[aria-pressed=false],#inboxRefresh{background:transparent;border-color:transparent}
+#inboxRefresh{margin-inline-start:auto}
+#shareDialog .inbox-bar,#shareDialog .inbox-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#shareDialog .inbox-bar h1,#shareDialog .inbox-item>div:first-child{flex:1 1 7rem;min-width:0}
+#shareDialog .inbox-item{border-bottom:1px solid var(--stroke);padding-block:10px}
+#shareDialog .inbox-item:last-child{border-bottom:0}
+#shareDialog .inbox-item bdi,#shareAuthor{color:var(--accent)}
+#shareDialog .actions{gap:6px}
+#shareDialog .inbox-primary{background:var(--accent);border-color:var(--accent);color:#10151c}
+#shareDialog label{display:block;color:var(--muted);font-size:.9rem;margin:.7rem 0 .32rem}
+#friendField,#shareRecipient{background:#10151c;color:inherit;border:1px solid #62748b;border-radius:8px;font:inherit;padding:.65rem;min-width:0}
+#friendField{flex:1 1 8rem}
+#shareRecipient{width:100%;margin-bottom:1rem}
+#inboxStatus{color:#ffcf85;margin:.7rem 0}
+#inboxStatus:empty{display:none}
+#shareToast{position:fixed;inset-inline:12px;top:calc(64px + var(--safe-top));margin:auto;width:fit-content;max-width:calc(100% - 24px);padding:.8rem 1rem;background:#162732;color:var(--accent);border:1px solid currentColor;border-radius:.65rem;box-shadow:0 10px 36px #0006;z-index:99;pointer-events:none}
+@media(max-width:770px){
+ #bar #openInbox span{display:none}
+ #inboxBadge{position:absolute;inset-inline-end:-4px;top:-4px}
+ #bar:has(#openInbox:not([hidden]))>img{display:none}
+}
+@media(max-width:420px){
+ #shareDialog .inbox-item .actions{flex:1 1 100%;justify-content:flex-start}
+ #shareDialog button{padding-inline:8px}
+ #shareDialog #shareTabs{gap:2px}
+}

@@ -1581,3 +1581,63 @@ test('matches tracker keys, exact objectives, hidden boards and localized alerts
   }
   assert.throws(()=>preferences({...record,filters:{bounties:[{board:'z'}]}}));
 });
+
+const honorsReset=Date.UTC(2026,10,9),week=7*86400000;
+test('Steel Path Honors shares the eight-week UTC rotation, validates reward IDs and never fetches a feed',async t=>{
+  const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('unexpected request')});
+  const ids=['umbra','kuva','kitgun','forma','zaw','endo','rifle','shotgun'];
+  const saved={lang:'en',guest:false,filters:{teshin:ids}};
+  const {topics,prefs}=preferences(saved);
+  assert.deepEqual([...topics],ids.map(id=>['teshin|'+id,'teshin']));
+  for(const invalid of [['umbra','umbra'],['invalid'],[{id:'kuva'}],[null],[1]])
+    assert.throws(()=>preferences({...saved,filters:{teshin:invalid}}));
+  for(let i=-1;i<=8;i++){
+    const start=honorsReset+i*week,reward=ids[(i+8)%8];
+    const {events,next}=await poll('teshin',start);
+    assert.equal(next,start+week);
+    assert.deepEqual(events,[{scope:'teshin',id:'teshin|'+start,start,end:start+3600000,
+      topics:['teshin|'+reward],row:{reward}}]);
+    assert.deepEqual((await poll('teshin',start+3600000)).events,[]);
+    assert.equal(describe(events[0],{...prefs,filters:{teshin:[]}}),null);
+    for(const lang of Object.keys(model.codexAlertWords)){
+      const msg=describe(events[0],{...prefs,lang}),labels=model.codex_teshin_strings.TEXT[lang];
+      assert.equal(msg.title,'Unified Tools · '+labels.title);assert(msg.body.includes(labels.essence));
+      assert.equal(msg.tool,'teshin');assert.equal(msg.guest,false);
+    }
+  }
+  assert.equal(network.mock.callCount(),0);
+});
+for(const baseline of [false,true])test('Steel Path Honors sends one alert to pre-reset favorites, baseline='+baseline,async t=>{
+  const h=timedHarness(t,'teshin',{teshin:['umbra']},time=>poll('teshin',time));
+  h.at(honorsReset-60000);
+  const early={...h.record(1001),guest:false},late=h.record(1002),other=h.record(1003);
+  assert.deepEqual(await h.engine.api(early),{ok:true,teshin:true});
+  assert.deepEqual(await h.engine.api({...other,filters:{arbitrations:[],teshin:['kuva']}}),{ok:true,teshin:true});
+  if(baseline){await h.engine.run();assert.equal(h.s.next,honorsReset)}
+  h.at(honorsReset+100);assert((await h.engine.api(late)).ok);
+  h.reopen();h.at(honorsReset+2000);await h.engine.run();
+  assert.equal(h.posts.length,1);assert.equal(h.posts[0].sub.endpoint,early.endpoint);
+  assert.equal(h.posts[0].msg.body,'Umbra Forma Blueprint · 150 Steel Essence');
+  assert.equal(h.posts[0].msg.guest,false);assert.equal(h.s.next,honorsReset+3600000);
+  h.reopen();h.engine.put('times',{});await h.engine.run();
+  assert.equal(h.posts.length,1,'A restart and repeated scan cannot duplicate the alert');
+  h.at(honorsReset+3600000);await h.engine.run();assert.equal(h.s.next,honorsReset+week);
+  h.at(honorsReset+week);await h.engine.run();
+  assert.equal(h.posts.length,2);assert.equal(h.posts[1].sub.endpoint,other.endpoint);
+  assert.equal(h.posts[1].msg.body,'50,000 Kuva · 55 Steel Essence');
+  h.at(honorsReset+8*week);await h.engine.run();
+  assert.equal(h.posts.length,4,'A midweek favorite waits for its next appearance');
+  assert.notEqual(h.posts[0].msg.tag,h.posts[2].msg.tag);
+});
+test('Steel Path Honors ignores expired alerts and rechecks favorites after a captured reset',async t=>{
+  const h=timedHarness(t,'teshin',{teshin:['umbra','kuva']},time=>poll('teshin',time));
+  h.at(honorsReset-10000);const record=h.record(1004);assert((await h.engine.api(record)).ok);
+  h.at(honorsReset);await h.engine.capture('teshin',Date.now());
+  assert.equal(h.engine.one('SELECT count(*) n FROM jobs WHERE due>0').n,1);
+  h.at(honorsReset+1000);
+  assert((await h.engine.api({...record,filters:{teshin:['kuva']}})).ok);
+  assert((await h.engine.api(record)).ok);
+  await h.engine.drain(Date.now());assert.equal(h.posts.length,0);
+  h.at(honorsReset+week+3600000);await h.engine.run();assert.equal(h.posts.length,0);
+  assert.equal(h.s.next,honorsReset+2*week);
+});

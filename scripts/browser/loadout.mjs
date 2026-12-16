@@ -26,6 +26,63 @@ export default async function loadout({$,page,wait}){
   assert(!(await lock.isChecked())&&await lock.isDisabled());
   assert.notEqual(await slot.innerText(),selected);
   const prior=await saved();
+  assert.equal(await $('#lrExport').count(),0);
+  assert(await $('#lrSend').isHidden());
+  const sent=await page.evaluate(()=>{
+    let sent;
+    try{
+      window.codexSendShare=(kind,payload)=>{sent={kind,payload}};
+      document.getElementById('lrSend').click();
+      return sent;
+    }finally{delete window.codexSendShare}
+  });
+  assert.equal(sent.kind,'loadout');
+  const data=JSON.parse(sent.payload),mine=JSON.parse(prior);
+  assert.deepEqual(Object.keys(data).sort(),['archgun','companion','excluded','genesis','modifiers','only','version']);
+  assert.deepEqual(data.excluded,mine.excluded);
+  const id='97500fa4-3f95-498a-a69d-9b79dd380919';
+  const incoming={...data,only:'secondary',excluded:['warframe|excalibur'],companion:false};
+  await page.evaluate(()=>{
+    window.loadoutAcks=[];
+    window.codexShareAccepted=async id=>{window.loadoutAcks.push(id);return true};
+  });
+  const review=value=>page.evaluate(([payload,id])=>window.codexShareTypes.loadout(payload,'Test_Tenno',id),[JSON.stringify(value),id]);
+  assert.equal(await review({...incoming,author:'Other'}),false);
+  assert.equal(await review({...incoming,excluded:['bad|test']}),false);
+  assert.equal(await review(incoming),true);
+  assert.match(await $('#lrReviewTitle').innerText(),/@Test_Tenno/);
+  assert.match(await $('#lrReviewDetails').innerText(),/excalibur/i);
+  await $('#lrClose').click();
+  assert.equal(await saved(),prior);
+  await review(incoming);
+  await page.evaluate(()=>{
+    const prefs=window.codexPreferences,write=prefs.write;
+    prefs.write=(key,value)=>key==='codex-loadout-settings-v1'?false:write(key,value);
+    try{document.getElementById('lrAccept').click()}finally{prefs.write=write}
+  });
+  assert.deepEqual(await page.evaluate(()=>window.loadoutAcks),[]);
+  assert.equal(await saved(),prior);
+  await $('#lrAccept').click();await $('#lrReview').waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.loadoutAcks),[id]);
+  const after=JSON.parse(await saved());
+  assert.equal(after.presets.length,2);
+  assert.equal(after.activePreset,'own');
+  for(const k of Object.keys(mine))assert.deepEqual(after[k],mine[k]);
+  await review(incoming);await $('#lrAccept').click();await $('#lrReview').waitFor({state:'hidden'});
+  assert.deepEqual(JSON.parse(await saved()),after);
+  await $('#lrPreset').selectOption(id);
+  assert.equal(await $('#lrEnableCompanion').isChecked(),false);
+  assert(await $('[name="lrOnly"][value="secondary"]').isChecked());
+  assert.deepEqual(JSON.parse(await saved()).excluded,incoming.excluded);
+  await $('#lrPreset').selectOption('own');
+  assert.deepEqual(JSON.parse(await saved()).excluded,mine.excluded);
+  assert.deepEqual(JSON.parse(await saved()).rolls,mine.rolls);
+  await page.evaluate(original=>{
+    delete window.loadoutAcks;delete window.codexShareAccepted;
+    const key='codex-loadout-settings-v1';
+    localStorage.setItem(key,original);
+    window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}));
+  },prior);
   await $('#lrImport').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":2,"excluded":[],"genesis":{}}')});
   await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Invalid'));
   assert.equal(await saved(),prior);

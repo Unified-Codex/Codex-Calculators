@@ -45,6 +45,24 @@ const openingText={
 };
 for(const key in languages)languages[key]=(languages[key]+'|'+accountText[key]+'|'+recoveryText[key]+'|'+openingText[key]).split('|');
 
+const handleText={
+  en:"Choose a username|Optional. Friends see this public name in Portau and when you send them a setup or filter.|Username|3–20 letters (A–Z), digits or underscores. Names ignore capitalization.|Maybe later|Save username|That username is taken. Try another.",
+  es:"Elige un nombre de usuario|Opcional. Tus amigos ven este nombre público en Portau y cuando les envías una configuración o un filtro.|Nombre de usuario|De 3 a 20 letras (A–Z), dígitos o guiones bajos. No se distingue entre mayúsculas y minúsculas.|Más tarde|Guardar nombre|Este nombre ya está en uso. Prueba con otro.",
+  pt:"Escolha um nome de usuário|Opcional. Seus amigos veem este nome público no Portau e quando você envia uma configuração ou um filtro para eles.|Nome de usuário|De 3 a 20 letras (A–Z), números ou sublinhados. Não há distinção entre maiúsculas e minúsculas.|Mais tarde|Salvar nome|Esse nome já está em uso. Tente outro.",
+  fr:"Choisir un nom d’utilisateur|Facultatif. Vos amis voient ce nom public dans Portau et lorsque vous leur envoyez une configuration ou un filtre.|Nom d’utilisateur|3 à 20 lettres (A–Z), chiffres ou traits de soulignement. La casse est ignorée.|Plus tard|Enregistrer|Ce nom est déjà pris. Essayez-en un autre.",
+  de:"Benutzernamen wählen|Optional. Deine Freunde sehen diesen öffentlichen Namen in Portau und wenn du ihnen eine Konfiguration oder einen Filter sendest.|Benutzername|3–20 Buchstaben (A–Z), Ziffern oder Unterstriche. Groß- und Kleinschreibung spielt keine Rolle.|Später|Namen speichern|Dieser Name ist vergeben. Versuche einen anderen.",
+  it:"Scegli un nome utente|Facoltativo. I tuoi amici vedono questo nome pubblico in Portau e quando invii loro una configurazione o un filtro.|Nome utente|Da 3 a 20 lettere (A–Z), cifre o trattini bassi. Non si distingue tra maiuscole e minuscole.|Più tardi|Salva nome|Nome già in uso. Provane un altro.",
+  pl:"Wybierz nazwę użytkownika|Opcjonalnie. Znajomi widzą tę publiczną nazwę w Portau i gdy wysyłasz im konfigurację lub filtr.|Nazwa użytkownika|3–20 liter (A–Z), cyfr lub znaków podkreślenia. Wielkość liter nie ma znaczenia.|Później|Zapisz nazwę|Ta nazwa jest zajęta. Spróbuj innej.",
+  ru:"Выберите имя пользователя|Необязательно. Друзья видят это общедоступное имя в Portau и когда вы отправляете им настройки или фильтр.|Имя пользователя|От 3 до 20 латинских букв (A–Z), цифр или знаков подчёркивания. Регистр не учитывается.|Позже|Сохранить имя|Это имя занято. Попробуйте другое.",
+  zh:"选择用户名|可选。好友会在 Portau 中以及收到你发送的配置或筛选条件时看到此公开名称。|用户名|3–20 个英文字母（A–Z）、数字或下划线，不区分大小写。|以后再说|保存用户名|该用户名已被占用，请换一个。",
+  ja:"ユーザー名を選択|任意です。フレンドには Portau で、また設定やフィルターを送ったときにこの公開名が表示されます。|ユーザー名|半角英数字（A–Z、0–9）とアンダースコアで3～20文字。大文字と小文字は区別しません。|後で|名前を保存|このユーザー名は使用中です。別の名前をお試しください。",
+  ar:"اختر اسم مستخدم|اختياري. يرى أصدقاؤك هذا الاسم العام في Portau وعندما ترسل إليهم إعدادات أو فلاتر.|اسم المستخدم|من 3 إلى 20 حرفًا لاتينيًا (A–Z) أو رقمًا أو شرطة سفلية. لا فرق بين الأحرف الكبيرة والصغيرة.|لاحقًا|حفظ الاسم|هذا الاسم محجوز. جرّب اسمًا آخر.",
+};
+export function handleLabels(lang){
+  const [title,hint,label,format,later,save,taken]=(handleText[lang]||handleText.en).split('|');
+  return {title,hint,label,format,later,save,taken};
+}
+
 const storageText={
   "en": "Weekly progress syncs to your account and resets each week.|One featured reward per week. Purchase tracking syncs to your account and resets with the offer.|Tap ☆ to sync a reward to your wishlist and highlight it in the calendar.|Variants count as one family. Your exclusions and settings sync to your account.|Name this setup to save it to your account.|Your account has no saved builds yet.|Remove this setup from your account on all devices?|Could not save this change. Check the name or the size of your saved settings.",
   "es": "El progreso semanal se sincroniza con tu cuenta y se reinicia cada semana.|Una recompensa semanal. Las compras se sincronizan con tu cuenta y se reinician con la oferta.|Pulsa ☆ para sincronizar la recompensa con tu lista y resaltarla en el calendario.|Las variantes forman una familia. Las exclusiones y los ajustes se sincronizan con tu cuenta.|Da un nombre a la configuración para guardarla en tu cuenta.|Aún no hay configuraciones en tu cuenta.|¿Eliminar esta configuración de tu cuenta en todos los dispositivos?|No se pudo guardar. Revisa el nombre o el tamaño de los ajustes guardados.",

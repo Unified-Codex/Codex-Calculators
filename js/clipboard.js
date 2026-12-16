@@ -23,3 +23,25 @@ window.codexCopyText=async function(text){
     focus?.focus({preventScroll:true});
   }
 };
+
+// Tools register their share handlers when their own scripts load.
+window.codexShareTypes=Object.create(null);
+(()=>{
+  const labels={
+    en:{send:"Send to friend",accept:"Accept",close:"Close",signin:"Sign in to share with friends"},
+    es:{send:"Enviar a un amigo",accept:"Aceptar",close:"Cerrar",signin:"Inicia sesión para compartir con amigos"},
+    fr:{send:"Envoyer à un ami",accept:"Accepter",close:"Fermer",signin:"Connectez-vous pour partager avec vos amis"},
+    pt:{send:"Enviar a um amigo",accept:"Aceitar",close:"Fechar",signin:"Entre para compartilhar com amigos"},
+    ru:{send:"Отправить другу",accept:"Принять",close:"Закрыть",signin:"Войдите, чтобы делиться с друзьями"},
+    de:{send:"An Freund senden",accept:"Annehmen",close:"Schließen",signin:"Melde dich an, um Inhalte mit Freunden zu teilen"},
+    it:{send:"Invia a un amico",accept:"Accetta",close:"Chiudi",signin:"Accedi per condividere con gli amici"},
+    pl:{send:"Wyślij znajomemu",accept:"Zaakceptuj",close:"Zamknij",signin:"Zaloguj się, aby udostępniać elementy znajomym"},
+    ja:{send:"フレンドに送る",accept:"承認",close:"閉じる",signin:"サインインしてフレンドと共有"},
+    zh:{send:"发送给好友",accept:"接受",close:"关闭",signin:"登录后与好友分享"},
+    ar:{send:"إرسال إلى صديق",accept:"قبول",close:"إغلاق",signin:"سجّل الدخول للمشاركة مع الأصدقاء"}
+  };
+  window.codexShareText=key=>{
+    const lang=window.codexResolvedLanguage?.();
+    return (Object.hasOwn(labels,lang)?labels[lang]:labels.en)[key];
+  };
+})();

@@ -18,15 +18,20 @@ export default async function riven({$,page,wait}){
   assert.equal(await base.locator('td').last().innerText(),'84.4% to 103.1%');
   await crit.locator('.grade-toggle').click();
   await $('#bb').click();
-  await page.evaluate(()=>{
-    const original=window.codexCopyText;
-    window.codexCopyText=()=>new Promise((_,reject)=>{window.failCopy=reject});
-    document.querySelector('#shareSetupBtn').click();
-    window.codexCopyText=original;
+  assert(await $('#shareSetupBtn').isHidden());
+  const send=await page.evaluate(()=>{
+    let sent;
+    try{
+      window.codexSendShare=(kind,payload)=>{sent={kind,payload}};
+      refreshRivenSend();
+      document.querySelector('#shareSetupBtn').click();
+      return sent;
+    }finally{delete window.codexSendShare;refreshRivenSend()}
   });
+  assert.equal(send.kind,'riven');
+  assert.equal(send.payload,await page.evaluate(()=>encodeRivenCode(setupSnapshot())));
   await $('#saveSetupBtn').click();
   await $('#setupNameInput').fill('Rank four');
-  await page.evaluate(()=>{window.failCopy(Error('clipboard denied'));delete window.failCopy});
   assert.equal(await $('#setupNameInput').inputValue(),'Rank four');
   await $('#setupNameInput').press('Enter');
   await $('#setupOverlay').waitFor({state:'hidden'});
@@ -66,6 +71,41 @@ export default async function riven({$,page,wait}){
   await $('#setupDialogMessage').filter({hasText:'Could not save'}).waitFor();
   assert.equal(await saved(),'{');
   await page.keyboard.press('Escape');
+  // A friend's setup can be reviewed, closed, retried and saved without replacing active selections.
+  const id='bbedcb46-0088-4204-af43-a2a19ce3667e';
+  const review=()=>page.evaluate(([payload,id])=>window.codexShareTypes.riven(payload,'Test_Tenno',id),[code,id]);
+  await page.evaluate(()=>{
+    window.acceptedRivens=[];
+    window.codexShareAccepted=async id=>{window.acceptedRivens.push(id);return true};
+  });
+  await review();
+  await $('#acceptRiven').click();
+  await $('#setupDialogMessage').filter({hasText:'Could not save'}).waitFor();
+  assert.equal(await saved(),'{');
+  assert.deepEqual(await page.evaluate(()=>window.acceptedRivens),[]);
+  await page.keyboard.press('Escape');
+  await write(original);
+  await review();
+  assert.match(await $('#setupDialogTitle').innerText(),/Test_Tenno/);
+  assert.match(await $('#rivenSharePreview').innerText(),/R7/);
+  assert.match(await $('#rivenSharePreview').innerText(),/Critical Chance/);
+  await $('#setupDialogActions button').first().click();
+  assert.equal(await saved(),original);
+  assert.equal(await rank.inputValue(),'4');
+  await review();
+  await $('#acceptRiven').click();
+  await $('#setupOverlay').waitFor({state:'hidden'});
+  const after=JSON.parse(await saved());
+  assert.deepEqual(after.slice(0,-1),JSON.parse(original));
+  assert.equal(after.at(-1).shareId,id);
+  assert.equal(after.at(-1).rank,7);
+  assert.equal(await rank.inputValue(),'4');
+  assert.deepEqual(await page.evaluate(()=>window.acceptedRivens),[id]);
+  await review();
+  await $('#acceptRiven').click();
+  await $('#setupOverlay').waitFor({state:'hidden'});
+  assert.deepEqual(JSON.parse(await saved()),after);
+  await page.evaluate(()=>{delete window.acceptedRivens;delete window.codexShareAccepted});
   await write(original);
   await $('#importRivenUrlBtn').click();
   await $('#setupDialogContent textarea').focus();

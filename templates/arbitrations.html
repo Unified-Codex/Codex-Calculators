@@ -12,9 +12,35 @@
   </section>
   <details class="ar-panel" id="arbPlanned" open hidden>
     <summary id="arbPlannedTitle"></summary>
-    <div class="ar-line ar-actions"><button type="button" id="arbCopy"></button><small id="arbCopyLimit"></small></div>
+    <div class="ar-line ar-actions"><button type="button" id="arbSendPlan" hidden></button><small id="arbCopyLimit"></small></div>
     <div id="arbPlannedRows"></div>
   </details>
+  <details class="ar-panel" id="arbFriendPlans" hidden>
+    <summary id="arbFriendPlansLabel"></summary>
+    <div class="ar-line ar-controls">
+      <select id="arbFriendPlan" aria-labelledby="arbFriendPlansLabel"></select>
+      <button type="button" id="arbShowPlan" aria-haspopup="dialog" aria-controls="arbShareDialog"></button>
+    </div>
+  </details>
+    <dialog id="arbShareDialog" aria-labelledby="arbShareTitle" data-localized>
+      <h2 id="arbShareTitle"></h2>
+      <div id="arbReview">
+        <p id="arbBy"></p>
+        <p id="arbSummary"></p>
+        <small id="arbCriteria"></small>
+        <div id="arbRatings" tabindex="0" role="region" aria-labelledby="arbShareTitle"></div>
+        <div id="arbImportFields" hidden>
+          <label for="arbImportName" id="arbImportLabel"></label>
+          <input id="arbImportName" maxlength="40" autocomplete="off">
+          <small id="arbImportWarning"></small>
+        </div>
+      </div>
+      <div id="arbShareStatus" role="status"></div>
+      <div class="ar-line ar-controls">
+        <button type="button" id="arbCloseShare"></button>
+        <button type="button" id="arbApply"></button>
+      </div>
+    </dialog>
   <div class="ar-layout">
   <div class="ar-query">
   <div class="ar-line ar-head"><h2 id="arbSchedule"></h2><span id="arbZone"></span></div>
@@ -45,6 +71,11 @@
       </div>
     </form>
     <small id="arbConfigError" role="status"></small>
+    <div class="ar-line ar-controls ar-transfer">
+      <button type="button" id="arbSend" hidden></button>
+      <button type="button" id="arbShowShared" hidden aria-haspopup="dialog" aria-controls="arbShareDialog"></button>
+      <small id="arbSignInHint"></small>
+    </div>
     <div id="arbMatrix"></div>
     <div class="ar-line ar-controls"><label><input id="arbExclude" type="checkbox"><span id="arbExcludeLabel"></span></label><input type="time" id="arbFrom" value="22:00">–<input type="time" id="arbUntil" value="06:00"></div>
     <div class="ar-line ar-controls"><select id="arbNode"></select><select id="arbGrade"></select><label><input type="checkbox" id="arbHidden"><span id="arbHiddenLabel"></span></label></div>
@@ -54,7 +85,7 @@
   <div class="ar-line ar-actions"><span id="arbCount"></span><button id="arbPlanAll" type="button"></button><button type="button" id="arbClear"></button>
     <button type="button" id="arbColors" aria-haspopup="dialog" aria-controls="arbColorDialog"></button>
   </div>
-  <div id="arbMessage" role="status"></div><textarea id="arbManual" readonly hidden></textarea>
+  <div id="arbMessage" role="status"></div>
   <div id="arbRows"></div>
   <button id="arbMore" type="button" hidden></button>
   </div>

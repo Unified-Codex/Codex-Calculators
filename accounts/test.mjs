@@ -5,9 +5,9 @@ import {publicRotations,rotations} from './rotations.mjs';
 import {fetchSnapshots,supplement} from './rotation-recovery.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
-import {keys,valid,validSnapshot,merge,audioKey} from './preferences.mjs';
+import {keys,valid,validSnapshot,merge,audioKey,honorsKey} from './preferences.mjs';
 import {digest,random,deviceLifetime,cleanPortau} from './identity.mjs';
-import {languages,storageLabels} from './words.mjs';
+import {languages,storageLabels,handleLabels} from './words.mjs';
 import {moveText} from './move-text.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
 
@@ -147,7 +147,11 @@ test('only Google and Discord can start a sign-in and old routes are absent',asy
   env.PROVIDERS='google';
   assert.equal((await api('oauth',{provider:'discord'})).status,403);
   for(const path of ['account.mjs','account.html','words.mjs','identity.mjs','routes.mjs','worker.mjs']){
-    assert.doesNotMatch(fs.readFileSync(new URL('./'+path,import.meta.url),'utf8'),/password|forgot|signup|username|ALIAS_KEY|otp|<input[^>]+type="email"/i,path);
+    const source=fs.readFileSync(new URL('./'+path,import.meta.url),'utf8');
+    assert.doesNotMatch(source,/password|forgot|signup|ALIAS_KEY|otp|<input[^>]+type="email"/i,path);
+    // The optional public name is display text, never a sign-in method.
+    if(path!=='words.mjs')assert.doesNotMatch(source,/username/i,path);
+    else for(const words of Object.values(languages))assert.doesNotMatch(words.join('|'),/username/i);
   }
 });
 test('only opaque host cookie crosses boundary, no provider errors, addresses or tokens',async()=>{
@@ -458,6 +462,20 @@ test('recover only the same user and store Bounty tone separately from rules',as
   assert(!valid({[audioKey]:'{"sound":"custom","volume":48}'}));
   assert(valid({'riven-calculator-saved-setups-v1':'[{"name":"Crit > Damage"}]','codex-arbitrations-v1':'{"q":"level > 80"}'}));
 });
+test('Honors favorites and weekly purchases stay independent under the existing account key',async()=>{
+  const {api,sign,rows}=fake(),session=cookie(await sign(random()));
+  const load=async()=>(await api('load',{},session)).json();
+  const purchase='codex-teshin-weekly-purchase-v1',bought={[purchase]:'{"start":1794182400000,"bought":true}'};
+  const stars={[honorsKey]:'{"favorites":["umbra"],"sound":"void","volume":55}'};
+  for(const prefs of [bought,{...bought,...stars},stars,{...stars,[audioKey]:'{"sound":"surge","volume":45}'},bought]){
+    const {binding,revision}=await load();
+    assert.equal((await api('save',{binding,revision,prefs},session)).status,200);
+    const stored=[...rows.values()][0].preferences;
+    assert(Object.hasOwn(stored,purchase)&&!Object.hasOwn(stored,honorsKey));
+    assert.deepEqual((await load()).prefs,prefs);
+  }
+  assert.deepEqual(merge({},stars,bought),{prefs:{...bought,...stars},conflicts:[]});
+});
 test('reconcile an undone write whose acknowledgement was lost without replacing unrelated fields',()=>{
   const key='rc-pal',base={[key]:'gold'},other={'riven-language-preference':'ja'};
   const attempted=new Set([key]);
@@ -508,9 +526,14 @@ test('field policy, merge and translations',()=>{
   assert(!valid({'codex-arbitrations-v1':'{"q":"<script>"}'}));
   assert(!valid({'codex-arbitrations-v1-configs':'{"active":"c:<img>"}'}));
   assert(!valid({'codex-dashboard-v1':'{"name":"S>A"}'}));
-  for(const key of keys.filter(k=>k!==audioKey))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
+  for(const key of keys.filter(k=>k!==audioKey&&k!==honorsKey))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
   assert.ok(valid({'rc-pal':'','codex-calcs-weekly-tracker-v1':'{"counts":{"test":1}}'}));
-  for(const key of ['email','login','private-audio','codex-portau','feedback','__proto__'])assert.ok(!valid({[key]:'x'}));
+  const honors=favorites=>valid({[honorsKey]:JSON.stringify({favorites,volume:55,sound:'void'})});
+  assert(honors(['umbra','kuva','kitgun','forma','zaw','endo','rifle','shotgun']));
+  assert(!honors(['umbra','umbra']));
+  assert(!honors(['invalid']));
+  assert(!honors([{id:'kuva',email:'private'}]));
+  for(const key of ['email','login','private-audio','codex-portau','publicName','feedback','__proto__'])assert.ok(!valid({[key]:'x'}));
   for(const value of ['{"token":"x"}','{"__proto__":{}}','{"a":"<b>"}','x'.repeat(210000)])assert.ok(!valid({'codex-dashboard-v1':value}));
   const local={'rc-pal':'red'},remote={'rc-pal':'gold','rc-pal-manual':'1'};
   assert.deepEqual(merge({},local,remote),{prefs:{...remote,...local},conflicts:['rc-pal']});
@@ -520,11 +543,13 @@ test('field policy, merge and translations',()=>{
     assert.equal(words.length,33);
     assert(words.every(word=>typeof word==='string'&&word.trim()),lang);
     assert(Object.values(storageLabels(lang)).every(Boolean));
+    assert(Object.values(handleLabels(lang)).every(word=>word?.trim()),lang);
+    assert.equal(handleLabels(lang).title===handleLabels('en').title,lang==='en');
   }
 });
 
-async function signedPortau(){
-  const fixture=fake(),{api,env,origin,authorize,callback,users,stores}=fixture;
+async function signedPortau(fixture=fake()){
+  const {api,env,origin,authorize,callback,users,stores}=fixture;
   const root={Origin:'https://unified-tools.com'};
   const id=random(),verifier=random(),challenge=await digest(verifier);
   const start=await handle(new Request(origin+'/start?site=root&provider=discord&challenge='+challenge),env);
@@ -581,6 +606,45 @@ test('Portau accepts only a bound root session and fixed commands on the private
   assert.equal((await social({action:'list'})).status,401);
   assert.equal((await api('load',{},auth,root)).status,401);
   assert.deepEqual(calls,[]);
+});
+
+test('the friend inbox binds both users, hides payloads and accepts only recipient decisions',async()=>{
+  const {bindings}=await import('../scripts/portau-fixture.mjs');
+  const rooms=bindings(),fixture=fake(),a=await signedPortau(fixture),b=await signedPortau(fixture),c=await signedPortau(fixture);
+  for(const [actor,name] of [[a,'Amber'],[b,'Birch'],[c,'Cedar']]){
+    actor.env.PORTAU=rooms;
+    assert.equal((await (await actor.social({action:'claim',name})).json()).profile.name,name);
+  }
+  const submit=async(actor,body)=>{
+    const response=await actor.social(body);
+    assert.equal(response.status,200);assert.match(response.headers.get('Cache-Control'),/no-store/);
+    return response.json();
+  };
+  const payload=JSON.stringify({version:2,excluded:Array.from({length:1800},(_,i)=>'primary|weapon '+i),
+    genesis:[],modifiers:['no-shards'],only:'none',companion:true,archgun:false});
+  const cmd={action:'sendShare',name:'Birch',kind:'loadout',payload};
+  assert.deepEqual(await submit(a,cmd),{problem:'missing'});
+  await submit(a,{action:'request',name:'Birch'});
+  await submit(b,{action:'accept',name:'Amber'});
+  for(const bad of [{...cmd,from:'Birch'},{...cmd,id:c.player},{...cmd,kind:'script'},
+    {...cmd,payload:'x'.repeat(48001)},{...cmd,payload:'あ'.repeat(17000)},{action:'inbox',name:'Amber'},
+    {action:'reviewShare',id:b.player},{action:'finishShare',id:'no'}])
+    assert.equal((await a.social(bad)).status,400);
+  assert.equal((await a.social({...cmd,binding:b.binding})).status,401);
+  assert.deepEqual(await submit(a,cmd),{ok:true});
+  const {inbox}=await submit(b,{action:'inbox'});
+  assert.equal(inbox.length,1);
+  const [{id,created}]=inbox;
+  assert.deepEqual(inbox,[{id,created,from:'Amber',kind:'loadout'}]);
+  const review={action:'reviewShare',id},done={action:'finishShare',id};
+  for(const actor of [a,c])for(const action of [review,done])
+    assert.deepEqual(await submit(actor,action),{problem:'missing'});
+  assert.deepEqual(await submit(b,review),{share:{...inbox[0],payload}});
+  assert.deepEqual(await submit(b,done),{ok:true});
+  assert.deepEqual(await submit(b,{action:'inbox'}),{inbox:[]});
+  assert.deepEqual(await submit(b,review),{problem:'missing'});
+  b.env.PORTAU=null;
+  assert.deepEqual(await submit(b,{action:'inbox'}),{problem:'unavailable'});
 });
 
 test('Portau outages preserve preferences and leave durable account deletion retries without credentials',async()=>{

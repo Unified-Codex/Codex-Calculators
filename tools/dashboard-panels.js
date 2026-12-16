@@ -67,16 +67,16 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   const pathId=Object.hasOwn(groups,selection.fissures)&&/^[0-3]$/.test(selection.fissures)?+selection.fissures:[0,1,3,2].find(i=>groups[i].length)||0;
   make('fissures',groups[pathId].sort(byEnd),{tool:'fissures',tabs,selected:String(pathId),limit:6,unknown:!(feed.missionTime??feed.time)||(feed.missions.length>0&&!groups.some(group=>group.length))});
 
-  const engine=window.arbitrationSchedule,arb=read('codex-arbitrations-v1');
+  const engine=window.arbitrationSchedule,config=read('codex-arbitrations-v1-configs');
+  const arb={...read('codex-arbitrations-v1'),...engine.shared(config)};
   const plan=new Set(array(arb.plan)),nodes=new Set(array(arb.favorites)),items=engine.names(lang);
   const hour=Math.floor(now/3600000)*3600;
   const needArb=!hiddenPanels.includes('arb'),needFavorite=!hiddenPanels.includes('favorites')&&(nodes.size||plan.size);
   const roster=needArb||needFavorite?engine.rows(hour,feed.schedule):[];
-  const rank=n=>engine.grades.includes(arb.grades?.[n.id])?arb.grades[n.id]:n.grade;
+  const rank=n=>engine.grades.includes(arb.grades?.[n.id])?arb.grades[n.id]:arb.base?.[n.id]||n.grade;
   const view=selection.arb==='all'?'all':'fav';
   // All is a three-hour snapshot. Only Favorites searches ahead with tracker filters.
   function favoriteFilter(){
-    const config=read('codex-arbitrations-v1-configs');
     const selected=window.codexArbitrationGrades?.()||engine.baseline(config.active,engine.profiles(config.entries));
     return engine.match(Math.floor(now/1000),items,{...arb,view:'fav',selected,hidden:new Set(array(arb.hidden)),favorites:nodes,plan,rank});
   }

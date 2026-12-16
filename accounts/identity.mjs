@@ -1,4 +1,4 @@
-import {audioKey} from './preferences.mjs';
+import {audioKey,purchaseKey,honorsKey} from './preferences.mjs';
 // Only the Worker and its private Durable Objects import this module.
 export const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
   .replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
@@ -63,24 +63,30 @@ export async function totalAccounts(env) {
   return Number.isSafeInteger(value)&&value>=0?value:null;
 }
 
-// The existing database allowlist has one Bounty key. Store the two independent
-// client preferences together there, and still accept legacy list-only rows.
-const bountyKey='codex-bounties-v1';
+// Reuse the existing database slots without coupling edits to the same tool.
+// Preserve legacy rows and exact client strings for revision comparisons.
+const pairs=[
+  ['codex-bounties-v1',audioKey,'rules','audio'],
+  [purchaseKey,honorsKey,'purchase','honors']
+];
 function pack(prefs){
-  if(!Object.hasOwn(prefs,audioKey))return prefs;
-  const {[audioKey]:audio,...stored}=prefs;
-  stored[bountyKey]=JSON.stringify({rules:stored[bountyKey],audio});
+  const stored={...prefs};
+  for(const [key,extra,base,field] of pairs)if(Object.hasOwn(prefs,extra)){
+    stored[key]=JSON.stringify({[base]:prefs[key],[field]:prefs[extra]});
+    delete stored[extra];
+  }
   return stored;
 }
 function unpack(stored){
-  if(!stored[bountyKey])return stored;
-  try{
-    const packed=JSON.parse(stored[bountyKey]);
-    if(!packed||typeof packed.audio!=='string')return stored;
-    const prefs={...stored,[audioKey]:packed.audio};
-    if(packed.rules===undefined)delete prefs[bountyKey];else prefs[bountyKey]=packed.rules;
-    return prefs;
-  }catch{return stored}
+  const prefs={...stored};
+  for(const [key,extra,base,field] of pairs)if(stored[key]){
+    let packed;
+    try{packed=JSON.parse(stored[key])}catch{continue}
+    if(typeof packed?.[field]!=='string')continue;
+    prefs[extra]=packed[field];
+    if(packed[base]===undefined)delete prefs[key];else prefs[key]=packed[base];
+  }
+  return prefs;
 }
 const table='rest/v1/calculator_settings?select=revision,preferences';
 async function preferences(env,record,op,body) {
@@ -111,15 +117,28 @@ async function preferences(env,record,op,body) {
 // Only the private game binding receives this stable, purpose-specific digest.
 // Never forward a cookie, a provider token, the account UUID or a browser-supplied ID.
 const playerId=uid=>digest('portau:v1:'+uid);
-async function portau(env,id,action,name){
+async function portau(env,id,action,name,body={}){
   try{
     const room=env.PORTAU.getByName('social:v1');
+    // A public transfer UUID can never replace the authenticated player ID.
+    const command={id,action,name};
+    if(action==='sendShare'){command.kind=body.kind;command.payload=body.payload}
+    if(action==='reviewShare'||action==='finishShare')command.shareId=body.id;
     const response=await room.fetch(new Request('https://private/social',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({id,action,name}),signal:AbortSignal.timeout(5000)
+      body:JSON.stringify(command),signal:AbortSignal.timeout(5000)
     }));
     if(response.status!==200)return null;
     const data=await response.json();
+    if(['inbox','sendShare','reviewShare','finishShare'].includes(action)){
+      if(['invalid','missing','limit','unavailable'].includes(data?.problem))return {problem:data.problem};
+      const summary=({id,from,kind,created})=>({id,from,kind,created});
+      if(action==='inbox'&&Array.isArray(data?.inbox)&&data.inbox.length<=32)return {inbox:data.inbox.map(summary)};
+      if(action==='reviewShare'&&data?.share?.id===body.id&&typeof data.share.payload==='string')
+        return {share:{...summary(data.share),payload:data.share.payload}};
+      if((action==='sendShare'||action==='finishShare')&&data?.ok===true)return {ok:true};
+      return null;
+    }
     if(data&&typeof data==='object'&&!Array.isArray(data)&&
        (Object.hasOwn(data,'profile')||typeof data.problem==='string'))return data;
   }catch{}
@@ -184,7 +203,9 @@ export async function session(store,env,op,body,fromPages=false) {
   }
   if(op==='portau'){
     if(fromPages!=='root')return failed;
-    const social=await portau(env,await playerId(record.uid),body.action,body.name);
+    const social=await portau(env,await playerId(record.uid),body.action,body.name,body);
+    if(!social&&['inbox','sendShare','reviewShare','finishShare'].includes(body.action))
+      return {status:200,social:{problem:'unavailable'}};
     return social?{status:200,social}:unavailable;
   }
   if(op==='delete') {

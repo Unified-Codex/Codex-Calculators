@@ -3,7 +3,7 @@ import {preferences,poll,describe} from './missions.mjs';
 import model from './generated.mjs';
 
 const DAY=86400000, BATCH=12, LIMIT=2500, MAX_EDITS=24000, TEST_LIFE=600000, TEST_EDITS=10;
-const sources=['arbitrations','fissures','oracle','world','field','cetus'];
+const sources=['teshin','arbitrations','fissures','oracle','world','field','cetus'];
 const fail=(status,code,reason)=>({status,...(code?{code}:{}),...(reason?{reason}:{})});
 const limited=(reason,seconds)=>({...fail(429,'limit',reason),retryAfter:Math.min(86400,Math.max(1,Math.ceil(seconds)))});
 const json=JSON.stringify;
@@ -274,7 +274,7 @@ export class Dispatch {
       if(changed)this.put('times',times);
     });
     await this.schedule();
-    return {ok:true};
+    return Object.hasOwn(prefs.filters,'teshin')?{ok:true,teshin:true}:{ok:true};
   }
   testMessage(tool,{guest,lang},now,tag='push-test-'+now){
     const words=model.codexAlertWords[lang].split('|');

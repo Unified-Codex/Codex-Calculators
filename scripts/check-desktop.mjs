@@ -126,14 +126,15 @@ test('a pending migration opt-out never confirms that notifications have stopped
   assert(!h.state.updates.some(m=>m.retired));
 });
 
+const titles={fissures:'Favorite fissure',bounties:'Favorite bounty',arbitrations:'Favorite arbitration',teshin:'Steel Path Honors'};
+
 test('all registered tools retain their explicit titles and guest/account routes when registry order changes',async()=>{
-  const expected={fissures:'Favorite fissure',bounties:'Favorite bounty',arbitrations:'Favorite arbitration'};
   for(const login of ['','fixture-account']){
     const h=harness({login,configure:win=>{
       win.codexAlertTools=Object.fromEntries(Object.entries(win.codexAlertTools).reverse());
     }});
-    assert.deepEqual([...h.win.codexPush.names].sort(),Object.keys(expected).sort());
-    for(const [scope,title] of Object.entries(expected)){
+    assert.deepEqual([...h.win.codexPush.names].sort(),Object.keys(titles).sort());
+    for(const [scope,title] of Object.entries(titles)){
       const request={action:'notify',scope,id:'one-occurrence',end:Date.now()+60000,body:'Mission',lang:'en'};
       const before=h.state.native.length;
       await h.host.handle(request);await h.host.handle(request);
@@ -149,7 +150,9 @@ test('all registered tools retain their explicit titles and guest/account routes
 test('a trusted future adapter uses shared desktop delivery with an explicit non-positional title',async()=>{
   for(const login of ['','fixture-account']){
     const h=harness({login,configure:win=>{
-      win.codexAlertTools={future:{key:'codex-alert-fixture-v1',field:'items',title:11,extraKeys:[]},...win.codexAlertTools};
+      const labels={};vm.runInNewContext(words,{window:labels});
+      const title=labels.codexAlertWords.en.split('|').length;
+      win.codexAlertTools={future:{key:'codex-alert-fixture-v1',field:'items',title,extraKeys:[]},...win.codexAlertTools};
       win.codexAlertAdapters={...win.codexAlertAdapters,future:{watch:[],sanitize:values=>values,monitor:()=>true}};
     }});
     h.win.codexAlertWords.en+='|Favorite future tool';
@@ -233,7 +236,7 @@ function fallbackFixture(scope,login='',pool=shared()){
 }
 
 test('each enrolled tracker recovers an absent push once, sharing the native tag with later delivery',async()=>{
-  for(const login of ['','account'])for(const scope of ['fissures','bounties','arbitrations']){
+  for(const login of ['','account'])for(const scope of Object.keys(titles)){
     const h=fallbackFixture(scope,login);
     h.submit();h.submit();
     assert.equal(h.timers.size,1);assert.equal(h.state.native.length,0);

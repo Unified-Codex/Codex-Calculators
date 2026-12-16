@@ -1,6 +1,6 @@
 const st={w:0,c:3,rank:8,sel:[],bow:false};
 // The underlying Riven modifier scales with (rank + 1), before display rounding.
-const rivenRankScale=()=> (st.rank+1)/9;
+const rivenRankScale=(state=st)=> (state.rank+1)/9;
 
 const STAT_INDEX=new Map(S.map((stat,i)=>[stat[0],i]));
 const avail=(i,w)=>Number.isInteger(i)&&i>=0&&i<S.length&&Number.isInteger(w)&&w>=0&&w<W.length&&S[i][w+1]!==null;
@@ -27,8 +27,8 @@ function fmt(x,u,neg){
 }
 const CALCULATOR_SITE_URL=typeof location==='object'&&/^https?:/.test(location.href)?
   new URL('./',location.href).href:'https://unified-tools.com/';
-const isBowFireRateStat=statName=>st.bow&&statName.startsWith('Fire Rate');
-const isHeavyCritSelection=(slotIndex,statName)=>st.w===4&&slotIndex>=0&&slotIndex<C[st.c].p&&statName==='Critical Chance';
+const isBowFireRateStat=(statName,state=st)=>state.bow&&statName.startsWith('Fire Rate');
+const isHeavyCritSelection=(slotIndex,statName,state=st)=>state.w===4&&slotIndex>=0&&slotIndex<C[state.c].p&&statName==='Critical Chance';
 function getMatchedWeapon(name){
   const key=weaponNameKey(name);
   return WM.get(key)||weaponAliases.get(key)||null;
@@ -77,11 +77,12 @@ function isSelectableStat(v,w,k,cfg,used,weapon){
   if(SPLD.has(name)&&countSelectedSpliced(used)>0)return false;
   return true;
 }
-function buildResultEntry(v,k,cfg){
+// A received setup can be previewed without touching the active calculator.
+function buildResultEntry(v,k,cfg,state=st){
   if(v<0)return null;
-  const neg=k>=cfg.p,s=S[v],base=s[st.w+1]*rivenRankScale(),u=s[6],fl=s[0]==='Weapon Recoil'?-1:1;
+  const neg=k>=cfg.p,s=S[v],base=s[state.w+1]*rivenRankScale(state),u=s[6],fl=s[0]==='Weapon Recoil'?-1:1;
   const e=base*(neg?cfg.m:cfg.b)*fl,lo=e*.9,hi=e*1.1;
-  const heavyCrit=isHeavyCritSelection(k,s[0]),bowRate=isBowFireRateStat(s[0]);
+  const heavyCrit=isHeavyCritSelection(k,s[0],state),bowRate=isBowFireRateStat(s[0],state);
   const doubledLabel=heavyCrit?'Doubled for Heavy Attacks':bowRate?'Doubled for Bows':'';
   const doubleRange=doubledLabel?`${fmt(lo*2,u)} ${rivenLabel('to')} ${fmt(hi*2,u)}`:null;
   const rangeText=`${fmt(lo,u)} ${rivenLabel('to')} ${fmt(hi,u)}`;

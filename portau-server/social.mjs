@@ -1,3 +1,4 @@
+import {validShare,validShareId} from './share-formats.mjs';
 // Private directory for signed-in players. The caller serializes access to this
 // object. A room never calls back into the directory while handling these RPCs.
 const DAY=86400000, TTL=30*60000;
@@ -45,11 +46,72 @@ export async function purgeSocial(storage,changed){
   }
   if(drop.length){
     await commit(storage,{},drop);
-    for(const key of drop)if(key.startsWith('invite:'))changed?.(key.split(':')[1]);
+    for(const key of drop)if(key.startsWith('invite:')||key.startsWith('inbox:'))changed?.(key.split(':')[1]);
   }
   const [next]=(await storage.list({prefix:'expiry:',limit:1})).keys();
   if(next)await storage.setAlarm(Math.max(now+1000,Number(next.split(':')[1])));
   else await storage.deleteAlarm();
+}
+
+// Metadata is indexed in both directions. Only an authenticated recipient's
+// review fetches the separate payload. A single transaction removes all copies.
+const incoming=(to,id='')=>'inbox:'+to+':'+id;
+const outgoing=(from,id='')=>'outbox:'+from+':'+id;
+const content=id=>'payload:'+id;
+const shareKeys=item=>[incoming(item.to,item.id),outgoing(item.sender,item.id),content(item.id)];
+function discardShare(item,drop){
+  const keys=shareKeys(item);
+  drop.push(...keys,expiry(item.until,keys[0]));
+}
+async function clearShares(storage,id,drop,peer){
+  for(const prefix of [incoming(id),outgoing(id)]){
+    for(const item of (await storage.list({prefix})).values()){
+      if(!peer||item.sender===peer||item.to===peer)discardShare(item,drop);
+    }
+  }
+}
+const summary=({id,from,kind,created})=>({id,from,kind,created});
+async function mutual(storage,item){
+  const [left,right]=await Promise.all([storage.get(edge(item.to,item.sender)),storage.get(edge(item.sender,item.to))]);
+  return left?.kind==='friends'&&right?.kind==='friends'&&left.name===item.from;
+}
+async function inbox(storage,id,me){
+  if(!me)return {inbox:[]};
+  const items=[...(await storage.list({prefix:incoming(id)})).values()].filter(item=>item.until>Date.now());
+  const current=await Promise.all(items.map(async item=>await mutual(storage,item)?summary(item):null));
+  return {inbox:current.filter(Boolean).sort((a,b)=>b.created-a.created||a.id.localeCompare(b.id))};
+}
+async function readShare(storage,id,shareId,action,changed){
+  if(!validShareId(shareId))return {problem:'invalid'};
+  const item=await storage.get(incoming(id,shareId));
+  if(!item||item.to!==id||item.until<=Date.now()||!await mutual(storage,item))return {problem:'missing'};
+  if(action==='finishShare'){
+    const drop=[];discardShare(item,drop);
+    await commit(storage,{},drop);changed?.(id);
+    return {ok:true};
+  }
+  const data=await storage.get(content(shareId));
+  if(!data||data.until!==item.until||item.until<=Date.now())return {problem:'missing'};
+  return {share:{...summary(item),payload:data.payload}};
+}
+async function sendShare(storage,sender,from,to,kind,payload,changed){
+  if(!validShare(kind,payload))return {problem:'invalid'};
+  const created=Date.now(),until=created+30*DAY;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));
+  const fingerprint=btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const drop=[];
+  const live=async prefix=>[...(await storage.list({prefix})).values()].filter(item=>{
+    if(item.until>created)return true;
+    discardShare(item,drop);return false;
+  });
+  const sent=await live(outgoing(sender)),pair=sent.filter(item=>item.to===to);
+  if(pair.some(item=>item.kind===kind&&item.fingerprint===fingerprint))return {ok:true};
+  if(sent.length>=32||pair.length>=10||(await live(incoming(to))).length>=32)return {problem:'limit'};
+  const item={id:crypto.randomUUID(),sender,from,to,created,until,kind,fingerprint};
+  const keys=shareKeys(item);
+  await commit(storage,{[keys[0]]:item,[keys[1]]:item,[keys[2]]:{payload,until}},[...new Set(drop)],until,keys);
+  changed?.(to);
+  return {ok:true};
 }
 
 async function profile(storage,id,me){
@@ -59,6 +121,9 @@ async function profile(storage,id,me){
   for(const item of (await storage.list({prefix:invite(id)})).values()){
     if(item.until>Date.now()&&view.friends.includes(item.name))view.invites.push(item.name);
   }
+  const count=[...(await storage.list({prefix:incoming(id)})).values()]
+    .filter(item=>item.until>Date.now()&&view.friends.includes(item.from)).length;
+  if(count)view.inboxCount=count;
   for(const names of [view.friends,view.incoming,view.outgoing,view.blocked,view.invites])names.sort();
   return view;
 }
@@ -89,6 +154,7 @@ async function erase(storage,env,id,me,permanent,changed){
   const drop=[user(id)],rooms=[];
   if(me){
     drop.push(index(me.name));
+    await clearShares(storage,id,drop);
     for(const [key,link] of await storage.list({prefix:edge(id)})){
       const peer=key.slice(edge(id).length);
       drop.push(key,link.kind==='blocked'?blocker(peer,id):edge(peer,id));
@@ -144,7 +210,7 @@ export async function consumeWatch(storage,ticket){
   return entry.id;
 }
 
-export async function social(storage,env,{id,action,name},changed){
+export async function social(storage,env,{id,action,name,shareId,kind,payload},changed){
   if(!validId(id))return {profile:null,problem:'invalid'};
   let me=await storage.get(user(id));
   if(action==='delete'||action==='erase')return erase(storage,env,id,me,action==='delete',changed);
@@ -152,6 +218,8 @@ export async function social(storage,env,{id,action,name},changed){
   const reply=async(problem,seat)=>({profile:await profile(storage,id,me),...(problem?{problem}:{}),...(seat?{seat}:{})});
   if(action==='list')return reply();
   if(action==='watch')return watch(storage,id,me);
+  if(action==='inbox')return inbox(storage,id,me);
+  if(action==='reviewShare'||action==='finishShare')return readShare(storage,id,shareId,action,changed);
   if(!handle(name))return reply('invalid');
   const peer=await storage.get(index(name));
   if(action==='claim'){
@@ -160,6 +228,10 @@ export async function social(storage,env,{id,action,name},changed){
     me={key:crypto.randomUUID(),name,stats:stats()};
     await commit(storage,{[user(id)]:me,[index(name)]:id});changed?.(id);
     return reply();
+  }
+  if(action==='sendShare'){
+    if(!me||!peer||peer===id||!await mutual(storage,{sender:id,to:peer,from:me.name}))return {problem:'missing'};
+    return sendShare(storage,id,me.name,peer,kind,payload,changed);
   }
   if(!me||peer===id)return reply('invalid');
   const other=peer&&await storage.get(user(peer));
@@ -188,6 +260,7 @@ export async function social(storage,env,{id,action,name},changed){
     if(action==='remove'&&!friends)return reply('invalid');
     if(action==='block'&&list.blocked.length>=100)return reply('limit');
     const drop=[a,b],rooms=[];
+    await clearShares(storage,id,drop,peer);
     for(const key of [invite(id,peer),invite(peer,id)]){
       const item=await storage.get(key);
       if(item){discard(item,drop);rooms.push(item)}

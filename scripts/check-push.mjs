@@ -18,6 +18,7 @@ const scopes=Object.keys(catalog.codexAlertTools);
 const storageKey='codex-mission-push-v1';
 const endpoint='https://web.push.apple.com/synthetic-not-a-real-device';
 const plain=value=>JSON.parse(JSON.stringify(value));
+const savedFilters=filters=>Array.isArray(filters?.teshin)?{ok:true,teshin:true}:{ok:true};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 
 function harness(login='',configure=()=>{}){
@@ -71,7 +72,7 @@ function harness(login='',configure=()=>{}){
         bytes:options.body?new TextEncoder().encode(options.body).byteLength:0});
       const reply=await state.respond?.(data);
       return reply||Response.json(data.op==='key'?{publicKey:Buffer.alloc(65,4).toString('base64url')}:
-        {ok:true,...(data.op==='test'&&data.delay===15?{delayed:true}:{})});
+        data.op==='save'?savedFilters(data.filters):{ok:true,...(data.op==='test'&&data.delay===15?{delayed:true}:{})});
     }
   });
   vm.runInContext(registry,context);
@@ -187,14 +188,15 @@ const fixtures={
   bounties:{key:'codex-bounties-v1',prefs:rows=>rows,
     rows:[{board:'e',tier:'T1',mission:'Capture',search:'first'},{board:'e',tier:'T2',mission:'Rescue',search:'second'}]},
   arbitrations:{key:'codex-arbitrations-v1',prefs:favorites=>({favorites}),rows:['SolNode25','SolNode81']},
+  teshin:{key:'codex-teshin-v1',prefs:favorites=>({favorites,sound:'void',volume:55}),rows:['umbra','kuva']},
   future:{key:'codex-alert-fixture-v1',prefs:items=>({items}),rows:[{id:'first'},{id:'second'}]}
 };
 // Extend only a trusted VM fixture before loading the consumers. There is no
 // production API that lets a message or a preference register an alert tool.
 function futureAdapter(win){
   win.codexAlertTools={...win.codexAlertTools,
-    future:{key:fixtures.future.key,field:'items',title:11,extraKeys:[]},
-    unsupported:{key:'codex-unsupported-fixture-v1',field:null,title:12,extraKeys:[]}};
+    future:{key:fixtures.future.key,field:'items',title:controlWords.length,extraKeys:[]},
+    unsupported:{key:'codex-unsupported-fixture-v1',field:null,title:controlWords.length+1,extraKeys:[]}};
   win.codexAlertAdapters={...win.codexAlertAdapters,future:{watch:[],
     sanitize:values=>Array.isArray(values)?values.filter(row=>typeof row?.id==='string').map(({id})=>({id})):[],
     monitor:(value,read,desktop)=>!!(Array.isArray(value?.items)&&value.items.length&&desktop)}};
@@ -376,6 +378,41 @@ test('the fixed registry has complete adapters, built-in routes and explicit loc
   }
 });
 
+test('Steel Path Honors sends only unique rotating reward IDs and clears them when unstarred',async()=>{
+  const rewards=['umbra','kuva','kitgun','forma','zaw','endo','rifle','shotgun'];
+  for(const login of ['','account-fixture']){
+    const {h,ui,key,prefs}=await connectedFixture('teshin',login);
+    ui.change(key,prefs(['unknown','umbra',null,{id:'kuva'},...rewards,'shotgun','__proto__']));
+    await h.advance(801);await ui.settle();
+    assert.deepEqual(h.state.calls.at(-1).filters,{teshin:rewards});
+    ui.change(key,prefs([]));await h.advance(801);await ui.settle();
+    assert.deepEqual(h.state.calls.at(-1).filters,{teshin:[]});
+    h.host.stop();
+  }
+});
+
+test('legacy save replies cannot confirm a mixed enrollment or an edit that includes Honors',async()=>{
+  for(const login of ['','account-fixture']){
+    const h=harness(login);await h.idle();
+    const filters={bounties:[],arbitrations:['SolNode25'],teshin:['umbra']};
+    const enable={scope:'teshin',op:'enable',lang:'en',filters};
+    h.state.respond=()=>Response.json({ok:true});
+    await h.host.handle(enable);
+    assert.deepEqual(h.state.calls.at(-1).filters,filters);
+    assert.deepEqual(h.snapshot().enabled,h.initial.enabled);
+    assert.equal(h.record().unconfirmed,true);
+    h.state.respond=undefined;await h.host.handle(enable);
+    assert.deepEqual(h.snapshot().enabled,[...h.initial.enabled,'teshin']);
+    const clear={...enable,op:'sync',filters:{...filters,teshin:[]}};
+    h.state.respond=()=>Response.json({ok:true});await h.host.handle({...clear,syncId:1});
+    assert.equal(h.snapshot().syncResult.ok,false);
+    assert.equal(h.snapshot().syncResult.failure.reason,'ClientResponse');
+    h.state.respond=undefined;await h.host.handle({...clear,syncId:2});
+    assert.deepEqual(h.snapshot().syncResult,{id:2,ok:true});
+    h.host.stop();
+  }
+});
+
 test('unregistered scopes and registry entries without adapters cannot enroll or inherit bounty filters',async()=>{
   const h=harness('',futureAdapter);await h.idle();
   const value=[{mission:'Capture',tier:'T1'}];
@@ -404,6 +441,13 @@ test('local monitoring uses the same adapters while retaining each tracker audio
     loaded.length=0;enabled.add(scope);watchers.get(fixtures[scope].key)();enabled.delete(scope);
     assert.deepEqual(loaded,[scope]);
   }
+  loaded.length=0;
+  const honors=fixtures.teshin.key;
+  values.set(honors,{favorites:['unknown'],sound:'void'});watchers.get(honors)();
+  assert.deepEqual(loaded,[],'Unrecognized rewards cannot start the monitor');
+  values.set(honors,{favorites:['umbra']});watchers.get(honors)();
+  assert.deepEqual(loaded,['teshin'],'A starred reward uses the default tone');
+  values.set(honors,{favorites:[]});loaded.length=0;
   values.set(fissureKey,{nodes:fixtures.fissures.rows});
   watchers.get(fissureKey)();assert.equal(loaded.at(-1),'fissures','legacy fissure default tone remains active');
   values.set(fissureKey,{nodes:fixtures.fissures.rows,sound:''});loaded.length=0;
@@ -525,7 +569,7 @@ test('every enabled tracker exposes unconfirmed favorites independently of succe
     assert.deepEqual(h.state.calls.at(-1).filters.arbitrations,['SolNode25','SolNode81']);
     assert.equal(arb.syncStatus.hidden,true);assert.equal(arb.summary.textContent,'Alerts while closed · On');
     assert.match(arb.status.textContent,/Test sent/);
-    assert.equal(ui.syncStatus.textContent,'Star a mission to receive alerts.');
+    assert.equal(ui.syncStatus.textContent,'Add a favorite to receive alerts.');
     h.host.stop();
   }
 });
@@ -538,7 +582,7 @@ test('test success does not erase favorite-save rate limits or empty-favorite gu
   h.state.respond=data=>data.op==='test'?Response.json({ok:true,tag:'push-test-'+h.state.now}):undefined;
   await h.host.handle({scope:'arbitrations',op:'test'});arb.render('en',controlWords);
   assert.match(arb.status.textContent,/Test sent/);
-  assert.equal(arb.syncStatus.textContent,'Star a mission to receive alerts.');
+  assert.equal(arb.syncStatus.textContent,'Add a favorite to receive alerts.');
   h.state.respond=()=>Response.json({code:'limit',reason:'api',retryAfter:60},{status:429});
   ui.change(key,{favorites:['SolNode81']});await h.advance(801);await ui.settle();
   const failed=h.snapshot().syncResult;
@@ -664,7 +708,7 @@ test('a newer hidden favorite revision flushes immediately after an older save',
     h.state.respond=()=>{if(held){held=false;entered.resolve();return response.promise}};
     ui.change(key,prefs(rows.slice(0,1)));await h.advance(801);await entered.promise;
     ui.change(key,prefs(rows));h.visibility(true);
-    response.resolve(Response.json(status===200?{ok:true}:{code:'unavailable'},{status}));await ui.settle();
+    response.resolve(Response.json(status===200?savedFilters(h.state.calls.at(-1).filters):{code:'unavailable'},{status}));await ui.settle();
     assert.deepEqual(h.ops(),['save','save']);
     assert.deepEqual(h.state.calls.at(-1).filters,{[scope]:rows});assert.equal(h.state.calls.at(-1).guest,!login);
     assert.equal(h.snapshot().syncResult.ok,true);assert.equal(h.timers.size,0);
@@ -696,7 +740,7 @@ test('favorites changed during first enrollment reconcile for guest and account 
     await entered.promise;assert.equal(h.snapshot().working,true);
     assert.deepEqual(h.state.calls.at(-1).quiet,[0,0],'legacy Workers receive the neutral compatibility value');
     ui.change(key,prefs(rows));
-    response.resolve(Response.json({ok:true}));await enrolling;
+    response.resolve(Response.json(savedFilters(h.state.calls.at(-1).filters)));await enrolling;
     h.state.respond=undefined;await h.advance(801);await ui.settle();
     assert.deepEqual(h.ops(),['save','save']);
     assert.deepEqual(h.state.calls.at(-1).filters,{[scope]:rows});

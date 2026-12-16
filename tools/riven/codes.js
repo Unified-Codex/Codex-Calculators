@@ -84,7 +84,7 @@ function decodeRivenCode(raw){
   if(!validateSnapshot(snap))throw new Error('This Riven Code describes an invalid or incompatible setup.');
   return snap;
 }
-// Legacy links from v3.2+ still import, even though new sharing uses only Riven Codes.
+// Keep imports from before the friend inbox, including v3.2+ setup links.
 function decodeSetupPayload(encoded){
   let payload=decodeURIComponent(encoded).replace(/-/g,'+').replace(/_/g,'/');
   payload=payload.padEnd(Math.ceil(payload.length/4)*4,'=');
@@ -107,8 +107,10 @@ function extractSetupPayload(raw){
 }
 function decodeSharedSetupUrl(raw){
   let snapshot;
-  try{snapshot=decodeSetupPayload(extractSetupPayload(raw));}
-  catch(e){if(e instanceof Error&&/Paste a shared|does not look|No shared|too long/.test(e.message))throw e;throw new Error('This shared setup link is invalid or corrupted.');}
+  const encoded=extractSetupPayload(raw);
+  if(/^RV\d+-/i.test(encoded))return decodeRivenCode(encoded);
+  try{snapshot=decodeSetupPayload(encoded);}
+  catch{throw new Error('This shared setup link is invalid or corrupted.');}
   if(!validateSnapshot(snapshot))throw new Error('This shared setup contains invalid or incompatible selections.');
   return snapshot;
 }
@@ -117,6 +119,22 @@ function decodeSharedRivenInput(raw){
   if(!value)throw new Error('Paste a Riven Code or older Share Setup URL first.');
   if(/^RV\d+-/i.test(value))return decodeRivenCode(value);
   return decodeSharedSetupUrl(value);
+}
+// The sender and message ID come from the inbox, never from the Riven payload.
+function receivedRiven(payload,from,id){
+  if(typeof payload!=='string'||!/^RV[123]-[A-Za-z0-9_-]{7,1000}$/.test(payload)||
+     typeof from!=='string'||!/^[A-Za-z0-9_]{3,20}$/.test(from)||
+     typeof id!=='string'||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))throw Error('Invalid Riven message');
+  const snap=validateSnapshot(decodeRivenCode(payload));
+  if(!snap)throw Error('Invalid Riven message');
+  return {...snap,shareId:id,sharedBy:from};
+}
+function receivedRivenName(snap,list){
+  const base=(snap.sharedBy+' · '+(snap.weaponName||rivenLabel(W[snap.w]))+' · R'+snap.rank).slice(0,68);
+  const used=new Set(list.map(item=>String(item?.name||'').trim().toLowerCase()));
+  let name=base;
+  for(let i=2;used.has(name.toLowerCase());i++)name=base+' ('+i+')';
+  return name;
 }
 $('importRivenUrlBtn').addEventListener('click',()=>{
   showSetupDialog('Import Riven Code','Paste a compact Riven Code, like RV1-…, to load every stat and weapon choice. This works completely offline. Older Share Setup URLs also work. Importing replaces your current selections.');
@@ -129,20 +147,57 @@ $('importRivenUrlBtn').addEventListener('click',()=>{
     closeSetupDialog();setStatus(rivenUi('Riven configuration imported successfully.'));
   },true));
 });
+function refreshRivenSend(){
+  const button=$('shareSetupBtn');
+  button.hidden=typeof window.codexSendShare!=='function';
+  if(!button.hidden)button.textContent=window.codexShareText('send');
+}
+refreshRivenSend();
+document.addEventListener('codex-language-changed',refreshRivenSend);
 $('shareSetupBtn').addEventListener('click',()=>{
+  if(typeof window.codexSendShare!=='function')return;
   let code;
-  try{code=encodeRivenCode(setupSnapshot());}
-  catch(e){setStatus(window.rivenLocalizeCodeError?.(e.message)||e.message);return;}
-  const revision=++setupDialogRevision;
-  const current=()=>revision===setupDialogRevision&&document.documentElement.dataset.calculatorView==='riven';
-  copyText(code).then(()=>{
-    if(current())setStatus(rivenUi('Riven Code copied! Share it with anyone to restore this setup, even offline.'));
-  }).catch(()=>{
-    if(!current())return;
-    showSetupDialog('Copy Riven Code','Copy this compact, self-contained code. It works in both online and offline calculators without any server.');
-    const field=document.createElement('input');field.type='text';field.readOnly=true;field.value=code;field.setAttribute('aria-label',rivenUi('Copy Riven Code'));
-    setupContent.appendChild(field);
-    setupActions.append(dialogButton('Close',closeSetupDialog),dialogButton('Select Code',()=>{field.focus();field.select()},true));
-    field.addEventListener('click',()=>field.select());field.focus();field.select();setStatus(rivenUi('Riven Code ready to copy.'));
-  });
+  try{code=encodeRivenCode(setupSnapshot())}
+  catch(e){setStatus(window.rivenLocalizeCodeError?.(e.message)||e.message);return}
+  window.codexSendShare('riven',code);
 });
+window.codexShareTypes.riven=async(payload,from,id)=>{
+  const snap=receivedRiven(payload,from,id),cfg=C[snap.c];
+  showSetupDialog(rivenUi('Riven from {name}').replace('{name}',from),
+    'Accept to save a new setup. Your current selections will stay the same.');
+  const preview=document.createElement('section'),heading=document.createElement('b');
+  preview.id='rivenSharePreview';
+  heading.textContent=[snap.weaponName&&weaponDisplayName(snap.weaponName),rivenLabel(W[snap.w]),'R'+snap.rank].filter(Boolean).join(' · ');
+  preview.append(heading);
+  snap.sel.forEach((stat,k)=>{
+    const result=buildResultEntry(stat,k,cfg,snap);
+    const row=document.createElement('div'),label=document.createElement('strong');
+    row.classList.toggle('negative',k>=cfg.p);
+    label.textContent=rivenLabel(k>=cfg.p?'Negative':'Positive')+' · '+(result?rivenLabel(result.name):'—');
+    row.append(label);
+    if(result){
+      const range=document.createElement('bdi');
+      range.dir='ltr';range.textContent=result.copyRangeText;
+      row.append(range);
+    }
+    preview.append(row);
+  });
+  setupContent.append(preview);
+  function acknowledge(name){
+    closeSetupDialog();
+    setStatus(rivenUi('Saved configuration:')+' '+name);
+    void window.codexShareAccepted(id);
+  }
+  const accept=dialogButton(window.codexShareText('accept'),()=>{
+    editSavedSetups(list=>{
+      // A retry after a failed acknowledgement must never append a second copy.
+      const previous=list.find(item=>item?.shareId===id);
+      if(previous){acknowledge(previous.name);return false}
+      snap.name=receivedRivenName(snap,list);
+      list.push({...snap,savedAt:Date.now()});
+      return true;
+    },()=>acknowledge(snap.name),'Could not save. Browser storage may be full or unavailable.');
+  },true);
+  accept.id='acceptRiven';
+  setupActions.append(dialogButton(window.codexShareText('close'),closeSetupDialog),accept);
+};

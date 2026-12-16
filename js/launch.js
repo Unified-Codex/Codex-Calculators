@@ -144,6 +144,17 @@
     await Promise.all(pending);
     await toolsReady();
   };
+  // A remembered account can open a shared Riven inside the signed-in
+  // calculator. Only the bounded public payload may cross its private channel.
+  window.codexRivenFragment=hash=>{
+    if(typeof hash!=='string'||hash.length>12000||!hash.startsWith('#setup='))return '';
+    try{
+      const value=decodeURIComponent(hash.slice(7).split('&')[0]);
+      if(/^[A-Za-z0-9_+\/-]+={0,2}$/.test(value))
+        return '#setup='+encodeURIComponent(value);
+    }catch{}
+    return '';
+  };
   let resume=false;
   try{resume=parent===window&&localStorage.getItem('codex-account-enabled-v1')==='1'}catch{}
   if(sandbox){
@@ -154,7 +165,8 @@
       parent.postMessage({nonce:location.hash.slice(1)},new URL(location.href).origin,[port2]);
       port1.close();
     });
-  }else if(parent===window&&!params.has('guest')&&!/^#setup=/.test(location.hash)&&
+  }else if(parent===window&&!params.has('guest')&&
+    (!/^#setup=/.test(location.hash)||(resume&&navigator.onLine&&window.codexRivenFragment(location.hash)))&&
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
     for(const sheet of document.querySelectorAll('link[rel="stylesheet"]'))sheet.remove();
     document.head.append(account.querySelector('link'));

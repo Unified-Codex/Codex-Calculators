@@ -23,6 +23,7 @@ export default async function preferences(browser,url,viewport){
     };
     for(const [id,selector,key,field] of [
       ['circuit','#circuitWeekCards .circuit-star','codex-circuit-wishlist-v1','steel'],
+      ['teshin','#teshinWeeks button[data-reward]','codex-teshin-v1','favorites'],
       ['bounties','#btBoards [data-board="n"] article > button','codex-bounties-v1',''],
       ['arbitrations','#arbRows .ar-star','codex-arbitrations-v1','favorites'],
       ['fissures','#fxRows .fx-star','codex-fissure-favorites-v1','nodes']

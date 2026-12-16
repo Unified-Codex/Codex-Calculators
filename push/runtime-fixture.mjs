@@ -2,7 +2,7 @@
 // in-process service; its own outbound network is denied. No live endpoints,
 // private subscriptions, signing keys or response contents are logged.
 let mode='direct',alarmFeed;
-const alarmURLs={arbitrations:'https://browse.wf/arbys.txt',fissures:'https://api.warframestat.us/pc/fissures',
+const alarmURLs={teshin:null,arbitrations:'https://browse.wf/arbys.txt',fissures:'https://api.warframestat.us/pc/fissures',
   world:'https://api.warframestat.us/pc/syndicateMissions'};
 const counters=()=>({pushes:0,verified:0,primary:0,backup:0,redirectTargets:0,unknown:0,feedReads:0,decrypted:0,messages:[]});
 let stats=counters();

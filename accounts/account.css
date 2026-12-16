@@ -63,7 +63,15 @@ dialog::backdrop{background:#05090fba}
 dialog.panel{inset:calc(var(--safe-top) + 8px) calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 8px);margin:auto;width:min(26.5rem,calc(100% - var(--safe-left) - var(--safe-right) - 16px));max-height:min(90dvh,calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px));overflow:auto;overscroll-behavior:contain}
 dialog h1{margin:0}
 dialog h2{font-size:1.1rem;color:#ffb7ae;margin:1.5rem 0 .5rem}
-#confirmDelete{display:block;background:#10151c;color:inherit;border:1px solid #62748b;border-radius:8px;font:inherit;letter-spacing:.12em;padding:.65rem;width:100%;margin:.5rem 0 1rem}
+#profileValue{display:block;font-size:1.1rem;font-weight:650;color:var(--accent);overflow-wrap:anywhere}
+#handleFormat,#profileHint{font-size:.87rem;margin-top:.4rem}
+#handleSave{background:var(--accent);color:#10151c}
+#handleError{color:#ffcf85}
+#handleError:empty{display:none}
+#handleDialog,#publicProfile{overflow-wrap:anywhere}
+#handleDialog button,#publicProfile button{min-width:0;max-width:100%}
+#confirmDelete,#handleField{display:block;background:#10151c;color:inherit;border:1px solid #62748b;border-radius:8px;font:inherit;letter-spacing:.12em;padding:.65rem;width:100%;margin:.5rem 0 1rem}
+#handleField{letter-spacing:normal;margin-bottom:0}
 #remove{background:#882e3a;color:#fff;border-color:#cd7682}
 #remove:disabled{cursor:not-allowed}
 #deleteError{color:#ffcf85}

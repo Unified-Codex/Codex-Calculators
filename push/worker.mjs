@@ -18,7 +18,7 @@ export default {
     const reply=(status,data={})=>Response.json(data,{status,headers:{...headers,
       ...(status===429&&Number.isInteger(data.retryAfter)&&data.retryAfter>=1&&data.retryAfter<=86400?
         {'Retry-After':String(data.retryAfter)}:{})}});
-    if(path==='/health'&&req.method==='GET')return reply(200,{version:3,enabled:env.PAUSED!=='yes',delayedTests:true,testStatus:true});
+    if(path==='/health'&&req.method==='GET')return reply(200,{version:3,enabled:env.PAUSED!=='yes',delayedTests:true,testStatus:true,teshin:true});
     if(path!=='/v1'||!sites.has(origin))return reply(403);
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(!['GET','POST'].includes(req.method))return reply(405);

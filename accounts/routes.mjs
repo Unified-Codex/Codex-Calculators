@@ -16,7 +16,15 @@ const portauNames=new Set(['claim','request','accept','decline','cancel','remove
 function validPortau(body){
   if(!proof(body.binding))return false;
   const size=Object.keys(body).length;
-  if(body.action==='list'||body.action==='watch'||body.action==='erase')return size===2;
+  if(['list','watch','erase','inbox'].includes(body.action))return size===2;
+  if(body.action==='reviewShare'||body.action==='finishShare')
+    return size===3&&typeof body.id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.id);
+  if(body.action==='sendShare'){
+    const limits={arbitrations:4096,plan:512,riven:1004,loadout:48000};
+    return size===5&&typeof body.name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(body.name)&&
+      typeof body.kind==='string'&&Object.hasOwn(limits,body.kind)&&typeof body.payload==='string'&&
+      body.payload.length>0&&new TextEncoder().encode(body.payload).length<=limits[body.kind];
+  }
   return size===3&&portauNames.has(body.action)&&typeof body.name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(body.name);
 }
 const proof=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
@@ -189,7 +197,9 @@ async function route(req,env) {
   if((op==='oauth'&&fromPages)||(op==='claim'&&!fromPages))return bad();
   if(op==='portau'&&fromPages!=='root')return bad();
   if(!['options','claim','oauth','load','save','logout','delete','portau'].includes(op)) return json(404);
-  const body=await parse(req,op==='save'?210000:2048);
+  // An escaped loadout JSON string may need twice its raw 48,000-byte
+  // limit in transit. Check the actual payload separately before forwarding.
+  const body=await parse(req,op==='save'?210000:op==='portau'?98304:2048);
   if(!body) return json(400);
   const providers=config(env);
   if(op==='options') return json(200,{providers});

@@ -113,5 +113,72 @@ window.arbitrationSchedule=(()=>{
       return !excluded(minutes.get(r.epoch),from||'22:00',until||'06:00');
     };
   }
-  return {parse,rows,excluded,validate,watch,publish,grades,baseline,profiles,names,searchTest,match};
+
+  // UA1 keeps the exported base grades separate from custom grades. Use stable
+  // node IDs and English mission names, never array positions or translated text.
+  const shortID=id=>id.replace(/^SolNode/,'s').replace(/^SettlementNode/,'t').replace(/^ClanNode/,'c');
+  const typeIDs=new Map(nodes.map(n=>[window.arbitrationData.labels.en[n[3]],n[3]]));
+  const nodeIDs=new Map(nodes.map(([id])=>[shortID(id),id]));
+  function filterCode(bytes){
+    // Covers only the filter. The authenticated sender comes from the inbox.
+    let hash=2166136261;
+    for(const byte of bytes)hash=Math.imul(hash^byte,16777619);
+    return 'UA1-'+(hash>>>0).toString(16).padStart(8,'0')+'-'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function encodeFilter({selected,grades:custom,base,hidden,days,quiet,from,until,q,view}){
+    const matrix=[];
+    for(const [type,key] of typeIDs){
+      const row=grades.filter(g=>selected.has(key+':'+g)).join('');
+      if(row)matrix.push([type,row]);
+    }
+    const ranks=nodes.map(([id,,,,,grade])=>shortID(id)+(base?.[id]||grade)+(custom[id]||'-')+Number(hidden.has(id))).join('.');
+    const data={matrix,ranks,days,quiet,from,until,q,view};
+    return filterCode(new TextEncoder().encode(JSON.stringify(data)));
+  }
+  function parseFilter(code){
+    const check=value=>{if(!value)throw Error('Invalid Arbitration filter')};
+    check(typeof code==='string'&&code.length<=4096&&/^UA1-[0-9a-f]{8}-[A-Za-z0-9_-]+$/.test(code));
+    const bytes=Uint8Array.from(atob(code.slice(13).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    check(filterCode(bytes)===code);
+    const {matrix,ranks,days,quiet,from,until,q,view}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    check(['1','3','7','30','60','90'].includes(days)&&['all','fav','plan'].includes(view)&&typeof quiet==='boolean');
+    for(const t of [from,until])check(typeof t==='string'&&(!t||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)));
+    check(typeof q==='string'&&q.length<=100&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]|<(?!\s|\d|$)/.test(q));
+    const choices=new Set(),types=new Set(),baseGrades={},customGrades={},hidden=[];
+    check(Array.isArray(matrix)&&typeof ranks==='string');
+    for(const pair of matrix){
+      check(Array.isArray(pair)&&pair.length===2);
+      const [type,list]=pair;
+      check(typeIDs.has(type)&&!types.has(type)&&typeof list==='string'&&list.length);
+      types.add(type);
+      for(const grade of list){
+        const key=typeIDs.get(type)+':'+grade;
+        check(grades.includes(grade)&&!choices.has(key));
+        choices.add(key);
+      }
+    }
+    for(const row of ranks.split('.')){
+      const id=nodeIDs.get(row.slice(0,-3)),[base,custom,hide]=row.slice(-3);
+      check(id&&!Object.hasOwn(baseGrades,id)&&grades.includes(base)&&(custom==='-'||grades.includes(custom))&&['0','1'].includes(hide));
+      baseGrades[id]=base;
+      if(custom!=='-')customGrades[id]=custom;
+      if(hide==='1')hidden.push(id);
+    }
+    check(Object.keys(baseGrades).length===nodes.length);
+    return {choices,base:baseGrades,grades:customGrades,hidden,days,quiet,from,until,q,view};
+  }
+  // Source is immutable for side-by-side review. Local edits belong only to
+  // this preset. The chunks fit the cloud preference string limit.
+  let recent;
+  const shareKey=id=>String(id).replace(/[%<>]/g,encodeURIComponent);
+  function scopedFilter(config,id=config?.active){
+    const entry=config?.shared?.[shareKey(id)];
+    if(!entry||!Array.isArray(entry.source))return null;
+    const value=(entry.working||entry.source);
+    if(!Array.isArray(value))return null;
+    const code=value.join('');
+    if(code===recent?.code)return recent.data;
+    try{recent={code,data:parseFilter(code)};return recent.data}catch{return null}
+  }
+  return {encodeFilter,parseFilter,shared:scopedFilter,shareKey,parse,rows,excluded,validate,watch,publish,grades,baseline,profiles,names,searchTest,match};
 })();
