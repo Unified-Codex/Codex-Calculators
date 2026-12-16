@@ -74,6 +74,18 @@ export default async function preferences(browser,url,viewport){
     await b.waitForFunction(()=>fxSound.value==='void'&&!fxSound.querySelector('[value="custom"]'));
     await a.evaluate(()=>{codexPreferences.write('codex-timezone-preference-v1','Asia/Tokyo')});
     await b.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo');
+    // The zone write has landed, but the clock tab has not seen a storage event.
+    await b.evaluate(()=>{
+      localStorage.setItem('codex-timezone-preference-v1','Asia/Seoul');
+      const clock=document.getElementById('codexClockFormat');
+      clock.value='h23';clock.dispatchEvent(new Event('change'));
+    });
+    await b.waitForFunction(()=>codexTime.zone()==='Asia/Seoul'&&codexTime.cycle()==='h23');
+    await a.waitForFunction(()=>codexTime.zone()==='Asia/Seoul'&&codexTime.cycle()==='h23');
+    await a.evaluate(()=>codexPreferences.write('codex-timezone-preference-v1','h23/Asia/Tokyo'));
+    await b.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo'&&codexTime.cycle()==='h23');
+    await b.selectOption('#codexClockFormat','h12',{force:true});
+    await a.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo'&&codexTime.cycle()==='h12');
     await b.selectOption('#codexClockFormat','h23',{force:true});
     await a.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo'&&codexTime.cycle()==='h23');
     assert.equal(await a.evaluate(()=>codexTime.format(Date.UTC(2026,0,1,15,5),{hour:'numeric',minute:'2-digit'},'en-US')),'00:05');

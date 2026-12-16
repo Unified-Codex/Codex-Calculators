@@ -665,18 +665,29 @@ return (value,label,hint)=>{
   close();reflect();
 };
 }
-function saveSetting(){
-  window.codexPreferences.write(KEY,cycle==='auto'?pref:cycle+'/'+pref);
+let revision=0;
+function saveSetting(field,value){
+  const edit=++revision;
   document.dispatchEvent(new Event('codex-timezone-change'));
+  // Another tab can change the other field before its storage event arrives.
+  // Merge under the shared preference lock and keep newer local edits visible.
+  window.codexPreferences.edit(KEY,()=>{
+    let current={zone:pref,cycle};
+    try{current=readSetting(localStorage.getItem(KEY))}catch{}
+    current[field]=value;
+    const zone=resolve(current.zone)||'auto';
+    const raw=current.cycle==='auto'?zone:current.cycle+'/'+zone;
+    if(window.codexPreferences.write(KEY,raw)&&edit===revision)applySetting(raw);
+  });
 }
 const reflectZone=bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
-  pref=value;saveSetting();
+  pref=value;saveSetting('zone',value);
 }});
 clock.addEventListener('change',()=>{
   cycle=clock.value;
-  saveSetting();
+  saveSetting('cycle',cycle);
 });
-window.codexPreferences.watch(KEY,value=>{
+function applySetting(value){
   const setting=readSetting(value),next=resolve(setting.zone)||'auto';
   if(next===pref&&cycle===setting.cycle)return;
   clock.value=cycle=setting.cycle;
@@ -686,7 +697,8 @@ window.codexPreferences.watch(KEY,value=>{
     reflectZone(pref,zones[0].label,field.placeholder);
   }
   document.dispatchEvent(new Event('codex-timezone-change'));
-});
+}
+window.codexPreferences.watch(KEY,applySetting);
 window.codexTime.bindComparison=(picker,commit)=>{
   prepareZones();
   const chooser=picker.querySelector('select');

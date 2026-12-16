@@ -179,9 +179,9 @@ try {
     await zoneInput.fill('auto');await zoneInput.press('Enter');
     assert.equal(await $('#codexTimezone').inputValue(),'auto');
     assert.equal(await cycle.inputValue(),'h12');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-timezone-preference-v1')),'h12/auto');
+    await wait(()=>localStorage.getItem('codex-timezone-preference-v1')==='h12/auto');
     await cycle.selectOption('auto');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-timezone-preference-v1')),'auto');
+    await wait(()=>localStorage.getItem('codex-timezone-preference-v1')==='auto');
     console.log('Clock format passed at midnight, noon and afternoon, '+width);
     assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
     assert.equal(await $('script[src*="guncoData.js"],script[src*="generated-riven.js"],script[src*="generated-notes.js"]').count(),0);
