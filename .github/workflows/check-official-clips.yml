@@ -14,5 +14,5 @@ jobs:
           persist-credentials: false
       - name: Check public Warframe sound sources
         run: |
-          command -v ffmpeg || true
-          python3 scripts/review-alert-clips.py
+          python3 -m pip install --only-binary=:all: --target "$RUNNER_TEMP/audio" imageio-ffmpeg==0.6.0
+          PYTHONPATH="$RUNNER_TEMP/audio" python3 scripts/review-alert-clips.py
