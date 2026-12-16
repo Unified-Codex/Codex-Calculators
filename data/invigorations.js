@@ -99,11 +99,6 @@ window.invigorationsData={
       ['Harrow','PowerDuration','Armor'],
       ['Garuda','MeleeCritChance','PowerEfficiency'],
       ['Wukong','MeleeDamage','Energy']
-    ],
-    forecast:[
-      ['Valkyr','PrimaryCritChance','StatusResistance'],
-      ['Revenant','PowerRange','Jumps'],
-      ['Excalibur','PrimaryDamage','ParkourSpeed']
     ]
   }
 };

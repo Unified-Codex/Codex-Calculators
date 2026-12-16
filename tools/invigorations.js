@@ -22,7 +22,7 @@
   });
   const setSlots=frames=>slots.forEach((s,i)=>s.value=frames?.[i]||'');
   let lang,w,rotation=week(),publicView=false,running,result,notice='',personal=null;
-  let format='plain',comparison,feedback='',pairs;
+  let format='plain',comparison,feedback='',pairs,visit=null;
   const saved=prefs.readJSON(store);
   // An older tab must not restore an opted-out name or overwrite another
   // player's history when a prediction finishes after a storage change.
@@ -37,8 +37,8 @@
     platform.value=saved.platform??model.detect(saved.name)??'pc';
     name.value=model.clean(saved.name);remember.checked=true;
     if(saved.platform&&['tag','profile'].includes(saved.format))format=saved.format;
-    const prior=model.history(saved,rotation);
-    if(prior){mode.value=prior.mode;setSlots(prior.slots)}
+    visit=model.history(saved,rotation);
+    if(visit){mode.value=visit.mode;setSlots(visit.slots)}
   }
   const time=ms=>window.codexTime.format(ms,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'},lang);
   function status(id=''){
@@ -72,7 +72,7 @@
     host.replaceChildren();
     for(const [i,offers] of [result.offers,result.next].entries()){
       const section=el('section',null,'iv-week'),head=el('header'),grid=el('div',null,'iv-cards');
-      const source=i?'forecast':result.source;
+      const source=i&&result.source!=='estimate'?'forecast':result.source;
       const badge=el('span',w[source],'iv-badge');
       if(source==='verified')badge.dataset.confirmed='';
       head.append(el('h3',i?w.next:w.thisWeek),el('span',time(result.now+i*model.week)),badge);
@@ -92,7 +92,7 @@
           grid.append(card);
         });
         section.append(grid);
-      }else section.append(el('p',w.error,'iv-help'));
+      }else section.append(el('p',w[result.nextError]||w.error,'iv-help'));
       host.append(section);
     }
   }
@@ -104,11 +104,13 @@
     status();render();
   }
   function rollover(){
-    if(week()===rotation)return;
-    const current=mode.value==='current'&&model.valid(slots.map(s=>s.value))&&week()===rotation+model.week;
-    rotation=week();personal=null;
-    mode.value=current?'previous':'auto';
-    if(!current)setSlots([]);
+    const now=week();
+    if(now===rotation)return;
+    // A prefilled correction is still a guess until the player submits it.
+    visit=model.history(visit,now);
+    rotation=now;personal=null;
+    mode.value=visit?.mode??'auto';
+    setSlots(visit?.slots);
     publicView=false;reset();status('resetNotice');
   }
   function localize(){
@@ -145,14 +147,17 @@
     status('loading');
     try{
       const res=await model.predict({name:username,platform:publicView?'pc':platform.value,
-        format:publicView?'plain':using,mode:source,slots:selected,now:rotation,signal:job.signal,sample});
+        format:publicView?'plain':using,mode:source,slots:selected,now:rotation,signal:job.signal,sample,publicView});
       if(job!==running)return;
       if(week()!==rotation){rollover();localize();return}
       result=res;
-      if(!publicView){format=res.format;storeInputs()}
+      if(!publicView){
+        visit=source==='auto'?null:{name:username,week:rotation,mode:source,slots:selected};
+        format=res.format;storeInputs();
+      }
       notice='';
       return res;
-    }catch{if(job===running)notice='error'}
+    }catch(error){if(job===running)notice=model.issue(error)}
     finally{
       if(job===running){running=null;status(notice);render()}
     }
@@ -165,7 +170,7 @@
   function changePlayer(){
     const alias=model.clean(name.value);
     if(player&&(player!==alias||active!==platform.value)){
-      format='plain';mode.value='auto';setSlots([]);
+      visit=null;format='plain';mode.value='auto';setSlots([]);
     }
     if(player!==alias)player='';
     active=platform.value;
@@ -201,14 +206,12 @@
   }
   check.ontoggle=()=>{
     if(!check.open||pairs)return;
-    const offensive=['PowerStrength','PowerRange','PowerDuration','MeleeDamage','PrimaryDamage',
-      'SecondaryDamage','PrimaryCritChance','SecondaryCritChance','MeleeCritChance'];
-    const utility=Object.keys(values).filter(k=>!offensive.includes(k));
+    const {offense,utility}=model;
     pairs=slots.map(()=>{
       const field=el('fieldset');
       field.append(el('legend'));
       $('invPairs').append(field);
-      return [offensive,utility].map(keys=>{
+      return [offense,utility].map(keys=>{
         const select=el('select');
         for(const key of ['',...keys])select.add(new Option('',key));
         field.append(select);

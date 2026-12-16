@@ -233,9 +233,9 @@
     ]
   },
   "invigorations": {
-    "title": "Helminth Invigorations",
+    "title": "Helminth Invigorations (Beta)",
     "description": "Predict this week’s and next week’s Warframes and buffs.",
-    "pageTitle": "Helminth Invigorations | Unified Tools",
+    "pageTitle": "Helminth Invigorations (Beta) | Unified Tools",
     "scripts": [
       "data/invigorations.js",
       "i18n/tools/invigorations.js",

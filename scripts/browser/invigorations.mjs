@@ -4,6 +4,8 @@ export default async function({page,$,overflow}){
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
   const platform=$('#invPlatform'),tag=$('#invTag');
   const primary=$('#invPrimary'),accuracy=$('#invAccuracy');
+  assert.match(await $('#calcChoiceTitle-invigorations').textContent(),/\(Beta\)/);
+  assert.match(await $('#invTitle').innerText(),/\(Beta\)/);
   assert(await accuracy.isHidden());
   assert(await primary.isVisible());
   assert.match(await primary.innerText(),/multiple platforms.*primary account/i);
@@ -16,6 +18,7 @@ export default async function({page,$,overflow}){
   await page.route('https://oracle.browse.wf/invigorations?*',async route=>{
     const req=JSON.parse(decodeURIComponent(route.request().url().split('?')[1]));
     calls.push(req);
+    if(req.s.includes(frames.Brysko))return route.fulfill({body:'bad request',headers:{'access-control-allow-origin':'*'}});
     const upgrade=(type,key)=>'/Lotus/Upgrades/Invigorations/'+type+'/'+type+'Invigoration'+key;
     const suits=(req.p?['Valkyr','Revenant','Excalibur']:['Harrow','Garuda','Limbo']).map(f=>frames[f]);
     const json={suits,offensiveUpgrades:['PowerDuration','MeleeCritChance','MeleeDamage'].map(k=>upgrade('Offensive',k)),
@@ -29,7 +32,7 @@ export default async function({page,$,overflow}){
   assert.equal(await cards.count(),0);
   await name.fill('Test_Tenno#123');await predict.click();await ready();
   assert(await accuracy.isVisible());
-  assert.match(await accuracy.innerText(),/Warframes are often incorrect.*buffs should be accurate.*in-game name and platform/i);
+  assert.match(await accuracy.innerText(),/Warframes are often incorrect.*buffs should be accurate.*in-game name and platform.*Hildryn or Lavos/i);
   assert(await accuracy.evaluate(note=>note.getBoundingClientRect().bottom<=document.getElementById('invWeeks').getBoundingClientRect().top+1));
   assert.deepEqual(calls[0],{n:'Test_Tenno',s:[],p:false});
   assert.deepEqual(calls[1],{n:'Test_Tenno',s:[frames.Harrow,frames.Garuda,frames.Limbo],p:true});
@@ -88,26 +91,76 @@ export default async function({page,$,overflow}){
   assert.match(await cards.nth(2).innerText(),/Unknown/);
   assert.equal(calls.at(-1).s[1],future);
   unlisted=false;
+  await $('#invSlot3').selectOption('Brysko');await predict.click();
+  await $('#invStatus').filter({hasText:'rejected this frame history'}).waitFor();
+  assert(await $('#invResults').isHidden());
+  await $('#invSlot3').selectOption('Ash');
   broken=true;await predict.click();
   await $('#invStatus').filter({hasText:'unavailable'}).waitFor();
   assert.equal(await $('#invResults').isVisible(),false);
   assert(await accuracy.isHidden());
-  // Monday UTC boundaries and screenshot evidence must remain independent of the test date.
+  // Only an observed rotation can seed the public shortcut. A stale forecast must
+  // never become a saved visit, a name-only result, or an outage fallback.
+  const offline=await page.evaluate(async()=>{
+    const m=window.invigorationsModel;
+    const opts={name:'Unified_Codex',mode:'auto',slots:[],publicView:true,now:m.anchor};
+    const data=await m.predict(opts);
+    const unavailable=await m.predict({...opts,now:m.anchor+m.week}).then(()=>false,()=>true);
+    return [data.source,m.suitNames(data.offers),data.next,unavailable];
+  });
+  assert.deepEqual(offline,['verified',['Harrow','Garuda','Wukong'],null,true]);
+  assert.deepEqual(calls.at(-1).s,confirmed);
+  broken=false;
   const audit=await page.evaluate(async()=>{
     const m=window.invigorationsModel,now=m.anchor;
     const saved={name:'Player',week:now,mode:'current',slots:['Mag','Frost','Ash']};
-    const data=await m.predict({name:'Unified_Codex',mode:'auto',now,slots:[]});
-    const after=await m.predict({name:'Unified_Codex',mode:'auto',now:now+m.week,slots:[]});
+    const opts={name:'Unified_Codex',mode:'auto',slots:[],publicView:true,now:now+m.week};
+    const after=await m.predict(opts),later=await m.predict({...opts,now:now+2*m.week});
+    const manual=await m.predict({...opts,publicView:false});
     return [m.start(now-1)===now-m.week,m.start(now)===now,m.history(saved,now+m.week).mode,
-      m.history(saved,now+2*m.week),data.source,m.suitNames(data.offers),m.suitNames(data.next),after.source,after.next];
+      m.history(saved,now+3*m.week).slots,m.history({...saved,mode:'previous'},now+2*m.week).mode,
+      m.history(saved,now-m.week),m.history({...saved,week:now-1},now),m.history({...saved,mode:'auto'},now),
+      after.source,after.prior,later.source,later.prior,manual.source,manual.prior];
   });
-  assert.deepEqual(audit,[true,true,'previous',null,'verified',['Harrow','Garuda','Wukong'],['Valkyr','Revenant','Excalibur'],'forecast',null]);
-  assert.deepEqual(calls.at(-2).s,confirmed);
+  assert.deepEqual(audit,[true,true,'previous',['Mag','Frost','Ash'],'previous',null,null,null,
+    'forecast',confirmed,'estimate',[],'estimate',[]]);
+  assert.deepEqual(calls.at(-6),{n:'Unified_Codex',s:confirmed,p:false});
+  assert.deepEqual(calls.at(-2),{n:'Unified_Codex',s:[],p:false});
   assert(await overflow()<=3);
+
+  // Oracle week 670. A change to one frame can change the utility pool for all
+  // three slots, including when a correction removes the last energy-free suit.
+  const corrections=await page.evaluate(async()=>{
+    const m=window.invigorationsModel,now=Date.UTC(2026,11,14);
+    const run=async(name,slots,offers)=>(await m.predict({name,now,mode:'current',slots,sample:{offers}})).offers;
+    const sample=[['Garuda','PrimaryDamage','Health'],['Sirius & Orion','PrimaryCritChance','EnergyRegen'],['Excalibur','PowerDuration','MovementSpeed']];
+    const actual=['Citrine','Temple','Lavos'];
+    return [
+      await run('Fixture243',actual,sample),
+      await run('Fixture125',['Gauss','Hildryn','Ash'],[
+        ['Rhino','MeleeCritChance','Armor'],['Follie','PowerRange','Health'],['Nezha','PrimaryCritChance','EnergyRegen']]),
+      await run('Fixture1396',['Vauban','Excalibur','Dante'],[
+        ['Vauban','PowerRange','ParkourSpeed'],['Lavos','PowerDuration','Jumps'],['Dante','PrimaryCritChance','Health']]),
+      await run('DifferentName',actual,sample)
+    ];
+  });
+  assert.deepEqual(corrections[0],[['Citrine','PrimaryDamage','ParkourSpeed'],['Temple','PrimaryCritChance','Jumps'],['Lavos','PowerDuration','MovementSpeed']]);
+  assert.deepEqual(corrections.slice(1).map(offers=>offers.map(row=>row[2])),[
+    ['HealthRegen','ParkourSpeed','Jumps'],['Health','EnergyRegen','Energy'],[null,null,null]]);
+  assert.deepEqual(calls.at(-1),{n:'DifferentName',s:[frames.Citrine,frames.Temple,frames.Lavos],p:true});
+
+  // Checking alternate name formats must use the same frame correction as the cards.
+  const matched=await page.evaluate(async()=>{
+    const m=window.invigorationsModel;
+    const buffs=[['PowerDuration','HealthRegen'],['MeleeCritChance','PowerEfficiency'],['MeleeDamage','Health']];
+    const found=await m.matchBuffs({name:'Unified_Codex',platform:'pc',format:'tag',source:'entered',now:m.anchor,
+      prior:[],offers:[['Hildryn','PowerRange','Health'],['Garuda','PrimaryDamage','Armor'],['Wukong','MeleeDamage','Jumps']],buffs});
+    return found?.format;
+  });
+  assert.equal(matched,'plain');
 
   // A pasted platform tag is an identity hint, never a reason to change the
   // Oracle seed by itself. Only a unique match of all six buffs can do that.
-  broken=false;
   assert.deepEqual(await platform.locator('option').allTextContents(),['PC','PlayStation','Xbox','Nintendo Switch','iOS','Android']);
   assert.deepEqual(await page.evaluate(()=>{
     const m=window.invigorationsModel;
