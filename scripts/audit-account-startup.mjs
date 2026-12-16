@@ -21,13 +21,14 @@ export async function auditStartup({values,browser,open,setup,destination,origin
   const identity=number(values['auth-ms']??0,0,4000);
   const settings=number(values['settings-ms']??0,0,4000);
   const refresh=number(values['refresh-ms']??0,0,4000);
-  console.log('Signed-in dashboard, simulated delays (ms)',{assets,load,identity,settings,refresh});
+  const preflight=number(values['preflight-ms']??0,0,4000);
+  console.log('Signed-in dashboard, simulated delays (ms)',{assets,load,identity,settings,refresh,preflight});
   const seed=await setup(desktopSize);
   await open(seed,randomUUID(),'google','?tool=home',destination);
   // Copy only the synthetic login in memory. Each trial starts with empty caches.
   const storageState=await seed.storageState();
   await seed.close();
-  Object.assign(delays,{identity,settings,refresh});
+  Object.assign(delays,{identity,settings,refresh,preflight});
   const builds=values.baseline?['baseline','current']:['current'];
   for(const viewport of [desktopSize,phone]){
     const rows=[];
@@ -70,7 +71,7 @@ export async function auditStartup({values,browser,open,setup,destination,origin
             // Only the tail past the parallel settings read is exclusive to
             // identity. A token refresh runs first and delays both requests.
             const authOnly=server.refresh+Math.max(0,server.identity-server.settings);
-            const row={build,cache,width:viewport.width,sample:i+1,...timing,
+            const row={build,cache,width:viewport.width,sample:i+1,preflights:transfers.get('load preflight')||0,...timing,
               loadMs:timing.loadEnd-timing.loadStart,afterLoad:timing.ready-timing.loadEnd,
               ...server,authOnly,authOnlyPct:Math.round(100*authOnly/timing.ready)};
             console.log(JSON.stringify(row));rows.push(row);

@@ -31,10 +31,16 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const url='http://127.0.0.1:8783/';
 const paths=JSON.parse(readFileSync('build-assets.json')).assets;
-for(const name of ['?tool=weekly','index.html?account=1','sw.js','portau-link.html','tools/portau-link.js',...paths]){
+for(const name of ['?tool=weekly','index.html?account=1','offline-shell.txt','sw.js','portau-link.html','tools/portau-link.js',...paths]){
   const file=name.split('?')[0]||'index.html';
   const res=await fetch(url+name,{redirect:'manual'});
   assert.equal(res.status,200,name);
+  if(file==='offline-shell.txt'){
+    assert.match(res.headers.get('content-type'),/^text\/plain\b/i);
+    assert.equal(res.headers.get('x-content-type-options'),'nosniff');
+    assert.equal(res.headers.get('x-robots-tag'),'noindex');
+    assert(readFileSync('dist/'+file).equals(readFileSync('dist/index.html')));
+  }
   assert.equal(res.headers.get('access-control-allow-origin'),
     /^assets\/icons\/[^/]+\.webp$/.test(file)?'*':null,'Anonymous public masks only: '+name);
   assert(Buffer.from(await res.arrayBuffer()).equals(readFileSync('dist/'+file)),name);

@@ -34,9 +34,16 @@
     if(data==='login'||data==='logout'){changed=true;controller.abort()}
   };
   const origin=document.querySelector('meta[name="codex-accounts"]').content;
-  const response=fetch(origin+'/api/load',{method:'POST',headers:{'Content-Type':'application/json','X-Codex':'1'},
-    body:JSON.stringify({challenge}),credentials:'include',cache:'no-store',redirect:'error',
-    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])}).catch(()=>null);
+  // Request a fresh, non-storable POST explicitly. Fetch's no-store mode
+  // also discards Chromium's separate CORS permission for this origin and
+  // endpoint. Only that permission can be reused between launches.
+  const response=fetch(origin+'/api/load',{method:'POST',
+    headers:{'Content-Type':'application/json','X-Codex':'1','Cache-Control':'no-store, no-cache'},
+    body:JSON.stringify({challenge}),credentials:'include',redirect:'error',
+    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])}).then(res=>{
+      if(res.ok&&!res.headers.get('Cache-Control')?.toLowerCase().split(',').some(v=>v.trim()==='no-store'))return null;
+      return res;
+    }).catch(()=>null);
   function clear(){
     delete window.codexOpening;
     window.removeEventListener('pagehide',cancel);

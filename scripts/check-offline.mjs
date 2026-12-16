@@ -57,12 +57,13 @@ function accountHints(query='',remembered='1',onLine=true,frame=false,opening){
     assert.equal(endpoint,'https://accounts.invalid/api/load');
     assert.equal(opts.method,'POST');
     assert.equal(opts.credentials,'include');
-    assert.equal(opts.cache,'no-store');
+    assert.equal(opts.cache??'default','default','Keep only the separate preflight permission reusable');
+    assert.equal(opts.headers['Cache-Control'],'no-store, no-cache');
     assert.equal(opts.redirect,'error');
     assert.equal(opts.headers['X-Codex'],'1');
     assert.equal(opts.headers['Content-Type'],'application/json');
     opening.request=opts;
-    return Promise.resolve(new Response('{}'));
+    return Promise.resolve(new Response('{}',{headers:{'Cache-Control':opening.policy??'private, no-store'}}));
   }
   vm.runInNewContext(read('js/account-hints.js'),{window,parent:frame?{}:window,location:url,URLSearchParams,
     navigator,localStorage,document,fetch,BroadcastChannel,crypto:webcrypto,AbortController,AbortSignal});
@@ -99,6 +100,13 @@ for(const change of ['login','logout','offline','cleared','guest','pagehide','un
     assert.equal(result,undefined,change);
     assert(request.signal.aborted&&channel.closed,change);
   }
+}
+for(const policy of ['public, max-age=600','private','no-store-copy','private, NO-STORE']){
+  const trial={policy};
+  accountHints('?tool=home','1',true,false,trial);
+  trial.document.currentScript={getAttribute:()=>'./js/generated-profile.js?v=10.5.1'};
+  const response=await trial.window.codexOpening.take().response;
+  assert.equal(response?.status??null,policy==='private, NO-STORE'?200:null,'Refuse storable account replies');
 }
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#invalid','1',true,true),[]);
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#'+'a'.repeat(36),'1',true,true),['./js/generated-bridge.js?v=10.5.1']);
@@ -384,6 +392,56 @@ const storage={
   }
 };
 let activations=0,notice,activeWorker;
+// An altered shell can be recovered only with the precise same release
+// bytes. Even a second, well-formed document at the same version is unsafe.
+for(const mode of ['clean','altered','wrong version','bad hash','wrong type','missing','redirected']){
+  const pristine=markup('7.1','original');
+  const handlers={},calls=[];
+  const source=shell(read('templates/sw.js'),[],()=>Buffer.from(pristine));
+  const worker=vm.createContext({
+    self:{registration:{scope},CODEX_VERSION:'7.1',addEventListener:(k,fn)=>handlers[k]=fn},
+    crypto:webcrypto,caches:storage,importScripts(){},URL,Request,Response,Headers,AbortController,setTimeout,clearTimeout,
+    fetch:async (input,init)=>{
+      const request=new Request(input,init);
+      assert.equal(request.credentials,'omit');
+      assert.equal(request.redirect,'error');
+      calls.push(request.url);
+      if(request.url===home){
+        const original=mode==='clean'?pristine:markup(mode==='wrong version'?'7.2':'7.1','extra markup');
+        return new Response(original,{headers:{'Content-Type':'text/html','Content-Security-Policy':"script-src 'self'",
+          'Content-Length':String(original.length),ETag:'old'}});
+      }
+      assert.equal(request.url,scope+'offline-shell.txt');
+      const copy=new Response(mode==='bad hash'?markup('7.1','different'):pristine,{
+        headers:{'Content-Type':mode==='wrong type'?'text/html':'text/plain; charset=utf-8'},status:mode==='missing'?404:200
+      });
+      if(mode==='redirected')Object.defineProperty(copy,'url',{value:'https://example.org/untrusted.txt'});
+      return copy;
+    }
+  });
+  vm.runInContext(source,worker);
+  let job;
+  handlers.install({waitUntil:promise=>job=promise});
+  if(mode==='clean'||mode==='altered'){
+    await job;
+    const entries=stores.values().next().value,installed=entries.get(home);
+    assert.equal(await installed.clone().text(),pristine);
+    assert.match(installed.headers.get('Content-Type'),/^text\/html/);
+    assert.equal(installed.headers.get('Content-Security-Policy'),"script-src 'self'");
+    assert(entries.has(scope+'__revisions__'));
+    if(mode==='altered'){
+      assert(!installed.headers.has('Content-Length')&&!installed.headers.has('ETag'));
+      entries.delete(home);
+      assert.equal(await vm.runInContext('servePage(new Request(APP_INDEX)).then(r=>r.text())',worker),pristine);
+      assert.equal(await entries.get(home).clone().text(),pristine);
+    }
+    stores.clear();
+  }else{
+    await assert.rejects(job,/Invalid offline shell|Unable to cache/);
+    assert.equal(stores.size,0);
+  }
+  assert.equal(calls.length,mode==='clean'||mode==='wrong version'?1:mode==='altered'?4:2);
+}
 async function install(build,fail=false){
   const hash=data=>createHash('sha256').update(data).digest('hex').slice(0,24);
   const calls=[],handlers={},revisions={'shared.js':hash('stable'),'data/bounty-rewards.js':hash(build)};

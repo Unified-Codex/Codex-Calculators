@@ -223,6 +223,8 @@ jobs:
         with:
           ref: ${{ inputs.catalog_sha || github.sha }}
           fetch-depth: 0
+      - name: Check the account Worker before promoting the signed-in client
+        run: node hosting/verify-live.mjs account
       - name: Fast-forward only the tested Static Assets release
         env:
           TESTED_SHA: ${{ inputs.catalog_sha || github.sha }}

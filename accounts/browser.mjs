@@ -22,7 +22,7 @@ import {join} from 'node:path';
 let env,rows,authorize;
 const {values}=parseArgs({options:{shard:{type:'string'},'audit-startup':{type:'boolean'},'audit-layout':{type:'boolean'},
   baseline:{type:'string'},samples:{type:'string'},'asset-ms':{type:'string'},'load-ms':{type:'string'},
-  'auth-ms':{type:'string'},'settings-ms':{type:'string'},'refresh-ms':{type:'string'}}});
+  'auth-ms':{type:'string'},'settings-ms':{type:'string'},'refresh-ms':{type:'string'},'preflight-ms':{type:'string'}}});
 const audit=values['audit-startup'],layout=values['audit-layout'];
 if([audit,layout,values.shard].filter(Boolean).length>1)throw Error('Run each audit or account shard separately');
 if(!audit&&Object.keys(values).some(key=>!['shard','audit-layout'].includes(key)))throw Error('Timing options require --audit-startup');
@@ -42,7 +42,7 @@ const pushActions=[];
 let nextUser,production=false,upgrade='',pauseSave=false,pushFailure,loseSaveReply=false;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
-let rewardFixture='';
+let rewardFixture='',alterInstallPage=false;
 function asset(file){
   let body=readFileSync(production?join(baseline||'dist',file):file);
   if(rewardFixture==='changed'&&file==='data/bounty-rewards.js')
@@ -90,7 +90,15 @@ const server=(audit?createSecureServer:createServer)(tls,async(req,res)=>{
             e.source.postMessage({type:'PROBES_SENT'});
           });
         `;
-      }else body=asset(file);
+      }else if(file==='offline-shell.txt'){
+        // Same post-build document, including loopback origins, as the
+        // release digest computed for the HTTPS fixture above.
+        body=asset('index.html');
+      }else{
+        body=asset(file);
+        if(alterInstallPage&&path.endsWith('/index.html'))
+          body=body.toString().replace('</head>','<meta name="test-added-by-network"></head>');
+      }
     }catch(error){
       if(production&&file!=='data/visits.json')console.log('Missing test asset',file,error.message);
       res.writeHead(404);res.end();return;
@@ -100,11 +108,17 @@ const server=(audit?createSecureServer:createServer)(tls,async(req,res)=>{
     const metric=file==='js/catalog-validation.js'&&!new URL(req.url,pages).search?'worker validation import':file;
     transfers.set(metric,(transfers.get(metric)||0)+1);
     if(assetDelay)await delay(assetDelay);
-    res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream',
+    res.writeHead(200,{'Content-Type':file==='offline-shell.txt'?'text/plain':types[file.split('.').pop()]||'application/octet-stream',
       'Access-Control-Allow-Origin':'*'});
     res.end(body);return;
   }
   if(req.method==='POST')transfers.set(req.url,(transfers.get(req.url)||0)+1);
+  if(req.method==='OPTIONS'&&req.url==='/api/load'){
+    transfers.set('load preflight',(transfers.get('load preflight')||0)+1);
+    if(req.headers['access-control-request-headers']?.includes('cache-control'))
+      transfers.set('return preflight',(transfers.get('return preflight')||0)+1);
+    if(audit&&delays.preflight)await delay(delays.preflight);
+  }
   if(audit&&req.method==='POST'&&req.url==='/api/load'){
     if(loadDelay)await delay(loadDelay);
     if(delays.refresh)for(const store of sessions.values()){
@@ -1384,6 +1398,7 @@ async function checkCached(viewport){
   }));
 
   transfers.clear();
+  alterInstallPage=viewport.width===phone.width;
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
   assert.equal(await page.locator('link[rel=preload][href*="js/generated-profile.js"]').count(),1);
   assert.equal(await frame.locator('link[rel=preload][href*="js/generated-bridge.js"]').count(),1);
@@ -1397,6 +1412,8 @@ async function checkCached(viewport){
   const counts=()=>files.map(f=>transfers.get(f)||0);
   try{await waitForCatalogs(page)}
   finally{console.log('Catalog requests after warm-up',counts(),'Worker requests',transfers.get('sw.js')||0)}
+  assert.equal(transfers.get('offline-shell.txt')||0,alterInstallPage?1:0);
+  alterInstallPage=false;
   assert.deepEqual(counts(),[1,1]);
   assert(await page.evaluate(()=>!location.hash&&[...document.scripts].every(s=>!s.src||new URL(s.src).origin===location.origin)));
   assert(await frame.locator('body').evaluate(()=>[...document.scripts].every(s=>!s.src||new URL(s.src).origin===location.origin)));
@@ -1419,6 +1436,7 @@ async function checkCached(viewport){
   await cached.setOffline(true);
   const offline=await cached.newPage();
   await offline.goto(pages+'?tool=drops');
+  assert.equal(await offline.locator('meta[name="test-added-by-network"]').count(),0);
   await checkDisplay(offline,viewport);
   assert.equal(await offline.evaluate(()=>navigator.onLine),false);
   await offline.locator('#ddSearch').fill('Calda Toroid');
@@ -1436,6 +1454,28 @@ async function checkCached(viewport){
   }));
   await offline.close();
   await cached.setOffline(false);
+  // No interception here. Exercise Chromium's own CORS cache over HTTPS.
+  // A second visit still needs a fresh private response and identity check.
+  // The original tab also refreshes when connectivity returns. Count
+  // launches on this page independently of its sibling's sync traffic.
+  const permissions=transfers.get('return preflight')||0;
+  const returning=await cached.newPage();
+  let reads=0;
+  returning.on('request',r=>{if(r.url()===origin+'/api/load'&&r.method()==='POST')reads++});
+  try{
+    for(let i=1;i<=2;i++){
+      const response=returning.waitForResponse(r=>r.url()===origin+'/api/load'&&r.request().method()==='POST');
+      await returning.goto(pages+'?tool=home');
+      const reply=await response;
+      assert.equal(reply.status(),200);
+      assert.equal(await reply.request().headerValue('Cache-Control'),'no-store, no-cache');
+      assert.equal(await reply.headerValue('Cache-Control'),'private, no-store');
+      assert.match(await reply.headerValue('server-timing'),/identity;dur=\d+/);
+      await returning.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
+      assert.equal(reads,i);
+      assert.equal(transfers.get('return preflight')-permissions,1,'Only the CORS permission should be reused');
+    }
+  }finally{await returning.close()}
   // Corrupt one script in the disposable browser only. A verified repair must
   // not transfer healthy resources again or discard signed-in work.
   const file='js/generated-notes.js',prior=transfers.get(file)||0;

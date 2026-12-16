@@ -10,7 +10,7 @@ const common=['version.js','index.html','sw.js'];
 const targets={
   root:{
     base:'https://unified-tools.com/',dir:'dist',
-    files:[...common,'data/riven-stats-and-weapons.js','data/drops.json','data/loadouts.json']
+    files:[...common,'offline-shell.txt','data/riven-stats-and-weapons.js','data/drops.json','data/loadouts.json']
   },
   redirect:{
     base:'https://unified-codex.github.io/Codex-Calculators/',dir:'redirect-dist',
@@ -18,6 +18,22 @@ const targets={
   }
 };
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+// The account Worker deploys separately. Check the browser's new request
+// contract before promoting a shell that depends on it. No cookie or login.
+export async function verifyAccountPreflight(request=fetch){
+  const origin=new URL(targets.root.base).origin;
+  const names=['content-type','x-codex','cache-control'];
+  const {status,headers}=await request('https://codex-accounts.unified-codex.workers.dev/api/load',{
+    method:'OPTIONS',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000),
+    headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':names.join(', ')}
+  });
+  assert.equal(status,204);
+  assert.equal(headers.get('access-control-allow-origin'),origin);
+  assert.equal(headers.get('access-control-allow-credentials'),'true');
+  assert.equal(headers.get('access-control-allow-methods'),'POST');
+  const allowed=headers.get('access-control-allow-headers')?.toLowerCase().split(',').map(v=>v.trim());
+  for(const name of names)assert(allowed?.includes(name),'Account Worker must allow '+name+' on /api/load');
+}
 export function manifest(target,read=readFileSync){
   const {dir,files}=targets[target];
   return Object.fromEntries(files.map(file=>[file,digest(read(dir+'/'+file))]));
@@ -30,6 +46,10 @@ export async function confirm(target,expected,attempt,request=fetch){
     url.searchParams.set('check',attempt);
     const response=await request(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
     assert.equal(response.status,200,file+' HTTP '+response.status);
+    if(file==='offline-shell.txt'){
+      assert.match(response.headers.get('content-type')||'',/^text\/plain\b/i,'Recovery copy must be plain text');
+      assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+    }
     return Buffer.from(await response.arrayBuffer());
   };
   // Check small markers before downloading full catalogs during propagation.
@@ -37,6 +57,7 @@ export async function confirm(target,expected,attempt,request=fetch){
     assert.equal(digest(await get(file)),expected[file],file+' differs from verified build');
   }
   if(target==='root'){
+    assert.equal(expected['offline-shell.txt'],expected['index.html'],'Recovery copy differs from the public shell');
     // Workers Builds takes its own snapshot after CI. Its counter may already
     // have advanced, but the primary and fallback must be the same valid total.
     const visits=await get('data/visits.json');
@@ -49,6 +70,11 @@ export async function confirm(target,expected,attempt,request=fetch){
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const target=process.argv[2];
+  if(target==='account'){
+    await verifyAccountPreflight();
+    console.log('Verified the signed-in load preflight for Unified Tools.');
+    process.exit(0);
+  }
   assert(Object.hasOwn(targets,target),'Expected root or redirect');
   if(process.argv[3]==='--manifest'){
     console.log(target+'='+JSON.stringify(manifest(target)));

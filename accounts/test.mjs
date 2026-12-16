@@ -374,6 +374,15 @@ test('one Pages app, one-use sign-in, cookie isolation, existing saves and logou
   assert.equal(preflight.status,204);
   assert.equal(preflight.headers.get('access-control-allow-origin'),site);
   assert.equal(preflight.headers.get('access-control-allow-credentials'),'true');
+  assert.equal(preflight.headers.get('access-control-allow-methods'),'POST');
+  assert.equal(preflight.headers.get('access-control-allow-headers'),'Content-Type, X-Codex, Cache-Control');
+  assert.equal(preflight.headers.get('access-control-max-age'),'86400');
+  assert.equal(preflight.headers.get('cache-control'),'no-store');
+  const write=await handle(new Request(origin+'/api/save',{method:'OPTIONS',headers}),env);
+  assert.equal(write.headers.get('access-control-allow-headers'),'Content-Type, X-Codex');
+  const foreign=await handle(new Request(origin+'/api/load',{method:'OPTIONS',headers:{Origin:'https://example.org'}}),env);
+  assert(!foreign.headers.has('access-control-allow-headers'));
+  assert(!foreign.headers.has('access-control-allow-origin'));
   assert.equal((await api('load',{},legacy,headers)).status,401);
   assert.equal((await api('oauth',{provider:'google'},'',headers)).status,403);
   async function login(){

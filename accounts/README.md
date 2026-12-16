@@ -21,6 +21,8 @@ Sign in on Unified Tools with the same Google or Discord identity. The service r
 
 On a normal online return, the production page starts its one session request while the public shell loads. The profile controller validates the response before releasing settings to the isolated frame. A login change, sign-out or switch to guest mode discards the early response. The Worker still verifies the current identity on every load. Successful load responses include only elapsed durations in the `Server-Timing` header. See [Measure signed-in startup](../README.md#measure-signed-in-startup) for the local benchmark and the overlap between identity and settings.
 
+Only a remembered online return sends an explicit `Cache-Control: no-store, no-cache` on the early JSON POST. This keeps the browser's CORS permission reusable for the approved origin, method and headers. The permission contains no session data. Every launch uses a fresh challenge, verifies the current user and reads settings again. The controller rejects a successful early reply missing `no-store` before reading the body. Other operations retain Fetch's `no-store` mode. When rolling back, restore the older client before removing the account Worker's support for the header. Installed clients may still need it.
+
 **Review changes** compares the local draft with the latest cloud revision. **Keep my edits** asks before replacing the listed settings. A newer revision requires another review. **Load latest** asks before discarding unsaved edits. Keep tabs with pending changes open until syncing finishes.
 
 ## Reproduce checks from the repository root

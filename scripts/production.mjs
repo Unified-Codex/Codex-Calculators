@@ -70,7 +70,14 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
 }
 // The signed-in frame has an opaque origin. CSS masks need anonymous CORS
 // even for same-host artwork. Scope this to the published WebP icons only.
-if(target==='root')fs.writeFileSync('dist/_headers',
-  '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
-  '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n');
+if(target==='root'){
+  // Same bytes as the final, hash-pinned document. Only the worker's
+  // recovery path requests this inert copy after a failed integrity check.
+  fs.copyFileSync('dist/index.html','dist/offline-shell.txt');
+  after+=fs.statSync('dist/offline-shell.txt').size;
+  fs.writeFileSync('dist/_headers',
+    '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
+    '/offline-shell.txt\n  X-Robots-Tag: noindex\n'+
+    '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n');
+}
 console.log(target,'production bytes',before,'=>',after);

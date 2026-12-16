@@ -24,15 +24,18 @@ After `npm ci`, `npx playwright install chromium` and `npm run build`, run `node
 The defaults are five samples, 40 ms per static response and 200 ms of general account delay. The general delay is outside both backend calls. To model the calls independently, split the delays explicitly.
 
 ```sh
-node accounts/browser.mjs --audit-startup --samples 10 --asset-ms 40 --load-ms 50 --auth-ms 150 --settings-ms 100
+node accounts/browser.mjs --audit-startup --samples 10 --asset-ms 40 --load-ms 50 --auth-ms 150 --settings-ms 100 --preflight-ms 50
 ```
 
-Add `--refresh-ms 100` to expire the disposable access token before each measured open and simulate its refresh. To compare builds, save the previous `node scripts/production.mjs --root` output in a separate directory, copy its matching `build-assets.json` and `templates/sw.js` there preserving paths, then pass `--baseline <directory>`. The audit alternates the client builds against the same local account fixture. It rebuilds the current `dist/` and reports per-open timings and medians in milliseconds. These measurements simulate returning sessions and exclude interactive Google or Discord login.
+`--preflight-ms` delays each browser permission check for the account load. It defaults to zero. Chromium can reuse a valid CORS permission for a return visit. Each visit still makes a new authenticated POST, and the request and response both specify `no-store`. Add `--refresh-ms 100` to expire the disposable access token before each measured open and simulate its refresh.
+
+To compare builds, copy the contents of the previous `node scripts/production.mjs --root` output to a separate directory. Its top level should contain the optimized `index.html`. Add its matching `build-assets.json` and `templates/sw.js` there preserving paths, then pass `--baseline <directory>`. The audit alternates the client builds against the same local account fixture. It rebuilds the current `dist/` and reports per-open timings and medians in milliseconds. These measurements simulate returning sessions and exclude interactive Google or Discord login.
 
 | Field | Meaning |
 | --- | --- |
 | `ready` | Navigation to the dashboard ready signal |
 | `loadStart`, `loadEnd`, `loadMs` | Start, finish and total elapsed time of the one session request, including transport |
+| `preflights` | Count of OPTIONS requests to authorize that POST in each sample |
 | `refresh`, `identity`, `settings` | Token refresh if needed, then two parallel reads for user verification and settings |
 | `authOnly`, `authOnlyPct` | Refresh plus any verification time beyond the parallel settings read, in ms and as a percentage of `ready` |
 | `afterLoad` | Time from the account response to dashboard readiness |

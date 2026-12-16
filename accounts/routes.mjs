@@ -273,8 +273,9 @@ export async function handle(req,env) {
   let response;
   try {
     if(trusted&&req.method==='OPTIONS') {
+      const allow='Content-Type, X-Codex'+(url.pathname==='/api/load'?', Cache-Control':'');
       response=new Response(null,{status:204,headers:{
-        'Access-Control-Allow-Headers':'Content-Type, X-Codex','Access-Control-Allow-Methods':'POST',
+        'Access-Control-Allow-Headers':allow,'Access-Control-Allow-Methods':'POST',
         'Access-Control-Max-Age':'86400','Cache-Control':'no-store'}});
     } else response=await route(req,env);
   } catch {response=json(503)}

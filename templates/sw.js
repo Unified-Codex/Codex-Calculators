@@ -36,13 +36,32 @@ async function matchesRevision(response,key,expected=REVISIONS[key]){
 function comparablePage(html){
   return html.replace(/(script-src 'self') (?:'sha256-[A-Za-z0-9+/=]+' )+/,"$1 ");
 }
+// Some browsers receive a valid version with extra markup. Never persist
+// those bytes or try to remove the changes. The root build also publishes
+// the exact same public document as plain text for this case only.
+async function exactPage(page,signal){
+  if(await matchesRevision(page,null,INDEX_HASH))return page;
+  const url=new URL('./offline-shell.txt',self.registration.scope);
+  const copy=await fetch(new Request(url,{cache:'reload',credentials:'omit',redirect:'error',signal}));
+  if(copy.status!==200||(copy.url&&copy.url!==url.href)||
+     !/^text\/plain\b/i.test(copy.headers.get('Content-Type')||'')||
+     !await matchesRevision(copy,null,INDEX_HASH))throw Error('Invalid offline shell');
+  // The downloaded text has no authority to set document policies. Retain
+  // the HTML response's security headers and discard its transfer metadata.
+  const headers=new Headers(page.headers);
+  for(const name of ['Content-Encoding','Content-Length','Transfer-Encoding','ETag','Last-Modified'])headers.delete(name);
+  headers.set('Content-Type','text/html; charset=utf-8');
+  const restored=new Response(copy.body,{headers});
+  if(await shellVersion(restored)!==self.CODEX_VERSION)throw Error('Wrong offline shell version');
+  return restored;
+}
 async function precacheCore(){
   const cache=await caches.open(SHELL_CACHE);
   // A complete build is immutable. Never write into an active shell during install.
   if(await cache.match(MARKER)&&await cache.match(APP_INDEX))return;
-  const response=await fetch(new Request(APP_INDEX,{cache:'reload'}));
-  if(await shellVersion(response)!==self.CODEX_VERSION||!await matchesRevision(response,null,INDEX_HASH))throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
-  await cache.put(APP_INDEX,response);
+  const response=await fetch(new Request(APP_INDEX,{cache:'reload',credentials:'omit',redirect:'error'}));
+  if(await shellVersion(response)!==self.CODEX_VERSION)throw new Error(`Unable to cache the calculator: HTTP ${response.status}`);
+  await cache.put(APP_INDEX,await exactPage(response));
   const older=(await caches.keys()).filter(k=>k.startsWith('riven-calculator-shell-')&&k!==SHELL_CACHE).reverse();
   let prior,priorName,revisions={};
   for(const name of older){
@@ -354,8 +373,10 @@ async function servePage(request){
     if(version.localeCompare(self.CODEX_VERSION,'en',{numeric:true})<=0){
       // Unversioned catalog refreshes can republish HTML under the same URL.
       if(active)return active;
-      if(version!==self.CODEX_VERSION||!await matchesRevision(result,null,INDEX_HASH))throw Error('Invalid cached release');
-      try{await cache.put(APP_INDEX,result.clone())}catch{}
+      if(version!==self.CODEX_VERSION)throw Error('Invalid cached release');
+      const page=await exactPage(result,controller.signal);
+      try{await cache.put(APP_INDEX,page.clone())}catch{}
+      return page;
     }
     return result;
   }catch(error){
