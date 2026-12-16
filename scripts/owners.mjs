@@ -36,6 +36,7 @@ export const focus={
     options:['tools/riven/options.js#function cb','tools/riven/render.js#role="combobox"']
   },
   bounties:{
+    sharing:['tools/favorite-groups.js#window.createFavoriteGroups','tools/bounties.js#createFavoriteGroups','templates/bounties.html','css/favorite-groups.css','i18n/tools/favorite-groups.js','scripts/browser/bounties.mjs'],
     rotation:['tools/bounty-boards.js#function oracle','tools/bounty-boards.js#function combine','scripts/browser/feeds.mjs#const jobs=','scripts/browser/bounties.mjs#const world='],
     tau:['data/fornax.js','tools/fornax.js','i18n/tools/fornax.js','tools/bounty-boards.js#TauFornaxSyndicate','scripts/browser/bounties.mjs#const tau='],
     rewards:['tools/bounty-rewards.js#function source','tools/bounty-rewards.js#function details','tools/bounties.js#function rebuild','scripts/build.mjs#const rewards','scripts/browser/bounties.mjs#const rewards'],
@@ -56,6 +57,7 @@ export const focus={
   drops:{search:['tools/drops.js#function display','tools/drops.js#function search','tools/drops.js#function paint']},
   arbitrations:{sharing:['tools/arbitrations.js#codexShareTypes.arbitrations','tools/arbitration-schedule.js#parseFilter','templates/arbitrations.html','scripts/browser/arbitrations.mjs'],alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/arbitrations.js#function notify('],schedule:['tools/arbitration-schedule.js#function rows','tools/arbitrations.js#function render(','tools/arbitrations.js#function heard']},
   fissures:{
+    sharing:['tools/favorite-groups.js#window.createFavoriteGroups','tools/fissure-favorites.js#createFavoriteGroups','templates/fissures.html','css/favorite-groups.css','i18n/tools/favorite-groups.js','scripts/browser/fissures.mjs'],
     tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissure-model.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
     alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},

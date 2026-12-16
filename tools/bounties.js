@@ -20,7 +20,8 @@
         window.dispatchEvent(new Event(key+suffix));
         window.codexPushControls.changed();
       }
-    }catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20]}
+      return true;
+    }catch{if(!suffix||suffix==='-hidden'||suffix==='-audio')$('Notice').textContent=w[20];return false}
   };
   const hiddenIds=read('-hidden',[]);
   const hidden=new Set(order.filter(b=>Array.isArray(hiddenIds)&&hiddenIds.includes(b)));
@@ -111,6 +112,93 @@
       if(!remove&&i<0)saved.push(r);
     });
   }
+  function catalogJobs(offer){
+    for(const [id,[b]] of Object.entries(missions)){
+      if(id.startsWith('N:')){offer(id,b,'N');continue}
+      if(id.includes('Endless')){offer(id,b,'3');continue}
+      for(const t of ['1','2','3','4','5','6','field']){
+        if(b==='d'&&t==='3')continue;
+        offer(id,b,t);
+      }
+    }
+    for(const [id,[b,,t]] of Object.entries(extra))offer(id,b,t);
+    for(const [i,letter] of [...'BAC'].entries()){
+      offer('vault'+letter,'d','V'+(i+1));
+      offer('arcana'+letter,'d','A'+(i+1));
+    }
+  }
+  // Honor the same mission, tier and objective combinations as the picker.
+  // A currently observed Oracle row can precede a catalog update.
+  function supportedFavorite(f){
+    if(boardOnly(f))return true;
+    if(f.board==='t'||f.mission.startsWith('tau:'))return false;
+    if(!f.tier&&!f.task&&!f.mission)return true;
+    const fits=b=>!f.board||f.board===b;
+    const accepts=(id,b,t)=>fits(b)&&(!f.tier||f.tier===t)&&(!f.mission||f.mission===id);
+    if(rows.some(r=>(accepts(r.mission,r.board,r.tier)||r.kind&&accepts(r.kind,r.board,r.tier))&&
+      (!f.task||f.task===r.taskKey)))return true;
+    for(const [id,[b,,type]] of Object.entries(nodes)){
+      if(!fits(b)||f.mission&&f.mission!==id&&f.mission!=='type:'+labels.en[type])continue;
+      if(eligible(id,f.tier).some(task=>!f.task||taskKey(task)===f.task))return true;
+    }
+    if(f.task)return false;
+    // World-state jobs with no public catalog ID use a board-specific title.
+    if(f.mission.startsWith('@'))return f.mission.length>1&&['e','v','d'].includes(f.board)&&
+      (!f.tier||/^[1-6N]$/.test(f.tier));
+    let found=false;
+    catalogJobs((id,b,t)=>{if(accepts(id,b,t))found=true});
+    return found;
+  }
+  const groupFields=['board','path','tier','mission','task','search'];
+  const project=f=>Object.fromEntries(groupFields.map(k=>[k,f[k]??'']));
+  function cleanFavorite(item){
+    if(!item||Array.isArray(item)||typeof item!=='object'||Object.keys(item).length!==groupFields.length||
+      !groupFields.every(k=>Object.hasOwn(item,k)&&typeof item[k]==='string'&&item[k].length<=160&&
+        item[k]===item[k].trim()&&!/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(item[k])&&
+        !(k==='search'?/<(?!\s|\d|$)/:/[<>]/).test(item[k])))return null;
+    const [rule]=preferences([project(item)]);
+    if(!rule||!Object.values(rule).some(Boolean)||!['','base','steel','both'].includes(rule.path)||
+      rule.tier&&!/^(?:[1-7]|[AV][1-3]|N|field|hunt|heist)$/.test(rule.tier))return null;
+    rule.task=taskKey(rule.task);
+    return supportedFavorite(rule)?rule:null;
+  }
+  function parseFavorites(list){
+    if(!Array.isArray(list)||!list.length||list.length>200||new TextEncoder().encode(JSON.stringify(list)).length>48000)
+      throw Error('Invalid bounty group');
+    const unique=new Map();
+    for(const item of list){
+      const rule=cleanFavorite(item);
+      if(!rule||unique.has(signature(rule)))throw Error('Invalid bounty favorite');
+      unique.set(signature(rule),rule);
+    }
+    return [...unique.values()];
+  }
+  function groupFavorites(){
+    const unique=new Map();
+    for(const f of preferences(read('',[]))){
+      const rule=cleanFavorite(project(f));
+      if(rule)unique.set(signature(rule),rule);
+    }
+    return [...unique.values()];
+  }
+  function addFavorites(list){
+    const incoming=parseFavorites(list);
+    return new Promise(resolve=>{
+      // Read again under the normal favorite lock. Leave board visibility,
+      // audio, and any unrelated preferences on the recipient's device alone.
+      const result=window.codexPreferences.edit(key,()=>{
+        try{
+          const latest=JSON.parse(localStorage.getItem(key)??'[]');
+          if(!Array.isArray(latest))return resolve(false);
+          const known=new Set(preferences(latest).map(f=>signature({...f,task:taskKey(f.task||'')})));
+          const additions=incoming.filter(f=>!known.has(signature(f))).map(f=>boardOnly(f)?{board:f.board}:f);
+          if(additions.length&&!write('',[...latest,...additions]))return resolve(false);
+          readFavorites();render();view();resolve(true);
+        }catch{resolve(false)}
+      });
+      result?.catch(()=>resolve(false));
+    });
+  }
   function configure(rule=menuState()){
     if(hidden.has(rule.board)||hidden.has(rule.mission?.split('|')[1])){
       legacyFavorite=null;
@@ -134,21 +222,9 @@
       choices.get(b).set(id,missionName(id));
       choices.get(b).set(kindId(b,type),title(labels[lang][type]));
     }
-    for(const [id,[b]] of Object.entries(missions)){
-      if(id.startsWith('N:')){offer(id,b,'N');continue}
-      if(id.includes('Endless')){offer(id,b,'3');continue}
-      for(const t of ['1','2','3','4','5','6','field']){
-        if(b==='d'&&t==='3')continue;
-        offer(id,b,t);
-      }
-    }
+    catalogJobs(offer);
     if(within('t'))for(const type of window.fornaxGuide.types){
       for(const t of ['1','2','3','4'])offer('tau:'+type,'t',t);
-    }
-    for(const [id,[b,,t]] of Object.entries(extra))offer(id,b,t);
-    for(const [i,letter] of [...'BAC'].entries()){
-      offer('vault'+letter,'d','V'+(i+1));
-      offer('arcana'+letter,'d','A'+(i+1));
     }
     for(const r of rows)offer(r.mission,r.board,r.tier);
     if(rule.tier&&!tiers.has(rule.tier))return configure({...rule,tier:''});
@@ -531,5 +607,10 @@
   }else navigator.serviceWorker?.addEventListener('message',({data})=>{
     if(data?.type==='REWARDS_READY'&&data.version===window.CODEX_VERSION)updateRewards(data.build);
   });
-  translate();view();
+  translate();
+  window.createFavoriteGroups({
+    kind:'bounties',host:$('Groups'),items:groupFavorites,parse:parseFavorites,key:signature,add:addFavorites,
+    describe:f=>boardOnly(f)?window.bountyGroupLabels[lang][0]+' · '+boardName(f.board):describe(f)
+  });
+  view();
 })();

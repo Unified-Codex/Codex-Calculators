@@ -71,7 +71,7 @@ async function clearShares(storage,id,drop,peer){
   }
 }
 function validShareTitle(kind,title){
-  const limit=kind==='arbitrations'?40:kind==='riven'?80:0;
+  const limit=['arbitrations','fissures','bounties'].includes(kind)?40:kind==='riven'?80:0;
   return typeof title==='string'&&title.length>0&&title.length<=limit&&title===title.trim()&&
     !/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]|<(?!\s|\d|$)/.test(title);
 }

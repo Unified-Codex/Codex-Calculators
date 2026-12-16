@@ -1,0 +1,26 @@
+.favorite-groups{margin:10px 0}
+.favorite-groups [hidden]{display:none!important}
+.favorite-groups .fg-dialog{box-sizing:border-box;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(530px,94vw);max-height:90dvh;overflow:auto;padding:clamp(14px,3vw,24px);overflow-wrap:anywhere}
+.fg-dialog::backdrop{background:#0009}
+.favorite-groups .fg-heading{font-size:1.18rem;line-height:1.4;margin:0}
+.favorite-groups :is(button,select,.fg-name){box-sizing:border-box;color:var(--text);background:var(--panel2,var(--panel));border:1px solid var(--line);font:inherit;font-size:.93rem;max-width:100%;min-width:0;border-radius:9px;padding:10px 12px}
+.favorite-groups :is(select,.fg-name){width:100%;margin-top:6px}
+.favorite-groups :is(button,select,.fg-row){cursor:pointer}
+.favorite-groups button:disabled{opacity:.55;cursor:default}
+:is(#fissuresApp,#bountiesApp) .favorite-groups :is(.fg-open,.fg-send,.fg-add,.fg-accept,.fg-confirm,button:hover){border-color:var(--acc);color:var(--acc)}
+.fg-bar,.fg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fg-bar{margin:10px 0}
+.fg-count{margin-inline-end:auto;font-variant-numeric:tabular-nums}
+.fg-actions{justify-content:flex-end;margin-top:16px}
+.fg-sender,.fg-status{color:var(--acc);font-weight:600;margin-top:6px}
+.fg-status:empty,.fg-list:empty{display:none}
+.fg-hint,.fg-caption,.fg-existing{font-size:.91rem;line-height:1.45;color:var(--mute)}
+.fg-hint{margin:12px 0}
+:is(#fissuresApp,#bountiesApp) .fg-field{display:block;margin-top:12px}
+.fg-list{border-block:1px solid var(--line);max-height:38dvh;overflow:auto;overscroll-behavior:contain}
+:is(#fissuresApp,#bountiesApp) .fg-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 4px;line-height:1.4}
+.fg-row+.fg-row{border-top:1px solid var(--line)}
+.fg-row .fg-item{min-width:0;flex:1 1 145px}
+.fg-row .fg-check{flex:none;width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.fg-list label:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.fg-list div.fg-row{cursor:auto}

@@ -1,4 +1,14 @@
 #bar #openInbox{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;position:relative;min-width:42px}
+#bar #openInbox[data-waiting]{outline:2px solid #efc46b;outline-offset:1px}
+#bar #openInbox[data-waiting]:focus-visible{border-color:#fff}
+#openInbox[data-waiting] #inboxBadge{background:#f3cb75}
+@media(prefers-reduced-motion:no-preference){
+ #bar #openInbox[data-waiting]{animation:friendsPulse 2s ease-in-out infinite}
+ @keyframes friendsPulse{
+  0%,100%{outline-color:#dba753;box-shadow:0 0 3px #e2aa452b}
+  50%{outline-color:#ffe19a;box-shadow:0 0 11px 2px #efb84685}
+ }
+}
 #inboxBadge{background:var(--accent);color:#10151c;border-radius:1rem;padding:0 .38rem;font-size:.77rem}
 #shareDialog.panel{width:min(34rem,calc(100% - var(--safe-left) - var(--safe-right) - 16px));padding:clamp(14px,3vw,24px);overflow-wrap:anywhere}
 #shareDialog h1{font-size:1.26rem}

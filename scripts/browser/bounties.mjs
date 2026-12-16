@@ -384,4 +384,77 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   await pinNightcap(true);
   await $('#btBoards section[data-board="e"] .bt-hide').click();
   await boardPanel('e').waitFor({state:'detached'});
+  // Share exact mission filters and pins. Hidden boards still keep their
+  // favorites, but visibility and audio are private to each recipient.
+  const group=part=>$('#btGroups '+part);
+  const snapshot=()=>page.evaluate(()=>{
+    const read=suffix=>JSON.parse(localStorage.getItem('codex-bounties-v1'+suffix));
+    return {favorites:read(''),hidden:read('-hidden'),audio:read('-audio')};
+  });
+  const beforeSharing=await snapshot();
+  await page.evaluate(()=>{
+    window.codexSendShare=(kind,payload,title)=>{window.sentBounties={kind,payload,title};return true};
+    window.codexShareAccepted=async id=>!!id;
+    document.dispatchEvent(new Event('codex-language-changed'));
+  });
+  await group('.fg-open').click();
+  assert.equal(await group('.fg-list input[type=checkbox]:checked').count(),3);
+  assert.match(await group('.fg-list').innerText(),/Pin board to top/);
+  await group('.fg-name').fill('Bounty routes');
+  await group('.fg-send').click();
+  await group('.fg-dialog').waitFor({state:'hidden'});
+  const sent=await page.evaluate(()=>window.sentBounties);
+  assert.equal(sent.kind,'bounties');assert.equal(sent.title,'Bounty routes');
+  const outgoing=JSON.parse(sent.payload);
+  for(const item of outgoing){
+    assert.deepEqual(Object.keys(item).sort(),['board','mission','path','search','task','tier']);
+    assert(Object.values(item).every(v=>typeof v==='string'));
+  }
+  assert(outgoing.some(f=>f.board==='n'&&Object.values(f).filter(Boolean).length===1));
+  assert(outgoing.some(f=>f.board==='z'&&f.task==='ZarimanExterminateFastCompleteChallenge'));
+  assert(outgoing.some(f=>f.board==='e'&&f.mission));
+  assert.deepEqual(await snapshot(),beforeSharing);
+  await pinNightcap(false);
+  await changeFavorite($('#btSaved > div button').last(),0);
+  const beforeAccept=await snapshot(),shareID='602f9fef-948b-482d-9f09-064be0614708';
+  assert.equal(await page.evaluate(id=>{
+    const {payload,title}=window.sentBounties;
+    const item=JSON.parse(payload).find(f=>f.board==='z');
+    return window.codexShareTypes.bounties(JSON.stringify([{...item,board:'v'}]),'Bounty_Friend',id,title);
+  },shareID),false);
+  assert.equal(await page.evaluate(id=>{
+    const {payload,title}=window.sentBounties;
+    return window.codexShareTypes.bounties(payload,'Bounty_Friend',id,title);
+  },shareID),true);
+  await group('.fg-accept').click();
+  await group('.fg-dialog').waitFor({state:'hidden'});
+  assert.deepEqual(await snapshot(),beforeAccept);
+  await group('.fg-open').click();
+  await group('.fg-select').selectOption(shareID);
+  assert.match(await group('.fg-select option:checked').getAttribute('title'),/Bounty_Friend/);
+  // A concurrent pin arrives after the preview, before its storage event.
+  await page.evaluate(()=>{
+    const key='codex-bounties-v1',favorites=JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key,JSON.stringify([...favorites,{board:'v'}]));
+  });
+  await group('.fg-add').click();
+  await group('.fg-dialog').waitFor({state:'hidden'});
+  const merged=await snapshot();
+  assert.equal(merged.favorites.length,4);
+  assert.deepEqual(merged.hidden,beforeSharing.hidden);assert.deepEqual(merged.audio,beforeSharing.audio);
+  assert.equal(await boardPanel('e').count(),0);
+  assert.equal(await $('#btSaved > div').count(),1);
+  for(const id of ['v','n'])assert.equal(await boardPanel(id).locator('.bt-pin').getAttribute('aria-pressed'),'true');
+  await group('.fg-open').click();
+  await group('.fg-select').selectOption(shareID);
+  await group('.fg-delete').click();await group('.fg-confirm').click();
+  await group('.fg-dialog').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-favorite-groups-v1')||'[]').some(g=>g.kind==='bounties')),false);
+  assert.deepEqual(await snapshot(),merged);
+  await boardPanel('v').locator('.bt-pin').click();
+  await boardPanel('v').locator('.bt-pin[aria-pressed="false"]').waitFor();
+  await page.evaluate(()=>{
+    delete window.codexSendShare;delete window.codexShareAccepted;delete window.sentBounties;
+    document.dispatchEvent(new Event('codex-language-changed'));
+  });
 }

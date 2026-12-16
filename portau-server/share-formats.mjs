@@ -65,6 +65,39 @@ function riven(code){
   return crc===((bytes[end]<<8)|bytes[end+1]);
 }
 export const validShareId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
+// The tracker identities also determine uniqueness. A board-only rule is a pin.
+function validFavoriteItems(kind,items){
+  if(!Array.isArray(items)||!items.length||items.length>200)return false;
+  const fissures=kind==='fissures';
+  if(!fissures&&kind!=='bounties')return false;
+  const fields=fissures?['mode','node','missionType']:['board','path','tier','mission','task','search'];
+  const seen=new Set();
+  return items.every(row=>{
+    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==fields.length||
+      !fields.every(key=>Object.hasOwn(row,key)))return false;
+    for(const key of fields){
+      if(key==='mode')continue;
+      const value=row[key];
+      if(typeof value!=='string'||value!==value.trim()||value.length>(fissures?150:160)||
+        /[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(value)||
+        (key==='search'?/<(?!\s|\d|$)/:/[<>]/).test(value))return false;
+    }
+    let id;
+    if(fissures){
+      if(![0,1,2].includes(row.mode)||!row.node)return false;
+      id=row.mode+'|'+row.node.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    }else{
+      const {board,path,tier,mission,task,search}=row;
+      if(!fields.some(k=>row[k])||!/^[zchevdnt]?$/.test(board)||!['','base','steel','both'].includes(path)||
+        !/^(?:[1-7]|[VA][1-3]|N|hunt|field|heist)?$/.test(tier)||mission.startsWith('tau:')||
+        board==='t'&&(path||tier||mission||task||search)||mission.startsWith('@')&&!board||
+        [mission,task].some(v=>Object.hasOwn(Object.prototype,v)))return false;
+      id=fields.map(k=>row[k]).join('\0');
+    }
+    if(seen.has(id))return false;
+    seen.add(id);return true;
+  });
+}
 export function validShare(kind,payload){
   if(typeof payload!=='string'||!payload||payload.length>48000)return false;
   try{
@@ -76,9 +109,9 @@ export function validShare(kind,payload){
       return JSON.stringify(plan)===payload&&unique(plan,10,slot=>text(slot)&&
         /^\d{10}-(SolNode|SettlementNode|ClanNode)\d{1,5}$/.test(slot)&&Number(slot.slice(0,10))%3600===0)&&plan.length>0;
     }
-    if(kind==='loadout'&&new TextEncoder().encode(payload).length<=48000){
+    if(['loadout','fissures','bounties'].includes(kind)&&new TextEncoder().encode(payload).length<=48000){
       const data=JSON.parse(payload);
-      return loadout(data)&&JSON.stringify(data)===payload;
+      return (kind==='loadout'?loadout(data):validFavoriteItems(kind,data))&&JSON.stringify(data)===payload;
     }
   }catch{}
   return false;

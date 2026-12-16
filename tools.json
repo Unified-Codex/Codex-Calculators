@@ -80,9 +80,14 @@
       "data/fissure-nodes.js",
       "tools/fissure-clips.js",
       "tools/fissure-audio.js",
+      "i18n/tools/favorite-groups.js",
+      "tools/favorite-groups.js",
       "tools/fissure-favorites.js",
       "tools/fissure-model.js",
       "tools/fissures.js"
+    ],
+    "styles": [
+      "css/favorite-groups.css"
     ]
   },
   "arbitrations": {
@@ -118,10 +123,13 @@
       "tools/bounty-rewards.js",
       "tools/fornax.js",
       "tools/bounty-labels.js",
+      "i18n/tools/favorite-groups.js",
+      "tools/favorite-groups.js",
       "tools/bounties.js"
     ],
     "styles": [
-      "css/bounties.css"
+      "css/bounties.css",
+      "css/favorite-groups.css"
     ]
   },
   "drops": {

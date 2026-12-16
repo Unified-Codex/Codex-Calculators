@@ -24,26 +24,42 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   const feedback=i=>get('AudioStatus').textContent=labels[i]||'';
   // A clip can change while every visible preference stays the same.
   let clipRevision=prefs.clipRevision||'',clipRequest=0,selection=0;
-  function persist(fields,change,focusId){
-    window.codexPreferences.edit(storageKey,()=>{
-      const latest=read(storageKey,{});
+  function persist(fields,change,focusId,merging=false){
+    return window.codexPreferences.edit(storageKey,()=>{
+      let before,latest;
+      try{before=localStorage.getItem(storageKey)}
+      catch{feedback(19);get('Alerts').open=true;return false}
+      try{latest=before===null?{}:JSON.parse(before)}catch{}
+      if(!latest||typeof latest!=='object'||Array.isArray(latest)){
+        if(merging)return false;
+        latest={};
+      }
+      if(merging&&latest.nodes!==undefined&&(!Array.isArray(latest.nodes)||
+        latest.nodes.some(row=>![0,1,2].includes(row?.mode)||typeof row.node!=='string'||!row.node.trim())))return false;
       readNodes(latest);
       change?.();
-      const next={...latest,nodes:[...favorites.values()],...fields};
+      const next=JSON.stringify({...latest,nodes:[...favorites.values()],...fields});
+      let stored=false;
       try{
-        localStorage.setItem(storageKey,JSON.stringify(next));
-        if(change){
-          window.dispatchEvent(new Event(storageKey));
-          window.codexPushControls.changed();
-        }
+        localStorage.setItem(storageKey,next);
+        stored=!merging||localStorage.getItem(storageKey)===next;
+      }catch{}
+      if(!stored){
+        // An oversized account save is rejected by the bridge. Restore its
+        // last accepted value without touching an intervening write.
+        if(window.codexMemory&&localStorage.getItem(storageKey)===before)window.codexPreferences.write(storageKey,before);
+        readNodes(latest);feedback(19);get('Alerts').open=true;
+      }else if(change){
+        window.dispatchEvent(new Event(storageKey));
+        window.codexPushControls.changed();
       }
-      catch{readNodes(latest);feedback(19);get('Alerts').open=true}
       if(change){
         render();visibility();
-        for(const next of document.querySelectorAll('#fissuresApp .fx-star')){
+        if(focusId)for(const next of document.querySelectorAll('#fissuresApp .fx-star')){
           if(next.dataset.favorite===focusId){next.focus({preventScroll:true});break}
         }
       }
+      return stored;
     });
   }
   const desktop=window.codexDesktop;
@@ -214,6 +230,50 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
     }catch{if(request===clipRequest&&cue==='custom'){cue='void';feedback(18)}}
     finally{if(request===clipRequest){clipLoading=false;options()}}
   }
+  // Groups carry node identities and display text only. Resolve the mission
+  // from our own directory or a known live node, never from a sender's label.
+  const groupKey=item=>key(item.mode,item.node);
+  function parseGroup(items){
+    if(!Array.isArray(items)||!items.length||items.length>200)throw Error('Fissure list');
+    const directory=new Map(),seen=new Set();
+    const index=(node,type,rail)=>{
+      if(typeof node==='string'&&typeof type==='string')directory.set(key(rail?2:0,node),[node,type]);
+    };
+    for(const item of favorites.values())index(item.node,item.missionType||'',item.mode===2);
+    for(const row of window.codexFissureModel.snapshot()?.rows||[])index(row?.node,row?.missionType,row?.isStorm);
+    for(const [node,type,rail] of window.codexFissureNodes)index(node,type,rail);
+    const text=s=>typeof s==='string'&&s.length<=150&&s===s.trim()&&!/[<>\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(s);
+    return items.map(item=>{
+      if(![0,1,2].includes(item?.mode)||Object.keys(item).length!==3||
+        !item.node||!text(item.node)||!text(item.missionType))throw Error('Fissure node');
+      const mode=item.mode,name=window.codexTauFissures.get(item.node)?.[0]||item.node;
+      const match=directory.get(key(mode===2?2:0,name));
+      if(!match||!text(match[0])||!text(match[1]))throw Error('Unknown fissure');
+      const id=key(mode,match[0]);
+      if(seen.has(id))throw Error('Duplicate fissure');
+      seen.add(id);
+      return {mode,node:match[0],missionType:match[1]};
+    });
+  }
+  window.createFavoriteGroups({
+    kind:'fissures',host:get('Groups'),key:groupKey,parse:parseGroup,
+    items:()=>[...favorites.values()].map(({mode,node,missionType})=>({mode,node,missionType:missionType||''})),
+    describe:({mode,node,missionType})=>{
+      const words=window.codexFissures[window.codexResolvedLanguage?.()]||window.codexFissures.en;
+      const place=node.replace(/^(.+) \(([^()]+)\)$/,(_,n,p)=>names(n)+' ('+names(p)+')');
+      return [words[mode+2],place,names(missionType)].filter(Boolean).join(' · ');
+    },
+    async add(items){
+      if(typeof window.codexSendShare!=='function'||typeof window.codexShareAccepted!=='function')return false;
+      try{
+        const selected=parseGroup(items);
+        unlock();
+        return await persist({},()=>{
+          for(const item of selected)if(!favorites.has(groupKey(item)))favorites.set(groupKey(item),item);
+        },null,true)===true;
+      }catch{return false}
+    }
+  });
   return {translate,restore,armed,awaitingAudio:()=>pendingAudio&&audible()&&player.ready()&&!clipLoading,check,watched,draw,show:m=>(!only||watched(m))&&matches(m),
     star:m=>star({mode:group(m),node:m.node,missionType:m.missionType,nodeKey:isTau(m)?m.nodeKey:undefined})};
 };

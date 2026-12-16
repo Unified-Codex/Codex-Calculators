@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {groupKey,valid} from '../accounts/preferences.mjs';
 import {social,recordResult,purgeSocial,consumeWatch} from '../portau-server/social.mjs';
 
 // The room service and directory are private bindings. No HTTP client, real
@@ -197,6 +198,34 @@ try{
     clear();
   }
   assert.deepEqual(events,Array(8).fill('b'.repeat(43)),'one inbox event per send or removal');
+  const fissure={mode:0,node:'Hepit (Void)',missionType:''};
+  const pin={board:'e',path:'',tier:'',mission:'',task:'',search:''};
+  const bounty={...pin,board:'z',path:'steel',tier:'5',mission:'SolNode231',task:'Exterminate',search:'S>A <95'};
+  const nodes=Array.from({length:200},(_,i)=>({...fissure,node:'Node '+i}));
+  for(const [kind,items] of [
+    ['fissures',[]],['fissures',[fissure,{...fissure,node:'HEPIT (VOID)',missionType:'Spy'}]],
+    ['fissures',[...nodes,fissure]],['fissures',nodes.map(r=>({...r,missionType:'中'.repeat(100)}))],
+    ...[{mode:3},{mode:'1'},{node:''},{node:'a'.repeat(151)},{missionType:1},{sound:'void'},{node:'<b>'}]
+      .map(change=>['fissures',[{...fissure,...change}]]),
+    ['bounties',[pin,pin]],['bounties',[{board:'e'}]],['bounties',[{...pin,board:''}]],
+    ...[{board:'x'},{path:'wrong'},{tier:'daily'},{mission:'constructor'},{mission:'tau:1'},{task:'__proto__'},
+      {search:'<script>'},{search:'s'.repeat(161)},{board:'t'},{hidden:true},{tier:1}]
+      .map(change=>['bounties',[{...bounty,...change}]])
+  ]){
+    assert.deepEqual(await submit(kind,JSON.stringify(items)),{problem:'invalid'});
+    assert(!valid({[groupKey]:JSON.stringify([{id:crypto.randomUUID(),name:'S>A',by:'Alpha',kind,items}])}));
+  }
+  for(const [kind,items] of [['fissures',nodes],['fissures',[fissure,{...fissure,mode:1},{...fissure,mode:2}]],
+    ['bounties',[pin,{...pin,board:'t'},bounty,{...pin,board:'',search:'Tent B'}]]]){
+    const payload=JSON.stringify(items);
+    assert.deepEqual(await submit(kind,' '+payload),{problem:'invalid'});
+    assert(valid({[groupKey]:JSON.stringify([{id:crypto.randomUUID(),name:'S>A',by:'Alpha',kind,items}])}));
+    assert.deepEqual(await submit(kind,payload),{ok:true});
+    const [entry]=(await act('b','inbox')).inbox;
+    assert.equal((await act('b','reviewShare',{shareId:entry.id})).share.payload,payload);
+    assert.deepEqual(await act('b','finishShare',{shareId:entry.id}),{ok:true});
+  }
+  clear();
   const filter={name:'Bravo',kind:'arbitrations',payload:code({})};
   for(const invalid of [{...filter,title:'S>A',from:'Charlie'},{...filter,title:'S>A',sender:'Charlie'},
     {...filter,kind:'plan',payload:plan(1),title:'No title here'},

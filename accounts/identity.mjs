@@ -1,4 +1,4 @@
-import {audioKey,purchaseKey,honorsKey} from './preferences.mjs';
+import {audioKey,purchaseKey,honorsKey,fissureKey,groupKey} from './preferences.mjs';
 // Only the Worker and its private Durable Objects import this module.
 export const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
   .replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
@@ -67,12 +67,16 @@ export async function totalAccounts(env) {
 // Preserve legacy rows and exact client strings for revision comparisons.
 const pairs=[
   ['codex-bounties-v1',audioKey,'rules','audio'],
+  [fissureKey,groupKey,'tracker','favoriteGroups'],
   [purchaseKey,honorsKey,'purchase','honors']
 ];
 function pack(prefs){
   const stored={...prefs};
   for(const [key,extra,base,field] of pairs)if(Object.hasOwn(prefs,extra)){
-    stored[key]=JSON.stringify({[base]:prefs[key],[field]:prefs[extra]});
+    const pair={[base]:prefs[key],[field]:prefs[extra]};
+    // Preserve the two legacy encodings. A native JSONB object for groups
+    // avoids escaping large, already serialized lists a second time.
+    stored[key]=extra===groupKey?pair:JSON.stringify(pair);
     delete stored[extra];
   }
   return stored;
@@ -81,7 +85,13 @@ function unpack(stored){
   const prefs={...stored};
   for(const [key,extra,base,field] of pairs)if(stored[key]){
     let packed;
-    try{packed=JSON.parse(stored[key])}catch{continue}
+    if(extra===groupKey){
+      // A plain string is a legacy fissure tracker. Leave malformed
+      // envelopes untouched so the account validator rejects the row.
+      packed=stored[key];
+      if(typeof packed!=='object'||Array.isArray(packed)||
+        Object.keys(packed).some(k=>![base,field].includes(k)||typeof packed[k]!=='string'))continue;
+    }else try{packed=JSON.parse(stored[key])}catch{continue}
     if(typeof packed?.[field]!=='string')continue;
     prefs[extra]=packed[field];
     if(packed[base]===undefined)delete prefs[key];else prefs[key]=packed[base];

@@ -1720,6 +1720,17 @@ async function checkFriends(){
       assert.equal(listeners().length,n,'one subscription per signed-in Portau menu');
     };
     await waitListeners(2);
+    const phonePage=mobile.pages()[0],trigger=phonePage.locator('#openInbox');
+    assert.equal(await trigger.getAttribute('title'),'Friends');
+    assert.equal(await trigger.locator('span').textContent(),'Friends');
+    assert.equal(await trigger.getAttribute('data-waiting'),null);
+    await trigger.click();await phonePage.locator('#friendPane').waitFor();
+    assert.equal(await phonePage.locator('#inboxTitle').textContent(),'Friends');
+    assert.deepEqual(await phonePage.locator('#shareTabs button').evaluateAll(items=>items.map(b=>b.id)),
+      ['friendsTab','inboxTab','inboxRefresh']);
+    await phonePage.click('#inboxTab');await phonePage.locator('#inboxPane').waitFor();
+    assert.equal(await phonePage.locator('#inboxTitle').textContent(),'Inbox');
+    await phonePage.click('#closeInbox');
     // A hub visit during a solo game pauses the relay. Leaving solo must
     // restore the live menu without requiring a second navigation.
     await b.locator('#ptSolo').click();
@@ -1747,8 +1758,23 @@ async function checkFriends(){
     assert(lost,'The incoming request recovered from a failed background read');
     assert.deepEqual(await field.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,document.activeElement===el]),
       ['Typing_123',2,4,true],'background updates must leave the name field intact');
+    // An incoming request pulses the button but must still open Friends.
+    await phonePage.locator('#openInbox[data-waiting]').waitFor();
+    await phonePage.emulateMedia({reducedMotion:'no-preference'});
+    assert.notEqual(await trigger.evaluate(el=>getComputedStyle(el).animationName),'none');
+    await phonePage.emulateMedia({reducedMotion:'reduce'});
+    assert.deepEqual(await trigger.evaluate(el=>{
+      const css=getComputedStyle(el);return [css.animationName,css.outlineStyle,css.outlineWidth];
+    }),['none','solid','2px']);
+    await trigger.click();await phonePage.locator('#friendPane').waitFor();
+    assert.equal(await phonePage.locator('#friendsTab').textContent(),'Friends (1)');
+    assert.equal(await phonePage.locator('#inboxTab').textContent(),'Inbox');
+    assert.equal(await phonePage.locator('#friendsTab').getAttribute('aria-pressed'),'true');
+    await phonePage.click('#closeInbox');
+    await phonePage.emulateMedia({reducedMotion:'no-preference'});
     await action(b,'accept').click();
     await action(b,'invite').waitFor();
+    await phonePage.locator('#openInbox[data-waiting]').waitFor({state:'hidden'});
     await action(a,'invite').waitFor({timeout:3000});
     // Drop both feeds. Changes committed during a disconnect must be caught
     // on re-subscription without a click, a reload or a periodic list read.
@@ -1812,9 +1838,36 @@ async function checkFriends(){
     await shared.page.locator('#shareToast').filter({hasText:'Nova_One'}).waitFor();
     const {frame,page}=receiver;
     await page.locator('#inboxBadge').filter({hasText:'1'}).waitFor();
+    // A second friend request and a message are both pending. The message
+    // takes priority on open, while a manual switch stays on Friends.
+    const third=await setup(desktopSize,null,rooms);
+    try{
+      const guest=await open(third,random(),'google','/?tool=home',destination);
+      await guest.page.fill('#handleField','Sun_Three');await guest.page.click('#handleSave');
+      await waitName(guest.frame,'Sun_Three');
+      await guest.frame.locator('#rivenLanguage').selectOption('es');
+      await guest.page.locator('#openInbox[title="Amigos"]').waitFor();
+      await guest.page.click('#openInbox');await guest.page.locator('#friendPane').waitFor();
+      assert.equal(await guest.page.locator('#inboxTitle').textContent(),'Amigos');
+      assert.equal(await guest.page.locator('#inboxTab').textContent(),'Bandeja de entrada');
+      await guest.page.fill('#friendField','Nova_One');await guest.page.click('#friendAdd');
+      await page.locator('#inboxBadge').filter({hasText:'2'}).waitFor();
+      await page.click('#openInbox');await page.locator('#inboxPane').waitFor();
+      assert.equal(await page.locator('#inboxTitle').textContent(),'Inbox');
+      assert.equal(await page.locator('#inboxTab').textContent(),'Inbox (1)');
+      assert.equal(await page.locator('#friendsTab').textContent(),'Friends (1)');
+      await page.click('#friendsTab');
+      await page.click('#friendList [data-action="decline"]');
+      await page.locator('#inboxBadge').filter({hasText:'1'}).waitFor();
+      assert.equal(await page.locator('#friendsTab').getAttribute('aria-pressed'),'true');
+      await page.click('#closeInbox');
+      await guest.page.locator('#status').filter({hasText:'Sincronizado'}).waitFor();
+    }finally{await third.close()}
     await page.click('#openInbox');
     const review=page.locator('#inboxList [data-review]').first();
     await review.waitFor();
+    assert.equal(await page.locator('#inboxTab').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#friendsTab').textContent(),'Friends');
     const message=await review.getAttribute('data-review');
     await review.click();
     await frame.locator('#rivenSharePreview').filter({hasText:'Soma Prime'}).waitFor();
@@ -1848,6 +1901,7 @@ async function checkFriends(){
     await page.locator('#shareToast').filter({hasText:'Saved separately'}).waitFor();
     await page.locator('#inboxBadge').waitFor({state:'hidden'});
     assert.equal(saved().length,1);
+    assert.equal(await page.locator('#openInbox').getAttribute('data-waiting'),null);
     // Different setups can have the same name. Keep the recipient's existing
     // entry, show the sender's exact title, then save a separate copy.
     const title='Crit > Damage & Reload';
@@ -1934,6 +1988,52 @@ async function checkFriends(){
     assert.equal(await config.locator('option').filter({hasText:filterName}).count(),0);
     assert.equal(await senderAt('#arbConfig').inputValue(),'c:'+filterName);
     console.log('Named Arbitration share, sender attribution and independent deletion passed.');
+    // Both trackers share their selected favorites, never live rows or
+    // credentials. Verify persistence and opt-in using two signed-in accounts.
+    const groupKey='codex-favorite-groups-v1';
+    const memory=k=>frame.locator('body').evaluate((_,key)=>window.codexMemory.getItem(key),k);
+    let currentTool='arbitrations';
+    for(const [kind,host,setting,seed] of [
+      ['fissures','#fxGroups','codex-fissure-favorites-v1',{sound:'',volume:32,nodes:[{mode:0,node:'Hepit (Void)',missionType:'Capture'}]}],
+      ['bounties','#btGroups','codex-bounties-v1',[{board:'z'}]]
+    ]){
+      await senderAt('#'+currentTool+'App [data-calc-back]').click();
+      await senderAt('body').evaluate((_,[k,v])=>window.codexMemory.setItem(k,JSON.stringify(v)),[setting,seed]);
+      await senderAt('[data-open-calculator="'+kind+'"]').click();
+      const topic='Favorites '+kind;
+      await senderAt(host+' .fg-open').click();
+      await senderAt(host+' .fg-name').fill(topic);
+      await senderAt(host+' .fg-send').click();
+      await shared.page.locator('#shareRecipient').selectOption('Nova_One');
+      assert.equal(await shared.page.locator('#inboxTitle').textContent(),topic);
+      await shared.page.click('#shareSend');
+      await page.locator('#openInbox[data-waiting]').waitFor();
+      await page.click('#openInbox');
+      await page.locator('#inboxList strong').filter({hasText:topic}).waitFor();
+      const groupID=await review.getAttribute('data-review');
+      await review.click();
+      const recipient=frame.locator(host);
+      await recipient.locator('.fg-accept').waitFor();
+      const initial=await memory(setting);
+      await recipient.locator('.fg-accept').click();
+      await recipient.locator('.fg-dialog').waitFor({state:'hidden'});
+      assert.equal(await memory(setting),initial);
+      const row=JSON.parse(await memory(groupKey)).find(g=>g.id===groupID);
+      assert.equal(row.by,'Moon_Two');assert.equal(row.name,topic);assert.equal(row.kind,kind);
+      await recipient.locator('.fg-open').click();
+      await recipient.locator('.fg-select').selectOption(groupID);
+      await recipient.locator('.fg-add').click();
+      await recipient.locator('.fg-dialog').waitFor({state:'hidden'});
+      const own=JSON.parse(await memory(setting));
+      if(kind==='fissures'){
+        assert(own.nodes.some(n=>n.node==='Hepit (Void)'&&n.mode===0));
+        assert.notEqual(own.volume,32);
+      }else assert(own.some(f=>f.board==='z'));
+      await page.locator('#openInbox[data-waiting]').waitFor({state:'hidden'});
+      currentTool=kind;
+    }
+    assert.equal(JSON.parse(await memory(groupKey)).length,2);
+    console.log('Friends inbox delivered both favorite groups separately. Opt-in additions passed.');
     await shared.page.close();await page.close();
     console.log('Signed-in Riven send, private review, failed-save recovery and duplicate prevention passed.');
     await action(b,'remove').click();await action(b,'invite').waitFor({state:'hidden'});

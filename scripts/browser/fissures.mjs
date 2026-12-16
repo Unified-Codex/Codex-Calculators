@@ -241,4 +241,77 @@ export default async function fissures({$,page,wait,overflow}){
     assert.equal(await $('#fxRows article').count(),0,'Independent confirmation allows an empty rotation');
     assert.equal((await snapshot()).rows.length,0);
   }finally{await recovery.evaluate(f=>f.restore());await recovery.dispose()}
+
+  // Personal stars and accepted groups stay separate until an explicit add.
+  const groups=$('#fxGroups'),dialog=groups.locator('.fg-dialog');
+  assert(await groups.isHidden());
+  const before=await page.evaluate(()=>{
+    const stars=localStorage.getItem('codex-fissure-favorites-v1');
+    const groups=localStorage.getItem('codex-favorite-groups-v1');
+    window.codexSendShare=(kind,payload,title)=>{window.fxSent={kind,payload,title};return true};
+    window.codexShareAccepted=async id=>{window.fxAck=id;return true};
+    document.dispatchEvent(new Event('codex-language-changed'));
+    return {stars,groups};
+  });
+  const own=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('codex-fissure-favorites-v1')));
+  const open=async()=>{await groups.locator('.fg-open').click();await dialog.waitFor()};
+  const id='61ee9f0c-7953-40dc-9190-1ed118ad311a';
+  try{
+    await open();
+    await groups.locator('.fg-name').fill('Omnia runs');
+    await groups.locator('.fg-send').click();
+    await dialog.waitFor({state:'hidden'});
+    const sent=await page.evaluate(()=>window.fxSent);
+    assert.equal(sent.kind,'fissures');assert.equal(sent.title,'Omnia runs');
+    const shared=JSON.parse(sent.payload);
+    assert.equal(shared.length,JSON.parse(before.stars).nodes.length);
+    assert(shared.some(row=>row.mode===1&&row.node==='Coral (Perita)'));
+    for(const row of shared)assert.deepEqual(Object.keys(row).sort(),['missionType','mode','node']);
+    const review=items=>page.evaluate(([items,id])=>
+      window.codexShareTypes.fissures(JSON.stringify(items),'Test_Tenno',id,'Relics'),[items,id]);
+    const hepit={mode:0,node:'Hepit (Void)',missionType:'Capture'};
+    assert.equal(await review([{...hepit,mode:2}]),false);
+    assert.equal(await review([hepit,{...hepit,node:'HEPIT (Void)'}]),false);
+    assert.equal(await review([{...hepit,volume:99}]),false);
+    await review([hepit,{...hepit,mode:1},{mode:0,node:'TauNode155',missionType:'Defense'},
+      {mode:2,node:'Erato (Veil)',missionType:'Orphix'}]);
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(),/Coral/);
+    assert.match(await dialog.innerText(),/Railjack/);
+    await groups.locator('.fg-accept').click();await dialog.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>window.fxAck),id);
+    assert.deepEqual(await own(),JSON.parse(before.stars));
+    await open();
+    await groups.locator('.fg-select').selectOption(id);
+    assert.match(await groups.locator('.fg-select option[value="'+id+'"]').getAttribute('title'),/Test_Tenno/);
+    // Another tab writes immediately before the locked union. Simulate a
+    // delayed storage event and require the add to preserve the new fields.
+    const latest=await page.evaluate(()=>{
+      const key='codex-fissure-favorites-v1',data=JSON.parse(localStorage.getItem(key));
+      data.volume='31';data.nodes.push({mode:0,node:'Ukko (Void)',missionType:'Capture'});
+      localStorage.setItem(key,JSON.stringify(data));return data;
+    });
+    await groups.locator('.fg-add').click();await dialog.waitFor({state:'hidden'});await settle();
+    const merged=await own();
+    assert.deepEqual({...merged,nodes:[]},{...latest,nodes:[]});
+    assert.equal(merged.nodes.length,latest.nodes.length+3);
+    assert.deepEqual(merged.nodes.slice(0,latest.nodes.length),latest.nodes);
+    assert(merged.nodes.some(row=>row.mode===0&&row.node==='Coral (Perita)'&&row.missionType==='Harvest'));
+    assert(merged.nodes.some(row=>row.mode===2&&row.node==='Erato (Veil)'));
+    assert(merged.nodes.some(row=>row.mode===1&&row.node==='Hepit (Void)'));
+    await open();await groups.locator('.fg-select').selectOption(id);
+    await groups.locator('.fg-delete').click();await groups.locator('.fg-confirm').click();
+    await wait(()=>!JSON.parse(localStorage.getItem('codex-favorite-groups-v1')||'[]').some(g=>g.id==='61ee9f0c-7953-40dc-9190-1ed118ad311a'));
+    assert.deepEqual(await own(),merged);
+    if(await dialog.isVisible())await groups.locator('.fg-close').click();
+  }finally{
+    await page.evaluate(({stars,groups})=>{
+      delete window.codexSendShare;delete window.codexShareAccepted;delete window.fxSent;delete window.fxAck;
+      for(const [key,value] of [['codex-fissure-favorites-v1',stars],['codex-favorite-groups-v1',groups]]){
+        if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);
+        window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}));
+      }
+      document.dispatchEvent(new Event('codex-language-changed'));
+    },before);
+  }
 }

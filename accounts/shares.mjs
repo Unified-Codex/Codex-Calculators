@@ -2,7 +2,7 @@
 // recipient explicitly opens a message. The frame cannot select a recipient.
 const shareBox=$('shareDialog'),shareTrigger=$('openInbox');
 const inboxText=()=>inboxWords(document.documentElement.lang);
-let inboxPage='inbox',shareDraft=null,shareSerial=0,shareBusy=false,shareTimer,shareRefresh=false;
+let inboxPage='friends',shareDraft=null,shareSerial=0,shareBusy=false,shareTimer,shareRefresh=false;
 let inboxCount=0,incomingCount=0,shareView=tool;
 const isHandle=name=>typeof name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(name);
 const contactsOf=(profile,key)=>Array.isArray(profile?.[key])?profile[key].filter(isHandle):[];
@@ -10,16 +10,20 @@ const sharingReady=()=>onNew&&active&&!signingOut;
 function inboxLabelsUpdate(){
   const w=inboxText();
   for(const el of document.querySelectorAll('[data-inbox]'))el.textContent=w[el.dataset.inbox];
-  const type=shareDraft?w[shareDraft.kind]:w.inbox;
-  $('inboxTitle').textContent=shareDraft?.title||type;
-  $('shareKind').hidden=!shareDraft?.title||shareDraft.title===type;
+  const draft=inboxPage==='compose'?shareDraft:null;
+  const type=draft?w[draft.kind]:inboxPage==='inbox'?w.inbox:w.friends;
+  $('inboxTitle').textContent=draft?.title||type;
+  $('shareKind').hidden=!draft?.title||draft.title===type;
   $('shareKind').textContent=$('shareKind').hidden?'':type;
   $('shareAuthor').textContent=publicName?w.as.replace('{name}',publicName):'';
   const total=inboxCount+incomingCount;
   $('inboxBadge').hidden=!total;$('inboxBadge').textContent=total?String(total):'';
   $('friendsTab').textContent=w.friends+(incomingCount?' ('+incomingCount+')':'');
-  shareTrigger.title=w.inbox+' · '+w.friends;
-  shareTrigger.setAttribute('aria-label',shareTrigger.title+(total?' ('+total+')':''));
+  $('inboxTab').textContent=w.inbox+(inboxCount?' ('+inboxCount+')':'');
+  shareTrigger.toggleAttribute('data-waiting',total>0);
+  shareTrigger.title=[w.friends,incomingCount&&w.incoming+' ('+incomingCount+')',
+    inboxCount&&w.inbox+' ('+inboxCount+')'].filter(Boolean).join(' · ');
+  shareTrigger.setAttribute('aria-label',shareTrigger.title);
 }
 function inboxMessage(text){$('inboxStatus').textContent=text||''}
 function inboxToast(text){
@@ -61,7 +65,7 @@ function shareElement(tag,text,cls){
 }
 function inboxButton(label,click,primary=false){
   const node=shareElement('button',inboxText()[label],primary?'inbox-primary':'');
-  node.type='button';node.onclick=click;node.dataset.action=label;
+  node.type='button';node.onclick=click;node.dataset.action=label;node.dataset.inbox=label;
   return node;
 }
 function inboxRow(name,type,subtitle,title){
@@ -89,6 +93,8 @@ function displayInbox(entries){
     if(!validShareReview({...entry,payload:'x'})||entry.created>8640000000000000)continue;
     const {id,kind,from,created,title}=entry;
     const {row,actions,main}=inboxRow(from,w[kind],date.format(created),title);
+    const type=main.querySelector(title?'.inbox-kind':'strong');
+    if(type)type.dataset.inbox=kind;
     main.id='share-info-'+id;
     const review=inboxButton('review',()=>void shareTask(async(run,call)=>{
       const data=await call('reviewShare',{id});
@@ -116,7 +122,7 @@ function displayFriends(profile){
   for(const [key,buttons] of Object.entries(groups)){
     const names=contactsOf(profile,key);
     if(!names.length)continue;
-    list.append(shareElement('h2',w[key]));
+    const group=shareElement('h2',w[key]);group.dataset.inbox=key;list.append(group);
     for(const name of names){
       const {row,actions}=inboxRow(name);
       for(const action of buttons){
@@ -177,27 +183,39 @@ async function shareTask(work){
     }
   }
 }
-function loadShares(next){
-  if(shareBusy)return;
+function selectSharePage(next){
   inboxPage=next;
   inboxLabelsUpdate();
   $('shareTabs').hidden=next==='compose';
   $('backToShare').hidden=next==='compose'||!shareDraft;
   $('inboxTab').setAttribute('aria-pressed',String(next==='inbox'));
   $('friendsTab').setAttribute('aria-pressed',String(next==='friends'));
+}
+function loadShares(next){
+  if(shareBusy)return;
+  // Use the last known count immediately, then check the latest profile on
+  // this click. A request alone belongs in Friends. Never switch a manual tab.
+  const automatic=next==='auto';
+  const choose=()=>automatic?(inboxCount?'inbox':'friends'):next;
+  selectSharePage(choose());
   $('nameNeeded').hidden=true;
   for(const id of ['inboxPane','friendPane','shareCompose'])$(id).hidden=true;
   return shareTask(async(run,call)=>{
     const data=await call('list');
     if(!data||!acceptProfile(data))return;
+    if(inboxPage!==choose())selectSharePage(choose());
     if(!publicName){$('nameNeeded').hidden=false;return}
-    if(next==='compose'){
+    if(inboxPage==='compose'){
       showRecipients(data.profile);$('shareCompose').hidden=false;
-    }else if(next==='friends'){
+    }else if(inboxPage==='friends'){
       displayFriends(data.profile);$('friendPane').hidden=false;
     }else{
       const result=await call('inbox');
       if(!Array.isArray(result?.inbox)){if(run()&&result)inboxMessage(inboxText().unavailable);return}
+      // A share may expire or be accepted elsewhere between the two reads.
+      if(automatic&&!result.inbox.length){
+        inboxCount=0;selectSharePage('friends');displayFriends(data.profile);$('friendPane').hidden=false;return;
+      }
       displayInbox(result.inbox);$('inboxPane').hidden=false;
       inboxCount=result.inbox.length;inboxLabelsUpdate();
     }
@@ -207,7 +225,7 @@ function showShares(draft=null){
   if(!sharingReady()||shareBox.open||document.querySelector('dialog[open]'))return;
   shareDraft=draft;
   shareBox.showModal();
-  void loadShares(draft?'compose':'inbox');
+  void loadShares(draft?'compose':'auto');
 }
 function openSend(kind,payload,title){
   if(validShareBody(kind,payload,title))showShares({kind,payload,title});

@@ -413,8 +413,11 @@ function attachPortau(link) {
     const generation=profileGeneration;
     const result=await request('portau',{binding,action,name});
     if(current()){
-      if(!claiming&&(action==='claim'||action==='erase'||action==='list'&&generation===profileGeneration)){
-        acceptProfile(result,action!=='list');
+      // A Portau decision can resolve a pending request or remove a pending
+      // message. Use its returned profile immediately. Watch tickets have none.
+      const changedName=action==='claim'||action==='erase';
+      if(!claiming&&action!=='watch'&&(changedName||generation===profileGeneration)){
+        acceptProfile(result,changedName);
       }
       reply.postMessage(result.error?{problem:'unavailable'}:result);
     }
@@ -644,6 +647,7 @@ function check(data) {
 // Only push keys whose open views can consume a change. Other settings
 // still advance the server revision. Detect stale edits via the frame's previous value.
 const liveKeys=new Set([audioKey,'codex-fissure-favorites-v1','codex-bounties-v1','codex-bounties-v1-hidden',
+  'codex-favorite-groups-v1',
   'codex-arbitrations-v1','codex-arbitrations-v1-configs','codex-calcs-weekly-tracker-v1',
   'codex-calcs-weekly-hidden-v1','codex-teshin-weekly-purchase-v1','codex-teshin-v1','codex-dashboard-v1',
   'codex-circuit-wishlist-v1','codex-hidden-tools-v1','codex-tool-order-v2','codex-tools-default-page-v1',

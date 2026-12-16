@@ -5,7 +5,7 @@ import {publicRotations,rotations} from './rotations.mjs';
 import {fetchSnapshots,supplement} from './rotation-recovery.mjs';
 import {fake} from './fixture.mjs';
 import {handle} from './routes.mjs';
-import {keys,valid,validSnapshot,merge,audioKey,honorsKey} from './preferences.mjs';
+import {keys,valid,validSnapshot,merge,audioKey,honorsKey,fissureKey,groupKey} from './preferences.mjs';
 import {digest,random,deviceLifetime,cleanPortau} from './identity.mjs';
 import {languages,storageLabels,handleLabels} from './words.mjs';
 import {moveText} from './move-text.mjs';
@@ -476,6 +476,50 @@ test('Honors favorites and weekly purchases stay independent under the existing 
   }
   assert.deepEqual(merge({},stars,bought),{prefs:{...bought,...stars},conflicts:[]});
 });
+const fissureFavorite={mode:1,node:'Hepit (Void)',missionType:'Capture'};
+const boardPin={board:'z',path:'',tier:'',mission:'',task:'',search:''};
+const bountyFavorite={...boardPin,tier:'5',mission:'SolNode231',task:'ZarimanExterminateFastCompleteChallenge',search:'S>A <90'};
+test('favorite groups and tracker preferences round-trip independently in the existing database slot',async()=>{
+  const {api,sign,rows}=fake(),session=cookie(await sign(random()));
+  const load=async()=>(await api('load',{},session)).json();
+  const group={kind:'fissures',by:'Amber',name:'S>A',id:crypto.randomUUID(),items:[fissureFavorite]};
+  const board={...group,kind:'bounties',id:crypto.randomUUID(),items:[boardPin,bountyFavorite]};
+  const groups=list=>({[groupKey]:JSON.stringify(list)});
+  const tracker={[fissureKey]:JSON.stringify({nodes:[fissureFavorite],sound:'void',volume:70})};
+  const rules={'codex-bounties-v1':JSON.stringify([bountyFavorite,{board:'z'}])};
+  const both=groups([group,board]);
+  const items=Array.from({length:200},(_,i)=>({...boardPin,search:'foo'+i}));
+  const large=groups(Array.from({length:9},(_,i)=>({...board,id:crypto.randomUUID(),name:'List '+i,items})));
+  for(const prefs of [tracker,{...tracker,...both,...rules},both,groups([]),{...tracker,...large},tracker]){
+    const {binding,revision}=await load();
+    assert.equal((await api('save',{binding,revision,prefs},session)).status,200);
+    const stored=[...rows.values()][0].preferences;
+    assert(Object.hasOwn(stored,fissureKey)&&!Object.hasOwn(stored,groupKey));
+    if(!prefs[groupKey])assert.equal(stored[fissureKey],tracker[fissureKey]);
+    else{
+      const packed=stored[fissureKey];
+      assert.equal(typeof packed,'object');
+      assert.equal(packed.tracker,prefs[fissureKey]);
+      assert.equal(packed.favoriteGroups,prefs[groupKey]);
+      assert(Buffer.byteLength(JSON.stringify(stored))<262144);
+    }
+    assert.deepEqual((await load()).prefs,prefs);
+  }
+  assert.deepEqual(merge({},tracker,both),{prefs:{...tracker,...both},conflicts:[]});
+  assert.deepEqual(merge(both,groups([group]),groups([board])).conflicts,[groupKey]);
+  assert.deepEqual(merge(both,groups([]),{...both,...tracker}),{prefs:{...tracker,...groups([])},conflicts:[]});
+  assert(!valid({[fissureKey]:'{"favoriteGroups":"[]"}'}));
+  const stored=[...rows.values()][0].preferences;
+  for(const malformed of [{tracker:'{}'},{favoriteGroups:[]},{favoriteGroups:'[]',tracker:{}},
+    {favoriteGroups:'[]',unexpected:true}]){
+    stored[fissureKey]=malformed;
+    assert.equal((await api('load',{},session)).status,422);
+  }
+  assert(!valid(groups([group,group])));
+  for(const bad of [{name:'<script>'},{id:'bad'},{by:'invalid user'},{kind:'loadout'},{items:[]},
+    {secret:'private'},{items:[{...fissureFavorite,sound:'custom'}]}])
+    assert(!valid(groups([{...group,...bad}])));
+});
 test('reconcile an undone write whose acknowledgement was lost without replacing unrelated fields',()=>{
   const key='rc-pal',base={[key]:'gold'},other={'riven-language-preference':'ja'};
   const attempted=new Set([key]);
@@ -526,7 +570,7 @@ test('field policy, merge and translations',()=>{
   assert(!valid({'codex-arbitrations-v1':'{"q":"<script>"}'}));
   assert(!valid({'codex-arbitrations-v1-configs':'{"active":"c:<img>"}'}));
   assert(!valid({'codex-dashboard-v1':'{"name":"S>A"}'}));
-  for(const key of keys.filter(k=>k!==audioKey&&k!==honorsKey))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
+  for(const key of keys.filter(k=>![audioKey,honorsKey,groupKey].includes(k)))assert.ok(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8').includes("'"+key+"'"));
   assert.ok(valid({'rc-pal':'','codex-calcs-weekly-tracker-v1':'{"counts":{"test":1}}'}));
   const honors=favorites=>valid({[honorsKey]:JSON.stringify({favorites,volume:55,sound:'void'})});
   assert(honors(['umbra','kuva','kitgun','forma','zaw','endo','rifle','shotgun']));
@@ -656,6 +700,20 @@ test('the friend inbox binds both users, hides payloads and accepts only recipie
   assert.deepEqual(entry,{id:entry.id,from:'Amber',kind:'riven',created:entry.created,title:named.title});
   assert.deepEqual(await submit(b,{action:'reviewShare',id:entry.id}),{share:{...entry,payload:named.payload}});
   assert.deepEqual(await submit(b,{action:'finishShare',id:entry.id}),{ok:true});
+  for(const [kind,items] of [['fissures',[fissureFavorite]],['bounties',[boardPin,bountyFavorite]]]){
+    const send={...cmd,kind,title:'S>A',payload:JSON.stringify(items)};
+    assert.equal((await a.social({...send,title:'a'.repeat(41)})).status,400);
+    assert.deepEqual(await submit(c,send),{problem:'missing'});
+    assert.deepEqual(await submit(a,send),{ok:true});
+    const [summary]=(await submit(b,{action:'inbox'})).inbox;
+    const read={action:'reviewShare',id:summary.id},finish={action:'finishShare',id:summary.id};
+    assert.equal(summary.title,send.title);assert.equal(summary.from,'Amber');
+    assert.deepEqual(await submit(b,read),{share:{...summary,payload:send.payload}});
+    assert.deepEqual(await submit(c,read),{problem:'missing'});
+    assert.deepEqual(await submit(a,finish),{problem:'missing'});
+    assert.equal((await b.social({...finish,binding:c.binding})).status,401);
+    assert.deepEqual(await submit(b,finish),{ok:true});
+  }
   b.env.PORTAU=null;
   assert.deepEqual(await submit(b,{action:'inbox'}),{problem:'unavailable'});
 });
