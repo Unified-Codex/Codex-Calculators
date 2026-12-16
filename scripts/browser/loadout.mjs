@@ -149,6 +149,14 @@ export default async function loadout({$,page,wait}){
   await wait(()=>document.documentElement.lang==='ru');
   await $('#lrExcludeCategory').selectOption('primary');
   const search=$('#lrExcludeSearch'),choice=$('#lrExcludeList input');
+  const first=await choice.first().elementHandle(),shown=await choice.count();
+  await $('#lrMoreItems').focus();
+  await $('#lrMoreItems').press('Enter');
+  assert(await choice.count()>shown);
+  assert(await first.evaluate(el=>el.isConnected),'More must retain existing exclusion rows');
+  assert(await choice.nth(shown).evaluate(el=>el===document.activeElement&&
+    el.getAttribute('aria-label').endsWith(el.parentElement.textContent)),'Continue at the first new translated row');
+  await first.dispose();
   for(const term of ['Acceltra','Акцельтра']){
     await search.fill(term);
     assert.equal(await choice.count(),1);

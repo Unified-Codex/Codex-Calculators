@@ -206,24 +206,30 @@ function searchable(item){
  }
  return exclusionIndex.get(item);
 }
-function renderExcluded(){if(!catalog){dom.excludeList.textContent=tr('loading');return;}
+function renderExcluded(start=0){if(!catalog){dom.excludeList.textContent=tr('loading');return;}
  const cat=dom.category.value,query=dom.search.value.trim().toLocaleLowerCase('en-US');
  const items=catalog.categories[cat]||[];
  // Opening the list or switching languages with an empty query only needs
  // the visible page. Build the localized search index on the first search.
  const filtered=query?items.filter(x=>searchable(x).includes(query)):items;
- const excluded=new Set(settings.excluded);
- dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;dom.excludeList.replaceChildren();
- if(!filtered.length)dom.excludeList.textContent=tr('noMatch');
- for(const item of filtered.slice(0,shown)){
-  const label=document.createElement('label');label.className='lr-exclude-row';const input=document.createElement('input');input.type='checkbox';input.checked=excluded.has(keyOf(cat,item));input.setAttribute('aria-label',tr('exclude')+' · '+displayEquipment(item.name));
+ const excluded=new Set(settings.excluded),prefix=tr('exclude')+' · ';
+ const page=document.createDocumentFragment();
+ dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;
+ if(!filtered.length)page.textContent=tr('noMatch');
+ for(const item of filtered.slice(start,shown)){
+  const name=displayEquipment(item.name);
+  const label=document.createElement('label');label.className='lr-exclude-row';
+  const input=document.createElement('input');input.type='checkbox';input.checked=excluded.has(keyOf(cat,item));
+  input.setAttribute('aria-label',prefix+name);
   input.addEventListener('change',()=>{const key=keyOf(cat,item);
    const locked=input.checked&&settings.locks.includes(cat)&&settings.rolls[cat]&&keyOf(cat,settings.rolls[cat])===key;
    settings.excluded=input.checked?[...new Set([...settings.excluded,key])]:settings.excluded.filter(x=>x!==key);reconcileIncarnonModifier();save();
    if(locked)setStatus(()=>tr('cleared')+' · '+item.name);
    dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;renderSlots();renderMods();});
-  label.append(input,document.createTextNode(displayEquipment(item.name)));dom.excludeList.append(label);
+  label.append(input,document.createTextNode(name));page.append(label);
  }
+ if(start)dom.excludeList.append(page);
+ else dom.excludeList.replaceChildren(page);
  dom.more.hidden=filtered.length<=shown;dom.more.textContent=tr('remaining')+' · '+Math.max(0,filtered.length-shown);
 }
 function syncForm(){for(const id of ['companion','archgun']){
@@ -414,7 +420,11 @@ $('lrSurprise').addEventListener('click',()=>{const selection=MODS.map(x=>x[0]).
 $('lrClearModifiers').addEventListener('click',()=>{settings.modifiers=[];settings.only='none';reconcileSlots();save();syncFormValues();renderMods();renderSlots();});
 dom.category.addEventListener('change',()=>{shown=90;dom.search.value='';renderExcluded();});
 dom.search.addEventListener('input',()=>{shown=90;renderExcluded();});
-dom.more.addEventListener('click',()=>{shown+=90;renderExcluded();});
+dom.more.addEventListener('click',event=>{
+ const start=shown,keyboard=event.detail===0&&document.activeElement===dom.more;
+ shown+=90;renderExcluded(start);
+ if(keyboard)dom.excludeList.children[start]?.querySelector('input')?.focus();
+});
 dom.refresh.addEventListener('click',()=>{check(true);});
 $('lrImport').addEventListener('change',async e=>{try{await importFile(e.target.files[0]);}catch{setStatus('fileError');}e.target.value='';});
 $('lrResetExclusions').addEventListener('click',()=>{if(!settings.excluded.length)return;if(!confirm(window.rivenLongTranslate('Clear equipment exclusions?')+' ('+settings.excluded.length+')'))return;settings.excluded=[];save();renderExcluded();renderSlots();});
