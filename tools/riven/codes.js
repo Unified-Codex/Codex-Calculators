@@ -121,19 +121,24 @@ function decodeSharedRivenInput(raw){
   return decodeSharedSetupUrl(value);
 }
 // The sender and message ID come from the inbox, never from the Riven payload.
-function receivedRiven(payload,from,id){
+function receivedRiven(payload,from,id,title){
   if(typeof payload!=='string'||!/^RV[123]-[A-Za-z0-9_-]{7,1000}$/.test(payload)||
      typeof from!=='string'||!/^[A-Za-z0-9_]{3,20}$/.test(from)||
      typeof id!=='string'||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))throw Error('Invalid Riven message');
+  if(title!==undefined&&(typeof title!=='string'||!title||title!==title.trim()||title.length>80||
+    /[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]|<(?!\s|\d|$)/.test(title)))throw Error('Invalid Riven title');
   const snap=validateSnapshot(decodeRivenCode(payload));
   if(!snap)throw Error('Invalid Riven message');
-  return {...snap,shareId:id,sharedBy:from};
+  return {...snap,shareId:id,sharedBy:from,...(title?{name:title,namedShare:true}:{})};
 }
 function receivedRivenName(snap,list){
-  const base=(snap.sharedBy+' · '+(snap.weaponName||rivenLabel(W[snap.w]))+' · R'+snap.rank).slice(0,68);
+  const base=snap.name||(snap.sharedBy+' · '+(snap.weaponName||rivenLabel(W[snap.w]))+' · R'+snap.rank).slice(0,68);
   const used=new Set(list.map(item=>String(item?.name||'').trim().toLowerCase()));
   let name=base;
-  for(let i=2;used.has(name.toLowerCase());i++)name=base+' ('+i+')';
+  for(let i=2;used.has(name.toLowerCase());i++){
+    const suffix=' ('+i+')';
+    name=base.slice(0,80-suffix.length).replace(/[\ud800-\udbff]$/,'').trimEnd()+suffix;
+  }
   return name;
 }
 $('importRivenUrlBtn').addEventListener('click',()=>{
@@ -154,19 +159,42 @@ function refreshRivenSend(){
 }
 refreshRivenSend();
 document.addEventListener('codex-language-changed',refreshRivenSend);
-$('shareSetupBtn').addEventListener('click',()=>{
+function sendRivenSetup(row){
   if(typeof window.codexSendShare!=='function')return;
-  let code;
-  try{code=encodeRivenCode(setupSnapshot())}
-  catch(e){setStatus(window.rivenLocalizeCodeError?.(e.message)||e.message);return}
-  window.codexSendShare('riven',code);
-});
-window.codexShareTypes.riven=async(payload,from,id)=>{
-  const snap=receivedRiven(payload,from,id),cfg=C[snap.c];
-  showSetupDialog(rivenUi('Riven from {name}').replace('{name}',from),
-    'Accept to save a new setup. Your current selections will stay the same.');
+  const warn=message=>{if(row)setupMessage.textContent=message;else setStatus(message)};
+  if(row&&!rivenSaveExists(row)){
+    openLoadDialog();
+    warn(rivenUi('That saved configuration could not be found. Refresh the list and try again.'));
+    return;
+  }
+  let code,source=row;
+  try{
+    code=encodeRivenCode(row||setupSnapshot());
+    if(!row&&selectedRivenSave&&rivenSaveExists(selectedRivenSave)&&encodeRivenCode(selectedRivenSave)===code)source=selectedRivenSave;
+  }catch(e){warn(window.rivenLocalizeCodeError?.(e.message)||e.message);return}
+  // The generated label for an untitled delivery contains the previous sender.
+  // Never forward it as a custom title to a different friend.
+  const title=source&&(!source.shareId||source.namedShare)?source.name.trim():undefined;
+  if(window.codexSendShare('riven',code,title)===false){
+    warn(rivenUi('This setup is not compatible with the current calculator.'));
+    return;
+  }
+  if(row)closeSetupDialog();
+}
+$('shareSetupBtn').addEventListener('click',()=>sendRivenSetup());
+window.codexShareTypes.riven=async(payload,from,id,title)=>{
+  const snap=receivedRiven(payload,from,id,title),cfg=C[snap.c];
+  const sender=rivenUi('Riven from {name}').replace('{name}',from);
+  showSetupDialog(sender,'Accept to save a new setup. Your current selections will stay the same.');
   const preview=document.createElement('section'),heading=document.createElement('b');
   preview.id='rivenSharePreview';
+  if(title){
+    setupTitle.dataset.localized='';
+    setupTitle.dir='auto';setupTitle.textContent=title;setupTitle.title=sender;
+    const byline=document.createElement('small');
+    byline.className='riven-sender';byline.textContent=sender;
+    preview.append(byline);
+  }
   heading.textContent=[snap.weaponName&&weaponDisplayName(snap.weaponName),rivenLabel(W[snap.w]),'R'+snap.rank].filter(Boolean).join(' · ');
   preview.append(heading);
   snap.sel.forEach((stat,k)=>{
@@ -189,14 +217,15 @@ window.codexShareTypes.riven=async(payload,from,id)=>{
     void window.codexShareAccepted(id);
   }
   const accept=dialogButton(window.codexShareText('accept'),()=>{
+    let savedName;
     editSavedSetups(list=>{
       // A retry after a failed acknowledgement must never append a second copy.
       const previous=list.find(item=>item?.shareId===id);
       if(previous){acknowledge(previous.name);return false}
-      snap.name=receivedRivenName(snap,list);
-      list.push({...snap,savedAt:Date.now()});
+      savedName=receivedRivenName(snap,list);
+      list.push({...snap,name:savedName,savedAt:Date.now()});
       return true;
-    },()=>acknowledge(snap.name),'Could not save. Browser storage may be full or unavailable.');
+    },()=>acknowledge(savedName),'Could not save. Browser storage may be full or unavailable.');
   },true);
   accept.id='acceptRiven';
   setupActions.append(dialogButton(window.codexShareText('close'),closeSetupDialog),accept);

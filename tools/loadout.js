@@ -228,11 +228,27 @@ function syncForm(){for(const id of ['companion','archgun']){
  renderMods();renderSlots();}
 const preset=$('lrPreset'),review=$('lrReview'),accept=$('lrAccept');
 const shareText=window.codexShareText;
+const removePreset=$('lrDeletePreset'),deleteDialog=$('lrDeleteDialog');
+let deletion;
+function presetName(p,i){return p.id===own.id?tr('mine'):'@'+p.from+' · '+i}
 function renderPresets(){
  $('lrPresetField').hidden=!presets.length;
  $('lrPresetLabel').textContent=tr('preset');
- preset.replaceChildren(...presets.map((p,i)=>new Option(p.id===own.id?tr('mine'):'@'+p.from+' · '+i,p.id)));
+ preset.title='';
+ preset.replaceChildren(...presets.map((p,i)=>{
+  const option=new Option(presetName(p,i),p.id);
+  option.title=p.id===own.id?tr('mine'):tr('fromPreset').replace('{sender}',p.from);
+  if(p.id===activePreset)preset.title=option.title;
+  return option;
+ }));
  preset.value=activePreset;
+ removePreset.hidden=activePreset===own.id;
+ removePreset.textContent=$('lrDeleteConfirm').textContent=tr('deletePreset');
+ $('lrDeleteCancel').textContent=tr('cancelDelete');
+ $('lrDeleteHint').textContent=tr('deleteQuestion');
+ if(deletion&&(deletion.before!==snapshot||deletion.id!==activePreset)){
+  deletion=null;deleteDialog.close();setStatus('changedPreset');
+ }
  $('lrSend').hidden=!window.codexSendShare;
  $('lrSend').textContent=shareText('send');
 }
@@ -245,6 +261,36 @@ preset.onchange=()=>{
  const next=presets.map(p=>p===selected?{id:p.id,from:p.from}:p.id===activePreset?{...p,value:settings}:p);
  if(!persist(encode(selected.value,next,selected.id)))setStatus('failed');
  restore();
+};
+// Pin the exact received preset and revision displayed by the confirmation.
+removePreset.onclick=()=>{
+ const index=presets.findIndex(p=>p.id===activePreset);
+ if(activePreset===own.id||preset.value!==activePreset||index<0||deleteDialog.open)return;
+ if(snapshot!==saved(KEY)){restore();setStatus('changedPreset');return}
+ deletion={id:activePreset,before:snapshot};
+ $('lrDeleteTitle').textContent=presetName(presets[index],index);
+ deleteDialog.showModal();$('lrDeleteCancel').focus();
+};
+$('lrDeleteCancel').onclick=()=>{deletion=null;deleteDialog.close()};
+deleteDialog.onclose=()=>{if(!deleteDialog.open)deletion=null};
+$('lrDeleteConfirm').onclick=()=>{
+ const target=deletion;
+ if(!target||!deleteDialog.open||target.id===own.id)return;
+ deletion=null;deleteDialog.close();
+ if(target.id!==activePreset||target.before!==snapshot||snapshot!==saved(KEY)){
+  restore();setStatus('changedPreset');return;
+ }
+ const raw=parseJSON(snapshot),mine=presets.find(p=>p.id===own.id)?.value;
+ // Never substitute defaults for a missing personal setup or drop an unrecognized row.
+ if(raw?.activePreset!==target.id||raw.presets?.length!==presets.length||
+    new Set(presets.map(p=>p.id)).size!==presets.length||!Array.isArray(mine?.excluded)||
+    Object.hasOwn(mine,'presets')||Object.hasOwn(mine,'activePreset')){
+  setStatus('failed');return;
+ }
+ const next=presets.filter(p=>p.id!==target.id).map(p=>p.id===own.id?own:p);
+ if(!persist(encode(mine,next.length>1?next:[],own.id)))setStatus('failed');
+ restore();
+ (presets.length?preset:dom.rollAll).focus();
 };
 // Keep author, saved profiles, rolled gear and local lock state out of the wire format.
 function decodeShare(payload){

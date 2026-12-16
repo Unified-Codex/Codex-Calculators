@@ -197,6 +197,26 @@ try{
     clear();
   }
   assert.deepEqual(events,Array(8).fill('b'.repeat(43)),'one inbox event per send or removal');
+  const filter={name:'Bravo',kind:'arbitrations',payload:code({})};
+  for(const invalid of [{...filter,title:'S>A',from:'Charlie'},{...filter,title:'S>A',sender:'Charlie'},
+    {...filter,kind:'plan',payload:plan(1),title:'No title here'},
+    ...['',null,1,true,[],{},' A','B ','<b>','A\u2066B','A\rB','x'.repeat(41)].map(title=>({...filter,title}))])
+    assert.deepEqual(await act('a','sendShare',invalid),{problem:'invalid'});
+  const variants=[filter,{...filter,title:'S>A'},{...filter,title:'x'.repeat(40)},
+    {name:'Bravo',kind:'riven',payload:'RV1-OCyCnlNvbWEgUHJpbWU1PQ',title:'x'.repeat(80)}];
+  for(const share of variants){
+    clock++;
+    assert.deepEqual(await act('a','sendShare',share),{ok:true});
+    assert.deepEqual(await act('a','sendShare',share),{ok:true});
+  }
+  const titled=(await act('b','inbox')).inbox;
+  assert.deepEqual(titled.map(item=>item.title),variants.map(item=>item.title).reverse());
+  for(const entry of titled){
+    const {share}=await act('b','reviewShare',{shareId:entry.id});
+    assert.equal(share.from,'Alpha');assert.equal(share.title,entry.title);
+    assert.deepEqual(await act('b','finishShare',{shareId:entry.id}),{ok:true});
+  }
+  clear();
   await submit('plan',plan(2));
   const [{id}]=(await act('b','inbox')).inbox;
   const edge='edge:'+'a'.repeat(43)+':'+'b'.repeat(43),saved=db.get(edge);

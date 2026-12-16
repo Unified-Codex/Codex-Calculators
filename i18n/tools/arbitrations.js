@@ -39,6 +39,19 @@ window.arbitrationPlanLimit={
   ja:"直近の10件のみ",
   ar:"المهام العشر القادمة فقط"
 };
+window.arbitrationDelete={
+  en:['Delete','Delete this config?','Delete this plan?','This item changed. Select it again.','Couldn’t delete this item. Try again.','Couldn’t send this config. Check its name.'],
+  es:['Eliminar','¿Eliminar esta configuración?','¿Eliminar este plan?','El elemento cambió. Vuelve a seleccionarlo.','No se pudo eliminar. Inténtalo de nuevo.','No se pudo enviar la configuración. Revisa el nombre.'],
+  pt:['Excluir','Excluir esta configuração?','Excluir este plano?','O item mudou. Selecione-o novamente.','Não foi possível excluir. Tente novamente.','Não foi possível enviar a configuração. Verifique o nome.'],
+  fr:['Supprimer','Supprimer cette configuration ?','Supprimer ce programme ?','Cet élément a changé. Sélectionnez-le à nouveau.','Échec de la suppression. Réessayez.','Envoi impossible. Vérifiez le nom de la configuration.'],
+  de:['Löschen','Diese Konfiguration löschen?','Diesen Plan löschen?','Der Eintrag wurde geändert. Wähle ihn erneut aus.','Löschen fehlgeschlagen. Versuche es erneut.','Senden fehlgeschlagen. Prüfe den Namen der Konfiguration.'],
+  it:['Elimina','Eliminare questa configurazione?','Eliminare questo piano?','Questo elemento è cambiato. Selezionalo di nuovo.','Eliminazione non riuscita. Riprova.','Invio non riuscito. Controlla il nome della configurazione.'],
+  pl:['Usuń','Usunąć tę konfigurację?','Usunąć ten plan?','Ten element się zmienił. Wybierz go ponownie.','Nie udało się usunąć. Spróbuj ponownie.','Nie udało się wysłać konfiguracji. Sprawdź jej nazwę.'],
+  ru:['Удалить','Удалить эту конфигурацию?','Удалить этот план?','Данные изменились. Выберите ещё раз.','Не удалось удалить. Повторите попытку.','Не удалось отправить конфигурацию. Проверьте название.'],
+  zh:['删除','删除此配置？','删除此计划？','此项已更改，请重新选择。','删除失败，请重试。','无法发送此配置，请检查名称。'],
+  ja:['削除','この設定を削除しますか？','この予定を削除しますか？','内容が変更されました。選び直してください。','削除できませんでした。もう一度お試しください。','設定を送信できませんでした。名前を確認してください。'],
+  ar:['حذف','هل تريد حذف هذا الإعداد؟','هل تريد حذف هذه الخطة؟','تغيّر هذا العنصر. اختره مجددًا.','تعذّر الحذف. حاول مجددًا.','تعذّر إرسال الإعداد. تحقق من اسمه.']
+};
 window.arbitrationShare={
   en:["Shared by","Base","Custom","Hidden","Original grades","Accepted items are saved separately. Your current filters and plans stay in place.","Friends’ plans"],
   es:["Compartido por","Base","Personalizado","Oculto","Rangos originales","Se guarda por separado. Tus filtros y planes actuales se mantienen.","Planes de amigos"],

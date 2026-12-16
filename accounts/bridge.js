@@ -26,9 +26,9 @@ import {keys,valid} from './preferences.mjs';
     // a confirmed review from the parent can finish an item in its inbox.
     let reviewing;
     if(portauSocialEnabled){
-      window.codexSendShare=(kind,payload)=>{
-        if(!validShareBody(kind,payload))return false;
-        port1.postMessage({sendShare:true,kind,payload});
+      window.codexSendShare=(kind,payload,title)=>{
+        if(!validShareBody(kind,payload,title))return false;
+        port1.postMessage({sendShare:true,kind,payload,title});
         return true;
       };
       window.codexShareAccepted=async id=>{
@@ -55,7 +55,7 @@ import {keys,valid} from './preferences.mjs';
         // The account bar lives outside the calculator. Opening it must
         // never replace another tool's pending confirmation or unsaved input.
         if(document.querySelector('#setupOverlay:not([hidden]),#lrReview[open],#arbShareDialog[open]'))return;
-        const {kind,payload,from,id}=share,tool=kind==='plan'?'arbitrations':kind;
+        const {kind,payload,from,id,title}=share,tool=kind==='plan'?'arbitrations':kind;
         item=reviewing={id,saving:false,loading:true};
         const view=document.getElementById(tool+'App');
         const deadline=performance.now()+18000;
@@ -74,7 +74,7 @@ import {keys,valid} from './preferences.mjs';
         if(document.documentElement.dataset.calculatorView!==tool)
           document.querySelector('[data-open-calculator="'+tool+'"]')?.click();
         if(document.documentElement.dataset.calculatorView!==tool)return;
-        shown=await window.codexShareTypes[kind](payload,from,id)!==false;
+        shown=await window.codexShareTypes[kind](payload,from,id,title)!==false;
       }catch{
         // A malformed share or unavailable tool leaves the item in the inbox.
       }finally{

@@ -344,14 +344,14 @@ async function sendReview(share){
   if(!active||!onNew||signingOut||!port||!validShareReview(share))return false;
   const previous=activeReview;
   if(previous&&(!previous.opened||previous.finishing))return false;
-  const {id,kind,from,payload,created}=share;
+  const {id,kind,from,payload,created,title}=share;
   const item=activeReview={id,source:port,session:binding,opened:false,finishing:false};
   const channel=new MessageChannel();
   const shown=await new Promise(resolve=>{
     function done(ok){clearTimeout(timer);channel.port1.close();resolve(ok)}
     const timer=setTimeout(()=>done(false),20000);
     channel.port1.onmessage=({data})=>done(data===true);
-    item.source.postMessage({shareReview:{id,kind,from,payload,created}},[channel.port2]);
+    item.source.postMessage({shareReview:{id,kind,from,payload,created,title}},[channel.port2]);
   });
   if(!currentReview(item))return false;
   // The previous preview can still be open under the inbox.
@@ -521,8 +521,8 @@ function mount(route=target,retry=false,preparing=false) {
       if(!active || signingOut || !data)return;
       if(data.sendShare===true){
         if(onNew&&source===port&&!$('desk').inert&&!$('desk').hidden&&!document.querySelector('dialog[open]')&&
-          navigator.userActivation?.isActive!==false&&validShareBody(data.kind,data.payload))
-          void openSend(data.kind,data.payload);
+          navigator.userActivation?.isActive!==false&&validShareBody(data.kind,data.payload,data.title))
+          void openSend(data.kind,data.payload,data.title);
         return;
       }
       if(data.feedback===true){

@@ -109,6 +109,11 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 
 #arbitrationsApp #arbNewConfig{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--panel));font-weight:700}
 #arbitrationsApp #arbConfig{flex-basis:200px}
+#arbitrationsApp #arbSender{flex-basis:100%;color:var(--acc)}
+#arbitrationsApp #arbSender:empty{display:none}
+@media(hover:hover){
+ #arbitrationsApp #arbConfig:not(:focus-visible)~#arbSender{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
 #arbitrationsApp #arbNameForm{border-inline-start:3px solid var(--acc);padding-inline-start:12px}
 #arbitrationsApp #arbConfigError{color:var(--acc)}
 
@@ -116,7 +121,11 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbitrationsApp .ar-transfer{gap:8px}
 #arbitrationsApp .ar-transfer button{flex:1 1 auto;padding:7px 10px;font-size:.9rem}
 #arbShareDialog{box-sizing:border-box;width:min(620px,95vw);max-height:92dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:clamp(12px,3vw,22px)}
-#arbShareDialog::backdrop{background:#0009}
+#arbDeleteDialog{box-sizing:border-box;width:min(380px,92vw);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+#arbShareDialog::backdrop,#arbDeleteDialog::backdrop{background:#0009}
+#arbitrationsApp #arbDeleteName{margin-top:8px}
+#arbitrationsApp #arbDeleteDialog .ar-controls{justify-content:flex-end;margin-bottom:0}
+#arbitrationsApp #arbConfirmDelete{color:var(--acc);border-color:var(--acc)}
 #arbitrationsApp #arbShareDialog input{box-sizing:border-box;display:block;width:100%;margin:10px 0}
 #arbRatings .ar-slot{padding:9px 12px;border-bottom:1px solid var(--line)}
 #arbRatings{overflow:auto;max-height:33dvh;border:1px solid var(--line);border-radius:9px;margin:12px 0}

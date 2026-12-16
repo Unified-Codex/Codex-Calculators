@@ -1805,6 +1805,8 @@ async function checkFriends(){
     await waitName(receiver.frame,'Nova_One');
     await shared.frame.locator('#shareSetupBtn').click();
     await shared.page.locator('#shareRecipient').selectOption('Nova_One');
+    assert.equal(await shared.page.locator('#inboxTitle').textContent(),'Riven setup');
+    assert(await shared.page.locator('#shareKind').isHidden());
     assert((await shared.page.locator('#shareAuthor').textContent()).includes('Moon_Two'));
     await shared.page.click('#shareSend');
     await shared.page.locator('#shareToast').filter({hasText:'Nova_One'}).waitFor();
@@ -1845,6 +1847,51 @@ async function checkFriends(){
     await review.click();await frame.locator('#acceptRiven').click();
     await page.locator('#shareToast').filter({hasText:'Saved separately'}).waitFor();
     await page.locator('#inboxBadge').waitFor({state:'hidden'});
+    assert.equal(saved().length,1);
+    // Different setups can have the same name. Keep the recipient's existing
+    // entry, show the sender's exact title, then save a separate copy.
+    const title='Crit > Damage & Reload';
+    await rank.selectOption('4');
+    for(const target of [frame,shared.frame]){
+      await target.locator('#saveSetupBtn').click();
+      const field=target.locator('#setupNameInput');
+      await field.fill(title);await field.press('Enter');
+      await target.locator('#setupOverlay').waitFor({state:'hidden'});
+    }
+    const recipientSaves=()=>frame.locator('body').evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    const original=(await recipientSaves()).find(entry=>entry.name===title);
+    assert(original&&!original.sharedBy);
+    await shared.frame.locator('#loadSetupBtn').click();
+    await shared.frame.locator('#setupDialogContent .saved-item .saved-send').first().click();
+    await shared.page.locator('#shareRecipient').selectOption('Nova_One');
+    assert.equal(await shared.page.locator('#inboxTitle').textContent(),title);
+    assert.equal(await shared.page.locator('#shareKind').innerText(),'Riven setup');
+    await shared.page.click('#shareSend');
+    await page.locator('#inboxBadge').filter({hasText:'1'}).waitFor();
+    await page.click('#openInbox');
+    const item=page.locator('#inboxList .inbox-item').filter({hasText:title});
+    const heading=item.locator('strong');
+    await heading.hover();
+    assert.equal(await heading.textContent(),title);
+    assert.equal(await heading.getAttribute('title'),'Moon_Two');
+    assert.equal(await item.locator('.inbox-kind').textContent(),'Riven setup');
+    const sender=item.locator('.inbox-sender');
+    assert.equal(await sender.textContent(),'Moon_Two');
+    assert.equal(await sender.evaluate(el=>getComputedStyle(el).opacity),'1');
+    await review.focus();await page.locator('#closeInbox').hover();
+    assert.equal(await sender.evaluate(el=>getComputedStyle(el).opacity),'1');
+    const namedId=await review.getAttribute('data-review');
+    await review.press('Enter');
+    await frame.locator('#rivenSharePreview').waitFor();
+    assert.equal(await frame.locator('#setupDialogTitle').textContent(),title);
+    assert.match(await frame.locator('#setupDialogTitle').getAttribute('title'),/Moon_Two/);
+    await frame.locator('#acceptRiven').click();
+    await page.locator('#inboxBadge').waitFor({state:'hidden'});
+    const received=await recipientSaves();
+    assert.deepEqual(received.find(entry=>entry.name===title),original);
+    const copy=received.find(entry=>entry.shareId===namedId);
+    assert(copy&&copy.name!==title&&copy.name.startsWith(title));
+    assert.equal(copy.sharedBy,'Moon_Two');assert.equal(copy.rank,4);
     assert.equal(saved().length,1);
     await shared.page.close();await page.close();
     console.log('Signed-in Riven send, private review, failed-save recovery and duplicate prevention passed.');

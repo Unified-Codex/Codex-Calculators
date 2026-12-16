@@ -80,6 +80,17 @@ for(const payload of ['RV1-OCyCnlNvbWEgUHJpbWU1PQ','RV2-eCyCnlNvbWEgUHJpbWUegg',
   const name=run('receivedRivenName(received,[])');
   ctx.previous=[{name:name.toUpperCase()},{name:name+' (2)'}];
   assert.equal(run('receivedRivenName(received,previous)'),name+' (3)');
+  const named=run("receivedRiven(payload,sender,message,'Crit > Reload')");
+  assert.equal(named.sharedBy,ctx.sender);
+  ctx.named=named;
+  assert.equal(run('receivedRivenName(named,[])'),'Crit > Reload');
+  assert.equal(run("receivedRivenName(named,[{name:'CRIT > reload'}])"),'Crit > Reload (2)');
+  ctx.title='a'.repeat(75)+'🌙abc';
+  assert.equal(run("receivedRivenName(receivedRiven(payload,sender,message,title),[{name:title}])"),'a'.repeat(75)+' (2)');
+  for(const bad of [null,'',' name','a'.repeat(81),'a\nb','b\u202eabc','<script>']){
+    ctx.title=bad;
+    assert.throws(()=>run('receivedRiven(payload,sender,message,title)'),/Invalid Riven title/);
+  }
   run('received.sel.forEach((v,k)=>buildResultEntry(v,k,C[received.c],received))');
   assert.equal(run('JSON.stringify(setupSnapshot())'),initial);
   assert.throws(()=>run("receivedRiven(payload+'~Name',sender,message)"));

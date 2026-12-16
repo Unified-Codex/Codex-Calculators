@@ -58,11 +58,12 @@ export default async function arbitrations({$,page,wait,overflow,width,checkOffs
   assert.equal((await checked()).length,2);
   await config.selectOption('c:Mirror');assert.deepEqual(await checked(),['Mirror Defense · S']);
   await settleProfiles();
-  await page.evaluate(()=>{
+  const longTitle='Overnight'.padEnd(40,'x');
+  await page.evaluate(name=>{
     const key='codex-arbitrations-v1-configs',latest=JSON.parse(localStorage.getItem(key));
-    latest.entries.push(['c:Overnight',[]]);
+    latest.entries.push(['c:Overnight',[]],['c:'+name,[]]);
     localStorage.setItem(key,JSON.stringify(latest));
-  });
+  },longTitle);
   await config.selectOption('all');
   await settleProfiles();
   assert.equal(await config.locator('option[value="c:Overnight"]').count(),1);
@@ -119,7 +120,7 @@ export default async function arbitrations({$,page,wait,overflow,width,checkOffs
   assert(await $('#arbSend').isHidden());
   assert.equal(await terra.locator('.ar-copy').count(),0);
   await page.evaluate(()=>{
-    window.codexSendShare=(kind,payload)=>window.sentFilter={kind,payload};
+    window.codexSendShare=(kind,payload,title)=>window.sentFilter={kind,payload,title};
     window.codexShareAccepted=async id=>!!id;
     document.dispatchEvent(new Event('codex-language-changed'));
   });
@@ -161,6 +162,7 @@ export default async function arbitrations({$,page,wait,overflow,width,checkOffs
   await $('#arbSend').click();
   const {kind,payload}=await page.evaluate(()=>window.sentFilter);
   assert.equal(kind,'arbitrations');
+  assert.equal(await page.evaluate(()=>window.sentFilter.title),undefined);
   assert.match(payload,/^UA1-/);
   assert(payload.length<2000);
   await $('#arbGrade').selectOption({value:''});
@@ -173,6 +175,7 @@ export default async function arbitrations({$,page,wait,overflow,width,checkOffs
   const before=await prefs(),unsaved=await checked();
   const open=()=>page.evaluate(code=>window.codexShareTypes.arbitrations(code,'Filter_Author','1dbcca4f-4765-49d2-957e-e1f8584a5888'),payload);
   await open();
+  assert.equal(await $('#arbImportName').inputValue(),'Filter_Author');
   assert.match(await $('#arbBy').innerText(),/Filter_Author/);
   const review=$('#arbRatings tbody tr').first();
   assert.match(await review.innerText(),/Terrorem/);
@@ -212,6 +215,66 @@ export default async function arbitrations({$,page,wait,overflow,width,checkOffs
   assert.equal(await $('#arbDays').inputValue(),'30');
   assert(!await $('#arbHidden').isChecked());
   await grid.nth(1).uncheck();
+  // A saved name travels with its filter. A collision shortens only the
+  // suggested name, leaving room for the numeric suffix within 40 characters.
+  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('codex-arbitrations-v1-configs')));
+  const deleteItem=async(button,commit)=>{
+    await $(button).click();
+    assert(await $('#arbDeleteDialog').evaluate(el=>el.matches(':modal')));
+    await $(commit?'#arbConfirmDelete':'#arbCancelDelete').click();
+    await $('#arbDeleteDialog').waitFor({state:'hidden'});
+    await settleProfiles();await settle();
+  };
+  assert(await $('#arbDeleteConfig').isHidden());
+  await config.selectOption('c:Pair');await settleProfiles();
+  await $('#arbSend').click();
+  assert.equal(await page.evaluate(()=>window.sentFilter.title),'Pair');
+  await config.selectOption('c:'+longTitle);await settleProfiles();await settle();
+  await $('#arbSend').click();
+  assert.equal(await page.evaluate(()=>window.sentFilter.title),longTitle);
+  const original=await stored(),ownSettings=await prefs();
+  const receiveNamed=title=>page.evaluate(title=>window.codexShareTypes.arbitrations(
+    window.sentFilter.payload,'Night_Owl','806a5ede-8b00-454f-aad5-01f6ff52c8e1',title),title);
+  await receiveNamed('Evening squad');
+  assert.equal(await $('#arbImportName').inputValue(),'Evening squad');
+  await $('#arbCloseShare').click();
+  await receiveNamed(longTitle);
+  const suggested=await $('#arbImportName').inputValue();
+  assert.equal(suggested,longTitle.slice(0,38)+' 2');
+  assert.match(await $('#arbBy').innerText(),/Night_Owl/);
+  await $('#arbApply').click();
+  await $('#arbShareDialog').waitFor({state:'hidden'});
+  const receivedID='c:'+suggested;
+  assert.equal(await config.inputValue(),'c:'+longTitle);
+  assert.equal((await stored()).shared[receivedID].by,'Night_Owl');
+  await config.selectOption(receivedID);await settleProfiles();
+  assert.match(await config.getAttribute('title'),/Night_Owl/);
+  assert.match(await config.locator('option:checked').getAttribute('title'),/Night_Owl/);
+  await $('#arbGrade').selectOption('D');await settleProfiles();
+  const received=await stored();
+  await deleteItem('#arbDeleteConfig',false);
+  assert.deepEqual(await stored(),received);
+  assert.equal(await config.inputValue(),receivedID);
+  assert.equal(await $('#arbGrade').inputValue(),'D');
+  await deleteItem('#arbDeleteConfig',true);
+  assert.equal(await config.inputValue(),'basic');
+  assert(await $('#arbDeleteConfig').isHidden());
+  assert.deepEqual(await checked(),basics);
+  assert.equal(await $('#arbGrade').inputValue(),'');
+  assert.equal(await prefs(),ownSettings);
+  assert.deepEqual((await stored()).entries,original.entries);
+  assert.deepEqual((await stored()).shared,original.shared);
+  assert.doesNotMatch(await config.getAttribute('title')||'',/Night_Owl/);
+  await config.selectOption('c:'+longTitle);await settleProfiles();
+  const local=await stored();
+  await deleteItem('#arbDeleteConfig',false);
+  assert.deepEqual(await stored(),local);
+  await deleteItem('#arbDeleteConfig',true);
+  assert.equal(await config.inputValue(),'basic');
+  assert.deepEqual((await stored()).entries,original.entries.filter(([name])=>name!=='c:'+longTitle));
+  assert.deepEqual((await stored()).shared,original.shared);
+  assert.equal(await prefs(),ownSettings);
+  await config.selectOption('all');await settleProfiles();
   await $('#arbCompareSearch').click();
   await checkOffsets('#arbCompareResults');
   await $('#arbCompareSearch').fill('Tokyo');
@@ -276,6 +339,29 @@ export default async function arbitrations({$,page,wait,overflow,width,checkOffs
   await $('#arbShowPlan').click();
   assert.equal(await $('#arbRatings .ar-slot').count(),10);
   await $('#arbCloseShare').click();
+  // Deleting a received plan never deletes a personal slot, a second
+  // friend's plan, or saved presets.
+  const savedPlans=await stored(),myPlan=await prefs();
+  const planID='40c15318-2ac1-47c2-93b1-546fe43a615a';
+  await page.evaluate(id=>window.codexShareTypes.plan(window.sentFilter.payload,'Night_Owl',id),planID);
+  assert.equal(await $('#arbImportName').inputValue(),'Night_Owl');
+  await $('#arbImportName').fill('Evening squad');
+  await $('#arbApply').click();
+  await $('#arbShareDialog').waitFor({state:'hidden'});
+  await $('#arbFriendPlan').selectOption(planID);
+  const bothPlans=await stored();
+  assert.equal(bothPlans.friendPlans.length,2);
+  await deleteItem('#arbDeletePlan',false);
+  assert.deepEqual(await stored(),bothPlans);
+  assert.equal(await $('#arbFriendPlan').inputValue(),planID);
+  await deleteItem('#arbDeletePlan',true);
+  const remaining=await stored();
+  assert.deepEqual(remaining.friendPlans,savedPlans.friendPlans);
+  assert.deepEqual(remaining.entries,savedPlans.entries);
+  assert.deepEqual(remaining.shared,savedPlans.shared);
+  assert.equal(remaining.active,savedPlans.active);
+  assert.equal(await prefs(),myPlan);
+  assert.equal(await $('#arbPlannedRows article').count(),plannedCount);
   await page.evaluate(()=>{delete window.codexSendShare;delete window.codexShareAccepted});
   await $('#arbClear').click();
   await settle();

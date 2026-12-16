@@ -18,10 +18,20 @@
   <details class="ar-panel" id="arbFriendPlans" hidden>
     <summary id="arbFriendPlansLabel"></summary>
     <div class="ar-line ar-controls">
-      <select id="arbFriendPlan" aria-labelledby="arbFriendPlansLabel"></select>
+      <select id="arbFriendPlan" aria-labelledby="arbFriendPlansLabel" data-localized></select>
       <button type="button" id="arbShowPlan" aria-haspopup="dialog" aria-controls="arbShareDialog"></button>
+      <button type="button" id="arbDeletePlan" aria-haspopup="dialog" aria-controls="arbDeleteDialog" data-localized></button>
     </div>
   </details>
+    <dialog id="arbDeleteDialog" aria-labelledby="arbDeleteTitle" aria-describedby="arbDeleteName" data-localized>
+      <h2 id="arbDeleteTitle"></h2>
+      <p id="arbDeleteName" dir="auto"></p>
+      <small id="arbDeleteStatus" role="status"></small>
+      <div class="ar-line ar-controls">
+        <button type="button" id="arbCancelDelete" autofocus></button>
+        <button type="button" id="arbConfirmDelete"></button>
+      </div>
+    </dialog>
     <dialog id="arbShareDialog" aria-labelledby="arbShareTitle" data-localized>
       <h2 id="arbShareTitle"></h2>
       <div id="arbReview">
@@ -60,9 +70,11 @@
   </div>
   <details class="ar-panel" id="arbFilters"><summary id="arbFiltersLabel"></summary>
     <div class="ar-line ar-controls">
-      <select id="arbConfig"></select>
+      <select id="arbConfig" aria-describedby="arbSender" data-localized></select>
       <button type="button" id="arbNewConfig" hidden></button>
       <button type="button" id="arbSaveConfig" hidden></button>
+      <button type="button" id="arbDeleteConfig" hidden aria-haspopup="dialog" aria-controls="arbDeleteDialog" data-localized></button>
+      <small id="arbSender" data-localized></small>
     </div>
     <form id="arbNameForm" hidden>
       <label for="arbConfigName" id="arbNameLabel"></label>

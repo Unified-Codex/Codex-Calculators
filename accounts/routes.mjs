@@ -13,6 +13,11 @@ function client(req,env){
 const clientCookie=site=>site==='root'?'__Host-codex-root':'__Host-codex-pages';
 const partition=(site,id,ttl)=>clientCookie(site)+'='+id+'; Secure; HttpOnly; SameSite=None; Partitioned; Path=/; Max-Age='+ttl;
 const portauNames=new Set(['claim','request','accept','decline','cancel','remove','block','unblock','invite','join','dismiss']);
+function validShareTitle(kind,title){
+  const limit=kind==='arbitrations'?40:kind==='riven'?80:0;
+  return typeof title==='string'&&title.length>0&&title.length<=limit&&title===title.trim()&&
+    !/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]|<(?!\s|\d|$)/.test(title);
+}
 function validPortau(body){
   if(!proof(body.binding))return false;
   const size=Object.keys(body).length;
@@ -21,7 +26,9 @@ function validPortau(body){
     return size===3&&typeof body.id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.id);
   if(body.action==='sendShare'){
     const limits={arbitrations:4096,plan:512,riven:1004,loadout:48000};
-    return size===5&&typeof body.name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(body.name)&&
+    const titled=Object.hasOwn(body,'title');
+    if(titled&&!validShareTitle(body.kind,body.title))return false;
+    return size===(titled?6:5)&&typeof body.name==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(body.name)&&
       typeof body.kind==='string'&&Object.hasOwn(limits,body.kind)&&typeof body.payload==='string'&&
       body.payload.length>0&&new TextEncoder().encode(body.payload).length<=limits[body.kind];
   }

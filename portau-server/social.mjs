@@ -70,7 +70,12 @@ async function clearShares(storage,id,drop,peer){
     }
   }
 }
-const summary=({id,from,kind,created})=>({id,from,kind,created});
+function validShareTitle(kind,title){
+  const limit=kind==='arbitrations'?40:kind==='riven'?80:0;
+  return typeof title==='string'&&title.length>0&&title.length<=limit&&title===title.trim()&&
+    !/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]|<(?!\s|\d|$)/.test(title);
+}
+const summary=({id,from,kind,created,title})=>({id,from,kind,created,...(title?{title}:{})});
 async function mutual(storage,item){
   const [left,right]=await Promise.all([storage.get(edge(item.to,item.sender)),storage.get(edge(item.sender,item.to))]);
   return left?.kind==='friends'&&right?.kind==='friends'&&left.name===item.from;
@@ -94,7 +99,7 @@ async function readShare(storage,id,shareId,action,changed){
   if(!data||data.until!==item.until||item.until<=Date.now())return {problem:'missing'};
   return {share:{...summary(item),payload:data.payload}};
 }
-async function sendShare(storage,sender,from,to,kind,payload,changed){
+async function sendShare(storage,sender,from,to,kind,payload,title,changed){
   if(!validShare(kind,payload))return {problem:'invalid'};
   const created=Date.now(),until=created+30*DAY;
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));
@@ -105,9 +110,9 @@ async function sendShare(storage,sender,from,to,kind,payload,changed){
     discardShare(item,drop);return false;
   });
   const sent=await live(outgoing(sender)),pair=sent.filter(item=>item.to===to);
-  if(pair.some(item=>item.kind===kind&&item.fingerprint===fingerprint))return {ok:true};
+  if(pair.some(item=>item.kind===kind&&item.title===title&&item.fingerprint===fingerprint))return {ok:true};
   if(sent.length>=32||pair.length>=10||(await live(incoming(to))).length>=32)return {problem:'limit'};
-  const item={id:crypto.randomUUID(),sender,from,to,created,until,kind,fingerprint};
+  const item={id:crypto.randomUUID(),sender,from,to,created,until,kind,fingerprint,...(title?{title}:{})};
   const keys=shareKeys(item);
   await commit(storage,{[keys[0]]:item,[keys[1]]:item,[keys[2]]:{payload,until}},[...new Set(drop)],until,keys);
   changed?.(to);
@@ -210,7 +215,7 @@ export async function consumeWatch(storage,ticket){
   return entry.id;
 }
 
-export async function social(storage,env,{id,action,name,shareId,kind,payload},changed){
+export async function social(storage,env,{id,action,name,shareId,kind,payload,title,...extra},changed){
   if(!validId(id))return {profile:null,problem:'invalid'};
   let me=await storage.get(user(id));
   if(action==='delete'||action==='erase')return erase(storage,env,id,me,action==='delete',changed);
@@ -230,8 +235,10 @@ export async function social(storage,env,{id,action,name,shareId,kind,payload},c
     return reply();
   }
   if(action==='sendShare'){
+    if(shareId!==undefined||Object.keys(extra).length||title!==undefined&&!validShareTitle(kind,title))
+      return {problem:'invalid'};
     if(!me||!peer||peer===id||!await mutual(storage,{sender:id,to:peer,from:me.name}))return {problem:'missing'};
-    return sendShare(storage,id,me.name,peer,kind,payload,changed);
+    return sendShare(storage,id,me.name,peer,kind,payload,title,changed);
   }
   if(!me||peer===id)return reply('invalid');
   const other=peer&&await storage.get(user(peer));

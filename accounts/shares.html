@@ -4,7 +4,10 @@
 </button>
 <dialog class="panel" id="shareDialog" aria-labelledby="inboxTitle">
   <div class="inbox-bar">
-    <h1 id="inboxTitle"></h1>
+    <div class="inbox-heading">
+      <h1 id="inboxTitle" dir="auto"></h1>
+      <small id="shareKind" hidden></small>
+    </div>
     <button id="closeInbox" autofocus type="button" data-inbox="close"></button>
   </div>
   <div id="shareTabs" class="inbox-bar">

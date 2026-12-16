@@ -11,7 +11,19 @@
 #shareTabs button[aria-pressed=false],#inboxRefresh{background:transparent;border-color:transparent}
 #inboxRefresh{margin-inline-start:auto}
 #shareDialog .inbox-bar,#shareDialog .inbox-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#shareDialog .inbox-bar h1,#shareDialog .inbox-item>div:first-child{flex:1 1 7rem;min-width:0}
+#shareDialog .inbox-heading,#shareDialog .inbox-item>div:first-child{flex:1 1 7rem;min-width:0}
+#shareDialog .inbox-heading small{margin:.12rem 0 0}
+#shareDialog .inbox-item strong{display:block;line-height:1.35;margin-block-end:.18rem}
+#shareDialog .inbox-kind,#shareDialog .inbox-sender{font-size:.84rem}
+#shareDialog .inbox-kind{color:var(--muted);margin-inline-end:.55rem}
+#shareDialog .inbox-sender::before{content:"@"}
+@media(hover:hover) and (pointer:fine){
+ #shareDialog .inbox-item strong[title]{cursor:help;text-decoration:underline dotted var(--muted);text-underline-offset:.2em}
+ #shareDialog .inbox-item:not(:hover):not(:focus-within) .inbox-sender{opacity:0}
+}
+@media(any-pointer:coarse){
+ #shareDialog .inbox-item:not(:hover):not(:focus-within) .inbox-sender{opacity:1}
+}
 #shareDialog .inbox-item{border-bottom:1px solid var(--stroke);padding-block:10px}
 #shareDialog .inbox-item:last-child{border-bottom:0}
 #shareDialog .inbox-item bdi,#shareAuthor{color:var(--accent)}

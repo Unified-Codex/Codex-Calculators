@@ -643,6 +643,19 @@ test('the friend inbox binds both users, hides payloads and accepts only recipie
   assert.deepEqual(await submit(b,done),{ok:true});
   assert.deepEqual(await submit(b,{action:'inbox'}),{inbox:[]});
   assert.deepEqual(await submit(b,review),{problem:'missing'});
+  const named={...cmd,kind:'riven',title:'Crit > 100% / Zoom <2',payload:'RV1-OCyCnlNvbWEgUHJpbWU1PQ'};
+  for(const bad of [{...cmd,title:'No title here'},{...named,from:'Cedar'},{...named,id:c.player},
+    {...named,kind:'plan'},{...named,kind:'arbitrations',title:'a'.repeat(41)},
+    ...[null,{},[],1,'','  ',' trailing','trailing ','<img>','A\nB','A\u202eB','x'.repeat(81)].map(title=>({...named,title}))])
+    assert.equal((await a.social(bad)).status,400);
+  assert.deepEqual(await submit(a,named),{ok:true});
+  assert.deepEqual(await submit(a,named),{ok:true});
+  const {inbox:namedInbox}=await submit(b,{action:'inbox'});
+  assert.equal(namedInbox.length,1);
+  const [entry]=namedInbox;
+  assert.deepEqual(entry,{id:entry.id,from:'Amber',kind:'riven',created:entry.created,title:named.title});
+  assert.deepEqual(await submit(b,{action:'reviewShare',id:entry.id}),{share:{...entry,payload:named.payload}});
+  assert.deepEqual(await submit(b,{action:'finishShare',id:entry.id}),{ok:true});
   b.env.PORTAU=null;
   assert.deepEqual(await submit(b,{action:'inbox'}),{problem:'unavailable'});
 });

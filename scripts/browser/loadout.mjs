@@ -70,11 +70,36 @@ export default async function loadout({$,page,wait}){
   for(const k of Object.keys(mine))assert.deepEqual(after[k],mine[k]);
   await review(incoming);await $('#lrAccept').click();await $('#lrReview').waitFor({state:'hidden'});
   assert.deepEqual(JSON.parse(await saved()),after);
+  assert(await $('#lrDeletePreset').isHidden());
+  assert.match(await $('#lrPreset option[value="'+id+'"]').getAttribute('title'),/@Test_Tenno/);
   await $('#lrPreset').selectOption(id);
+  assert.match(await $('#lrPreset').getAttribute('title'),/@Test_Tenno/);
   assert.equal(await $('#lrEnableCompanion').isChecked(),false);
   assert(await $('[name="lrOnly"][value="secondary"]').isChecked());
   assert.deepEqual(JSON.parse(await saved()).excluded,incoming.excluded);
   await $('#lrPreset').selectOption('own');
+  assert.deepEqual(JSON.parse(await saved()).excluded,mine.excluded);
+  assert.deepEqual(JSON.parse(await saved()).rolls,mine.rolls);
+  assert(await $('#lrDeletePreset').isHidden());
+  assert.doesNotMatch(await $('#lrPreset').getAttribute('title'),/@Test_Tenno/);
+  await $('#lrPreset').selectOption(id);
+  const selectedCopy=await saved();
+  await $('#lrDeletePreset').click();
+  assert.match(await $('#lrDeleteTitle').innerText(),/@Test_Tenno/);
+  await $('#lrDeleteCancel').click();
+  assert.equal(await saved(),selectedCopy);
+  await $('#lrDeletePreset').click();
+  // Simulate a newer write before this tab receives its storage event.
+  const changed=await page.evaluate(()=>{
+    const key='codex-loadout-settings-v1',value=JSON.parse(localStorage.getItem(key));
+    value.archgun=!value.archgun;
+    localStorage.setItem(key,JSON.stringify(value));return value;
+  });
+  await $('#lrDeleteConfirm').click();
+  assert.deepEqual(JSON.parse(await saved()),changed);
+  await $('#lrDeletePreset').click();await $('#lrDeleteConfirm').click();
+  assert(await $('#lrPresetField').isHidden());
+  assert.deepEqual(JSON.parse(await saved()),changed.presets.find(p=>p.id==='own').value);
   assert.deepEqual(JSON.parse(await saved()).excluded,mine.excluded);
   assert.deepEqual(JSON.parse(await saved()).rolls,mine.rolls);
   await page.evaluate(original=>{

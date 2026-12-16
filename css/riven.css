@@ -134,5 +134,21 @@ h1{font-size:1.4rem;line-height:1.2;padding-right:84px}
 #rivenSharePreview div{display:grid;gap:4px;padding:9px 12px;border-radius:8px;background:var(--panel2);font-size:.92rem}
 #rivenSharePreview strong{color:var(--pos)}
 #rivenSharePreview .negative strong{color:var(--neg)}
+#rivenSharePreview .riven-sender,#setupDialogContent .saved-item .saved-sender{color:var(--acc)}
+#setupDialogContent .saved-list{grid-template-columns:minmax(0,1fr)}
+#setupDialogContent .saved-item:has(.saved-send){display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) fit-content(25%);align-items:stretch}
+#setupDialogContent .saved-item button{min-width:0;overflow-wrap:anywhere;padding-inline:9px}
+#setupDialogContent .saved-load{text-align:start}
+#setupDialogContent .saved-load>span{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(hover:hover) and (pointer:fine){
+  #setupDialogContent .saved-weapon,#setupDialogContent .saved-sender{grid-area:2 / 1}
+  #setupDialogContent .saved-sender{visibility:hidden}
+  #setupDialogContent .saved-item:is(:hover,:focus-within) .saved-weapon{visibility:hidden}
+  #setupDialogContent .saved-item:is(:hover,:focus-within) .saved-sender{visibility:visible}
+}
+@media(max-width:520px){
+  #setupDialogContent .saved-item:has(.saved-send){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+  #setupDialogContent .saved-item:has(.saved-send) .saved-load{grid-column:1 / -1}
+}
 @media(min-width:621px){#rivenApp .tool-actions:has(#shareSetupBtn[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){#rivenApp .tool-actions:has(#shareSetupBtn[hidden]) #copyStatsBtn{grid-column:1 / -1}}

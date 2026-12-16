@@ -10,7 +10,10 @@ const sharingReady=()=>onNew&&active&&!signingOut;
 function inboxLabelsUpdate(){
   const w=inboxText();
   for(const el of document.querySelectorAll('[data-inbox]'))el.textContent=w[el.dataset.inbox];
-  $('inboxTitle').textContent=shareDraft?w[shareDraft.kind]:w.inbox;
+  const type=shareDraft?w[shareDraft.kind]:w.inbox;
+  $('inboxTitle').textContent=shareDraft?.title||type;
+  $('shareKind').hidden=!shareDraft?.title||shareDraft.title===type;
+  $('shareKind').textContent=$('shareKind').hidden?'':type;
   $('shareAuthor').textContent=publicName?w.as.replace('{name}',publicName):'';
   const total=inboxCount+incomingCount;
   $('inboxBadge').hidden=!total;$('inboxBadge').textContent=total?String(total):'';
@@ -41,6 +44,7 @@ function closeShares(){
   shareBox.removeAttribute('aria-busy');
   $('friendField').value='';$('shareRecipient').replaceChildren();
   $('friendList').replaceChildren();$('inboxList').replaceChildren();
+  $('inboxTitle').textContent='';$('shareKind').textContent='';
   $('shareAuthor').textContent='';inboxMessage('');
   if(shareBox.open)shareBox.close();
 }
@@ -60,12 +64,22 @@ function inboxButton(label,click,primary=false){
   node.type='button';node.onclick=click;node.dataset.action=label;
   return node;
 }
-function inboxRow(name,title,subtitle){
+function inboxRow(name,type,subtitle,title){
   const row=shareElement('div',undefined,'inbox-item'),main=shareElement('div'),actions=shareElement('div',undefined,'actions');
-  if(title)main.append(shareElement('strong',title),document.createElement('br'));
-  const by=shareElement('bdi',name);by.dir='ltr';main.append(by);
+  const by=shareElement('bdi',name);by.dir='ltr';
+  if(type){
+    const heading=shareElement('strong',title||type);
+    heading.dir='auto';
+    main.append(heading);
+    if(title){
+      heading.title=name;
+      by.className='inbox-sender';
+      if(title!==type)main.append(shareElement('span',type,'inbox-kind'));
+    }
+  }
+  main.append(by);
   if(subtitle)main.append(shareElement('small',subtitle));
-  row.append(main,actions);return {row,actions};
+  row.append(main,actions);return {row,actions,main};
 }
 function displayInbox(entries){
   const list=$('inboxList'),w=inboxText();
@@ -73,12 +87,13 @@ function displayInbox(entries){
   const date=new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
   for(const entry of entries){
     if(!validShareReview({...entry,payload:'x'})||entry.created>8640000000000000)continue;
-    const {id,kind,from,created}=entry;
-    const {row,actions}=inboxRow(from,w[kind],date.format(created));
+    const {id,kind,from,created,title}=entry;
+    const {row,actions,main}=inboxRow(from,w[kind],date.format(created),title);
+    main.id='share-info-'+id;
     const review=inboxButton('review',()=>void shareTask(async(run,call)=>{
       const data=await call('reviewShare',{id});
       if(!data)return;
-      if(data.share?.id!==id||data.share.from!==from||data.share.kind!==kind||!validShareReview(data.share)){
+      if(data.share?.id!==id||data.share.from!==from||data.share.kind!==kind||data.share.title!==title||!validShareReview(data.share)){
         inboxMessage(w.missing);return;
       }
       if(await sendReview(data.share)){if(run())closeShares()}
@@ -89,6 +104,7 @@ function displayInbox(entries){
       if(data?.ok){row.remove();shareRefresh=true}
     }));
     review.dataset.review=id;decline.dataset.decline=id;
+    for(const action of [review,decline])action.setAttribute('aria-describedby',main.id);
     actions.append(review,decline);list.append(row);
   }
   if(!list.children.length)list.append(shareElement('p',w.empty));
@@ -193,8 +209,8 @@ function showShares(draft=null){
   shareBox.showModal();
   void loadShares(draft?'compose':'inbox');
 }
-function openSend(kind,payload){
-  if(validShareBody(kind,payload))showShares({kind,payload});
+function openSend(kind,payload,title){
+  if(validShareBody(kind,payload,title))showShares({kind,payload,title});
 }
 shareTrigger.onclick=()=>showShares();
 $('closeInbox').onclick=closeShares;

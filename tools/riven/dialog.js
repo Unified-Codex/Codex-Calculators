@@ -11,6 +11,9 @@ function closeSetupDialog(){
 function showSetupDialog(title,message){
   setupDialogRevision++;
   if(setupOverlay.hidden)setupDialogReturnFocus=document.activeElement;
+  setupTitle.removeAttribute('data-localized');
+  setupTitle.removeAttribute('title');
+  setupTitle.removeAttribute('dir');
   setupTitle.textContent=rivenUi(title);
   setupMessage.textContent=message?rivenUi(message):'';
   setupContent.replaceChildren();
@@ -67,6 +70,7 @@ function saveNamedSetup(name,replace,snap=setupSnapshot()){
     list.unshift(snap);
     return true;
   },()=>{
+    selectedRivenSave=snap;
     closeSetupDialog();setStatus(rivenUi('Saved configuration:')+' '+snap.name);
   },'Could not save. Browser storage may be full or unavailable.');
 }
@@ -103,19 +107,35 @@ function deleteSaved(item){
 function savedRow(item,index){
   const row=document.createElement('div');row.className='saved-item';
   const load=dialogButton('',()=>{
-    if(applySnapshot(item)){closeSetupDialog();setStatus(rivenUi('Loaded configuration:')+' '+item.name)}
+    if(applySnapshot(item)){selectedRivenSave=item;closeSetupDialog();setStatus(rivenUi('Loaded configuration:')+' '+item.name)}
     else setupMessage.textContent=rivenUi('That saved configuration could not be loaded.');
   });
   load.className='saved-load';
   const label=document.createElement('span'),meta=document.createElement('small');
   label.textContent=item.name||rivenUi('Saved setup')+' '+(index+1);
   meta.textContent=item.weaponName||rivenLabel(W[item.w]||'Riven setup');
-  label.append(meta);load.append(label);
+  label.dir='auto';
+  if(typeof item.sharedBy==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(item.sharedBy)){
+    const sender=document.createElement('small');
+    sender.className='saved-sender';
+    sender.textContent=rivenUi('Riven from {name}').replace('{name}',item.sharedBy);
+    load.title=sender.textContent;
+    load.setAttribute('aria-label',[label.textContent,meta.textContent,sender.textContent].join(' · '));
+    meta.className='saved-weapon';
+    label.append(meta,sender);
+  }else label.append(meta);
+  load.append(label);row.append(load);
+  if(typeof window.codexSendShare==='function'){
+    const send=dialogButton(window.codexShareText('send'),()=>sendRivenSetup(item));
+    send.className='saved-send';
+    send.setAttribute('aria-label',send.textContent+' · '+item.name);
+    row.append(send);
+  }
   const del=dialogButton('Delete',()=>{
     showSetupDialog('Delete saved configuration?',window.codexAccountText?.().remove||rivenUi('Delete')+' "'+(item.name||rivenUi('this setup'))+'" '+rivenUi('from this browser?'));
     setupActions.append(dialogButton('Cancel',openLoadDialog),dialogButton('Delete',()=>deleteSaved(item),true));
   });
-  del.className='saved-delete';row.append(load,del);return row;
+  del.className='saved-delete';row.append(del);return row;
 }
 function openLoadDialog(){
   const list=getSaved();

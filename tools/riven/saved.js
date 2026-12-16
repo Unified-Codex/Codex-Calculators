@@ -1,6 +1,11 @@
-// Personal convenience tools: saved configurations stay in this browser; share URLs
-// contain only the selected calculator setup and can be opened by anyone with the link.
+// An explicit save or load identifies the chosen row, even when several have
+// identical stats. A pasted code or legacy link starts a separate setup.
 const SAVED_KEY='riven-calculator-saved-setups-v1';
+let selectedRivenSave=null;
+function rivenSaveExists(item){
+  const source=JSON.stringify(item);
+  return !!getSaved()?.some(saved=>JSON.stringify(saved)===source);
+}
 function setupSnapshot(){return {rank:st.rank,w:st.w,weaponCategory:W[st.w],c:st.c,d:1,sel:[...st.sel],bow:!!st.bow,weaponName:getMatchedWeapon($('wn').value)?.[0]||$('wn').value||''};}
 function validateSnapshot(x){
   if(!x||typeof x!=='object'||!Number.isInteger(x.w)||x.w<0||x.w>=W.length||!Number.isInteger(x.c)||x.c<0||x.c>=C.length)return null;
@@ -31,6 +36,7 @@ function validateSnapshot(x){
 }
 function applySnapshot(x){
   const snap=validateSnapshot(x);if(!snap)return false;
+  selectedRivenSave=null;
   st.rank=snap.rank;st.w=snap.w;st.c=snap.c;st.sel=snap.sel;st.cleared=false;
   $('wn').value=weaponInputName(snap.weaponName);
   const found=setWeaponLookupSummary(snap.weaponName);

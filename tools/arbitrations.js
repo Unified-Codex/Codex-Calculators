@@ -30,6 +30,12 @@ const previewAudio=(cue,volume=55)=>(audio.preview||audio.play)(cue,volume);
 let cache,busy=false,error=false,clockTimer,renderHour,limit=48,words,lang,items,all=[],visible=[],timeFmt,dateFmt,compareFmt;
 const configKey=key+'-configs';
 const savedConfigs=read(configKey,{}),configs=engine.profiles(savedConfigs.entries);
+let sharedEntries=savedConfigs.shared||{};
+function syncEntries(config){
+  sharedEntries=config.shared||{};
+  configs.clear();
+  for(const [id,list] of engine.profiles(config.entries))configs.set(id,list);
+}
 const selectedConfig=id=>id==='all'||configs.has(id)?id:'basic';
 let active=selectedConfig(savedConfigs.active),draft='',copying=false;
 const baseline=()=>engine.baseline(active,configs);
@@ -95,12 +101,12 @@ function choose(config,id){
 }
 const chunks=s=>s.match(/.{1,480}/g);
 function saveSharedFilter(){
-  const id=active,code=filterPayload(baseline());
+  const id=active,sourceId=sharedEntries[engine.shareKey(id)]?.id,code=filterPayload(baseline());
   if(lastCode===code)return;
   lastCode=code;
   window.codexPreferences.edit(configKey,()=>{
     const current=read(configKey,{}),entry=current.shared?.[engine.shareKey(id)];
-    if(!entry)return;
+    if(!entry||entry.id!==sourceId)return;
     entry.working=chunks(code);
     try{localStorage.setItem(configKey,JSON.stringify(current));window.dispatchEvent(new Event(key))}
     catch{lastCode='';window.codexPreferences.warn()}
@@ -216,6 +222,10 @@ function configOptions(){
   if(draft)options.push(['draft',draft]);
   options.push(['create',words[53]]);
   opt('Config',options,active);
+  for(const option of $('Config').options){
+    const by=sharedEntries[engine.shareKey(option.value)]?.by;
+    if(by)option.title=shareWords()[0]+' · '+by;
+  }
   $('Config').setAttribute('aria-label',words[19]);
   $('NewConfig').textContent=words[55];$('SaveConfig').textContent=words[23];
   $('NameLabel').textContent=words[54];$('CancelName').textContent=words[56];
@@ -224,6 +234,8 @@ function configOptions(){
 }
 function updateConfig(){
   $('ShowShared').hidden=!scope;
+  $('DeleteConfig').hidden=!active.startsWith('c:')||!configs.has(active)||!$('NameForm').hidden;
+  $('Sender').textContent=$('Config').title=$('Config').selectedOptions[0]?.title||'';
   const original=baseline(),dirty=original.size!==selected.size||[...selected].some(k=>!original.has(k));
   $('NewConfig').hidden=!!draft||!dirty||!$('NameForm').hidden;
   $('SaveConfig').hidden=!draft||!$('NameForm').hidden;
@@ -246,12 +258,14 @@ function persistConfigs(id,entry,onSaved){
         $('ConfigError').textContent=words[58];return;
       }
       next.set(id,entry);
-      if(copy&&current.shared?.[copy])current.shared[engine.shareKey(id)]={...current.shared[copy]};
+      if(copy&&current.shared?.[copy])current.shared[engine.shareKey(id)]={...current.shared[copy],namedShare:true};
+    }else if(id.startsWith('c:')&&!next.has(id)){
+      restoreConfigs();return;
     }
-    try{localStorage.setItem(configKey,JSON.stringify({...current,entries:[...next],active:id}))}
+    const updated={...current,entries:[...next],active:id};
+    try{localStorage.setItem(configKey,JSON.stringify(updated))}
     catch{$('ConfigError').textContent=words[59];return}
-    configs.clear();
-    for(const [key,items] of next)configs.set(key,items);
+    syncEntries(updated);
     // A later selection wins while a different tab holds the lock.
     if(sequence===configSequence)onSaved?.();
     configOptions();
@@ -338,11 +352,61 @@ function reviewPlan(slots){
   }));
 }
 const plansFor=c=>Array.isArray(c.friendPlans)?c.friendPlans.filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.slots)):[];
+let displayedPlans=[];
 function planOptions(config){
-  const plans=plansFor(config);
-  $('FriendPlans').hidden=!plans.length;
-  opt('FriendPlan',plans.map(p=>[p.id,p.name+' · '+p.by]),$('FriendPlan').value);
+  displayedPlans=plansFor(config);
+  $('FriendPlans').hidden=!displayedPlans.length;
+  opt('FriendPlan',displayedPlans.map(p=>[p.id,p.name+' · '+p.by]),$('FriendPlan').value);
 }
+const deleteWords=()=>window.arbitrationDelete[lang]||window.arbitrationDelete.en;
+let deletion;
+function askDelete(plan){
+  const id=plan?$('FriendPlan').value:active;
+  const entry=plan?displayedPlans.find(p=>p.id===id):sharedEntries[engine.shareKey(id)];
+  if(plan?!entry:!id.startsWith('c:')||!configs.has(id)||id!==$('Config').value)return;
+  deletion={plan,id,source:entry?.id,choices:plan?null:configs.get(id)};
+  $('DeleteTitle').textContent=deleteWords()[plan?2:1];
+  $('DeleteName').textContent=plan?entry.name:id.slice(2);
+  $('DeleteStatus').textContent='';
+  $('ConfirmDelete').disabled=false;
+  $('DeleteDialog').showModal();$('CancelDelete').focus();
+}
+$('DeleteConfig').onclick=()=>askDelete(false);
+$('DeletePlan').onclick=()=>askDelete(true);
+$('CancelDelete').onclick=()=>$('DeleteDialog').close();
+$('DeleteDialog').onclose=()=>{if(!$('DeleteDialog').open)deletion=null};
+$('ConfirmDelete').onclick=()=>{
+  const target=deletion;
+  if(!target||!$('DeleteDialog').open||$('ConfirmDelete').disabled)return;
+  $('ConfirmDelete').disabled=true;
+  window.codexPreferences.edit(configKey,()=>{
+    if(target!==deletion||!$('DeleteDialog').open)return;
+    const {id,plan,source,choices}=target,next=read(configKey,{});
+    // Recheck the displayed copy under the same lock used by saves and
+    // imports. Another tab may have reused the name for a different share.
+    const same=plan?next.friendPlans?.some(p=>p?.id===id):
+      next.shared?.[engine.shareKey(id)]?.id===source&&
+      JSON.stringify(engine.profiles(next.entries).get(id))===JSON.stringify(choices);
+    if(!same){
+      restoreConfigs();$('DeleteStatus').textContent=deleteWords()[3];return;
+    }
+    if(plan)next.friendPlans=next.friendPlans.filter(p=>p?.id!==id);
+    else{
+      next.entries=next.entries.filter(pair=>pair?.[0]!==id);
+      delete next.shared?.[engine.shareKey(id)];
+      if(next.active===id)next.active='basic';
+    }
+    try{localStorage.setItem(configKey,JSON.stringify(next))}
+    catch{$('DeleteStatus').textContent=deleteWords()[4];$('ConfirmDelete').disabled=false;return}
+    $('DeleteDialog').close();
+    if(plan){
+      planOptions(next);
+      $(displayedPlans.length?'FriendPlan':'Config').focus();
+    }else{
+      restoreConfigs();$('Config').focus();
+    }
+  });
+};
 let incoming;
 function shareLabels(){
   const w=shareWords(),label=window.codexShareText;
@@ -351,12 +415,15 @@ function shareLabels(){
   $('SignInHint').textContent=window.codexSendShare?'':label('signin');
   $('ShowShared').textContent=w[4];
   $('FriendPlansLabel').textContent=w[6];
+  $('DeleteConfig').textContent=$('DeletePlan').textContent=$('ConfirmDelete').textContent=deleteWords()[0];
+  $('CancelDelete').textContent=words[56];
+  if(deletion)$('DeleteTitle').textContent=deleteWords()[deletion.plan?2:1];
   $('ShowPlan').textContent=words[12];
   $('ImportLabel').textContent=words[22];$('ImportWarning').textContent=w[5];
   $('CloseShare').textContent=label('close');$('Apply').textContent=label('accept');
   if(incoming){
     $('By').textContent=w[0]+' · '+incoming.by;
-    $('ShareTitle').textContent=incoming.slots?words[47]:words[19];
+    $('ShareTitle').textContent=incoming.title||(incoming.slots?words[47]:words[19]);
     if(incoming.slots)reviewPlan(incoming.slots);else reviewFilter(incoming.data);
   }
 }
@@ -372,8 +439,12 @@ function openReview(item){
   $('ImportFields').hidden=$('Apply').hidden=!item.id;
   $('Apply').disabled=false;
   if(item.id){
-    const config=read(configKey,{});let name=item.by,i=2;
-    while(nameTaken(name,config))name=item.by+' '+i++;
+    const config=read(configKey,{}),base=item.title||item.by;
+    let name=base,i=2;
+    while(nameTaken(name,config)){
+      const suffix=' '+i++;
+      name=base.slice(0,40-suffix.length).replace(/[\ud800-\udbff]$/,'').trimEnd()+suffix;
+    }
     $('ImportName').value=name;
   }
   shareLabels();
@@ -383,24 +454,30 @@ $('CloseShare').onclick=()=>$('ShareDialog').close();
 $('ShareDialog').onclose=()=>{
   if(!$('ShareDialog').open){incoming=null;$('Ratings').replaceChildren()}
 };
-$('Send').onclick=()=>window.codexSendShare('arbitrations',filterPayload());
+$('Send').onclick=()=>{
+  const source=sharedEntries[engine.shareKey(active)];
+  let title=active.startsWith('c:')?active.slice(2):draft||undefined;
+  // Older untitled imports used a friend's username as a local label.
+  if(source&&!source.namedShare&&title?.replace(/ \d+$/,'')===source.by)title=undefined;
+  $('ConfigError').textContent=window.codexSendShare('arbitrations',filterPayload(),title)===false?deleteWords()[5]:'';
+};
 $('SendPlan').onclick=()=>window.codexSendShare('plan',JSON.stringify(scheduledPlan.slice(0,10).map(r=>r.key)));
 $('ShowShared').onclick=()=>{
   const entry=read(configKey,{}).shared?.[engine.shareKey(active)];
-  if(entry)openReview({by:entry.by,data:engine.parseFilter(entry.source.join(''))});
+  if(entry)openReview({by:entry.by,title:active.slice(2),data:engine.parseFilter(entry.source.join(''))});
 };
 $('ShowPlan').onclick=()=>{
   const entry=plansFor(read(configKey,{})).find(p=>p.id===$('FriendPlan').value);
-  if(entry)openReview({by:entry.by,slots:entry.slots});
+  if(entry)openReview({by:entry.by,title:entry.name,slots:entry.slots});
 };
-window.codexShareTypes.arbitrations=async(payload,by,id)=>openReview({by,id,data:engine.parseFilter(payload),payload});
+window.codexShareTypes.arbitrations=async(payload,by,id,title)=>openReview({by,id,title,data:engine.parseFilter(payload),payload});
 window.codexShareTypes.plan=async(payload,by,id)=>openReview({by,id,slots:parsePlan(payload)});
 // Always append to the latest inactive list. In particular, don't run
 // loadConfig() or save() here — both would change the recipient's view.
 $('Apply').onclick=()=>{
   const item=incoming,name=$('ImportName').value.trim(),error=$('ShareStatus');
   if(!item?.id||$('Apply').disabled)return;
-  if(!name||/[<>\x00-\x1f]/.test(name)){
+  if(!name||name.length>40||/[\x00-\x1f]|<(?!\s|\d|$)/.test(name)||item.slots&&name.includes('>')){
     error.textContent=words[59];$('ImportName').focus();return;
   }
   $('Apply').disabled=true;
@@ -414,12 +491,12 @@ $('Apply').onclick=()=>{
         if(item.slots)config.friendPlans=[...plans,{...record,name,slots:item.slots}];
         else{
           config.entries=[...engine.profiles(config.entries),[id,[...item.data.choices]]];
-          config.shared={...config.shared,[engine.shareKey(id)]:{...record,source:chunks(item.payload)}};
+          config.shared={...config.shared,[engine.shareKey(id)]:{...record,namedShare:!!item.title,source:chunks(item.payload)}};
         }
         localStorage.setItem(configKey,JSON.stringify(config));
         if(item.slots)planOptions(config);
         else{
-          configs.set(id,[...item.data.choices]);
+          syncEntries(config);
           configOptions();
         }
       }
@@ -705,10 +782,11 @@ function restoreProfile(){
   editor();matrix();limit=48;visibility();
 }
 window.codexPreferences.watch(key,restoreProfile);
-window.codexPreferences.watch(configKey,()=>{
+function restoreConfigs(){
   const next=read(configKey,{});
-  configs.clear();
-  for(const [id,list] of engine.profiles(next.entries))configs.set(id,list);
+  syncEntries(next);
+  const removed=active.startsWith('c:')&&!configs.has(active);
+  if(removed)closeName();
   if(!draft&&$('NameForm').hidden){
     const target=selectedConfig(next.active);
     if(target!==active)choose(next,target);
@@ -716,7 +794,8 @@ window.codexPreferences.watch(configKey,()=>{
     matrix();
   }
   planOptions(next);configOptions();render();
-});
+}
+window.codexPreferences.watch(configKey,restoreConfigs);
 desktop.bind('arbitrations',visibility,()=>{if(sound)previewAudio(sound)});
 configure(false);
 switchScope(savedConfigs,active);updateConfig();planOptions(savedConfigs);

@@ -1,7 +1,10 @@
 <main id="loadoutApp" aria-labelledby="loadoutTitle">
   <div class="lr-top">{{shortBack}}</div>
   <header class="lr-header"><h1 id="loadoutTitle">Loadout Randomizer</h1><p>Roll a complete Warframe loadout, or reroll any slot. Exclude gear you don't own and try optional build challenges.</p></header>
-  <label id="lrPresetField" class="lr-form-label" data-localized hidden><span id="lrPresetLabel"></span><select id="lrPreset"></select></label>
+  <div id="lrPresetField" data-localized hidden>
+    <label class="lr-form-label"><span id="lrPresetLabel"></span><select id="lrPreset"></select></label>
+    <button id="lrDeletePreset" type="button" class="lr-text-button" hidden></button>
+  </div>
   <div class="lr-toolbar"><button type="button" id="lrRollAll" class="lr-main-action">⤨ Randomize Full Loadout</button><button type="button" id="lrClearRoll" class="lr-button">Clear Results</button></div>
   <div id="lrDataStatus" class="lr-status" aria-live="polite">Checking equipment catalog…</div>
   <div class="lr-slot-grid" id="lrSlotGrid" aria-label="Randomized loadout">
@@ -31,6 +34,14 @@
     <div class="lr-import-export"><button id="lrSend" type="button" data-localized class="lr-button" hidden></button><label class="lr-button lr-file-button">Import Exclusions<input type="file" id="lrImport" accept="application/json,.json"></label><button id="lrResetExclusions" type="button" class="lr-text-button">Clear exclusions</button></div>
   </section>
   <footer class="lr-footer"><p>Companions include beasts and sentinels. Archguns are supported; Archmelee is intentionally excluded.</p><p><span class="lr-subtle">WFCD equipment data</span> · <a href="https://github.com/WFCD/warframe-items" target="_blank" rel="noopener noreferrer">WFCD Warframe Items</a>. Updates are checked once per 24 hours and cached for offline use after a successful download.</p></footer>
+  <dialog id="lrDeleteDialog" aria-labelledby="lrDeleteTitle" aria-describedby="lrDeleteHint" data-localized>
+    <h2 id="lrDeleteTitle"></h2>
+    <p id="lrDeleteHint"></p>
+    <div class="lr-review-actions">
+      <button id="lrDeleteCancel" type="button" class="lr-button" autofocus></button>
+      <button id="lrDeleteConfirm" type="button" class="lr-button"></button>
+    </div>
+  </dialog>
   <dialog id="lrReview" aria-labelledby="lrReviewTitle" data-localized>
     <h2 id="lrReviewTitle"></h2>
     <p id="lrReviewHint"></p>

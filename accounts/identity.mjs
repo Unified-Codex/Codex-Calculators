@@ -122,7 +122,10 @@ async function portau(env,id,action,name,body={}){
     const room=env.PORTAU.getByName('social:v1');
     // A public transfer UUID can never replace the authenticated player ID.
     const command={id,action,name};
-    if(action==='sendShare'){command.kind=body.kind;command.payload=body.payload}
+    if(action==='sendShare'){
+      command.kind=body.kind;command.payload=body.payload;
+      if(body.title!==undefined)command.title=body.title;
+    }
     if(action==='reviewShare'||action==='finishShare')command.shareId=body.id;
     const response=await room.fetch(new Request('https://private/social',{
       method:'POST',headers:{'Content-Type':'application/json'},
@@ -132,7 +135,7 @@ async function portau(env,id,action,name,body={}){
     const data=await response.json();
     if(['inbox','sendShare','reviewShare','finishShare'].includes(action)){
       if(['invalid','missing','limit','unavailable'].includes(data?.problem))return {problem:data.problem};
-      const summary=({id,from,kind,created})=>({id,from,kind,created});
+      const summary=({id,from,kind,created,title})=>({id,from,kind,created,...(title?{title}:{})});
       if(action==='inbox'&&Array.isArray(data?.inbox)&&data.inbox.length<=32)return {inbox:data.inbox.map(summary)};
       if(action==='reviewShare'&&data?.share?.id===body.id&&typeof data.share.payload==='string')
         return {share:{...summary(data.share),payload:data.share.payload}};
