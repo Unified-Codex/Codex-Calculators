@@ -256,6 +256,17 @@ export default async function fissures({$,page,wait,overflow}){
   const own=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('codex-fissure-favorites-v1')));
   const open=async()=>{await groups.locator('.fg-open').click();await dialog.waitFor()};
   const id='61ee9f0c-7953-40dc-9190-1ed118ad311a';
+  const checks=groups.locator('.fg-list input[type=checkbox]'),views=groups.locator('.fg-views .fg-view');
+  const chosen=()=>checks.evaluateAll(boxes=>boxes.map(b=>[b.checked,b.disabled]));
+  const complete=async labels=>{
+    assert.deepEqual(await chosen(),Array.from({length:4},()=>[true,true]));
+    const hint=await groups.locator('.fg-hint').innerText();
+    assert.match(hint,/4\s*\/\s*4/);assert.match(hint,/already/i);
+    for(const action of ['.fg-all','.fg-none','.fg-add'])assert(await groups.locator(action).isHidden());
+    assert.equal(await views.count(),labels.length);
+    for(const label of labels)assert(await views.filter({hasText:label}).isVisible(),label);
+    assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  };
   try{
     await open();
     await groups.locator('.fg-name').fill('Omnia runs');
@@ -284,6 +295,18 @@ export default async function fissures({$,page,wait,overflow}){
     await open();
     await groups.locator('.fg-select').selectOption(id);
     assert.match(await groups.locator('.fg-select option[value="'+id+'"]').getAttribute('title'),/Test_Tenno/);
+    // Base Hepit is already starred. A locked check is neither a new
+    // selection nor something the group can remove from personal favorites.
+    assert.deepEqual(await chosen(),[[true,true],[true,false],[true,false],[true,false]]);
+    assert.equal(await groups.locator('.fg-count').innerText(),'3 / 3');
+    await groups.locator('.fg-none').click();
+    assert.deepEqual(await chosen(),[[true,true],[false,false],[false,false],[false,false]]);
+    assert.equal(await groups.locator('.fg-count').innerText(),'0 / 3');
+    assert(await groups.locator('.fg-add').isDisabled());
+    assert.deepEqual(await own(),JSON.parse(before.stars));
+    await groups.locator('.fg-all').click();
+    assert.deepEqual(await chosen(),[[true,true],[true,false],[true,false],[true,false]]);
+    assert.equal(await groups.locator('.fg-count').innerText(),'3 / 3');
     // Another tab writes immediately before the locked union. Simulate a
     // delayed storage event and require the add to preserve the new fields.
     const latest=await page.evaluate(()=>{
@@ -300,10 +323,38 @@ export default async function fissures({$,page,wait,overflow}){
     assert(merged.nodes.some(row=>row.mode===2&&row.node==='Erato (Veil)'));
     assert(merged.nodes.some(row=>row.mode===1&&row.node==='Hepit (Void)'));
     await open();await groups.locator('.fg-select').selectOption(id);
+    await complete(['Base Path','Steel Path','Tau','Railjack']);
     await groups.locator('.fg-delete').click();await groups.locator('.fg-confirm').click();
     await wait(()=>!JSON.parse(localStorage.getItem('codex-favorite-groups-v1')||'[]').some(g=>g.id==='61ee9f0c-7953-40dc-9190-1ed118ad311a'));
     assert.deepEqual(await own(),merged);
     if(await dialog.isVisible())await groups.locator('.fg-close').click();
+    // A Steel-only group used to reopen with four empty boxes and a
+    // 0 / 4 counter. Reproduce it with no live rotation on the Base tab.
+    const steel=['Casta (Ceres)','Tuvul Commons (Zariman)','Helene (Saturn)','Hydron (Sedna)']
+      .map((node,i)=>({mode:1,node,missionType:i===1?'Void Cascade':'Defense'}));
+    const steelID='282ddfab-9492-4c26-a1cb-d31ca5e972d5';
+    assert(await page.evaluate(([items,id])=>window.codexShareTypes.fissures(
+      JSON.stringify(items),'Unified_Codex',id),[steel,steelID]));
+    await groups.locator('.fg-accept').click();await dialog.waitFor({state:'hidden'});
+    assert.deepEqual(await own(),merged);
+    await open();await groups.locator('.fg-select').selectOption(steelID);
+    assert.equal(await groups.locator('.fg-count').innerText(),'4 / 4');
+    await groups.locator('.fg-add').click();await dialog.waitFor({state:'hidden'});await settle();
+    const added=await own();
+    assert.equal(added.nodes.length,merged.nodes.length+4);
+    for(const item of steel)assert.equal(added.nodes.filter(f=>f.mode===1&&f.node===item.node).length,1);
+    await modes.first().click();await $('#fxTier').selectOption('Lith');await $('#fxSearch').fill('no matches');
+    await open();await groups.locator('.fg-select').selectOption(steelID);
+    await complete(['Steel Path']);
+    await views.click();await dialog.waitFor({state:'hidden'});
+    assert.equal(await modes.nth(1).getAttribute('aria-pressed'),'true');
+    assert.equal(await $('#fxSaved').getAttribute('aria-pressed'),'true');
+    assert.equal(await $('#fxTier').inputValue(),'');
+    assert.equal(await $('#fxSearch').inputValue(),'');
+    const visibleStars=await $('#fxSuggestions .fx-star[aria-pressed=true]').evaluateAll(rows=>rows.map(r=>r.dataset.favorite));
+    for(const item of steel)assert(visibleStars.includes('1|'+item.node.toLowerCase()),item.node);
+    assert.deepEqual(await own(),added,'Viewing saved favorites never adds duplicates');
+    await $('#fxSaved').click();await modes.first().click();
   }finally{
     await page.evaluate(({stars,groups})=>{
       delete window.codexSendShare;delete window.codexShareAccepted;delete window.fxSent;delete window.fxAck;

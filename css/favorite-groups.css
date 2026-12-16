@@ -8,7 +8,9 @@
 .favorite-groups :is(button,select,.fg-row){cursor:pointer}
 .favorite-groups button:disabled{opacity:.55;cursor:default}
 :is(#fissuresApp,#bountiesApp) .favorite-groups :is(.fg-open,.fg-send,.fg-add,.fg-accept,.fg-confirm,button:hover){border-color:var(--acc);color:var(--acc)}
-.fg-bar,.fg-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fg-bar,.fg-actions,.fg-views{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fg-views{margin-top:12px}
+:is(#fissuresApp,#bountiesApp) .fg-views .fg-view{color:var(--acc);border-color:var(--acc);flex:1 1 180px}
 .fg-bar{margin:10px 0}
 .fg-count{margin-inline-end:auto;font-variant-numeric:tabular-nums}
 .fg-actions{justify-content:flex-end;margin-top:16px}
@@ -22,5 +24,6 @@
 .fg-row+.fg-row{border-top:1px solid var(--line)}
 .fg-row .fg-item{min-width:0;flex:1 1 145px}
 .fg-row .fg-check{flex:none;width:18px;height:18px;margin:0;accent-color:var(--acc)}
-.fg-list label:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.fg-list label:has(:disabled){cursor:default}
+.fg-list label:has(:enabled):hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
 .fg-list div.fg-row{cursor:auto}

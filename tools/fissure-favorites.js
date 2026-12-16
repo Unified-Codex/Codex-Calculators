@@ -1,4 +1,4 @@
-window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,current:isCurrent})=>{
+window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,current:isCurrent,showFavorites})=>{
   const storageKey='codex-fissure-favorites-v1',historyKey='codex-fissure-heard-v1';
   const search=get('Search'),saved=get('Saved'),suggestions=get('Suggestions');
   const sound=get('Sound'),volume=get('Volume'),player=window.createFissureAudio(()=>audible()),clips=window.fissureClips;
@@ -258,6 +258,13 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   window.createFavoriteGroups({
     kind:'fissures',host:get('Groups'),key:groupKey,parse:parseGroup,
     items:()=>[...favorites.values()].map(({mode,node,missionType})=>({mode,node,missionType:missionType||''})),
+    views:items=>{
+      const words=window.codexFissures[window.codexResolvedLanguage?.()]||window.codexFissures.en;
+      const tabs=new Set(items.map(item=>isTau(item)?TAU:item.mode));
+      return [...tabs].sort().map(tab=>[words[tab===TAU?19:tab+2],()=>{
+        only=true;search.value='';showFavorites(tab);
+      }]);
+    },
     describe:({mode,node,missionType})=>{
       const words=window.codexFissures[window.codexResolvedLanguage?.()]||window.codexFissures.en;
       const place=node.replace(/^(.+) \(([^()]+)\)$/,(_,n,p)=>names(n)+' ('+names(p)+')');

@@ -30,6 +30,10 @@
     }
   }
   const favorites=window.createFissureFavorites({get,group,isTau,TAU,names,render,visibility,
+    showFavorites:tab=>{
+      mode=tab;tier.value='';render();
+      modes.children[tab].focus();
+    },
     current:m=>missions.some(row=>identity(row)===identity(m)&&live(row,Date.now()))});
   let boundary=Infinity,received=new Set();
   function checkAlerts(current){

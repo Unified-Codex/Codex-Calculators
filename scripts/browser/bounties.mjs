@@ -447,6 +447,9 @@ export default async function bounties({$,page,wait,overflow,width,advanceExpiry
   for(const id of ['v','n'])assert.equal(await boardPanel(id).locator('.bt-pin').getAttribute('aria-pressed'),'true');
   await group('.fg-open').click();
   await group('.fg-select').selectOption(shareID);
+  assert.match(await group('.fg-hint').innerText(),/3\s*\/\s*3.*already/i);
+  assert.equal(await group('.fg-check:checked:disabled').count(),3);
+  for(const part of ['.fg-all','.fg-none','.fg-add','.fg-views'])assert(await group(part).isHidden());
   await group('.fg-delete').click();await group('.fg-confirm').click();
   await group('.fg-dialog').waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-favorite-groups-v1')||'[]').some(g=>g.kind==='bounties')),false);

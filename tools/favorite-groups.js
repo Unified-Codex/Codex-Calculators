@@ -1,7 +1,7 @@
 // Inbox groups are a library of snapshots. Only the separate "Add" action
 // touches the tracker's favorites and its alert subscriptions.
 'use strict';
-window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
+window.createFavoriteGroups=({kind,host,items,parse,describe,key,add,views})=>{
   const storage='codex-favorite-groups-v1',prefs=window.codexPreferences;
   const read=()=>{
     const data=JSON.parse(localStorage.getItem(storage)??'[]');
@@ -38,8 +38,11 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
   const field=node(dialog,'label','field'),caption=node(field,'span','caption'),name=node(field,'input','name');
   name.maxLength=40;name.autocomplete='off';name.dir='auto';
   const hint=node(dialog,'p','hint'),bar=node(dialog,'div','bar');
-  const count=node(bar,'strong','count'),all=button(bar,'all',()=>toggle(true)),none=button(bar,'none',()=>toggle(false));
-  const list=node(dialog,'div','list'),status=node(dialog,'div','status'),actions=node(dialog,'div','actions');
+  const countLabel=node(bar,'span','selection'),count=node(bar,'strong','count');
+  const all=button(bar,'all',()=>toggle(true)),none=button(bar,'none',()=>toggle(false));
+  count.setAttribute('aria-live','polite');
+  const list=node(dialog,'div','list'),links=node(dialog,'div','views');
+  const status=node(dialog,'div','status'),actions=node(dialog,'div','actions');
   status.setAttribute('role','status');
   const close=button(actions,'close',()=>dialog.close());
   const send=button(actions,'send',sendSelection),accept=button(actions,'accept',acceptGroup);
@@ -58,8 +61,13 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
     if(dialog.open&&!busy)display();
   }
   function update(){
-    const n=rows.filter(r=>r.box.checked).length;
-    count.textContent=n+' / '+rows.length;
+    // A locked check means the recipient owns the favorite. Only count
+    // selectable rows towards a new transfer or addition.
+    const available=rows.filter(r=>!r.box.disabled).length,n=chosen().length;
+    countLabel.hidden=!group;
+    countLabel.textContent=labels().newSelection;
+    count.textContent=n+' / '+available;
+    all.disabled=n===available;none.disabled=!n;
     send.disabled=apply.disabled=busy||!n||n>200;
     accept.disabled=busy;
     if(!busy)status.textContent=n>200?labels().limit:'';
@@ -71,7 +79,8 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
   function display(){
     const w=labels(),personal=!group;
     const own=items(),current=new Set(own.map(key));
-    status.textContent='';list.replaceChildren();rows=[];
+    status.textContent='';list.replaceChildren();links.replaceChildren();rows=[];
+    links.hidden=true;
     heading.textContent=group?.name||w[kind];
     heading.title=select.title=author.textContent=group?from(group.by):'';
     author.hidden=personal;
@@ -87,18 +96,26 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
     hint.textContent=review?w.review:personal?(own.length?w.choose:w.empty):w.use;
     let values;
     try{values=personal?own:parse(group.items)}
-    catch{status.textContent=w.unavailable;apply.disabled=true;return}
+    catch{status.textContent=w.unavailable;bar.hidden=apply.hidden=true;return}
     for(const item of values){
       const existing=!personal&&current.has(key(item));
       const line=node(list,review?'div':'label','row');
       if(!review){
         const box=node(line,'input','check');
-        box.type='checkbox';box.disabled=existing;box.checked=!existing;
+        box.type='checkbox';box.disabled=existing;box.checked=true;
         box.onchange=update;
         rows.push({box,item});
       }
       node(line,'span','item',describe(item)).dir='auto';
       if(existing)node(line,'small','existing',w.already);
+    }
+    if(group&&!review&&rows.length&&rows.every(r=>r.box.disabled)){
+      bar.hidden=apply.hidden=true;
+      hint.textContent=rows.length+' / '+rows.length+' · '+w.complete;
+      for(const [label,show] of views?.(values)||[]){
+        button(links,'view',()=>{dialog.close();show()}).textContent=w.view+' · '+label;
+        links.hidden=false;
+      }
     }
     update();
   }
@@ -139,12 +156,12 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
   }
   async function save(action){
     if(busy)return;
-    busy=true;actions.inert=select.disabled=bar.inert=list.inert=true;
+    busy=true;actions.inert=select.disabled=bar.inert=list.inert=links.inert=true;
     try{
       if(await action())dialog.close();
       else status.textContent=labels().error;
     }catch{status.textContent=labels().error}
-    finally{busy=false;actions.inert=select.disabled=bar.inert=list.inert=false}
+    finally{busy=false;actions.inert=select.disabled=bar.inert=list.inert=links.inert=false}
   }
   dialog.oncancel=event=>{if(busy)event.preventDefault()};
   function acceptGroup(){
@@ -178,8 +195,9 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add})=>{
     }));
   }
   function addSelection(){
-    if(!group||review||removing)return;
-    save(()=>read().some(row=>same(row,group))&&add(parse(chosen())));
+    const selected=chosen();
+    if(!group||review||removing||!selected.length)return;
+    save(()=>read().some(row=>same(row,group))&&add(parse(selected)));
   }
   window.codexShareTypes[kind]=async(payload,by,id,title)=>{
     try{

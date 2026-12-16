@@ -1,5 +1,8 @@
 window.codexFavoriteGroupWords={
   en:{
+    newSelection:"New selections",
+    complete:"All items are already in your favorites.",
+    view:"View favorites",
     open:"Favorite groups",
     mine:"My favorites",
     fissures:"Fissure favorites",
@@ -26,6 +29,9 @@ window.codexFavoriteGroupWords={
     saved:"Saved groups"
   },
   es:{
+    newSelection:"Nuevas selecciones",
+    complete:"Todos los elementos ya están en tus favoritos.",
+    view:"Ver favoritos",
     open:"Grupos de favoritos",
     mine:"Mis favoritos",
     fissures:"Fisuras favoritas",
@@ -52,6 +58,9 @@ window.codexFavoriteGroupWords={
     saved:"Grupos guardados"
   },
   pt:{
+    newSelection:"Novas seleções",
+    complete:"Todos os itens já estão nos seus favoritos.",
+    view:"Ver favoritos",
     open:"Grupos de favoritos",
     mine:"Meus favoritos",
     fissures:"Fissuras favoritas",
@@ -78,6 +87,9 @@ window.codexFavoriteGroupWords={
     saved:"Grupos salvos"
   },
   fr:{
+    newSelection:"Nouveaux choix",
+    complete:"Tous les éléments sont déjà dans vos favoris.",
+    view:"Voir les favoris",
     open:"Groupes de favoris",
     mine:"Mes favoris",
     fissures:"Fissures favorites",
@@ -104,6 +116,9 @@ window.codexFavoriteGroupWords={
     saved:"Groupes enregistrés"
   },
   de:{
+    newSelection:"Neu ausgewählt",
+    complete:"Alle Einträge sind bereits in deinen Favoriten.",
+    view:"Favoriten anzeigen",
     open:"Favoritengruppen",
     mine:"Meine Favoriten",
     fissures:"Favorisierte Risse",
@@ -130,6 +145,9 @@ window.codexFavoriteGroupWords={
     saved:"Gespeicherte Gruppen"
   },
   it:{
+    newSelection:"Nuove selezioni",
+    complete:"Tutti gli elementi sono già tra i preferiti.",
+    view:"Vedi preferiti",
     open:"Gruppi di preferiti",
     mine:"I miei preferiti",
     fissures:"Fratture preferite",
@@ -156,6 +174,9 @@ window.codexFavoriteGroupWords={
     saved:"Gruppi salvati"
   },
   pl:{
+    newSelection:"Nowe zaznaczenia",
+    complete:"Wszystkie elementy są już w ulubionych.",
+    view:"Pokaż ulubione",
     open:"Grupy ulubionych",
     mine:"Moje ulubione",
     fissures:"Ulubione szczeliny",
@@ -182,6 +203,9 @@ window.codexFavoriteGroupWords={
     saved:"Zapisane grupy"
   },
   ru:{
+    newSelection:"Выбрано новых",
+    complete:"Все элементы уже в избранном.",
+    view:"Показать избранное",
     open:"Группы избранного",
     mine:"Моё избранное",
     fissures:"Избранные разрывы",
@@ -208,6 +232,9 @@ window.codexFavoriteGroupWords={
     saved:"Сохранённые группы"
   },
   zh:{
+    newSelection:"新选择",
+    complete:"所有项目均已收藏。",
+    view:"查看收藏",
     open:"收藏分组",
     mine:"我的收藏",
     fissures:"裂缝收藏",
@@ -234,6 +261,9 @@ window.codexFavoriteGroupWords={
     saved:"已保存的分组"
   },
   ja:{
+    newSelection:"新しく選択した項目",
+    complete:"すべてお気に入りに登録済みです。",
+    view:"お気に入りを表示",
     open:"お気に入りグループ",
     mine:"自分のお気に入り",
     fissures:"お気に入りの亀裂",
@@ -260,6 +290,9 @@ window.codexFavoriteGroupWords={
     saved:"保存済みグループ"
   },
   ar:{
+    newSelection:"عناصر جديدة محددة",
+    complete:"كل العناصر موجودة بالفعل في مفضلاتك.",
+    view:"عرض المفضلة",
     open:"مجموعات المفضلة",
     mine:"مفضلتي",
     fissures:"الشقوق المفضلة",
