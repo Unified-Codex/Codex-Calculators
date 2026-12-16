@@ -3,8 +3,7 @@ window.createDashboardDetails=({root,el,button,queue})=>{
   const paths={
     todo:'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 14l3 3 5-6',
     prize:'M3 9h18v4H3z M5 13v8h14v-8 M12 9v12 M12 9C1 9 6-3 12 9C18-3 23 9 12 9Z',
-    override:'M14 2 5 14h6l-1 8 9-13h-6z',
-    birthday:'M4 21v-9h16v9z M4 16q2 3 4 0t4 0 4 0 4 0 M8 12V8m4 4V8m4 4V8 M8 5V4m4 1V3m4 2V4'
+    override:'M14 2 5 14h6l-1 8 9-13h-6z'
   };
   function icon(key){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -100,7 +99,7 @@ window.createDashboardDetails=({root,el,button,queue})=>{
       },'month-'+index);
       b.disabled=!next;b.setAttribute('aria-pressed',String(index===month));months.append(b);
     }
-    for(const key of ['todo','prize','override','birthday']){
+    for(const key of ['todo','prize','override']){
       const badge=el('span');badge.dataset.event=key;badge.append(icon(key),w[key]);legend.append(badge);
     }
     // Jan 3, 1999 was Sunday. Real-world timezone preferences must not shift the cells.

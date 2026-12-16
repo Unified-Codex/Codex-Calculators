@@ -110,7 +110,6 @@ html:not([data-calculator-view="dashboard"]) #dashboardApp{display:none!importan
 .dash-calendar [data-event=todo]{--mark:var(--acc)}
 .dash-calendar [data-event=prize]{--mark:color-mix(in srgb,#e7a01e 70%,var(--text))}
 .dash-calendar [data-event=override]{--mark:var(--pos)}
-.dash-calendar [data-event=birthday]{--mark:var(--neg)}
 .dash-calendar .dash-symbol{color:var(--mark)}
 #dashboardApp .dash-date{gap:3px;padding:3px 0;font-weight:700;border:1px solid color-mix(in srgb,var(--mark) 64%,var(--line));background:color-mix(in srgb,var(--mark) 10%,var(--panel))}
 #dashboardApp .dash-date:is([aria-pressed=true],:hover){outline:2px solid var(--mark);outline-offset:-2px;background:color-mix(in srgb,var(--mark) 24%,var(--panel));color:var(--text)}

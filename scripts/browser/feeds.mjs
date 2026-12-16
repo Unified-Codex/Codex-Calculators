@@ -48,7 +48,10 @@ export async function installFeeds(ctx,arbitrationTime=Date.now){
     const calendar={...active,season:'Fall',days:[
       {date:'1999-10-03T00:00:00Z',events:[{challenge:{title:'Check in',description:'Complete a task'}}]},
       {date:'1999-10-12T00:00:00Z',events:[{reward:'First prize'},{reward:'Second prize'}]},
-      {date:'1999-11-02T00:00:00Z',events:[]},
+      {date:'1999-11-02T00:00:00Z',events:[{type:'Birthday',dialogueName:'Eleanor'}]},
+      {date:'1999-11-03T00:00:00Z',events:[{dialogueName:'Arthur'},{reward:'November prize'}]},
+      {date:'1999-11-08T00:00:00Z',events:[{type:'Birthday'}]},
+      {date:'1999-12-04T00:00:00Z',events:[]},
       {date:'1999-12-25T00:00:00Z',events:[{upgrade:{title:'Test buff',description:'Bonus effect'}},
         {upgrade:{title:'[PH] Clone Companion',description:'[PH] Clone Companion Desc'}},
         {upgrade:{title:'Energy Orbs',description:'[PH]'}}]}

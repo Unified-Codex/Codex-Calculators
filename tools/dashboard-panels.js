@@ -212,20 +212,19 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   })).sort((a,b)=>a.tier-b.tier||a.end-b.end);
   make('nightwave',acts,{tool:'nightwave',tiers,limit:acts.length,unknown:!Array.isArray(challenges)});
   // Dates are fixed days in 1999. Only the season reset belongs to the player's timezone.
-  const birthdays={'01-01':'Kaya','02-14':'Lettie','03-15':'Minerva','05-23':'Amir','06-15':'Flare',
-    '07-10':'Aoi','11-02':'Eleanor','11-03':'Arthur','12-04':'Quincy','12-21':'Velimir'};
   const days=new Map();
   for(const day of until(ws.calendar)?array(ws.calendar.days):[]){
     const date=text(day.date).slice(0,10),ms=Date.parse(date+'T00:00:00Z');
     if(!date.startsWith('1999-')||!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==date)continue;
-    const birthday=birthdays[date.slice(5)],entries=days.get(ms)||[];
+    const entries=days.get(ms)||[];
     for(const e of array(day.events)){
-      const kind=e.challenge?'todo':e.upgrade?'override':e.reward?'prize':e.dialogueName||e.type==='Birthday'?'birthday':'';
+      // Filter events individually. A birthday and a reward can share a date.
+      if(text(e.type).toLowerCase()==='birthday'||(e.dialogueName&&!e.challenge&&!e.upgrade&&!e.reward))continue;
+      const kind=e.challenge?'todo':e.upgrade?'override':e.reward?'prize':'todo';
       const item=e.challenge||e.upgrade;
-      const title=cleanText(item?.title)||cleanText(item?.name)||cleanText(e.reward)||cleanText(e.dialogueName)||cleanText(e.type);
-      if(title)entries.push({kind:kind||'todo',title,desc:description(item?.description,title)});
+      const title=cleanText(item?.title)||cleanText(item?.name)||cleanText(e.reward)||cleanText(e.type);
+      if(title)entries.push({kind,title,desc:description(item?.description,title)});
     }
-    if(birthday&&!entries.some(e=>e.kind==='birthday'))entries.push({kind:'birthday',title:birthday});
     if(entries.length)days.set(ms,entries);
   }
   make('calendar',[],{days:new Map([...days].sort(([a],[b])=>a-b)),end:until(ws.calendar),unknown:!until(ws.calendar)});

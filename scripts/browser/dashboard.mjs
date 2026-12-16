@@ -152,9 +152,16 @@ export default async function({$,page,wait,overflow,width}){
   await cal.getByText('Second prize',{exact:true}).waitFor();
   assert.equal(await cal.locator('.dash-option').count(),2);
   await cal.locator('.dash-month').nth(1).click();
-  await cal.getByText('Eleanor',{exact:true}).waitFor();
+  await cal.getByText('November prize',{exact:true}).waitFor();
+  assert.equal(await cal.locator('.dash-legend [data-event]').count(),3);
+  assert.equal(await cal.locator('[data-event="birthday"]').count(),0);
+  assert.equal(await date('11-02').count(),0);
+  assert.equal(await date('11-08').count(),0);
+  assert.equal(await date('11-03').getAttribute('data-event'),'prize');
+  assert.doesNotMatch(await cal.innerText(),/Birthday|Eleanor|Arthur/i);
   await cal.locator('.dash-month').nth(2).click();
   await date('12-25').waitFor();
+  assert.equal(await date('12-04').count(),0);
   assert.match(await cal.innerText(),/Test buff\s+Bonus effect/);
   assert.match(await cal.innerText(),/Clone Companion/);
   assert.doesNotMatch(await cal.innerText(),/\[PH\]|Clone Companion Desc/i);
