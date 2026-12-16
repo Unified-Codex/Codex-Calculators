@@ -30,6 +30,9 @@ function loadLanguage(lang){
 window.rivenLongTranslate = text => (maps[active]||{})[text] || text;
 window.rivenLocalizeCodeError=msg=>{if(active==='en')return msg;return maps[active]?.[msg]||maps[active]?.['Could not import this code. Check the code and calculator version.']||msg;};
 const select=document.getElementById('rivenLanguage');
+// Store the English fallback once. Auto uses the normal interface translator.
+const languageOptions=Array.from(select.options).filter(o=>o.value!=='auto')
+  .map(option=>({option,english:option.textContent}));
 const STORAGE='riven-language-preference';
 let preferred='auto';try{preferred=localStorage.getItem(STORAGE)||'auto'}catch(e){}
 if(!['auto',...supported].includes(preferred))preferred='auto';
@@ -72,6 +75,10 @@ const observer=new MutationObserver(records=>{
  }
 });
 function update(){active=preferred==='auto'?browserLang():preferred;document.documentElement.lang=active;document.documentElement.dir=active==='ar'?'rtl':'ltr';walk(document.body);select.value=preferred;
+for(const {option,english} of languageOptions){
+  const name=maps[active]?.['language.'+option.value]||english;
+  if(option.textContent!==name)option.textContent=name;
+}
 const releaseDate=document.getElementById('patchFirstReleasedDate');
 if(releaseDate){const locale=({zh:'zh-CN',pt:'pt-BR'}[active]||active);try{releaseDate.textContent=new Intl.DateTimeFormat(locale,{year:'numeric',month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2026,9,1)))}catch(e){releaseDate.textContent='October 2026'}}
 }

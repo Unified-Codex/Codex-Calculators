@@ -1467,6 +1467,7 @@ async function checkSignedFeedback(size){
       if(lang==='es')await frame.locator('#rivenLanguage').selectOption(lang);
       await policies.first().filter({hasText:labels[0]}).waitFor();
       assert.deepEqual(await policies.allTextContents(),labels);
+      assert.equal(await frame.locator('#rivenLanguage option[value="zh"]').textContent(),lang==='es'?'Chino':'Chinese');
       assert.deepEqual(await policies.evaluateAll(links=>links.map(a=>a.href)),[pages+'privacy.html',pages+'terms.html']);
       assert(await policies.evaluateAll(links=>links.every(a=>a.getClientRects().length&&a.target==='_blank'&&
         a.relList.contains('noopener')&&a.relList.contains('noreferrer'))));

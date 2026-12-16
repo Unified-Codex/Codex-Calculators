@@ -376,6 +376,13 @@ try {
         const {lang,dir}=document.documentElement;
         const failed=[];
         if(dir!==(lang==='ar'?'rtl':'ltr'))failed.push('direction');
+        const picker=document.getElementById('rivenLanguage');
+        const names=new Intl.DisplayNames(lang,{type:'language'});
+        for(const option of picker.options){
+          const name=option.value==='auto'?window.rivenLongTranslate('Auto (Browser)'):names.of(option.value);
+          const expected=name[0].toLocaleUpperCase(lang)+name.slice(1);
+          if(option.textContent!==expected)failed.push('language name '+option.value);
+        }
         for(const [id,key] of [['shareWelcomeTitle','Welcome, Tenno!'],['offlineInstallTitle','Install Unified Tools'],
           ['shareFeedbackLink','Submit Feedback'],['shareCopyLink','Copy website link']]){
           const value=document.getElementById(id)?.textContent.trim();
@@ -396,6 +403,7 @@ try {
         return failed;
       },registry);
       assert.deepEqual(issues,[],lang+' home translations');
+      assert.equal(await $('#rivenLanguage').inputValue(),lang);
     }
     }
     const enter=async id=>{

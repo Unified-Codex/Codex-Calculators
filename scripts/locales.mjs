@@ -26,6 +26,14 @@ export function buildLocales(read,output){
       if(!text?.trim())throw Error('Missing '+lang+' label '+key);
       map[key]=text;
     }
+    // Compile names once for the selected locale. Keep them scoped to the
+    // language picker so a player or saved preset named "English" stays intact.
+    const names=new Intl.DisplayNames(lang,{type:'language',fallback:'none'});
+    for(const id of ['en',...languages]){
+      const name=names.of(id);
+      if(!name)throw Error('Missing language name '+lang+' / '+id);
+      map['language.'+id]=name[0].toLocaleUpperCase(lang)+name.slice(1);
+    }
     // The six slot controls need the translated action AND equipment slot.
     // Reuse the visible labels to keep accessible names synchronized.
     for(const slot of ['Warframe','Primary','Secondary','Melee','Companion','Archgun']){
