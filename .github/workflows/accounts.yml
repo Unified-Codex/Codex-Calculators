@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.candidate || github.sha }}
       - uses: ./.github/actions/setup-chromium
+        with:
+          full: ${{ matrix.shard == 'upgrades' || matrix.shard == 'all' }}
       - run: node scripts/build.mjs && node accounts/build.mjs
       - run: xvfb-run -a -s "-screen 0 4096x2400x24" node accounts/browser.mjs --shard "$SHARD"
         env:

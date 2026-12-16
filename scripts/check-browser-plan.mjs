@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import test from 'node:test';
-import {browserPlan,browserMatrix,accountPlan,accountShards} from './browser/plan.mjs';
+import {browserPlan,browserMatrix,accountPlan,accountShards,runBrowserChecks} from './browser/plan.mjs';
 import {functionalViewports,layoutDisplays} from './browser/widescreen.mjs';
 
 const dimensions=({width,height})=>width+'x'+height;
@@ -37,6 +37,24 @@ test('focused and wide browser commands keep their existing selection',()=>{
     assert.deepEqual(browserPlan({tool,wide:true}),{functional:[],sitewide:[],layout:true});
   for(const opts of [{shard:'0'},{shard:''},{shard:'1440',wide:true},{shard:'393',tool:'coin'}])
     assert.throws(()=>browserPlan(opts),/shard/);
+});
+
+test('parallel jobs overlap independent contexts, preserve local order and propagate failures',async()=>{
+  const events=[];
+  const checks={
+    async sitewide(){events.push('sitewide');await Promise.resolve();events.push('done')},
+    async functional(){events.push('functional')},
+    async layout(){events.push('layout')}
+  };
+  await runBrowserChecks(undefined,checks);
+  assert.deepEqual(events.splice(0),['sitewide','done','functional','layout']);
+  await runBrowserChecks('393',checks);
+  assert.deepEqual(events.splice(0),['sitewide','functional','done','layout']);
+  await assert.rejects(runBrowserChecks('393',{...checks,
+    async functional(){throw Error('tools')},
+    async layout(){events.push('layout');throw Error('layout')}
+  }),error=>error instanceof AggregateError&&error.errors.map(e=>e.message).join(',')==='layout,tools');
+  assert.deepEqual(events,['sitewide','done','layout']);
 });
 
 test('account jobs preserve the original order, viewport sizes and production transition',()=>{

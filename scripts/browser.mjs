@@ -1,7 +1,7 @@
 import sitewide from './browser/sitewide.mjs';
 import {checkToolIcons} from './browser/icons.mjs';
 import widescreen,{checkDisplay,layoutDisplays} from './browser/widescreen.mjs';
-import {browserPlan} from './browser/plan.mjs';
+import {browserPlan,runBrowserChecks} from './browser/plan.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
@@ -61,14 +61,15 @@ const server=http.createServer((req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url='http://127.0.0.1:'+server.address().port+prefix;
 let browser;
-try {
-  browser = await browserType.launch(edge?{channel:'msedge'}:{});
+async function checkSitewide(){
   for(const viewport of plan.sitewide){
     const tabs=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce'});
     await tabs.route('https://**',r=>r.abort());
     console.log(mode,'sitewide',viewport.width+'x'+viewport.height);
     try{await sitewide(tabs,url)}finally{await tabs.close()}
   }
+}
+async function checkTools(){
   for(const viewport of plan.functional){
     const {width,height}=viewport;
     const colorScheme=width===393?'light':'dark';
@@ -530,8 +531,14 @@ try {
     }finally{await ctx.close()}
 
   }
+}
+async function checkLayouts(){
   if(plan.layout)await widescreen(browser,url,values.tool?[values.tool]:['home',...toolIds]);
- } finally {
+}
+try {
+  browser = await browserType.launch(edge?{channel:'msedge'}:{});
+  await runBrowserChecks(values.shard,{sitewide:checkSitewide,functional:checkTools,layout:checkLayouts});
+} finally {
   await browser?.close();
   server.close();
 }

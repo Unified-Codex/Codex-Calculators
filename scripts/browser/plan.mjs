@@ -17,6 +17,21 @@ export function browserPlan({shard,tool,wide}={}){
     layout:!!wide||(!tool&&(!shard||Number(shard)===smallest))};
 }
 
+// Sitewide and layout checks use fresh contexts. Keep them in a separate
+// sequence on CI, and finish both sequences before closing the browser.
+export async function runBrowserChecks(shard,{sitewide,functional,layout}){
+  if(!shard){
+    await sitewide();
+    await functional();
+    await layout();
+    return;
+  }
+  const separate=async()=>{await sitewide();await layout()};
+  const results=await Promise.allSettled([separate(),functional()]);
+  const errors=results.filter(result=>result.status==='rejected').map(result=>result.reason);
+  if(errors.length)throw new AggregateError(errors,'Browser checks failed for '+shard);
+}
+
 export const desktopSize=functionalViewports.find(size=>size.width===1440);
 export const phone={width:393,height:870};
 const uhd=functionalViewports.find(size=>size.width===3840);

@@ -1,5 +1,9 @@
 name: Prepare Chromium tests
 description: Install locked dependencies and reuse Chromium for this Ubuntu image and lockfile.
+inputs:
+  full:
+    description: Include full Chromium for the headed notification and upgrade tests.
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -12,7 +16,12 @@ runs:
       id: browsers
       with:
         path: ~/.cache/ms-playwright
-        key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
+        key: ${{ inputs.full == 'true' && 'chromium' || 'chromium-shell' }}-ubuntu24-${{ hashFiles('package-lock.json') }}
     - if: steps.browsers.outputs.cache-hit != 'true'
-      run: npx playwright install --with-deps chromium
       shell: bash
+      env:
+        FULL: ${{ inputs.full }}
+      run: |
+        args=(--with-deps)
+        if [[ "$FULL" != true ]]; then args+=(--only-shell); fi
+        npx playwright install "${args[@]}" chromium
