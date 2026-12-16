@@ -9,6 +9,8 @@ const box={window:{},TextEncoder,AbortController,setTimeout,clearTimeout};
 for(const file of ['data/invigorations.js','tools/invigoration-model.js'])
   vm.runInNewContext(fs.readFileSync(file,'utf8'),box);
 const {frames,codex}=box.window.invigorationsData,m=box.window.invigorationsModel;
+vm.runInNewContext(fs.readFileSync('scripts/oracle-candidate.js','utf8'),box);
+const candidate=box.window.invigorationsModel;
 const results=new Map();
 const now=m.start(Date.now());
 const pretty=rows=>JSON.stringify(rows);
@@ -39,16 +41,17 @@ async function run(name,prior){
   const current=m.suitNames(m.parse(ref));
   if(!m.valid(current))throw Error('Unknown live suit');
   const nextRef=await get({n:name,s:ref.suits,p:true});
-  for(const mode of ['previous','current','auto']){
+  for(const [version,model] of [['before',m],['beta',candidate]])for(const mode of ['previous','current','auto']){
     calls.length=0;
-    const r=await m.predict({name,now,mode,slots:mode==='auto'?[]:mode==='current'?current:prior});
-    log(name,mode,'current with previous history',pretty(m.parse(ref))===pretty(r.offers),'next with current history',pretty(m.parse(nextRef))===pretty(r.next),'actual current',pretty(r.offers),'history sent',calls.map(q=>[q.p,q.s.length]));
+    const r=await model.predict({name,now,mode,slots:mode==='auto'?[]:mode==='current'?current:prior});
+    log(version,name,mode,'current with previous history',pretty(m.parse(ref))===pretty(r.offers),'next with current history',pretty(m.parse(nextRef))===pretty(r.next),'actual current',pretty(r.offers),'history sent',calls.map(q=>[q.p,q.s.length]));
   }
 }
 log(new Date(now).toISOString());
-for(const [n,prior] of [[codex.name,m.suitNames(codex.confirmed)],['TestTenno75',['Nyx','Atlas','Volt']],['TestTenno334',['Styanax','Valkyr','Cyte-09']]]){
+for(const [n,prior] of [[codex.name,m.suitNames(codex.confirmed)],['Fixture125',['Nidus','Excalibur','Atlas']],['Fixture243',['Gauss','Ember','Excalibur']],['Fixture1396',['Gyre','Hildryn','Kullervo']]]){
   try{await run(n,prior)}catch(e){log('sample failed',n,e.message,e.cause?.code)}
 }
+try{await get({n:'TestTenno164',s:[],p:false});await get({n:'TestTenno164',s:[frames.Brysko,frames.Frost,frames.Excalibur],p:false})}catch(e){log('Brysko history test',e.message)}
 try{
   const html=await (await fetch('https://browse.wf/invigorations',{signal:AbortSignal.timeout(9000)})).text();
   log('live browse.wf strips #, sends peek, reads inventory, uses same API',html.includes('value.split("#")[0]'),html.includes('getElementById("peek").checked'),html.includes('InvigorationSuitOfferings'),html.includes(url));
