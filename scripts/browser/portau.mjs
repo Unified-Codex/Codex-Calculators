@@ -28,6 +28,84 @@ async function checkResult(page,opponent){
   assert(await dialog.getByRole('button',{name:'Rematch',exact:true}).isEnabled());
 }
 
+async function dragPath(page,source,target){
+  await page.locator('#ptBoard').evaluate(board=>board.scrollIntoView({block:'center',behavior:'instant'}));
+  const center=async el=>{
+    const r=await el.boundingBox();
+    return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};
+  };
+  return [await center(source),await center(target)];
+}
+
+async function mouseDrag(page,source,target,release=true){
+  const [a,b]=await dragPath(page,source,target);
+  await page.mouse.move(a.x,a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x,b.y,{steps:5});
+  if(release)await page.mouse.up();
+}
+
+async function checkDrag(page){
+  const card=id=>page.locator('#ptHand [data-card="'+id+'"]');
+  const slot=id=>page.locator('#ptBoard [data-slot="'+id+'"]');
+  const floats=page.locator('.pt-floating');
+  await page.locator('#ptSolo').evaluate(button=>{
+    Object.defineProperty(crypto,'getRandomValues',{configurable:true,value:array=>array.fill(0)});
+    try{button.click()}finally{delete crypto.getRandomValues}
+  });
+  try{
+    assert.match(await page.locator('#ptHint').innerText(),/Drag a card/);
+    // The Ace has one legal slot. Releasing over the occupied 2 must do nothing.
+    await mouseDrag(page,card(0),slot(0),false);
+    assert.equal(await floats.count(),1);
+    assert.equal(await page.locator('#ptBoard .pt-target').count(),1);
+    assert.equal(await page.locator('#ptBoard .pt-drop').getAttribute('data-slot'),'0');
+    const bad=await slot(1).boundingBox();
+    await page.mouse.move(bad.x+bad.width/2,bad.y+bad.height/2);
+    assert.equal(await page.locator('.pt-drop').count(),0);
+    await page.mouse.up();
+    assert.equal(await floats.count(),0);
+    assert.equal(await page.locator('#ptHand [aria-pressed=true]').count(),0);
+    assert.equal(await page.locator('#ptMyScore').textContent(),'0');
+    await mouseDrag(page,card(54),slot(4),false);
+    assert.equal(await page.locator('#ptBoard .pt-target').count(),12);
+    await page.keyboard.press('Escape');await page.mouse.up();
+    assert.equal(await page.locator('.pt-floating,.pt-drop,.pt-target').count(),0);
+    assert.equal(await page.locator('#ptBoard .pt-empty').count(),12);
+    // Exercise real touch events on the phone layout, including OS cancellation.
+    if(page.viewportSize().width===393&&page.context().browser().browserType().name()==='chromium'){
+      const session=await page.context().newCDPSession(page);
+      const touch=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints});
+      try{
+        await session.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+        const [a,b]=await dragPath(page,card(54),slot(4));
+        await touch('touchStart',a);await touch('touchMove',b);
+        await page.locator('#ptBoard .pt-drop').waitFor();
+        await touch('touchCancel');
+        await floats.waitFor({state:'detached'});
+        assert.equal(await page.locator('#ptBoard .pt-empty').count(),12);
+        await touch('touchStart',a);await touch('touchMove',b);await touch('touchEnd');
+      }finally{
+        await session.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+        await session.detach();
+      }
+    }else await mouseDrag(page,card(54),slot(4));
+    await slot(4).locator('.pt-joker').waitFor();
+    assert.equal(await page.locator('#ptMyScore').textContent(),'2');
+    assert.equal(await page.locator('.pt-floating,.pt-flight,.pt-drop').count(),0);
+    await page.locator('#ptHome[aria-current=true] button:enabled').first().waitFor();
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await mouseDrag(page,card(52),slot(3));
+    await page.locator('#ptEffects .pt-gain.pt-perfect').waitFor();
+    assert.equal(await page.locator('#ptMyScore').textContent(),'9');
+    assert.equal(await floats.count(),0);
+  }finally{
+    await page.mouse.up();
+    await page.locator('#ptLeave').click();
+    await page.emulateMedia({reducedMotion:'reduce'});
+  }
+}
+
 async function checkTurnAndFlight(page){
   await page.emulateMedia({reducedMotion:'no-preference'});
   try{
@@ -148,6 +226,7 @@ export default async function portau({page,ctx,$}){
     assert(await $('#ptCreate').isHidden());
     assert.match(await $('#ptStatus').innerText(),/unavailable/i);
   }
+  await checkDrag(page);
   await checkTurnAndFlight(page);
   await checkCardLayout(page);
   await $('#ptTable').waitFor();
@@ -157,14 +236,18 @@ export default async function portau({page,ctx,$}){
   assert(await $('#ptTable').isVisible());
   assert.equal(await $('#ptOtherHand .pt-face').count(),4);
   assert.equal(await $('#ptBoard button').count(),13);
-  const play=async p=>{
+  const play=async(p,drag=false)=>{
     const discard=p.locator('#ptTradeAll');
     if(await discard.isVisible()){await discard.click();return}
     const cards=p.locator('#ptHand [data-card]');
     for(let i=0;i<4;i++){
       await cards.nth(i).click();
       const legal=p.locator('#ptBoard button:enabled').first();
-      if(await legal.count()){await legal.click();return}
+      if(await legal.count()){
+        if(drag)await mouseDrag(p,cards.nth(i),legal);
+        else await legal.click();
+        return;
+      }
     }
     throw Error('No legal play in an active turn');
   };
@@ -211,7 +294,8 @@ export default async function portau({page,ctx,$}){
       assert.equal(await actor.locator('#ptTable').getAttribute('data-turn'),'home');
       assert.equal(await actor.locator('#ptTurn').innerText(),'Your turn');
       const before=await actor.locator('#ptBoard button:not(.pt-empty)').count();
-      await play(actor);
+      // Exercise the multiplayer acknowledgement path from each seat.
+      await play(actor,i<2);
       await actor.waitForFunction(old=>document.querySelectorAll('#ptBoard button:not(.pt-empty)').length!==old||!document.querySelector('#ptHand button:enabled'),before);
       // Wait for both clients to see the same turn before selecting the next actor.
       if(!await actor.locator('#ptAgain').isVisible()){

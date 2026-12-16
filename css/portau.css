@@ -171,7 +171,7 @@ html[lang=ar] #ptRulesDialog{text-align:start}
 @keyframes pt-call-away{from{transform:translateY(5px);box-shadow:0 0 14px var(--pt-ink)}}
 #ptEffects{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;z-index:2}
 #ptEffects>*{position:absolute;box-sizing:border-box}
-#ptEffects .pt-flight{
+#ptEffects .pt-flight,#portauApp .pt-floating{
   display:grid;place-items:center;text-align:center;font-weight:700;
   background:var(--panel2);color:var(--text);border:2px solid var(--acc);border-radius:9px;
   overflow-wrap:anywhere;box-shadow:0 8px 20px #0005;
@@ -186,6 +186,24 @@ html[lang=ar] #ptRulesDialog{text-align:start}
   border:3px solid #ffe2a0;border-radius:50%;box-shadow:0 0 18px #ffb942,inset 0 0 14px #ffc753;
 }
 #ptEffects .pt-spark{width:4px;height:13px;background:#ffcd62;border-radius:50%;box-shadow:0 0 6px #ffaf42}
-#ptBoard .pt-landing .pt-value{visibility:hidden}
+#ptBoard .pt-landing .pt-value,#ptBoard [data-queued] .pt-value{visibility:hidden}
+#portauApp #ptHand button:enabled{
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+#portauApp #ptHand button.pt-picked{cursor:grabbing;opacity:.28}
+#portauApp .pt-floating{
+  position:fixed;left:0;top:0;z-index:1000;pointer-events:none;user-select:none;
+  box-sizing:border-box;opacity:.92;will-change:transform;
+}
+#portauApp #ptBoard .pt-drop{
+  border:2px solid #ffc85c;color:var(--text);
+  background:color-mix(in srgb,#ffc85c 21%,var(--panel));
+  box-shadow:0 0 0 2px #ffc85c,0 0 14px #ffc85c75;
+}
+#ptBoard [data-queued]::after{
+  content:attr(data-queued);position:absolute;inset:0;display:grid;place-items:center;
+  background:var(--panel2);border:2px solid var(--acc);border-radius:inherit;
+  opacity:.8;overflow-wrap:anywhere;font-weight:700;
+}
 #ptBoard .pt-hit{border-color:#edb547;box-shadow:inset 0 0 0 2px #efb645,0 0 12px #f9bf5280}
 @media(max-width:420px){.pt-side .pt-heading{gap:.35rem}.pt-hand{width:100%}#ptTurnBar{gap:.55rem}}

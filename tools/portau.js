@@ -12,7 +12,8 @@
     if(!visible()||state||conn.saved||probe)return;
     availability='checking';notice='';render();
     probe=conn.available();
-    availability=await probe?'ready':'unavailable';probe=null;render();
+    availability=await probe?'ready':'unavailable';probe=null;
+    if(!state)render();
   }
   const conn=window.portauConnection(change=>{
     if(change.reset){reset();if(change.status==='failed')availability='unavailable';notice=change.status;render();return}
@@ -60,11 +61,111 @@
       if(mine){
         el.type='button';el.disabled=!turn;
         el.setAttribute('aria-pressed',String(card===chosen));
-        el.onclick=()=>{chosen=card;render();$('Hand').querySelector('[data-card="'+card+'"]')?.focus()};
+        el.onclick=e=>{
+          if(drag||e.detail&&skipClick===el)return;
+          chosen=card;render();$('Hand').querySelector('[data-card="'+card+'"]')?.focus();
+        };
       }
       host.append(el);
     }
   }
+  // Pointer capture keeps a drag attached to the original button. A short press
+  // still reaches its normal click handler, including keyboard activation.
+  let drag,skipClick,drop;
+  const handArea=$('Hand'),boardArea=$('Board');
+  handArea.addEventListener('pointerdown',e=>{
+    const button=e.target.closest('button[data-card]:enabled');
+    if(!button||drag||!e.isPrimary||e.button!==0)return;
+    skipClick=null;
+    button.setPointerCapture(e.pointerId);
+    drag={button,card:Number(button.dataset.card),id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  function liftCard(d,touch){
+    const rect=d.button.getBoundingClientRect(),card=document.createElement('span');
+    card.className='pt-floating';
+    card.setAttribute('aria-hidden','true');
+    card.textContent=d.button.textContent;
+    card.style.width=rect.width+'px';card.style.height=rect.height+'px';
+    card.style.fontSize=getComputedStyle(d.button).fontSize;
+    document.getElementById('portauApp').append(card);
+    d.preview=card;d.dx=rect.width/2;d.dy=touch?rect.height+12:rect.height/2;
+    skipClick=d.button;
+    d.button.classList.add('pt-picked');
+    for(const cell of boardArea.children){
+      cell.classList.toggle('pt-target',allowed(d.card,Number(cell.dataset.slot),state.game.board));
+    }
+  }
+  function aim(d){
+    const cell=document.elementFromPoint(d.x,d.y)?.closest('#ptBoard .pt-target');
+    if(cell!==d.target){
+      d.target?.classList.remove('pt-drop');
+      d.target=cell;
+      cell?.classList.add('pt-drop');
+    }
+  }
+  function scrollBoard(d){
+    d.frame=0;
+    if(d!==drag)return;
+    const edge=Math.min(56,innerHeight/6);
+    if(d.y>=edge&&d.y<=innerHeight-edge)return;
+    const board=boardArea.getBoundingClientRect();
+    const dy=d.y<edge?Math.max(-12,Math.min(0,board.top)):Math.min(12,Math.max(0,board.bottom-innerHeight));
+    if(!dy)return;
+    const old=scrollY;
+    window.scrollBy({top:dy,behavior:'instant'});
+    if(old===scrollY)return;
+    aim(d);
+    d.frame=requestAnimationFrame(()=>scrollBoard(d));
+  }
+  function follow(d,e){
+    d.x=e.clientX;d.y=e.clientY;
+    d.preview.style.transform='translate3d('+(d.x-d.dx)+'px,'+(d.y-d.dy)+'px,0)';
+    aim(d);
+  }
+  handArea.addEventListener('pointermove',e=>{
+    const d=drag;
+    if(!d||e.pointerId!==d.id)return;
+    if(!d.preview){
+      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7)return;
+      liftCard(d,e.pointerType==='touch');
+    }
+    follow(d,e);
+    if(!d.frame&&(d.y<56||d.y>innerHeight-56))d.frame=requestAnimationFrame(()=>scrollBoard(d));
+  });
+  function cancelDrag(snap=false){
+    const d=drag;
+    if(!d)return;
+    drag=null;
+    if(d.frame)cancelAnimationFrame(d.frame);
+    if(d.button.hasPointerCapture(d.id))d.button.releasePointerCapture(d.id);
+    if(!d.preview)return;
+    d.button.classList.remove('pt-picked');
+    d.target?.classList.remove('pt-drop');
+    for(const cell of boardArea.children)cell.classList.toggle('pt-target',!cell.disabled);
+    if(snap&&!reduced.matches&&d.preview.animate){
+      const rect=d.button.getBoundingClientRect();
+      const back=d.preview.animate([{transform:d.preview.style.transform},
+        {transform:'translate('+rect.left+'px,'+rect.top+'px)',opacity:.3}],{duration:145,easing:'ease-out'});
+      back.oncancel=back.onfinish=()=>d.preview.remove();
+    }else d.preview.remove();
+  }
+  handArea.addEventListener('pointerup',e=>{
+    const d=drag;
+    if(!d||d.id!==e.pointerId)return;
+    if(!d.preview){cancelDrag();return}
+    follow(d,e);
+    const slot=Number(d.target?.dataset.slot);
+    if(!d.target||d.button.disabled||!allowed(d.card,slot,state.game.board)){cancelDrag(true);return}
+    const origin=d.preview.getBoundingClientRect();
+    cancelDrag();
+    act({type:'play',card:d.card,slot},origin);
+  });
+  for(const event of ['pointercancel','lostpointercapture']){
+    handArea.addEventListener(event,e=>{if(drag?.id===e.pointerId)cancelDrag()});
+  }
+  handArea.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)cancelDrag(true)});
+  window.addEventListener('blur',()=>cancelDrag());
   function board(g,turn){
     const host=$('Board');host.replaceChildren();
     g.board.forEach((card,slot)=>{
@@ -97,7 +198,10 @@
     const hand=prev.turn===seat?'Hand':'OtherHand';
     const source=$(hand).querySelector('[data-card="'+g.board[slot]+'"]');
     if(!source)return;
-    return {slot,source:source.getBoundingClientRect(),gain:g.scores[prev.turn]-prev.score};
+    const dragged=prev.turn===seat&&drop?.revision===prev.revision&&drop.round===prev.round&&
+      drop.slot===slot&&drop.card===g.board[slot];
+    const origin=dragged?(drop.parked?boardArea.children[slot].getBoundingClientRect():drop.origin):source.getBoundingClientRect();
+    return {slot,source:origin,dragged,gain:g.scores[prev.turn]-prev.score};
   }
   function clearEffects(){
     clearTimeout(resultTimer);resultTimer=0;
@@ -109,13 +213,13 @@
     clearEffects();
     if(waiting&&state?.game?.reason)renderResult(state.game,state.seat);
   }
-  function showMove({slot,source,gain}){
+  function showMove({slot,source,gain,dragged}){
     const cell=$('Board').children[slot],layer=$('Effects'),to=cell.getBoundingClientRect();
     if(!to.width||!source.width)return;
     const area=layer.getBoundingClientRect(),x=to.left-area.left,y=to.top-area.top;
     const cx=x+to.width/2,cy=y+to.height/2,perfect=gain===7;
     const motion=!reduced.matches&&typeof cell.animate==='function';
-    const duration=motion?(perfect?395:255):0;
+    const duration=motion?(dragged?(perfect?290:125):(perfect?395:255)):0;
     const effect=(name,left,top,width,height)=>{
       const el=document.createElement('span');el.className=name;
       el.style.left=left+'px';el.style.top=top+'px';
@@ -166,7 +270,7 @@
     cell.classList.add('pt-landing');
     const flight=card.animate([
       {transform:start,easing:'cubic-bezier(.24,.5,.47,.85)'},
-      {transform:lift+' scale(1.12)',offset:perfect ? .43 : .5,easing:'ease-out'},
+      ...(dragged?[]:[{transform:lift+' scale(1.12)',offset:perfect ? .43 : .5,easing:'ease-out'}]),
       ...(perfect?[{transform:'translateY(-22px) scale(1.38)',offset:.77,easing:'cubic-bezier(.6,0,1,.5)'}]:[]),
       {transform:'none'}
     ],{duration,fill:'both'});
@@ -224,6 +328,7 @@
     }
   }
   function render(){
+    cancelDrag();skipClick=null;
     const language=window.portauWords[window.codexResolvedLanguage?.()]||window.portauWords.en;
     if(language!==words){
       words=language;
@@ -251,6 +356,7 @@
     $('Leave').textContent=words[state?.closed||!state?'menu':'leave'];
     $('Status').textContent=closed?'':words[notice]||(!inRoom?words[availability]||'':!g&&state?words.waiting:'');
     const move=placement(g,seat);
+    if(!pending||!online||!g||!visible())drop=null;
     clearEffects();clock();
     if(!g)renderResult(g,seat);
     if(!g)return;
@@ -259,7 +365,13 @@
     $('OtherScore').textContent=g.scores[1-seat];$('MyScore').textContent=g.scores[seat];
     turnOrder(g,seat);
     hand($('OtherHand'),g.hands[1-seat],false,false);
-    hand($('Hand'),g.hands[seat],true,myTurn);board(g,myTurn);
+    hand(handArea,g.hands[seat],true,myTurn);board(g,myTurn);
+    // Hold the card over the slot until the server confirms this exact move.
+    if(drop){
+      drop.parked=true;
+      boardArea.children[drop.slot].dataset.queued=cardText(drop.card);
+      handArea.querySelector('[data-card="'+drop.card+'"]')?.classList.add('pt-picked');
+    }
     $('Hint').textContent=g.reason?words[g.reason==='timeout'?'timeout':g.reason==='left'?'left':'']||'':myTurn?words.hint:'';
     $('Trade').hidden=!!g.reason;$('Trade').textContent=words.trade+' · '+g.trades[seat];
     $('Trade').disabled=!myTurn||chosen===null||g.trades[seat]===0||g.scores[seat]===0||g.fresh.includes(chosen);
@@ -279,22 +391,23 @@
       soloState();
     },Math.max(450,botReady-Date.now()));
   }
-  function act(action){
-    if(!state||pending)return;
+  function act(action,origin){
+    if(!state||pending||drag)return;
     const cmd={...action,round:state.round,revision:state.revision};
+    drop=origin?{...cmd,origin}:null;
     if(solo){
       if(model.command(solo,0,cmd,0)&&action.type==='rematch')
         model.command(solo,1,cmd,0);
       soloState();return;
     }
-    if(conn.send(cmd)){pending=true;render()}
+    if(conn.send(cmd)){pending=true;render()}else drop=null;
   }
   $('Solo').onclick=()=>{
     reset();solo=model.lobby('human',0);solo.tokens[1]='computer';model.start(solo,0);soloState();
   };
   $('Create').onclick=()=>conn.connect('create');
   $('Retry').onclick=checkLobbies;
-  $('Rules').onclick=()=>rulesDialog.showModal();
+  $('Rules').onclick=()=>{cancelDrag();rulesDialog.showModal()};
   $('Rules').hidden=false;
   $('CloseRules').onclick=()=>rulesDialog.close();
   $('ViewResult').onclick=()=>{resultDismissed=false;render()};
@@ -337,6 +450,7 @@
     }
   };
   function leave(){
+    cancelDrag();
     if(!solo&&state&&!state.closed&&online){
       leaving=true;act({type:'leave'});
     }else{
@@ -360,13 +474,13 @@
   document.addEventListener('codex-language-changed',render);
   document.addEventListener('calculator-view-change',watch);
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){lastFrame=null;endEffects()}
+    if(document.hidden){cancelDrag();lastFrame=null;endEffects()}
     else if(visible()&&state?.game)placement(state.game,state.seat);
     clock();
   });
-  window.addEventListener('resize',endEffects);
+  window.addEventListener('resize',()=>{cancelDrag();endEffects()});
   reduced.addEventListener('change',endEffects);
-  window.addEventListener('pagehide',()=>{conn.pause();clearTimeout(botTimer);clearTimeout(clockTimer)});
+  window.addEventListener('pagehide',()=>{cancelDrag();conn.pause();clearTimeout(botTimer);clearTimeout(clockTimer)});
   window.addEventListener('pageshow',watch);
   window.addEventListener('online',checkLobbies);
   watch();
