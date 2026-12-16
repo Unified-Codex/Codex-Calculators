@@ -3,6 +3,11 @@ export default async function({page,$,overflow}){
   const calls=[],frames=await page.evaluate(()=>window.invigorationsData.frames);
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
   const platform=$('#invPlatform'),tag=$('#invTag');
+  const primary=$('#invPrimary');
+  assert(await primary.isVisible());
+  assert.match(await primary.innerText(),/multiple platforms.*primary account/i);
+  assert.equal(await name.getAttribute('aria-describedby'),'invPrimary');
+  assert.equal(await platform.getAttribute('aria-describedby'),'invPrimary');
   let broken=false,unlisted=false,missingCurrent=false,distinct=false,tagDown=false;
   const future='/Lotus/Powersuits/Future/FutureBaseSuit';
   assert.equal(frames.Narin,'/Lotus/Powersuits/Duelist/DuelistBaseSuit');
@@ -28,6 +33,7 @@ export default async function({page,$,overflow}){
   assert.equal(await page.evaluate(()=>localStorage.getItem('codex-invigorations-v1')),null);
   await $('#invCorrect').click();
   assert.equal(await mode.inputValue(),'current');
+  assert(await primary.isVisible());
   assert.equal(await $('#invSlot1').inputValue(),'Harrow');
   await $('#invSlot3').selectOption('Harrow');await predict.click();
   assert.match(await $('#invStatus').innerText(),/three different/);
@@ -66,6 +72,7 @@ export default async function({page,$,overflow}){
   assert.equal(await name.inputValue(),'Test_Tenno#123');
   await $('#invRemember').uncheck();
   await mode.selectOption('previous');
+  assert(await primary.isVisible());
   for(const [i,f] of ['Mag','Frost','Ash'].entries())await $('#invSlot'+(i+1)).selectOption(f);
   await predict.click();await ready();
   assert.deepEqual(calls.at(-2),{n:'Test_Tenno',s:[frames.Mag,frames.Frost,frames.Ash],p:false});

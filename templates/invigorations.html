@@ -8,13 +8,13 @@
     <form id="invForm" class="iv-panel" novalidate>
       <div class="iv-inputs">
         <div class="iv-fields">
-          <label><span data-iv="name"></span><input id="invName" type="text" required maxlength="64" dir="auto" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Tenno"></label>
-          <label><span data-iv="platform"></span><select id="invPlatform" dir="ltr"></select></label>
+          <label><span data-iv="name"></span><input id="invName" aria-describedby="invPrimary" type="text" required maxlength="64" dir="auto" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="Tenno"></label>
+          <label><span data-iv="platform"></span><select id="invPlatform" aria-describedby="invPrimary" dir="ltr"></select></label>
           <label><span data-iv="source"></span><select id="invMode"><option value="auto" data-iv="auto"></option><option value="current" data-iv="current"></option><option value="previous" data-iv="previous"></option></select></label>
         </div>
         <button id="invRun" type="button" data-iv="run"></button>
       </div>
-      <p class="iv-help" id="invHelp"></p>
+      <p class="iv-help"><strong id="invPrimary" data-iv="primary"></strong> <span id="invHelp"></span></p>
       <div class="iv-slots" id="invSlots" hidden></div>
       <div class="iv-meta">
         <label><input type="checkbox" id="invRemember"><span data-iv="remember"></span></label>
