@@ -227,17 +227,17 @@ function syncForm(){for(const id of ['companion','archgun']){
  for(const radio of dom.only){radio.checked=settings.only===radio.value;radio.addEventListener('change',()=>{if(radio.checked){settings.only=radio.value;reconcileIncarnonModifier();save();renderMods();renderSlots();}});}
  renderMods();renderSlots();}
 const preset=$('lrPreset'),review=$('lrReview'),accept=$('lrAccept');
-const shareText=window.codexShareText;
+const shareText=window.codexShareText,ltr=window.codexLtrText||String;
 const removePreset=$('lrDeletePreset'),deleteDialog=$('lrDeleteDialog');
 let deletion;
-function presetName(p,i){return p.id===own.id?tr('mine'):'@'+p.from+' · '+i}
+function presetName(p,i){return p.id===own.id?tr('mine'):ltr('@'+p.from+' · '+i)}
 function renderPresets(){
  $('lrPresetField').hidden=!presets.length;
  $('lrPresetLabel').textContent=tr('preset');
  preset.title='';
  preset.replaceChildren(...presets.map((p,i)=>{
   const option=new Option(presetName(p,i),p.id);
-  option.title=p.id===own.id?tr('mine'):tr('fromPreset').replace('{sender}',p.from);
+  option.title=p.id===own.id?tr('mine'):tr('fromPreset').replace('@{sender}',ltr('@'+p.from));
   if(p.id===activePreset)preset.title=option.title;
   return option;
  }));
@@ -313,7 +313,7 @@ $('lrSend').onclick=()=>{
  window.codexSendShare('loadout',payload);
 };
 function describe(value,from){
- $('lrReviewTitle').textContent=tr('preset')+' · @'+from;
+ $('lrReviewTitle').textContent=tr('preset')+' · '+ltr('@'+from);
  $('lrReviewHint').textContent=tr('review');
  $('lrClose').textContent=shareText('close');accept.textContent=shareText('accept');
  const details=$('lrReviewDetails');details.replaceChildren();
@@ -440,4 +440,3 @@ window.addEventListener('online',()=>{if(retry&&document.documentElement.dataset
 document.addEventListener('calculator-view-change',e=>{if(e.detail.view==='loadout')check()});
 check(false);
 })();
-

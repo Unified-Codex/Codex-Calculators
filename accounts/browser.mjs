@@ -243,6 +243,18 @@ async function checkStartup(context,width){
         assert.equal(await page.locator('#title').innerText(),'Sign in');
         assert(await page.locator('#desk').isHidden());
         if(status===401){
+          // Auto must pick the first supported browser language in both shells.
+          const result=await page.evaluate(()=>{
+            try{
+              Object.defineProperty(navigator,'languages',{configurable:true,value:['xx-XX','ar-EG']});
+              window.dispatchEvent(new Event('languagechange'));
+              return [document.documentElement.lang,document.documentElement.dir];
+            }finally{
+              delete navigator.languages;
+              window.dispatchEvent(new Event('languagechange'));
+            }
+          });
+          assert.deepEqual(result,['ar','rtl']);
           await page.locator('#google').waitFor();
           assert(await page.locator('#discord').isVisible());
           assert.equal(await page.evaluate(()=>localStorage.getItem('codex-account-enabled-v1')),null);

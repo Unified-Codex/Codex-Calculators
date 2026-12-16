@@ -316,7 +316,7 @@ window.codexPacks.ja = {
     "Prime, MK1, Kuva, Tenet, and other variants count as one weapon family. Exclusions and settings stay in this browser.": "Prime、MK1、Kuva、Tenetなどの派生型は同じ武器系列として扱います。除外設定はこのブラウザー内に保存されます。",
     "Check an equipment family to exclude all its variants. Search also recognizes variant names.": "装備系列を選ぶとその派生型をすべて除外します。派生型の名前でも検索できます。",
     "Companions include beasts and sentinels. Archguns are supported; Archmelee is intentionally excluded.": "コンパニオンにはビーストとセンチネルが含まれます。アークガンは対応しますが、アーク近接武器は除外します。",
-    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "ミッション、レリック、依頼の確率は報酬抽選1回あたりです。敵の総合ドロップ率＝テーブル抽選率×そのテーブル内のアイテム確率。DEがテーブル抽選率を公開していない場合、条件付き確率のみ表示します。",
+    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "ミッション、レリック、依頼の確率は報酬抽選1回あたりです。敵の総合ドロップ率＝テーブル抽選率×そのテーブル内のアイテム確率。DEがテーブル抽選率を公開していない場合、条件付き確率のみ表示します。確率順に並べると、こうした項目は総合確率が判明している項目の後に表示されます。最低確率を指定すると、検索結果から除外されます。",
     "Daily GitHub Actions checks plus browser refresh and offline fallback. Source data is published by DE, which notes that its tables may not include every game system or hotfix.": "GitHub Actionsによる毎日の確認、ブラウザー更新、オフライン保存に対応。データはDEが公開しており、一部のシステムやホットフィックスが未掲載の場合があります。",
     "⤨ Randomize Full Loadout": "⤨ ロードアウトをすべてランダムに選択",
     "Loading drop data…": "公式ドロップデータを読み込み中…",

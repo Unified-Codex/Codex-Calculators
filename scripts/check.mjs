@@ -41,7 +41,16 @@ import {languages as localeIds,localeFile} from './locales.mjs';
 context.window.codexLocaleMaps={};
 for(const lang of localeIds){
   run('i18n/locales/'+lang+'.js');run(localeFile(lang));
-  assert(context.window.codexLocaleMaps[lang]?.['Language'],lang);
+  const map=context.window.codexLocaleMaps[lang];
+  assert(map?.['Language'],lang);
+  for(const {title,description} of Object.values(registry)){
+    for(const text of [title,description])assert(map[text]?.trim(),lang+' missing home label: '+text);
+  }
+  const slots=s=>Array.from(s.matchAll(/\{[a-zA-Z_0-9]+\}/g),m=>m[0]).sort();
+  for(const [key,value] of Object.entries(map)){
+    assert(value.trim()&&!value.includes('\uFFFD'),lang+' invalid text: '+key);
+    assert.deepEqual(slots(value),slots(key),lang+' placeholders: '+key);
+  }
 }
 const packs=context.window.codexPacks;
 const languages='ar de es fr it ja pl pt ru zh'.split(' ');
@@ -82,6 +91,12 @@ checkMessages(context.window.dashboardWords);
 assert.equal(registry.dashboard.description,context.window.dashboardWords.en.about);
 assert.equal(registry.dashboard.title,context.window.dashboardWords.en.title);
 for(const dict of [{en:relic.BASE,...relic.I18N},...Object.values(weekly),circuit.STRINGS,coin.labels])checkMessages(dict);
+for(const lang of languages){
+  const copy={...weekly.DESCRIPTIONS[lang],...weekly.OCT_2026_DESCRIPTIONS[lang]};
+  assert.match(copy.bird,/[5٥]/,lang+' Cavia rank');
+  for(const id of ['teshin_kuva','teshin_relic'])assert.match(copy[id],/15|١٥/,lang+' Steel Essence price');
+  assert.doesNotMatch(weekly.ICEBIND_NOTE_TRANSLATIONS[lang],/Cryokeys/i,lang+' Icebind uses Cryobells');
+}
 for(const dict of [context.window.loadoutWords,context.window.duplicateWords])for(const entry of Object.values(dict))for(const lang of ['en',...languages])assert(entry[lang]?.trim(),lang);
 for(const [name,dict] of Object.entries(context.window).filter(([k])=>k.endsWith('_strings'))){
   for(const [key,map] of Object.entries(dict)){
@@ -539,7 +554,17 @@ const versionSource=read('version.js');
 const publicVersion=versionSource.match(/CODEX_DISPLAY_VERSION\s*=\s*"([\d.]+)"/)?.[1]
   || versionSource.match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)?.[1];
 if(publicVersion!==notes[0].version)console.warn('The newest public patch note is '+notes[0].version);
-for(const n of notes)if(n.translations)assert.deepEqual(Object.keys(n.translations).sort(),languages);
+// Older releases use a separate index. Verify what the renderer actually shows.
+const summaries=vm.createContext({});
+vm.runInContext(read('i18n/rivenPatchTranslation.js'),summaries);
+for(const lang of languages){
+  summaries.rivenLang=()=>lang;
+  for(const n of notes){
+    if(n.translations)assert.deepEqual(Object.keys(n.translations).sort(),languages);
+    const text=n.translations?.[lang]||summaries.translatedPatchSummary(n.version);
+    assert(text?.trim(),lang+' missing patch summary: '+n.version);
+  }
+}
 for(const lang of ['en',...languages]){
   const labels=context.window.codexDropLabels[lang].split('|');
   assert(labels.length===14&&labels.every(Boolean)&&labels[0].includes('{n}')&&labels[0].includes('{total}'),lang);

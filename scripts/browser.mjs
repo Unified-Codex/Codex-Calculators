@@ -372,6 +372,23 @@ try {
     for(const lang of ['es','fr','de','it','pl','zh','ru','ja','ar','pt','en','auto']){
       await $('#rivenLanguage').selectOption(lang);
       await page.waitForFunction(l=>document.documentElement.lang.split('-')[0]===l,lang==='auto'?'en':lang);
+      const issues=await page.evaluate(registry=>{
+        const {lang,dir}=document.documentElement;
+        const failed=[];
+        if(dir!==(lang==='ar'?'rtl':'ltr'))failed.push('direction');
+        for(const [id,t] of Object.entries(registry)){
+          const card=document.querySelector('[data-open-calculator="'+id+'"]');
+          const title=card.querySelector('.choice-title').textContent.trim();
+          const about=card.querySelector('.choice-description').textContent.trim();
+          if(!title||!about||title!==window.rivenLongTranslate(t.title))failed.push(id+' title');
+          if(lang!=='en'&&about===t.description)failed.push(id+' description');
+        }
+        const label=document.querySelector('#versionBtn').getAttribute('aria-label');
+        if(!label.includes(self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION)||
+          lang!=='en'&&label.includes('open patch notes'))failed.push('version');
+        return failed;
+      },registry);
+      assert.deepEqual(issues,[],lang+' home translations');
     }
     }
     const enter=async id=>{

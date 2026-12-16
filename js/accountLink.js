@@ -1,17 +1,17 @@
 // Guest browsing never starts a session or sends preferences to the account site.
 (()=>{
   const labels={
-    "en": "Account|Privacy Policy|Terms of Service|Accounts are optional|Sign in only if you want to sync settings, favorites and saved builds across devices.|Got it",
-    "es": "Cuenta|Política de privacidad|Términos de servicio|La cuenta es opcional|Inicia sesión solo si quieres sincronizar ajustes, favoritos y configuraciones guardadas entre dispositivos.|Entendido",
-    "pt": "Conta|Política de privacidade|Termos de serviço|A conta é opcional|Entre apenas para sincronizar ajustes, favoritos e configurações salvas entre dispositivos.|Entendi",
-    "fr": "Compte|Politique de confidentialité|Conditions d’utilisation|Le compte est facultatif|Connectez-vous uniquement pour synchroniser vos réglages, favoris et configurations entre appareils.|Compris",
-    "de": "Konto|Datenschutz|Nutzungsbedingungen|Ein Konto ist freiwillig|Melde dich nur an, wenn du Einstellungen, Favoriten und gespeicherte Builds auf deinen Geräten synchronisieren möchtest.|Verstanden",
-    "it": "Account|Informativa sulla privacy|Termini di servizio|L’account è facoltativo|Accedi solo per sincronizzare impostazioni, preferiti e configurazioni salvate tra dispositivi.|Ho capito",
-    "pl": "Konto|Polityka prywatności|Warunki korzystania|Konto jest opcjonalne|Zaloguj się tylko po to, by synchronizować ustawienia, ulubione i zapisane konfiguracje między urządzeniami.|Rozumiem",
-    "ru": "Аккаунт|Политика конфиденциальности|Условия использования|Аккаунт необязателен|Войдите только для синхронизации настроек, избранного и сохранённых сборок между устройствами.|Понятно",
-    "zh": "账户|隐私政策|服务条款|账户完全可选|仅在需要跨设备同步设置、收藏和已保存的配装时登录。|知道了",
-    "ja": "アカウント|プライバシーポリシー|利用規約|アカウントは任意です|設定、お気に入り、保存したビルドを端末間で同期したい場合だけログインしてください。|了解",
-    "ar": "الحساب|سياسة الخصوصية|شروط الخدمة|الحساب اختياري|سجّل الدخول فقط لمزامنة الإعدادات والمفضلة والتجهيزات المحفوظة بين أجهزتك.|فهمت"
+    "en": "Account|Privacy Policy|Terms of Service|Accounts are optional|Sign in to sync settings, favorites and saved builds across devices. Choose a username to add friends and share with them.|Got it",
+    "es": "Cuenta|Política de privacidad|Términos de servicio|La cuenta es opcional|Inicia sesión para sincronizar ajustes, favoritos y configuraciones guardadas entre dispositivos. Elige un nombre de usuario para añadir amigos y compartir con ellos.|Entendido",
+    "pt": "Conta|Política de privacidade|Termos de serviço|A conta é opcional|Entre para sincronizar ajustes, favoritos e configurações salvas entre dispositivos. Escolha um nome de usuário para adicionar amigos e compartilhar itens com eles.|Entendi",
+    "fr": "Compte|Politique de confidentialité|Conditions d’utilisation|Le compte est facultatif|Connectez-vous pour synchroniser vos réglages, favoris et configurations enregistrées entre vos appareils. Choisissez un nom d’utilisateur pour ajouter des amis et partager vos configurations avec eux.|Compris",
+    "de": "Konto|Datenschutz|Nutzungsbedingungen|Ein Konto ist freiwillig|Melde dich an, um Einstellungen, Favoriten und gespeicherte Builds auf deinen Geräten zu synchronisieren. Wähle einen Benutzernamen, um Freunde hinzuzufügen und Inhalte mit ihnen zu teilen.|Verstanden",
+    "it": "Account|Informativa sulla privacy|Termini di servizio|L’account è facoltativo|Accedi per sincronizzare impostazioni, preferiti e configurazioni salvate tra dispositivi. Scegli un nome utente per aggiungere amici e condividere contenuti con loro.|Ho capito",
+    "pl": "Konto|Polityka prywatności|Warunki korzystania|Konto jest opcjonalne|Zaloguj się, aby synchronizować ustawienia, ulubione i zapisane konfiguracje między urządzeniami. Wybierz nazwę użytkownika, aby dodawać znajomych i udostępniać im konfiguracje.|Rozumiem",
+    "ru": "Аккаунт|Политика конфиденциальности|Условия использования|Аккаунт необязателен|Войдите, чтобы синхронизировать настройки, избранное и сохранённые сборки между устройствами. Выберите имя пользователя, чтобы добавлять друзей и делиться с ними сборками.|Понятно",
+    "zh": "账户|隐私政策|服务条款|账户完全可选|登录后即可跨设备同步设置、收藏和已保存的配装。选择用户名后，就能添加好友并与他们分享内容。|知道了",
+    "ja": "アカウント|プライバシーポリシー|利用規約|アカウントは任意です|ログインすると設定、お気に入り、保存したビルドを端末間で同期できます。ユーザー名を決めると、フレンドを追加してビルドなどを共有できます。|了解",
+    "ar": "الحساب|سياسة الخصوصية|شروط الخدمة|الحساب اختياري|سجّل الدخول لمزامنة الإعدادات والمفضلة والتجهيزات المحفوظة بين أجهزتك. اختر اسم مستخدم لإضافة أصدقاء ومشاركة المحتوى معهم.|فهمت"
 };
   const row=document.querySelector('#calculatorHome .calc-topline');
   if(!row)return;

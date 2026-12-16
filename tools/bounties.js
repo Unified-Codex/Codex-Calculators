@@ -435,7 +435,7 @@
       else if(board!=='t'&&(board==='n'||group.every(r=>r.fixed)))time.textContent=d[18];
       if(section.childElementCount>1)host.insertBefore(section,host.children[position++]||null);
     }
-    $('Count').textContent=count+' / '+visible.length;
+    $('Count').textContent=window.codexLtrText(count+' / '+visible.length);
     if(!host.children.length)host.append(create('p',busy?w[16]:rows.length?w[17]:w[27]));
     if(stacks&&host.children.length>1){
       stacks.observe(host);

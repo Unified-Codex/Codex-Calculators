@@ -26,6 +26,9 @@ window.codexCopyText=async function(text){
 
 // Tools register their share handlers when their own scripts load.
 window.codexShareTypes=Object.create(null);
+// Present the entire ASCII run (including @ or /) in order in RTL UI.
+// Apply only while rendering. Saved names and share payloads stay unchanged.
+window.codexLtrText=text=>document.documentElement.dir==='rtl'?'\u2066'+text+'\u2069':text;
 (()=>{
   const labels={
     en:{send:"Send to friend",accept:"Accept",close:"Close",signin:"Sign in to share with friends"},

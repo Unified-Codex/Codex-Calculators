@@ -213,8 +213,8 @@ window.codexPacks.zh = {
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "查看普通及钢铁之路回廊轮换，并保存心愿奖励。",
     "Coin Toss": "抛硬币",
     "Lotus or Natah. Flip once or ten times.": "莲花或娜塔。抛一次或连续抛十次。",
-    "Nightwave Rank ETA": "夜灵电波等级预测",
-    "Estimate when you'll reach your target Nightwave rank.": "估算达到目标夜灵电波等级的时间。"
+    "Nightwave Rank ETA": "午夜电波等级预测",
+    "Estimate when you'll reach your target Nightwave rank.": "估算达到目标午夜电波等级的时间。"
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "随机配装",
@@ -316,7 +316,7 @@ window.codexPacks.zh = {
     "Prime, MK1, Kuva, Tenet, and other variants count as one weapon family. Exclusions and settings stay in this browser.": "Prime、MK1、Kuva、Tenet 等变体合并为同一武器系列。排除列表和设置仅保存在此浏览器。",
     "Check an equipment family to exclude all its variants. Search also recognizes variant names.": "选中一个装备系列即可排除其所有变体。搜索也支持变体名称。",
     "Companions include beasts and sentinels. Archguns are supported; Archmelee is intentionally excluded.": "同伴包括野兽和守护。支持 Archwing 枪械，不包含 Archwing 近战武器。",
-    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "任务、遗物和赏金概率按每次奖励抽取计算。敌人的总体掉落概率＝掉落表触发概率 × 表内物品概率。若 DE 未提供触发概率，则只能显示条件概率。",
+    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "任务、遗物和赏金概率按每次奖励抽取计算。敌人的总体掉落概率＝掉落表触发概率 × 表内物品概率。若 DE 未提供触发概率，则只能显示条件概率。按概率排序时，这些条目排在总概率已知的条目之后。设置最低概率筛选条件后，这些条目将被隐藏。",
     "Daily GitHub Actions checks plus browser refresh and offline fallback. Source data is published by DE, which notes that its tables may not include every game system or hotfix.": "GitHub Actions 每日检查，浏览器自动刷新，并提供离线缓存。数据由 DE 发布，但官方说明部分系统或热修内容可能缺失。",
     "⤨ Randomize Full Loadout": "⤨ 随机生成整套配装",
     "Loading drop data…": "正在加载官方掉落数据…",

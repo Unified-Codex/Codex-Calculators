@@ -213,7 +213,7 @@ window.codexPacks.fr = {
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "Consultez les rotations du Circuit normal et de la Voie d’acier et enregistrez vos récompenses souhaitées.",
     "Coin Toss": "Pile ou face",
     "Lotus or Natah. Flip once or ten times.": "Lotus ou Natah. Lancez la pièce une fois ou dix fois.",
-    "Nightwave Rank ETA": "Estimation de rang Nightwave",
+    "Nightwave Rank ETA": "Prévision de rang des Ondes Nocturnes",
     "Estimate when you'll reach your target Nightwave rank.": "Estimez quand vous atteindrez votre rang Nightwave cible."
   },
   "CODEX_NEW_TOOL_I18N": {
@@ -316,7 +316,7 @@ window.codexPacks.fr = {
     "Prime, MK1, Kuva, Tenet, and other variants count as one weapon family. Exclusions and settings stay in this browser.": "Les variantes Prime, MK1, Kuva, Tenet, etc., comptent comme une seule famille. Exclusions et réglages restent dans ce navigateur.",
     "Check an equipment family to exclude all its variants. Search also recognizes variant names.": "Cochez une famille pour exclure toutes ses variantes. La recherche reconnaît aussi les noms des variantes.",
     "Companions include beasts and sentinels. Archguns are supported; Archmelee is intentionally excluded.": "Les compagnons comprennent les bêtes et les sentinelles. Les Archguns sont incluses, mais pas les armes de mêlée Archwing.",
-    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "Les taux des missions, reliques et primes s’appliquent à chaque tirage. Pour les ennemis, taux global = taux de la table × taux de l’objet. Sans taux de table publié, seule la probabilité conditionnelle est connue.",
+    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "Les taux des missions, reliques et primes s’appliquent à chaque tirage. Pour les ennemis, taux global = taux de la table × taux de l’objet. Sans taux de table publié, seule la probabilité conditionnelle est connue. Lors du tri par probabilité, ces entrées apparaissent après celles dont la probabilité globale est connue. Le filtre de probabilité minimale les exclut.",
     "Daily GitHub Actions checks plus browser refresh and offline fallback. Source data is published by DE, which notes that its tables may not include every game system or hotfix.": "Vérification quotidienne via GitHub Actions, actualisation du navigateur et copie hors ligne. DE publie les données et précise que certaines mécaniques et corrections peuvent manquer.",
     "⤨ Randomize Full Loadout": "⤨ Générer un équipement complet",
     "Loading drop data…": "Chargement des données officielles…",

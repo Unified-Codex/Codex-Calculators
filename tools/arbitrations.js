@@ -1,6 +1,7 @@
 (()=>{
 'use strict';
 const $=name=>document.getElementById('arb'+name);
+const ltr=window.codexLtrText||String;
 const {nodes}=window.arbitrationData,engine=window.arbitrationSchedule;
 const {grades}=engine,key='codex-arbitrations-v1';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
@@ -224,7 +225,7 @@ function configOptions(){
   opt('Config',options,active);
   for(const option of $('Config').options){
     const by=sharedEntries[engine.shareKey(option.value)]?.by;
-    if(by)option.title=shareWords()[0]+' · '+by;
+    if(by)option.title=shareWords()[0]+' · '+ltr(by);
   }
   $('Config').setAttribute('aria-label',words[19]);
   $('NewConfig').textContent=words[55];$('SaveConfig').textContent=words[23];
@@ -354,9 +355,9 @@ function reviewPlan(slots){
 const plansFor=c=>Array.isArray(c.friendPlans)?c.friendPlans.filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.slots)):[];
 let displayedPlans=[];
 function planOptions(config){
-  displayedPlans=plansFor(config);
+  if(config)displayedPlans=plansFor(config);
   $('FriendPlans').hidden=!displayedPlans.length;
-  opt('FriendPlan',displayedPlans.map(p=>[p.id,p.name+' · '+p.by]),$('FriendPlan').value);
+  opt('FriendPlan',displayedPlans.map(p=>[p.id,p.name+' · '+ltr(p.by)]),$('FriendPlan').value);
 }
 const deleteWords=()=>window.arbitrationDelete[lang]||window.arbitrationDelete.en;
 let deletion;
@@ -415,6 +416,7 @@ function shareLabels(){
   $('SignInHint').textContent=window.codexSendShare?'':label('signin');
   $('ShowShared').textContent=w[4];
   $('FriendPlansLabel').textContent=w[6];
+  planOptions();
   $('DeleteConfig').textContent=$('DeletePlan').textContent=$('ConfirmDelete').textContent=deleteWords()[0];
   $('CancelDelete').textContent=words[56];
   if(deletion)$('DeleteTitle').textContent=deleteWords()[deletion.plan?2:1];
@@ -422,7 +424,7 @@ function shareLabels(){
   $('ImportLabel').textContent=words[22];$('ImportWarning').textContent=w[5];
   $('CloseShare').textContent=label('close');$('Apply').textContent=label('accept');
   if(incoming){
-    $('By').textContent=w[0]+' · '+incoming.by;
+    $('By').textContent=w[0]+' · '+ltr(incoming.by);
     $('ShareTitle').textContent=incoming.title||(incoming.slots?words[47]:words[19]);
     if(incoming.slots)reviewPlan(incoming.slots);else reviewFilter(incoming.data);
   }
@@ -633,7 +635,7 @@ function schedule(t){
   }
   if(!visible.length)frame.append(el('p',words[34]));
   host.replaceChildren(frame);$('More').hidden=visible.length>=matches.length;
-  $('Count').textContent=visible.length+' / '+matches.length+' · '+words[18]+' '+scheduledPlan.length;
+  $('Count').textContent=ltr(visible.length+' / '+matches.length)+' · '+words[18]+' '+scheduledPlan.length;
   $('PlanAll').disabled=!visible.length;$('SendPlan').disabled=$('Clear').disabled=!scheduledPlan.length;
 }
 function notify(current){

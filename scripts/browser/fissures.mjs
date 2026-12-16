@@ -5,10 +5,14 @@ export default async function fissures({$,page,wait,overflow}){
   // Stars and sound preferences share one asynchronous cross-tab writer.
   const settle=()=>page.evaluate(()=>navigator.locks.request('codex-fissure-favorites-v1',()=>{}));
   await $('#fxRows article').first().waitFor();
-  await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='es';select.dispatchEvent(new Event('change',{bubbles:true}))});
+  const language=async lang=>{
+    await page.evaluate(l=>{const select=document.getElementById('rivenLanguage');select.value=l;select.dispatchEvent(new Event('change',{bubbles:true}))},lang);
+    await page.waitForFunction(l=>document.documentElement.lang===l,lang==='auto'?'en':lang);
+  };
+  await language('es');
   await wait(()=>document.querySelector('#fxRows').textContent.includes('Captura'));
   assert.equal(await $('#calcChoiceTitle-fissures').textContent(),'Fisuras del Vacío');
-  await page.evaluate(()=>{const select=document.getElementById('rivenLanguage');select.value='auto';select.dispatchEvent(new Event('change',{bubbles:true}))});
+  await language('auto');
   await wait(()=>document.querySelector('#fxRows').textContent.includes('Capture'));
   await page.evaluate(()=>{
     window.cueCount=0;
@@ -292,6 +296,15 @@ export default async function fissures({$,page,wait,overflow}){
     await groups.locator('.fg-accept').click();await dialog.waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>window.fxAck),id);
     assert.deepEqual(await own(),JSON.parse(before.stars));
+    // Keep the @ on the left of the handle and the selected count first in RTL.
+    await language('ar');
+    await open();await groups.locator('.fg-select').selectOption(id);
+    assert.match(await groups.locator('.fg-sender').textContent(),/\u2066@Test_Tenno\u2069/);
+    assert.match(await groups.locator('.fg-select').getAttribute('title'),/\u2066@Test_Tenno\u2069/);
+    await groups.locator('.fg-none').click();
+    assert.equal(await groups.locator('.fg-count').textContent(),'\u20660 / 3\u2069');
+    await groups.locator('.fg-close').click();await dialog.waitFor({state:'hidden'});
+    await language('auto');
     await open();
     await groups.locator('.fg-select').selectOption(id);
     assert.match(await groups.locator('.fg-select option[value="'+id+'"]').getAttribute('title'),/Test_Tenno/);

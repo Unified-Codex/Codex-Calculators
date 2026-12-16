@@ -13,6 +13,9 @@
 #invigorationsApp h2{font-size:1.45rem}
 .iv-panel,.iv-offer{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2.1vw,22px)}
 .iv-inputs,.iv-slots,.iv-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+/* Match the game's slot order while keeping Arabic labels and controls RTL. */
+html[dir=rtl] :is(.iv-slots,.iv-cards){direction:ltr}
+html[dir=rtl] :is(.iv-slots,.iv-cards)>*{direction:rtl}
 .iv-fields{display:contents}
 .iv-inputs{grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1.2fr) auto;align-items:end}
 .iv-panel label{display:flex;gap:8px;flex-direction:column;font-weight:600;font-size:.95rem;min-width:0}

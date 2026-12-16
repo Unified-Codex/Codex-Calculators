@@ -164,7 +164,7 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     const prior=taskId?[...list.querySelectorAll('.weekly-task')].findIndex(row=>row.dataset.weeklyId===taskId):-1;
     const active=TASKS.filter(task=>!hidden.has(task.id));
     const done=active.filter(complete).length;
-    $('weeklyTotal').textContent=`${fmt(done)} / ${fmt(active.length)} ${tr('completed')}`;
+    $('weeklyTotal').textContent=window.codexLtrText(fmt(done)+' / '+fmt(active.length))+' '+tr('completed');
     $('weeklyProgressFill').style.width=(active.length?done/active.length*100:0).toFixed(2)+'%';
     const used=pulses();$('weeklyPulseCount').textContent=`${used} / 5`;
     $('weeklyPulseFill').style.width=(used*20)+'%';
@@ -174,15 +174,15 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
       const visible=all.filter(t=>filter==='all'||(filter==='done')===complete(t));
       if(!visible.length)continue;
       const marked=all.filter(complete).length;
-      html+=`<section class="weekly-group" aria-label="${escape(tr(title))}"><div class="weekly-group-head"><h2 class="weekly-group-title">${escape(tr(title))}</h2><span class="weekly-group-count">${marked} / ${all.length}</span></div>${visible.map(markup).join('')}</section>`;
+      html+=`<section class="weekly-group" aria-label="${escape(tr(title))}"><div class="weekly-group-head"><h2 class="weekly-group-title">${escape(tr(title))}</h2><span class="weekly-group-count" dir="ltr">${marked} / ${all.length}</span></div>${visible.map(markup).join('')}</section>`;
     }
     list.innerHTML=html||`<div class="weekly-empty">${escape(tr('Nothing in this view.'))}</div>`;
     const hiddenTasks=TASKS.filter(task=>hidden.has(task.id));
     $('weeklyHiddenCount').textContent=fmt(hiddenTasks.length);
     $('weeklyHiddenList').innerHTML=hiddenTasks.map(task=>{
       const val=value(task),max=allowance(task);
-      const status=complete(task)?tr('Completed'):(val>0?`${fmt(val)} / ${fmt(max)}`:'');
-      return `<div class="weekly-hidden-row" data-hidden-id="${task.id}"><div class="weekly-hidden-row-name">${escape(taskName51(task))}${status?`<span class="weekly-hidden-row-status">${escape(status)}</span>`:''}</div><button class="weekly-unhide-btn" type="button" data-w-show="${task.id}" aria-label="${escape(tr('Unhide'))}: ${escape(taskName51(task))}">${escape(tr('Unhide'))}</button></div>`;
+      const status=complete(task)?tr('Completed'):(val>0?window.codexLtrText(fmt(val)+' / '+fmt(max)):'');
+      return `<div class="weekly-hidden-row" data-hidden-id="${task.id}"><div class="weekly-hidden-row-name">${escape(taskName51(task))}${status?`<span class="weekly-hidden-row-status" dir="auto">${escape(status)}</span>`:''}</div><button class="weekly-unhide-btn" type="button" data-w-show="${task.id}" aria-label="${escape(tr('Unhide'))}: ${escape(taskName51(task))}">${escape(tr('Unhide'))}</button></div>`;
     }).join('')||`<div class="weekly-hidden-empty">${escape(tr('No hidden weeklies.'))}</div>`;
     wrap.querySelectorAll('[data-wt]:not(.weekly-note)').forEach(el=>{
       if(window.codexAccountText&&el.classList.contains('weekly-subtitle')){el.textContent=window.codexAccountText().weekly;return}

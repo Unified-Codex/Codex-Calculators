@@ -199,7 +199,7 @@ export function describe(event,prefs){
   }else if(scope==='teshin'){
     const reward=rewards.get(r.reward);
     if(!reward||!filters.teshin?.includes(reward.id))return null;
-    parts=[reward.name,reward.price+' '+model.codex_teshin_strings.TEXT[lang].essence];
+    parts=[model.honorsLabels[lang]?.[reward.id]||reward.name,reward.price+' '+model.codex_teshin_strings.TEXT[lang].essence];
   }else if(scope==='bounties'){
     const b=bounty(lang);
     const rows=r.sites?r.sites.map(site=>b.decorate({...r,site})):[b.decorate(r)];

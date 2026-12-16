@@ -247,6 +247,21 @@ export default async function({page,$,overflow}){
   assert.match(await cards.first().innerText(),/Unknown/);
   missingCurrent=false;
   await $('#invCheck summary').click();
+  // Arabic instructions use the in-game left-to-right order, also for buff pairs.
+  await buffs.first().waitFor();
+  for(const lang of ['ar','auto']){
+    await page.evaluate(l=>{const select=document.getElementById('rivenLanguage');select.value=l;select.dispatchEvent(new Event('change',{bubbles:true}))},lang);
+    await page.waitForFunction(l=>document.documentElement.lang===l,lang==='auto'?'en':lang);
+    for(const selector of ['#invSlots','#invPairs','#invWeeks .iv-cards']){
+      const layout=await $(selector).first().evaluate(grid=>{
+        const axis=matchMedia('(max-width:740px)').matches?'top':'left';
+        return [...grid.children].map(el=>[el.getBoundingClientRect()[axis],getComputedStyle(el).direction]);
+      });
+      assert.equal(layout.length,3);
+      assert(layout[0][0]<layout[1][0]&&layout[1][0]<layout[2][0],selector+' slot order '+lang);
+      assert(layout.every(([,dir])=>dir===(lang==='ar'?'rtl':'ltr')),selector+' content direction '+lang);
+    }
+  }
   for(const [i,key] of ['PowerDuration','Armor','MeleeCritChance','PowerEfficiency','MeleeDamage','Energy'].entries()){
     await buffs.nth(i).selectOption(key);
   }

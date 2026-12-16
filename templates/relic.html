@@ -29,20 +29,20 @@
     <p class="relic-help" data-relic-i18n="budget">Fair comparison: each squad member owns ONE copy of the same target relic. The squad uses exactly the same number of target relics in both strategies. Staggering requires extra filler relics.</p>
     <div class="relic-versus">
       <article class="relic-strategy">
-        <div class="relic-strategy-heading"><span class="relic-strategy-icon">⚡</span><h3 data-relic-i18n="all">All at once · Radshare</h3></div>
+        <div class="relic-strategy-heading"><span class="relic-strategy-icon">⚡</span><h3 id="relicTogetherStrategy" data-relic-i18n="all">All at once · Radshare</h3></div>
         <p data-relic-i18n="allDesc">Everyone cracks the same target relic together every round. Best when you want the drop as fast as possible, but simultaneous target drops are wasted because each player can pick only one reward per mission.</p>
         <div class="relic-numberline"><span data-relic-i18n="missions">Missions needed</span><strong>1</strong></div>
-        <div class="relic-numberline"><span data-relic-i18n="copyAvg">Expected target copies / player</span><strong id="relicTogetherAvg">0.3439</strong></div>
+        <div class="relic-numberline"><span id="relicTogetherLabel" data-relic-i18n="copyAvg">Expected target copies / player</span><strong id="relicTogetherAvg">0.3439</strong></div>
         <div class="relic-numberline"><span data-relic-i18n="copyMax">Maximum copies / player</span><strong id="relicTogetherMax">1</strong></div>
-        <div class="relic-meter" role="img" aria-label="Expected target copies in simultaneous opening"><span id="relicTogetherBar"></span></div>
+        <div class="relic-meter" role="img" aria-labelledby="relicTogetherStrategy relicTogetherLabel relicTogetherAvg"><span id="relicTogetherBar"></span></div>
       </article>
       <article class="relic-strategy">
-        <div class="relic-strategy-heading"><span class="relic-strategy-icon">🔁</span><h3 data-relic-i18n="staggerTitle">One at a time · Stagger</h3></div>
+        <div class="relic-strategy-heading"><span class="relic-strategy-icon">🔁</span><h3 id="relicStaggerStrategy" data-relic-i18n="staggerTitle">One at a time · Stagger</h3></div>
         <p data-relic-i18n="staggerDesc">Only one player uses the target relic each round, while everyone else brings filler (&quot;trash&quot;) relics. This maximizes potential copies from scarce target relics: with {s} players, staggering can yield up to {s} target copies per player instead of just one when opened all at once. Best for maximizing potential profit from those relics, at the cost of up to {s}× as many missions and extra filler relics.</p>
         <div class="relic-numberline"><span data-relic-i18n="missions">Missions needed</span><strong id="relicStaggerRuns">4</strong></div>
-        <div class="relic-numberline"><span data-relic-i18n="copyAvg">Expected target copies / player</span><strong id="relicStaggerAvg">0.4000</strong></div>
+        <div class="relic-numberline"><span id="relicStaggerLabel" data-relic-i18n="copyAvg">Expected target copies / player</span><strong id="relicStaggerAvg">0.4000</strong></div>
         <div class="relic-numberline"><span data-relic-i18n="copyMax">Maximum copies / player</span><strong id="relicStaggerMax">4</strong></div>
-        <div class="relic-meter" role="img" aria-label="Expected target copies from staggered opening"><span id="relicStaggerBar"></span></div>
+        <div class="relic-meter" role="img" aria-labelledby="relicStaggerStrategy relicStaggerLabel relicStaggerAvg"><span id="relicStaggerBar"></span></div>
       </article>
     </div>
     <div class="relic-takeaway" id="relicTakeaway" aria-live="polite"></div>

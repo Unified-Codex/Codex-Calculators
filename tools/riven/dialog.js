@@ -104,6 +104,9 @@ function deleteSaved(item){
     openLoadDialog();setStatus(rivenUi('Saved configuration deleted.'));
   },'Could not delete the configuration because browser storage is unavailable.');
 }
+function rivenSenderText(name){
+  return rivenUi('Riven from {name}').replace('{name}',(window.codexLtrText||String)(name));
+}
 function savedRow(item,index){
   const row=document.createElement('div');row.className='saved-item';
   const load=dialogButton('',()=>{
@@ -118,7 +121,7 @@ function savedRow(item,index){
   if(typeof item.sharedBy==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(item.sharedBy)){
     const sender=document.createElement('small');
     sender.className='saved-sender';
-    sender.textContent=rivenUi('Riven from {name}').replace('{name}',item.sharedBy);
+    sender.textContent=rivenSenderText(item.sharedBy);
     load.title=sender.textContent;
     load.setAttribute('aria-label',[label.textContent,meta.textContent,sender.textContent].join(' · '));
     meta.className='saved-weapon';

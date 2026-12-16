@@ -153,7 +153,8 @@ function render(){
  $('teshinTimezone').textContent=t('zone')+': '+(window.codexTime?.zone?.()||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC').replaceAll('_',' ');
  const purchasedBox=$('teshinPurchased');purchasedBox.checked=purchased(w.start);$('teshinPurchasedLabel').textContent=t(purchasedBox.checked?'marked':'mark');
  const umbra=(8-w.number)%8;
- $('teshinNextUmbra').textContent=t('umbra')+': '+(umbra===0?t('thisWeek'):t('inWeeks').replace('{n}',String(umbra)));
+ const available=umbra===0?t('thisWeek'):new Intl.RelativeTimeFormat(document.documentElement.lang||'en').format(umbra,'week');
+ $('teshinNextUmbra').textContent=t('umbra')+': '+available;
  const grid=$('teshinWeeks');grid.replaceChildren();
  for(let step=0;step<8;step++){
   const i=(w.number+step)%8,reward=REWARDS[i],start=w.start+step*WEEK;

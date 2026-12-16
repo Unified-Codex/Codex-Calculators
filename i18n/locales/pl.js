@@ -213,7 +213,7 @@ window.codexPacks.pl = {
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "Sprawdź rotacje zwykłego i Stalowego Szlaku oraz zapisz wybrane nagrody.",
     "Coin Toss": "Rzut monetą",
     "Lotus or Natah. Flip once or ten times.": "Lotus czy Natah? Rzuć monetą raz lub dziesięć razy.",
-    "Nightwave Rank ETA": "Prognoza rangi Nightwave",
+    "Nightwave Rank ETA": "Prognoza rangi Gwiezdnego Szlaku",
     "Estimate when you'll reach your target Nightwave rank.": "Sprawdź, kiedy osiągniesz wybraną rangę Nightwave."
   },
   "CODEX_NEW_TOOL_I18N": {
@@ -316,7 +316,7 @@ window.codexPacks.pl = {
     "Prime, MK1, Kuva, Tenet, and other variants count as one weapon family. Exclusions and settings stay in this browser.": "Warianty Prime, MK1, Kuva, Tenet i inne liczą się jako jedna rodzina. Wykluczenia i ustawienia są zapisane w przeglądarce.",
     "Check an equipment family to exclude all its variants. Search also recognizes variant names.": "Zaznacz rodzinę wyposażenia, aby wykluczyć wszystkie warianty. Wyszukiwanie rozpoznaje także nazwy wariantów.",
     "Companions include beasts and sentinels. Archguns are supported; Archmelee is intentionally excluded.": "Towarzysze obejmują bestie i strażników. Archguny są dostępne, ale broń wręcz Archwing nie.",
-    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "Szanse misji, reliktów i zleceń dotyczą pojedynczego losowania. Dla wrogów szansa ogólna = szansa tabeli × szansa przedmiotu. Bez szansy tabeli znamy tylko szansę warunkową.",
+    "Mission, relic and bounty percentages are per reward roll. Enemy overall drop chance = table drop chance × item chance within that table. If DE does not list a table chance, its item percentage is conditional only; those rows sort after known rates and are excluded from minimum-chance filters.": "Szanse misji, reliktów i zleceń dotyczą pojedynczego losowania. Dla wrogów szansa ogólna = szansa tabeli × szansa przedmiotu. Bez szansy tabeli znamy tylko szansę warunkową. Przy sortowaniu według szansy te wpisy pojawiają się za wpisami o znanej łącznej szansie. Filtr minimalnej szansy je wyklucza.",
     "Daily GitHub Actions checks plus browser refresh and offline fallback. Source data is published by DE, which notes that its tables may not include every game system or hotfix.": "Codzienna kontrola przez GitHub Actions, odświeżanie w przeglądarce i kopia offline. DE publikuje dane i zastrzega, że niektórych mechanik i poprawek może brakować.",
     "⤨ Randomize Full Loadout": "⤨ Losuj cały zestaw",
     "Loading drop data…": "Wczytywanie oficjalnych danych…",

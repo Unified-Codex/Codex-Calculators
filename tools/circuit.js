@@ -64,12 +64,13 @@ function fillSelector(){const select=$('circuitRewardSelect'), old=selected;
  select.value=allNames().includes(old)?old:'';selected=select.value;
 }
 function renderLookup(){const box=$('circuitNextReward');box.replaceChildren();
- $('circuitWantedCount').textContent='★ '+wanted[mode].length+' / '+allNames().length;
+ $('circuitWantedCount').textContent='★ '+window.codexLtrText(wanted[mode].length+' / '+allNames().length);
  if(!selected){box.textContent=t('noSelection');return;}
  const offset=Array.from({length:CYCLE[mode]},(_,i)=>i).find(i=>weekData(i).names.includes(selected));
  if(offset===undefined){box.textContent=t('noSelection');return;}
  const row=document.createElement('div');const lead=document.createElement('strong');lead.textContent=codexEquipmentName(selected)+' — '+t('nextAvailable')+': ';
- const detail=document.createElement('span');detail.textContent=offset===0?t('currentlyAvailable'):(dateRange(weekData(offset).date)+' · '+offset+' '+t('weeksAhead'));
+ const detail=document.createElement('span');
+ detail.textContent=offset===0?t('currentlyAvailable'):dateRange(weekData(offset).date)+' · '+new Intl.RelativeTimeFormat(locale()).format(offset,'week');
  row.append(lead,detail);box.append(row);
 }
 function render(){
@@ -87,7 +88,7 @@ function render(){
    const article=document.createElement('article');article.className='circuit-week'+(off===0?' active':'')+(data.names.some(isWanted)?' has-wanted':'');
    const header=document.createElement('div');header.className='circuit-week-head';
    const left=document.createElement('div'),strong=document.createElement('strong'),dates=document.createElement('span');
-   strong.textContent= t('week')+' '+(data.rotation+1);
+   strong.textContent=t('week').replace('{n}',(data.rotation+1).toLocaleString(locale()));
    dates.textContent=dateRange(data.date);left.append(strong,dates);header.append(left);
    if(off===0){const badge=document.createElement('span');badge.className='circuit-week-badge';badge.textContent=t('current');header.append(badge)}
    const rewards=document.createElement('div');rewards.className='circuit-rewards';rewards.append(...data.names.map(tag));

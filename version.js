@@ -1,3 +1,3 @@
 // Keep the update and cache version increasing. Set the public label for each release.
-self.CODEX_VERSION = "10.4.4";
-self.CODEX_DISPLAY_VERSION = "10.4.4";
+self.CODEX_VERSION = "10.4.5";
+self.CODEX_DISPLAY_VERSION = "10.4.5";

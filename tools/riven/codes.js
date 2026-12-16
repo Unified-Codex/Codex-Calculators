@@ -184,7 +184,7 @@ function sendRivenSetup(row){
 $('shareSetupBtn').addEventListener('click',()=>sendRivenSetup());
 window.codexShareTypes.riven=async(payload,from,id,title)=>{
   const snap=receivedRiven(payload,from,id,title),cfg=C[snap.c];
-  const sender=rivenUi('Riven from {name}').replace('{name}',from);
+  const sender=rivenSenderText(from);
   showSetupDialog(sender,'Accept to save a new setup. Your current selections will stay the same.');
   const preview=document.createElement('section'),heading=document.createElement('b');
   preview.id='rivenSharePreview';

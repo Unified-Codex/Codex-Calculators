@@ -17,7 +17,8 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add,views})=>{
     return false;
   }
   const labels=()=>window.codexFavoriteGroupWords[window.codexResolvedLanguage?.()]||window.codexFavoriteGroupWords.en;
-  const from=by=>labels().from.replace('{name}',by);
+  const ltr=window.codexLtrText||String;
+  const from=by=>labels().from.replace('@{name}',ltr('@'+by));
   function node(parent,tag,cls,text){
     const el=document.createElement(tag);
     el.className='fg-'+cls;
@@ -66,7 +67,7 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add,views})=>{
     const available=rows.filter(r=>!r.box.disabled).length,n=chosen().length;
     countLabel.hidden=!group;
     countLabel.textContent=labels().newSelection;
-    count.textContent=n+' / '+available;
+    count.textContent=ltr(n+' / '+available);
     all.disabled=n===available;none.disabled=!n;
     send.disabled=apply.disabled=busy||!n||n>200;
     accept.disabled=busy;
@@ -111,7 +112,7 @@ window.createFavoriteGroups=({kind,host,items,parse,describe,key,add,views})=>{
     }
     if(group&&!review&&rows.length&&rows.every(r=>r.box.disabled)){
       bar.hidden=apply.hidden=true;
-      hint.textContent=rows.length+' / '+rows.length+' · '+w.complete;
+      hint.textContent=ltr(rows.length+' / '+rows.length)+' · '+w.complete;
       for(const [label,show] of views?.(values)||[]){
         button(links,'view',()=>{dialog.close();show()}).textContent=w.view+' · '+label;
         links.hidden=false;

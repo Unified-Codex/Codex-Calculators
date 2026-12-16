@@ -3,13 +3,19 @@
 'use strict';
 const $=id=>document.getElementById(id), el=$('relicApp');
 const math=window.CodexRelicMath;
-const FMT=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:4});
+// Keep the existing rounding before applying local separators and percent signs.
+const formats=new Map();
+function amount(n,digits=0,style='decimal'){
+ const locale=lang(),key=locale+style+digits;
+ if(!formats.has(key))formats.set(key,new Intl.NumberFormat(locale,{style,minimumFractionDigits:digits,maximumFractionDigits:digits}));
+ return formats.get(key).format(Number(n.toFixed(digits))/(style==='percent'?100:1));
+}
 // Never display 100% for a probabilistic event. IEEE-754 arithmetic can
 // round 1-(failureProbability) to 1 even while a failure remains possible.
 const pct=(v,precision=2,guaranteed=false)=>{
  const step=Math.pow(10,-precision);
  const percent=Math.max(0,Math.min(100,Number.isFinite(v)?100*v:0));
- return (guaranteed?percent:Math.min(percent,100-step)).toFixed(precision)+'%';
+ return amount(guaranteed?percent:Math.min(percent,100-step),precision,'percent');
 };
 function safeInt(v,fallback,min,max){
  if(typeof v!=='number'&&!(typeof v==='string'&&v.trim()))return fallback;
@@ -53,21 +59,21 @@ function update(persist=false){
  $('relicIndividual').textContent=pct(p,2,p===1);
  $('relicSingle').textContent=pct(squadChance,2,p===1);
  if(valid)$('relicTotal').textContent=pct(anyChance,2,p===1);
- if(valid)$('relicExpected').textContent=avgRuns.toFixed(4);
- $('relicTogetherAvg').textContent=shareAvg.toFixed(4);
- $('relicStaggerAvg').textContent=staggerAvg.toFixed(4);
- $('relicTogetherMax').textContent='1';
- $('relicStaggerMax').textContent=String(squad);
- $('relicStaggerRuns').textContent=String(squad);
+ if(valid)$('relicExpected').textContent=amount(avgRuns,4);
+ $('relicTogetherAvg').textContent=amount(shareAvg,4);
+ $('relicStaggerAvg').textContent=amount(staggerAvg,4);
+ $('relicTogetherMax').textContent=amount(1);
+ $('relicStaggerMax').textContent=amount(squad);
+ $('relicStaggerRuns').textContent=amount(squad);
  $('relicOverlap').textContent=pct(extraChance);
  $('relicBothChance').textContent=pct(squadChance,2,p===1);
- $('relicFillers').textContent=String(fill);
- el.querySelector('[data-relic-i18n="staggerDesc"]').textContent=tpl('staggerDesc',{s:squad});
+ $('relicFillers').textContent=amount(fill);
+ el.querySelector('[data-relic-i18n="staggerDesc"]').textContent=squad===1?tr('soloDesc'):tpl('staggerDesc',{s:amount(squad)});
  const max=Math.max(staggerAvg,shareAvg,0.001);
  $('relicTogetherBar').style.width=(100*shareAvg/max).toFixed(2)+'%';
  $('relicStaggerBar').style.width=(100*staggerAvg/max).toFixed(2)+'%';
- if(valid)$('relicSummary').textContent=tpl('summary',{runs: FMT(runs),p:pct(anyChance,2,p===1),copies:avgRuns.toFixed(4)});
- $('relicTakeaway').textContent=squad===1?tr('single'):tpl('takeaway',{s:squad,together:shareAvg.toFixed(4),stagger:staggerAvg.toFixed(4),gain:((staggerAvg/shareAvg-1)*100).toFixed(1),p:pct(squadChance)});
+ if(valid)$('relicSummary').textContent=tpl('summary',{runs:amount(runs),p:pct(anyChance,2,p===1),copies:amount(avgRuns,4)});
+ $('relicTakeaway').textContent=squad===1?tr('single'):tpl('takeaway',{s:amount(squad),together:amount(shareAvg,4),stagger:amount(staggerAvg,4),gain:amount((staggerAvg/shareAvg-1)*100,1,'percent'),p:pct(squadChance)});
  if(valid&&persist)window.codexPreferences.writeJSON(KEY,{rarity,refine,squad,runs});
 }
 function refresh(){updateLanguage();update()}

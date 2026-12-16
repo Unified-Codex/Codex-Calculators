@@ -8,14 +8,21 @@ const localSite=new URL('./',location.href).href;
 const onOld=localSite===oldSite.href&&oldSite.origin!==newSite.origin;
 const onNew=localSite===newSite.href&&oldSite.origin!==newSite.origin;
 const moveFlag=onNew&&new URLSearchParams(location.search).get('move');
-const guestLanguage=(navigator.languages?.[0]||navigator.language).split('-')[0];
+// Match the calculator's Auto choice, including secondary browser languages.
+function browserLanguage(){
+  for(const value of [...(navigator.languages||[]),navigator.language||'en']){
+    const lang=String(value).toLowerCase().split('-')[0];
+    if(Object.hasOwn(languages,lang))return lang;
+  }
+  return 'en';
+}
 let sharedRiven=window.codexRivenFragment(location.hash);
 const tool=sharedRiven?'riven':new URLSearchParams(location.search).get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
 if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool)+sharedRiven);
 let words,moveLabels,handles;
 function language(lang) {
-  const key=Object.hasOwn(languages,lang)?lang:'en';
+  const key=Object.hasOwn(languages,lang)?lang:browserLanguage();
   words=languages[key];
   moveLabels=moveText(key);handles=handleLabels(key);
   document.documentElement.lang=key;
@@ -26,10 +33,14 @@ function language(lang) {
   for(const el of document.querySelectorAll('[data-handle]'))el.textContent=handles[el.dataset.handle];
   if(!$('publicProfile').hidden)renderHandle();
 }
-language(guestLanguage);
+language();
 $('moveAccount').hidden=!onOld;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
+window.addEventListener('languagechange',()=>{
+  const lang=prefs['riven-language-preference'];
+  if(!lang||lang==='auto')language();
+});
 const rejected=new Set();
 let signingOut=false,active=false,expired=null,owner,recovering=null;
 let unconfirmed=new Set();
@@ -137,6 +148,7 @@ function status(index,risk=false) {
     else if(dirty())index=5;
     else if(stale.size)index=10;
   }
+  $('status').dataset.t=String(index);
   $('status').textContent=words[index];$('status').toggleAttribute('data-risk',risk);
   // A failed sign-out does not resolve a save error or a conflict. Leave
   // the existing Retry or Load latest action available.
@@ -594,7 +606,7 @@ function mount(route=target,retry=false,preparing=false) {
       prefs=next;rejected.delete(key);
       if(key==='rc-pal')window.codexChromePalette?.(value);
       if(conflict){clearTimeout(timer);status(9,true);return}
-      if(key==='riven-language-preference')language(value==='auto'?guestLanguage:value);
+      if(key==='riven-language-preference')language(value);
       schedule();
     };
     lastFrameInset=frameBottomInset();
@@ -625,8 +637,7 @@ function start(data,recovered,releaseFrame) {
   owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
   prefs=recovered?.prefs||{...base};
   collide(...(recovered?.conflicts||[]));
-  const lang=prefs['riven-language-preference'];
-  if(lang && lang!=='auto')language(lang);
+  language(prefs['riven-language-preference']);
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
   status(3);void connectTabs(binding).finally(()=>{
@@ -664,7 +675,7 @@ function adopt(r,snapshot=base){
     if(liveKeys.has(key))patch.push({key,value,previous:snapshot[key]??null});
     else stale.add(key);
     if(value===null)delete prefs[key];else prefs[key]=value;
-    if(key==='riven-language-preference')language(value==='auto'||!value?guestLanguage:value);
+    if(key==='riven-language-preference')language(value);
   }
   if(patch.length)port?.postMessage({patch});
   base=r.prefs;revision=r.revision;

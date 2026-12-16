@@ -7,6 +7,86 @@ const CODEX_GAME_TERMS = {
   "Weakpoint Damage": "Weak Point Damage",
   "Weakpoint Critical Chance": "Weak Point Critical Chance"
  },
+ "es": {
+  "Umbra Forma Blueprint": "Plano de Forma Umbra",
+  "50,000 Kuva": "50.000 de Kuva",
+  "Kitgun Riven Mod": "Mod Riven para Kitgun",
+  "3× Forma": "3 Formas",
+  "Zaw Riven Mod": "Mod Riven para Zaw",
+  "30,000 Endo": "30.000 de Endo",
+  "Rifle Riven Mod": "Mod Riven para rifle",
+  "Shotgun Riven Mod": "Mod Riven para escopeta"
+ },
+ "fr": {
+  "Umbra Forma Blueprint": "Schéma de Forma Umbra",
+  "50,000 Kuva": "50 000 Kuva",
+  "Kitgun Riven Mod": "Mod Riven pour Kitgun",
+  "3× Forma": "3 Formas",
+  "Zaw Riven Mod": "Mod Riven pour Zaw",
+  "30,000 Endo": "30 000 Endo",
+  "Rifle Riven Mod": "Mod Riven pour fusil",
+  "Shotgun Riven Mod": "Mod Riven pour fusil à pompe"
+ },
+ "de": {
+  "Umbra Forma Blueprint": "Umbra-Forma-Blaupause",
+  "50,000 Kuva": "50.000 Kuva",
+  "Kitgun Riven Mod": "Kitgun-Riven-Mod",
+  "3× Forma": "3 Forma",
+  "Zaw Riven Mod": "Zaw-Riven-Mod",
+  "30,000 Endo": "30.000 Endo",
+  "Rifle Riven Mod": "Gewehr-Riven-Mod",
+  "Shotgun Riven Mod": "Schrotflinten-Riven-Mod"
+ },
+ "it": {
+  "Umbra Forma Blueprint": "Schema Forma Umbra",
+  "50,000 Kuva": "50.000 Kuva",
+  "Kitgun Riven Mod": "Mod Riven per Kitgun",
+  "3× Forma": "3 Forma",
+  "Zaw Riven Mod": "Mod Riven per Zaw",
+  "30,000 Endo": "30.000 Endo",
+  "Rifle Riven Mod": "Mod Riven per fucile",
+  "Shotgun Riven Mod": "Mod Riven per fucile a pompa"
+ },
+ "pl": {
+  "Umbra Forma Blueprint": "Schemat Formy Umbra",
+  "50,000 Kuva": "50 000 Kuvy",
+  "Kitgun Riven Mod": "Mod Riven do Kitguna",
+  "3× Forma": "3 Formy",
+  "Zaw Riven Mod": "Mod Riven do Zaw",
+  "30,000 Endo": "30 000 Endo",
+  "Rifle Riven Mod": "Mod Riven do karabinu",
+  "Shotgun Riven Mod": "Mod Riven do strzelby"
+ },
+ "zh": {
+  "Umbra Forma Blueprint": "Umbra Forma 蓝图",
+  "50,000 Kuva": "50,000 赤毒",
+  "Kitgun Riven Mod": "组合枪裂罅模组",
+  "3× Forma": "Forma ×3",
+  "Zaw Riven Mod": "Zaw 裂罅模组",
+  "30,000 Endo": "30,000 内融核心",
+  "Rifle Riven Mod": "步枪裂罅模组",
+  "Shotgun Riven Mod": "霰弹枪裂罅模组"
+ },
+ "ja": {
+  "Umbra Forma Blueprint": "Umbra Formaの設計図",
+  "50,000 Kuva": "Kuva ×50,000",
+  "Kitgun Riven Mod": "Kitgun Riven MOD",
+  "3× Forma": "Forma ×3",
+  "Zaw Riven Mod": "Zaw Riven MOD",
+  "30,000 Endo": "Endo ×30,000",
+  "Rifle Riven Mod": "ライフル Riven MOD",
+  "Shotgun Riven Mod": "ショットガン Riven MOD"
+ },
+ "ar": {
+  "Umbra Forma Blueprint": "مخطط أمبرا فورما",
+  "50,000 Kuva": "٥٠٬٠٠٠ كوفا",
+  "Kitgun Riven Mod": "مود ريفن لكيتغن",
+  "3× Forma": "٣ فورما",
+  "Zaw Riven Mod": "مود ريفن لزاو",
+  "30,000 Endo": "٣٠٬٠٠٠ إندو",
+  "Rifle Riven Mod": "مود ريفن للبندقية",
+  "Shotgun Riven Mod": "مود ريفن لبندقية الخرطوش"
+ },
  "pt": {
   "Ammo Maximum": "Munição Máxima",
   "Combo Duration": "Duração do combo",

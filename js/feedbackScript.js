@@ -10,17 +10,17 @@ function codexFeedbackDialog(onClose,verification){
   const count=document.getElementById('feedbackCount'),website=document.getElementById('feedbackWebsite');
   if(!dialog||(!open&&!onClose))return;
   const labels={
-    en:['Submit Feedback','Suggestions, bugs, or general feedback.','Category','Message','Write your feedback here...','Send Feedback','Sending...','Thank you! Feedback sent.','Could not send feedback. Try again.','Please enter 5–1500 characters.','Please wait before sending another message.','General Feedback','Bug Report','Feature Suggestion'],
-    es:['Enviar comentarios','Sugerencias, errores o comentarios.','Categoría','Mensaje','Escribe tus comentarios aquí...','Enviar','Enviando...','¡Gracias! Enviado.','No se pudo enviar. Inténtalo de nuevo.','Escribe entre 5 y 1500 caracteres.','Espera antes de enviar otro mensaje.','Comentarios generales','Informar de un error','Sugerir función'],
-    pt:['Enviar feedback','Sugestões, erros ou comentários.','Categoria','Mensagem','Escreva seu feedback aqui...','Enviar feedback','Enviando...','Obrigado! Enviado.','Não foi possível enviar. Tente novamente.','Escreva entre 5 e 1500 caracteres.','Aguarde antes de enviar outra mensagem.','Feedback geral','Relatar erro','Sugerir recurso'],
-    fr:['Envoyer un avis','Suggestions, bugs ou commentaires.','Catégorie','Message','Écrivez votre avis ici...','Envoyer','Envoi...','Merci ! Message envoyé.','Envoi impossible. Réessayez.','Saisissez entre 5 et 1 500 caractères.','Attendez avant un nouvel envoi.','Avis général','Signaler un bug','Suggérer une fonction'],
-    de:['Feedback senden','Vorschläge, Fehler oder allgemeines Feedback.','Kategorie','Nachricht','Feedback hier eingeben...','Feedback senden','Wird gesendet...','Danke! Gesendet.','Senden fehlgeschlagen. Erneut versuchen.','Bitte 5–1500 Zeichen eingeben.','Bitte vor dem nächsten Senden warten.','Allgemeines Feedback','Fehler melden','Funktion vorschlagen'],
-    it:['Invia feedback','Suggerimenti, bug o commenti.','Categoria','Messaggio','Scrivi qui il feedback...','Invia','Invio...','Grazie! Inviato.','Invio non riuscito. Riprova.','Inserisci da 5 a 1500 caratteri.','Attendi prima di inviare un altro messaggio.','Feedback generale','Segnala bug','Suggerisci funzione'],
-    pl:['Wyślij opinię','Sugestie, błędy i uwagi.','Kategoria','Wiadomość','Wpisz opinię...','Wyślij','Wysyłanie...','Dziękujemy! Wysłano.','Nie udało się wysłać. Spróbuj ponownie.','Wpisz od 5 do 1500 znaków.','Poczekaj przed kolejną wiadomością.','Ogólna opinia','Zgłoszenie błędu','Propozycja funkcji'],
-    ru:['Отправить отзыв','Предложения, ошибки или отзывы.','Категория','Сообщение','Напишите отзыв...','Отправить','Отправка...','Спасибо! Отправлено.','Не удалось отправить. Повторите попытку.','Введите от 5 до 1500 символов.','Подождите перед следующей отправкой.','Общий отзыв','Сообщить об ошибке','Предложить функцию'],
-    zh:['提交反馈','建议、错误报告或其他反馈。','类别','内容','在这里输入反馈...','发送反馈','发送中...','谢谢！反馈已发送。','发送失败，请重试。','请输入 5–1500 个字符。','请稍后再发送。','一般反馈','报告错误','功能建议'],
-    ja:['フィードバックを送信','提案・不具合・その他のご意見。','種類','内容','フィードバックを入力...','送信','送信中...','送信しました。ありがとうございます。','送信できませんでした。再度お試しください。','5～1500文字で入力してください。','次の送信までお待ちください。','一般的な意見','不具合報告','機能の提案'],
-    ar:['إرسال ملاحظات','اقتراحات أو أخطاء أو ملاحظات عامة.','الفئة','الرسالة','اكتب ملاحظاتك هنا...','إرسال','جارٍ الإرسال...','شكرًا! تم الإرسال.','تعذر الإرسال. حاول مجددًا.','اكتب من 5 إلى 1500 حرف.','انتظر قبل إرسال رسالة أخرى.','ملاحظات عامة','الإبلاغ عن خطأ','اقتراح ميزة']
+    en:['Submit Feedback','Suggestions, bugs, or general feedback.','Category','Message','Write your feedback here...','Send Feedback','Sending...','Thank you! Feedback sent.','Could not send feedback. Try again.','Please enter 5–1500 characters.','Please wait before sending another message.','General Feedback','Bug Report','Feature Suggestion','Close','Spam verification'],
+    es:['Enviar comentarios','Sugerencias, errores o comentarios.','Categoría','Mensaje','Escribe tus comentarios aquí...','Enviar','Enviando...','¡Gracias! Enviado.','No se pudo enviar. Inténtalo de nuevo.','Escribe entre 5 y 1500 caracteres.','Espera antes de enviar otro mensaje.','Comentarios generales','Informar de un error','Sugerir función','Cerrar','Verificación antispam'],
+    pt:['Enviar feedback','Sugestões, erros ou comentários.','Categoria','Mensagem','Escreva seu feedback aqui...','Enviar feedback','Enviando...','Obrigado! Enviado.','Não foi possível enviar. Tente novamente.','Escreva entre 5 e 1500 caracteres.','Aguarde antes de enviar outra mensagem.','Feedback geral','Relatar erro','Sugerir recurso','Fechar','Verificação antispam'],
+    fr:['Envoyer un avis','Suggestions, bugs ou commentaires.','Catégorie','Message','Écrivez votre avis ici...','Envoyer','Envoi...','Merci ! Message envoyé.','Envoi impossible. Réessayez.','Saisissez entre 5 et 1 500 caractères.','Attendez avant un nouvel envoi.','Avis général','Signaler un bug','Suggérer une fonction','Fermer','Vérification antispam'],
+    de:['Feedback senden','Vorschläge, Fehler oder allgemeines Feedback.','Kategorie','Nachricht','Feedback hier eingeben...','Feedback senden','Wird gesendet...','Danke! Gesendet.','Senden fehlgeschlagen. Erneut versuchen.','Bitte 5–1500 Zeichen eingeben.','Bitte vor dem nächsten Senden warten.','Allgemeines Feedback','Fehler melden','Funktion vorschlagen','Schließen','Spamprüfung'],
+    it:['Invia feedback','Suggerimenti, bug o commenti.','Categoria','Messaggio','Scrivi qui il feedback...','Invia','Invio...','Grazie! Inviato.','Invio non riuscito. Riprova.','Inserisci da 5 a 1500 caratteri.','Attendi prima di inviare un altro messaggio.','Feedback generale','Segnala bug','Suggerisci funzione','Chiudi','Verifica antispam'],
+    pl:['Wyślij opinię','Sugestie, błędy i uwagi.','Kategoria','Wiadomość','Wpisz opinię...','Wyślij','Wysyłanie...','Dziękujemy! Wysłano.','Nie udało się wysłać. Spróbuj ponownie.','Wpisz od 5 do 1500 znaków.','Poczekaj przed kolejną wiadomością.','Ogólna opinia','Zgłoszenie błędu','Propozycja funkcji','Zamknij','Weryfikacja antyspamowa'],
+    ru:['Отправить отзыв','Предложения, ошибки или отзывы.','Категория','Сообщение','Напишите отзыв...','Отправить','Отправка...','Спасибо! Отправлено.','Не удалось отправить. Повторите попытку.','Введите от 5 до 1500 символов.','Подождите перед следующей отправкой.','Общий отзыв','Сообщить об ошибке','Предложить функцию','Закрыть','Проверка на спам'],
+    zh:['提交反馈','建议、错误报告或其他反馈。','类别','内容','在这里输入反馈...','发送反馈','发送中...','谢谢！反馈已发送。','发送失败，请重试。','请输入 5–1500 个字符。','请稍后再发送。','一般反馈','报告错误','功能建议','关闭','防垃圾信息验证'],
+    ja:['フィードバックを送信','提案・不具合・その他のご意見。','種類','内容','フィードバックを入力...','送信','送信中...','送信しました。ありがとうございます。','送信できませんでした。再度お試しください。','5～1500文字で入力してください。','次の送信までお待ちください。','一般的な意見','不具合報告','機能の提案','閉じる','スパム対策の認証'],
+    ar:['إرسال ملاحظات','اقتراحات أو أخطاء أو ملاحظات عامة.','الفئة','الرسالة','اكتب ملاحظاتك هنا...','إرسال','جارٍ الإرسال...','شكرًا! تم الإرسال.','تعذر الإرسال. حاول مجددًا.','اكتب من 5 إلى 1500 حرف.','انتظر قبل إرسال رسالة أخرى.','ملاحظات عامة','الإبلاغ عن خطأ','اقتراح ميزة','إغلاق','التحقق من الرسائل المزعجة']
   };
   // Public Turnstile site key.
   // NEVER put the private Turnstile secret or Discord webhook in this HTML.
@@ -40,7 +40,11 @@ function codexFeedbackDialog(onClose,verification){
     if(sec>0){send.textContent=`${language()[10]} (${fmt(sec)})`;return;}
     send.textContent=configured()?language()[5]:'Verification setup required';
   }
-  function localize(){const L=language();if(open)open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();}
+  function localize(){
+    const L=language();
+    close.setAttribute('aria-label',L[14]);verifySlot.setAttribute('aria-label',L[15]);
+    if(open)open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();
+  }
   function feedback(text,ok=false){status.textContent=text;status.className=ok?'feedback-success':'feedback-error';}
   const retryText={
     en:['Could not load spam verification.','Retry'],es:['No se pudo cargar la verificación.','Reintentar'],
@@ -115,7 +119,7 @@ function codexFeedbackDialog(onClose,verification){
   dialog.addEventListener('click',event=>{if(event.target===dialog)hide();});
   document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}},{signal:lifetime.signal});
   message.addEventListener('input',()=>{count.textContent=`${message.value.length} / 1500`;feedback('');});
-  document.getElementById('rivenLanguage')?.addEventListener('change',localize);
+  document.addEventListener('codex-language-changed',localize,{signal:lifetime.signal});
   window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}},{signal:lifetime.signal});
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(sending)return;

@@ -1602,6 +1602,9 @@ test('Steel Path Honors shares the eight-week UTC rotation, validates reward IDs
     for(const lang of Object.keys(model.codexAlertWords)){
       const msg=describe(events[0],{...prefs,lang}),labels=model.codex_teshin_strings.TEXT[lang];
       assert.equal(msg.title,'Unified Tools · '+labels.title);assert(msg.body.includes(labels.essence));
+      const name=model.honorsLabels[lang][reward];
+      assert(name&&msg.body.startsWith(name+' · '),lang+' '+reward);
+      if(lang!=='en'&&reward==='umbra')assert.notEqual(name,'Umbra Forma Blueprint');
       assert.equal(msg.tool,'teshin');assert.equal(msg.guest,false);
     }
   }

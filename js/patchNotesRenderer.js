@@ -91,6 +91,17 @@ function renderPatchNotes(){
   toggle.setAttribute('aria-expanded','false');
   toggle.textContent=rivenUi('Read Older Patchnotes');
 }
+function patchMatchCount(total){
+  const lang=rivenLang();
+  // Polish uses the existing plural label for "few", Russian for "many".
+  if(lang==='pl'||lang==='ru'){
+    const form=new Intl.PluralRules(lang).select(total);
+    if(lang==='pl'&&form==='many')return total+' pasujących aktualizacji';
+    if(lang==='ru'&&form==='few')return total+' найденных обновления';
+    return total+rivenUi(form==='one'?' matching update':' matching updates');
+  }
+  return total+rivenUi(total===1?' matching update':' matching updates');
+}
 function filterPatchNotes(){
   const terms=$('patchSearch').value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const searching=terms.length>0;
@@ -101,7 +112,7 @@ function filterPatchNotes(){
   const found=PATCH_SEARCH_INDEX.filter(item=>terms.every(term=>item.haystack.includes(term)))
     .sort((a,b)=>comparePatchNotes(b.note,a.note));
   $('patchSearchResults').innerHTML=found.length?found.map(item=>patchCard(item.note,true)).join(''):'<p class="patch-search-empty">'+rivenUi('No matching patch notes. Try a different version or keyword.')+'</p>';
-  $('patchSearchStatus').textContent=found.length+rivenUi(found.length===1?' matching update':' matching updates');
+  $('patchSearchStatus').textContent=patchMatchCount(found.length);
 }
 renderPatchNotes();
 window.renderPatchNotes=renderPatchNotes;
