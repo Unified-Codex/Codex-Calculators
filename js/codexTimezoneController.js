@@ -464,15 +464,24 @@ function withOffset(item){
   }
 }
 // Only resolve the detected and saved zones at startup.
-// Keep the zone and optional hour cycle in the existing synced setting.
-// A bare IANA zone (or auto) is the original setting and retains its defaults.
-function readSetting(raw){
-  const match=/^(h12|h23)\/(.+)$/.exec(raw||'');
-  return match?{cycle:match[1],zone:match[2]}:{cycle:'auto',zone:raw||'auto'};
+// Keep the original guest zone readable in older tabs. Signed-in clients
+// share one synced time preference, with a prefix only for explicit formats.
+const CLOCK_KEY='codex-clock-format-v1';
+function readSetting(fallback){
+  let zone='auto',cycle='auto';
+  try{
+    zone=localStorage.getItem(KEY)||'auto';
+    if(window.codexMemory){
+      const match=/^(h12|h23)\/(.+)$/.exec(zone);
+      if(match){cycle=match[1];zone=match[2]}
+    }else{
+      const saved=localStorage.getItem(CLOCK_KEY);
+      if(saved==='h12'||saved==='h23')cycle=saved;
+    }
+  }catch{if(fallback)return fallback}
+  return {zone,cycle};
 }
-let stored;
-try{stored=localStorage.getItem(KEY)}catch{}
-let {cycle,zone:pref}=readSetting(stored);
+let {cycle,zone:pref}=readSetting();
 clock.value=cycle;
 const list=[],byName=new Map(),regions=new Map(locations.map(([cc,id])=>[id,cc]));
 function addZone(id){
@@ -665,30 +674,19 @@ return (value,label,hint)=>{
   close();reflect();
 };
 }
-let revision=0;
 function saveSetting(field,value){
-  const edit=++revision;
-  document.dispatchEvent(new Event('codex-timezone-change'));
-  // Another tab can change the other field before its storage event arrives.
-  // Merge under the shared preference lock and keep newer local edits visible.
-  window.codexPreferences.edit(KEY,()=>{
-    let current={zone:pref,cycle};
-    try{current=readSetting(localStorage.getItem(KEY))}catch{}
-    current[field]=value;
+  const current=readSetting({zone:pref,cycle});
+  current[field]=value;
+  if(window.codexMemory){
     const zone=resolve(current.zone)||'auto';
-    const raw=current.cycle==='auto'?zone:current.cycle+'/'+zone;
-    if(window.codexPreferences.write(KEY,raw)&&edit===revision)applySetting(raw);
-  });
+    window.codexPreferences.write(KEY,current.cycle==='auto'?zone:current.cycle+'/'+zone);
+  }else window.codexPreferences.write(field==='zone'?KEY:CLOCK_KEY,value);
+  applySetting(current);
 }
-const reflectZone=bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
-  pref=value;saveSetting('zone',value);
-}});
-clock.addEventListener('change',()=>{
-  cycle=clock.value;
-  saveSetting('cycle',cycle);
-});
-function applySetting(value){
-  const setting=readSetting(value),next=resolve(setting.zone)||'auto';
+const reflectZone=bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>saveSetting('zone',value)});
+clock.addEventListener('change',()=>saveSetting('cycle',clock.value));
+function applySetting(setting){
+  const next=resolve(setting.zone)||'auto';
   if(next===pref&&cycle===setting.cycle)return;
   clock.value=cycle=setting.cycle;
   if(next!==pref){
@@ -698,7 +696,9 @@ function applySetting(value){
   }
   document.dispatchEvent(new Event('codex-timezone-change'));
 }
-window.codexPreferences.watch(KEY,applySetting);
+const restoreSetting=()=>applySetting(readSetting());
+window.codexPreferences.watch(KEY,restoreSetting);
+if(!window.codexMemory)window.codexPreferences.watch(CLOCK_KEY,restoreSetting);
 window.codexTime.bindComparison=(picker,commit)=>{
   prepareZones();
   const chooser=picker.querySelector('select');

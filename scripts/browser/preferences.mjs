@@ -82,7 +82,7 @@ export default async function preferences(browser,url,viewport){
     });
     await b.waitForFunction(()=>codexTime.zone()==='Asia/Seoul'&&codexTime.cycle()==='h23');
     await a.waitForFunction(()=>codexTime.zone()==='Asia/Seoul'&&codexTime.cycle()==='h23');
-    await a.evaluate(()=>codexPreferences.write('codex-timezone-preference-v1','h23/Asia/Tokyo'));
+    await a.evaluate(()=>codexPreferences.write('codex-timezone-preference-v1','Asia/Tokyo'));
     await b.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo'&&codexTime.cycle()==='h23');
     await b.selectOption('#codexClockFormat','h12',{force:true});
     await a.waitForFunction(()=>codexTime.zone()==='Asia/Tokyo'&&codexTime.cycle()==='h12');
