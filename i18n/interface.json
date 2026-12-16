@@ -694,5 +694,53 @@
     "zh": "直播",
     "ja": "ライブ配信",
     "ar": "البث المباشر"
+  },
+  "Website and community links": {
+    "es": "Enlaces del sitio y de la comunidad",
+    "pt": "Links do site e da comunidade",
+    "fr": "Liens du site et de la communauté",
+    "de": "Links zur Website und zur Community",
+    "it": "Link al sito e alla community",
+    "pl": "Linki do strony i społeczności",
+    "ru": "Ссылки на сайт и ресурсы сообщества",
+    "zh": "网站与社区链接",
+    "ja": "サイトとコミュニティのリンク",
+    "ar": "روابط الموقع والمجتمع"
+  },
+  "Filter weapon class": {
+    "es": "Filtrar por clase de arma",
+    "pt": "Filtrar por classe de arma",
+    "fr": "Filtrer par classe d’arme",
+    "de": "Nach Waffenklasse filtern",
+    "it": "Filtra per classe di arma",
+    "pl": "Filtruj według klasy broni",
+    "ru": "Фильтр по классу оружия",
+    "zh": "按武器类别筛选",
+    "ja": "武器クラスで絞り込む",
+    "ar": "تصفية حسب فئة السلاح"
+  },
+  "Time until next weekly reset": {
+    "es": "Tiempo hasta el próximo reinicio semanal",
+    "pt": "Tempo até a próxima redefinição semanal",
+    "fr": "Temps avant la prochaine réinitialisation hebdomadaire",
+    "de": "Zeit bis zur nächsten wöchentlichen Zurücksetzung",
+    "it": "Tempo al prossimo ripristino settimanale",
+    "pl": "Czas do następnego resetu tygodniowego",
+    "ru": "До следующего еженедельного сброса",
+    "zh": "距离下次每周重置的时间",
+    "ja": "次の週間リセットまでの時間",
+    "ar": "الوقت المتبقي حتى إعادة الضبط الأسبوعية التالية"
+  },
+  "Roll one eligible random challenge": {
+    "es": "Sortear un desafío entre los disponibles",
+    "pt": "Sortear um dos desafios disponíveis",
+    "fr": "Tirer au sort un défi parmi ceux disponibles",
+    "de": "Eine passende Herausforderung zufällig auswählen",
+    "it": "Estrai una sfida tra quelle disponibili",
+    "pl": "Wylosuj jedno z dostępnych wyzwań",
+    "ru": "Выбрать случайное испытание из доступных",
+    "zh": "随机抽取一项符合条件的挑战",
+    "ja": "条件を満たすチャレンジからランダムに1つ選ぶ",
+    "ar": "اختيار تحدٍّ عشوائي واحد من التحديات المتاحة"
   }
 }

@@ -25,6 +25,13 @@ export function buildLocales(read,output){
       if(!text?.trim())throw Error('Missing '+lang+' label '+key);
       map[key]=text;
     }
+    // The six slot controls need the translated action AND equipment slot.
+    // Reuse the visible labels to keep accessible names synchronized.
+    for(const slot of ['Warframe','Primary','Secondary','Melee','Companion','Archgun']){
+      if(!map.Lock||!map['Reroll ↻']||!map[slot])throw Error('Missing loadout label '+lang+' '+slot);
+      map['Lock '+slot]=map.Lock+' · '+map[slot];
+      map['Reroll '+slot]=map['Reroll ↻'].replace('↻','').trim()+' · '+map[slot];
+    }
     output(localeFile(lang),'window.codexLocaleMaps.'+lang+' = '+JSON.stringify(map)+';\n');
   }
 }

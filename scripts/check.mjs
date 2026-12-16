@@ -91,7 +91,10 @@ checkMessages(context.window.dashboardWords);
 assert.equal(registry.dashboard.description,context.window.dashboardWords.en.about);
 assert.equal(registry.dashboard.title,context.window.dashboardWords.en.title);
 for(const dict of [{en:relic.BASE,...relic.I18N},...Object.values(weekly),circuit.STRINGS,coin.labels])checkMessages(dict);
+run('js/alert-words.js');
 for(const lang of languages){
+  const notifications=context.window.codexAlertWords[lang].split('|');
+  assert.notEqual(notifications[3],notifications[10],lang+' distinguish unsupported notifications from save errors');
   const copy={...weekly.DESCRIPTIONS[lang],...weekly.OCT_2026_DESCRIPTIONS[lang]};
   assert.match(copy.bird,/[5٥]/,lang+' Cavia rank');
   for(const id of ['teshin_kuva','teshin_relic'])assert.match(copy[id],/15|١٥/,lang+' Steel Essence price');

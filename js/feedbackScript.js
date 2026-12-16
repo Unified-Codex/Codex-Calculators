@@ -44,8 +44,23 @@ function codexFeedbackDialog(onClose,verification){
     const L=language();
     close.setAttribute('aria-label',L[14]);verifySlot.setAttribute('aria-label',L[15]);
     if(open)open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();
+    const retry=document.getElementById('feedbackRetry');
+    if(retry)retry.textContent=retryWords()[1];
+    if(statusKey)feedback(statusKey);
   }
-  function feedback(text,ok=false){status.textContent=text;status.className=ok?'feedback-success':'feedback-error';}
+  // Keep a message key so switching languages never resets the form or challenge.
+  let statusKey='';
+  function feedback(key){
+    statusKey=key;
+    let text=language()[key]||'';
+    if(key===10)text=timeLeft()?text+' ('+fmt(timeLeft())+')':'';
+    if(key==='retry')text=retryWords()[0];
+    if(key==='verify'){
+      const prompt='Complete spam verification before submitting.';
+      text=window.rivenLongTranslate?.(prompt)||verification?.[document.documentElement.lang]||prompt;
+    }
+    status.textContent=text;status.className=key===7?'feedback-success':'feedback-error';
+  }
   const retryText={
     en:['Could not load spam verification.','Retry'],es:['No se pudo cargar la verificación.','Reintentar'],
     pt:['Não foi possível carregar a verificação.','Tentar novamente'],fr:['Vérification indisponible.','Réessayer'],
@@ -53,12 +68,12 @@ function codexFeedbackDialog(onClose,verification){
     pl:['Nie udało się wczytać weryfikacji.','Ponów próbę'],ru:['Не удалось загрузить проверку.','Повторить'],
     zh:['无法加载验证。','重试'],ja:['認証を読み込めません。','再試行'],ar:['تعذّر تحميل التحقق.','إعادة المحاولة']
   };
+  const retryWords=()=>retryText[window.codexResolvedLanguage?.()||document.documentElement.lang]||retryText.en;
   function retryChallenge(keepStatus=false){
     challengeToken='';
-    const [error,label]=retryText[window.codexResolvedLanguage?.()||document.documentElement.lang]||retryText.en;
-    if(!keepStatus)feedback(error);
+    if(!keepStatus)feedback('retry');
     const retry=document.createElement('button');
-    retry.id='feedbackRetry';retry.type='button';retry.textContent=label;
+    retry.id='feedbackRetry';retry.type='button';retry.textContent=retryWords()[1];
     retry.onclick=()=>{feedback('');mountChallenge();message.focus()};
     verifySlot.replaceChildren(retry);
   }
@@ -123,14 +138,10 @@ function codexFeedbackDialog(onClose,verification){
   window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}},{signal:lifetime.signal});
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(sending)return;
-    const L=language(),draft=message.value,selected=category.value,body=draft.trim();
-    if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(L[9]);return;}
-    if(timeLeft()>0){feedback(`${L[10]} (${fmt(timeLeft())})`);updateButton();return;}
-    if(!challengeToken){
-      const prompt='Complete spam verification before submitting.';
-      feedback(window.rivenLongTranslate?.(prompt)||verification?.[document.documentElement.lang]||prompt);
-      return;
-    }
+    const draft=message.value,selected=category.value,body=draft.trim();
+    if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(9);return;}
+    if(timeLeft()>0){feedback(10);updateButton();return;}
+    if(!challengeToken){feedback('verify');return;}
     sending=true;updateButton();feedback('');
     const ctrl=activeRequest=new AbortController();
     const timeout=setTimeout(()=>ctrl.abort(),15000);
@@ -138,15 +149,15 @@ function codexFeedbackDialog(onClose,verification){
       const result=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:selected,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
       const answer=await result.json().catch(()=>({}));
       if(lifetime.signal.aborted)return;
-      if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(`${L[10]} (${fmt(timeLeft())})`);return;}
+      if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(10);return;}
       if(!result.ok||answer.success!==true)throw new Error('Submission failed');
       expiry=Date.now()+COOLDOWN_MS;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{}
       // The user may already be drafting a second message while awaiting the first.
       if(message.value===draft&&category.value===selected){
         form.reset();count.textContent='0 / 1500';
       }
-      feedback(L[7],true);
-    }catch{feedback(L[8]);}
+      feedback(7);
+    }catch{feedback(8);}
     finally{
       clearTimeout(timeout);activeRequest=null;sending=false;challengeToken='';
       if(widgetId!==null&&window.turnstile)try{window.turnstile.reset(widgetId)}catch{
