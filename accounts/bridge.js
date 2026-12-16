@@ -54,7 +54,7 @@ import {keys,valid} from './preferences.mjs';
         if(!portauSocialEnabled||!validShareReview(share)||previous?.saving||previous?.loading)return;
         // The account bar lives outside the calculator. Opening it must
         // never replace another tool's pending confirmation or unsaved input.
-        if(document.querySelector('#setupOverlay:not([hidden]),#lrReview[open],#arbShareDialog[open]'))return;
+        if(document.querySelector('#setupOverlay:not([hidden]),#lrReview[open],#arbShareDialog[open],#arbDeleteDialog[open],#lrDeleteDialog[open]'))return;
         const {kind,payload,from,id,title}=share,tool=kind==='plan'?'arbitrations':kind;
         item=reviewing={id,saving:false,loading:true};
         const view=document.getElementById(tool+'App');

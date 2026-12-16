@@ -1858,7 +1858,7 @@ async function checkFriends(){
       await field.fill(title);await field.press('Enter');
       await target.locator('#setupOverlay').waitFor({state:'hidden'});
     }
-    const recipientSaves=()=>frame.locator('body').evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    const recipientSaves=()=>frame.locator('body').evaluate((_,k)=>JSON.parse(window.codexMemory.getItem(k)),key);
     const original=(await recipientSaves()).find(entry=>entry.name===title);
     assert(original&&!original.sharedBy);
     await shared.frame.locator('#loadSetupBtn').click();
@@ -1893,6 +1893,47 @@ async function checkFriends(){
     assert(copy&&copy.name!==title&&copy.name.startsWith(title));
     assert.equal(copy.sharedBy,'Moon_Two');assert.equal(copy.rank,4);
     assert.equal(saved().length,1);
+    await frame.locator('#setupOverlay').waitFor({state:'hidden'});
+    // Use the real signed-in frames to send, accept and delete a filter.
+    // A new copy must stay inactive and deleting it must leave the sender's intact.
+    const senderAt=selector=>shared.frame.locator(selector);
+    const filterName='Defense S>A';
+    await senderAt('#rivenApp [data-calc-back]').click();
+    await senderAt('[data-open-calculator="arbitrations"]').click();
+    await senderAt('#arbitrationsApp:not([aria-busy])').waitFor();
+    if(!await senderAt('#arbFilters').evaluate(el=>el.open))await senderAt('#arbFiltersLabel').click();
+    await senderAt('#arbConfig').selectOption('create');
+    await senderAt('#arbConfigName').fill(filterName);await senderAt('#arbConfigName').press('Enter');
+    await senderAt('#arbMatrix input').first().check();
+    await senderAt('#arbSaveConfig').click();
+    await senderAt('#arbSend').click();
+    await shared.page.locator('#shareRecipient').selectOption('Nova_One');
+    assert.equal(await shared.page.locator('#inboxTitle').textContent(),filterName);
+    await shared.page.click('#shareSend');
+    await page.locator('#inboxBadge').filter({hasText:'1'}).waitFor();
+    await page.click('#openInbox');
+    const filterHeading=page.locator('#inboxList strong').filter({hasText:filterName});
+    await filterHeading.hover();
+    assert.equal(await filterHeading.getAttribute('title'),'Moon_Two');
+    await review.click();
+    const config=frame.locator('#arbConfig');
+    await frame.locator('#arbShareDialog').waitFor();
+    assert.equal(await frame.locator('#arbImportName').inputValue(),filterName);
+    const previousFilter=await config.inputValue();
+    await frame.locator('#arbApply').click();
+    await frame.locator('#arbShareDialog').waitFor({state:'hidden'});
+    await page.locator('#inboxBadge').waitFor({state:'hidden'});
+    assert.equal(await config.inputValue(),previousFilter);
+    if(!await frame.locator('#arbFilters').evaluate(el=>el.open))await frame.locator('#arbFiltersLabel').click();
+    await config.selectOption('c:'+filterName);
+    assert.match(await config.getAttribute('title'),/Moon_Two/);
+    await frame.locator('#arbDeleteConfig').click();
+    await frame.locator('#arbConfirmDelete').click();
+    await frame.locator('#arbDeleteDialog').waitFor({state:'hidden'});
+    assert.equal(await config.inputValue(),'basic');
+    assert.equal(await config.locator('option').filter({hasText:filterName}).count(),0);
+    assert.equal(await senderAt('#arbConfig').inputValue(),'c:'+filterName);
+    console.log('Named Arbitration share, sender attribution and independent deletion passed.');
     await shared.page.close();await page.close();
     console.log('Signed-in Riven send, private review, failed-save recovery and duplicate prevention passed.');
     await action(b,'remove').click();await action(b,'invite').waitFor({state:'hidden'});
