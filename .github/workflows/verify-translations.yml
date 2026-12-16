@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs
+      - run: node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs scripts/check-dev.mjs
       - name: Plan all browser jobs
         id: plan
         run: node scripts/browser/plan.mjs >> "$GITHUB_OUTPUT"

@@ -2,7 +2,7 @@
 // Every tab decides when to reload, even if a different tab activated the worker.
 window.codexOffline=async function(prepare){
   'use strict';
-  if(parent!==window)return;
+  if(parent!==window||document.documentElement.hasAttribute('data-dev-server'))return;
   const notice=document.getElementById('pwaUpdateNotice');
   const message=document.getElementById('pwaUpdateMessage');
   const later=document.getElementById('pwaUpdateLater'),now=document.getElementById('pwaUpdateNow');

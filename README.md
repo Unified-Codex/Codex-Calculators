@@ -8,7 +8,14 @@ Cloudflare hosts the app at [unified-tools.com](https://unified-tools.com/). Old
 
 ## Develop
 
-Use Node 22 or newer. Run `npm run check` to build the local site and validate registration, translations, math and both data catalogs. Serve the project root on localhost, for example with `python3 -m http.server 8000`. Use `node scripts/context.mjs drops` to locate a tool. See [AGENTS.md](AGENTS.md) for tests and releases.
+With Node 22 or newer, run `npm run dev` from the repository root and open [the local site](http://127.0.0.1:8000/). No package install is needed. You can also run `node scripts/dev.mjs` directly.
+
+- Save a source file to rebuild and reload the page. A failed build leaves the last working version available. Fix the error in the terminal output and save again. Stop the server with Ctrl+C.
+- To pick another port, use `npm run dev -- --port 8080`. The server listens only on this machine and serves the public build files. Live reload runs with the offline worker disabled.
+- For an optimized build with offline support, run `npm ci` once, then `npm run preview` and open [the preview](http://127.0.0.1:4173/). Restart it to rebuild. Keep the two ports separate so the preview worker cannot control the development page.
+- Both modes use the isolated preview configuration. Use guest mode locally. Real sign-in, feedback and analytics are disabled.
+
+Run `npm run check` to build and validate registration, translations, math and both data catalogs. Use `node scripts/context.mjs drops` to locate a tool. See [artwork and audio](assets/README.md) for icon sources and [AGENTS.md](AGENTS.md) for tests and releases.
 
 ## Install and update
 

@@ -5,6 +5,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "preview": "node scripts/dev.mjs --preview",
     "build": "node scripts/build.mjs",
     "check": "npm run build && node scripts/check.mjs",
     "test": "npm run check && node scripts/browser.mjs",
