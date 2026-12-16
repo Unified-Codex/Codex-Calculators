@@ -212,7 +212,11 @@ export default async function riven({$,page,wait}){
     });
     await wait(()=>document.documentElement.lang==='fr');
     await $('#rollTitle').filter({hasText:'Calculer le coût des cycles'}).waitFor();
-    assert.match(await $('#rollLayout option:checked').textContent(),/Positif.*Négatif/);
+    assert.deepEqual(await $('#rollLayout option').allTextContents(),[
+      '2 positifs / 0 négatif','2 positifs / 1 négatif',
+      '3 positifs / 0 négatif','3 positifs / 1 négatif'
+    ]);
+    assert.equal(await $('#rollLayout option:checked').textContent(),'3 positifs / 1 négatif');
   }finally{
     await page.evaluate(()=>{delete navigator.languages;window.dispatchEvent(new Event('languagechange'))});
   }
