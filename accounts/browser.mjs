@@ -280,8 +280,10 @@ async function checkActions(context,width){
       defensiveUpgrades:upgrades('Utility',['Armor','PowerEfficiency','Energy'])
     }});
   });
+  await at('#invPlatform').selectOption('switch');
   await at('#invName').fill('Test_Tenno');await at('#invName').press('Enter');
   await at('#invWeeks article').nth(5).waitFor();
+  assert.equal(await at('#invTag').innerText(),'Nintendo Switch · #867');
   await at('#invigorationsApp [data-calc-back]').click();
   await at('[data-open-calculator="arbitrations"]').click();
   await at('#arbitrationsApp:not([aria-busy])').waitFor();

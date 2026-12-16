@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 export default async function({page,$,overflow}){
   const calls=[],frames=await page.evaluate(()=>window.invigorationsData.frames);
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
-  let broken=false,unlisted=false,missingCurrent=false;
+  const platform=$('#invPlatform'),tag=$('#invTag');
+  let broken=false,unlisted=false,missingCurrent=false,distinct=false;
   const future='/Lotus/Powersuits/Future/FutureBaseSuit';
   assert.equal(frames.Narin,'/Lotus/Powersuits/Duelist/DuelistBaseSuit');
   assert.equal(frames.Brysko,'/Lotus/Powersuits/Brysko/BryskoBaseSuit');
@@ -13,6 +14,8 @@ export default async function({page,$,overflow}){
     const suits=(req.p?['Valkyr','Revenant','Excalibur']:['Harrow','Garuda','Limbo']).map(f=>frames[f]);
     const json={suits,offensiveUpgrades:['PowerDuration','MeleeCritChance','MeleeDamage'].map(k=>upgrade('Offensive',k)),
       defensiveUpgrades:['Armor','PowerEfficiency','Energy'].map(k=>upgrade('Utility',k))};
+    if(distinct&&req.n==='Test_Tenno#077')json.offensiveUpgrades[0]=upgrade('Offensive','PowerRange');
+    if(distinct&&req.n==='Test_Tenno\uE002')json.offensiveUpgrades[0]=upgrade('Offensive','PowerStrength');
     if(unlisted&&!req.p){suits[1]=future;json.offensiveUpgrades[2]=upgrade('Offensive','FutureBoost')}
     await route.fulfill({json:broken||missingCurrent&&!req.p?{suits:[]}:json,headers:{'access-control-allow-origin':'*'}});
   });
@@ -87,5 +90,83 @@ export default async function({page,$,overflow}){
   });
   assert.deepEqual(audit,[true,true,'previous',null,'verified',['Harrow','Garuda','Wukong'],['Valkyr','Revenant','Excalibur'],'forecast',null]);
   assert.deepEqual(calls.at(-2).s,confirmed);
+  assert(await overflow()<=3);
+
+  // A pasted platform tag is an identity hint, never a reason to change the
+  // Oracle seed by itself. Only a unique match of all six buffs can do that.
+  broken=false;
+  assert.deepEqual(await platform.locator('option').allTextContents(),['PC','PlayStation','Xbox','Nintendo Switch','iOS','Android']);
+  assert.deepEqual(await page.evaluate(()=>{
+    const m=window.invigorationsModel;
+    return Object.keys(m.platforms).map(id=>{
+      const a=m.aliases('[DE]Steve',id);
+      return [a.tag,m.detect(a.tag),m.detect(a.profile),m.clean(a.profile)];
+    });
+  }),['277','163','771','561','584','685'].map((n,i)=>{
+    const id=['pc','ps','xbox','switch','ios','android'][i];
+    return ['[DE]Steve#'+n,id,id,'[DE]Steve'];
+  }));
+  await name.fill('Test_Tenno#077');
+  assert.equal(await platform.inputValue(),'xbox');
+  assert.equal(await mode.inputValue(),'auto');
+  await predict.click();await ready();
+  assert.equal(await tag.innerText(),'Xbox · #077');
+  assert.deepEqual(calls.at(-2),{n:'Test_Tenno',s:[],p:false});
+  await $('#invCheck summary').click();
+  const buffs=$('#invPairs select'),match=$('#invMatch'),feedback=$('#invFeedback');
+  const before=calls.length;
+  await match.click();await feedback.filter({hasText:'six buffs'}).waitFor();
+  assert.equal(calls.length,before);
+  for(const [i,key] of ['PowerDuration','Armor','MeleeCritChance','PowerEfficiency','MeleeDamage','Energy'].entries()){
+    await buffs.nth(i).selectOption(key);
+  }
+  await match.click();await feedback.filter({hasText:'No unique match'}).waitFor();
+  assert.equal(calls.length,before+2);
+  assert(await $('#invPlain').isHidden());
+  distinct=true;
+  await buffs.first().selectOption('PowerRange');
+  await buffs.nth(5).selectOption('Jumps');
+  await match.click();await feedback.filter({hasText:'No unique match'}).waitFor();
+  assert(await $('#invPlain').isHidden());
+  await buffs.nth(5).selectOption('Energy');
+  await $('#invRemember').check();
+  await match.click();await feedback.filter({hasText:'All three pairs match'}).waitFor();
+  assert.equal(calls.at(-2).n,'Test_Tenno#077');
+  assert.equal(calls.at(-1).n,'Test_Tenno#077');
+  assert.equal(calls.at(-1).p,true);
+  assert.match(await cards.first().innerText(),/Ability Range/);
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('codex-invigorations-v1')));
+  assert.equal((await saved()).platform,'xbox');
+  assert.equal((await saved()).format,'tag');
+  assert.equal((await saved()).name,'Test_Tenno');
+  assert(await overflow()<=3);
+  await $('#invCodex').click();await ready();
+  assert.match(await tag.innerText(),/^PC ·/);
+  assert.equal(calls.at(-1).n,'Unified_Codex');
+  assert.equal((await saved()).platform,'xbox');
+  await $('#invCodex').click();
+  assert.equal(await tag.innerText(),'Xbox · #077');
+  await $('#invCheck summary').click();
+  await $('#invPlain').click();await ready();
+  assert.equal(calls.at(-1).n,'Test_Tenno');
+  assert.equal((await saved()).format,'plain');
+  await $('#invCorrect').click();
+  await platform.selectOption('ps');
+  assert.equal(await mode.inputValue(),'auto');
+  assert.equal(await $('#invSlot1').inputValue(),'');
+  assert.equal(await name.inputValue(),'Test_Tenno');
+  assert(await $('#invResults').isHidden());
+  assert.equal((await saved()).platform,'xbox','Changing inputs must not overwrite a successful prediction');
+  await predict.click();await ready();
+  assert.equal(await tag.innerText(),'PlayStation · #469');
+  assert.equal(calls.at(-1).n,'Test_Tenno');
+  assert.equal((await saved()).platform,'ps');
+  await $('#invRemember').uncheck();assert.equal(await saved(),null);
+  // The same alias on another platform cannot inherit a verified PC rotation.
+  const other=await page.evaluate(async()=>{
+    const m=window.invigorationsModel;
+    return (await m.predict({name:'Unified_Codex',platform:'ps',mode:'auto',slots:[],now:m.anchor})).source;
+  });
+  assert.equal(other,'estimate');
   assert(await overflow()<=3);
 }

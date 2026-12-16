@@ -2,6 +2,8 @@
   'use strict';
   const app=$('invigorationsApp'),form=$('invForm'),name=$('invName'),mode=$('invMode'),remember=$('invRemember');
   const model=window.invigorationsModel,{frames,values,codex}=window.invigorationsData;
+  const platform=$('invPlatform'),check=$('invCheck'),match=$('invMatch');
+  for(const [id,label] of Object.entries(model.platforms))platform.add(new Option(label,id));
   const store='codex-invigorations-v1',prefs=window.codexPreferences;
   const week=()=>model.start(Date.now());
   const el=(tag,text,cls)=>{
@@ -20,6 +22,7 @@
   });
   const setSlots=frames=>slots.forEach((s,i)=>s.value=frames?.[i]||'');
   let lang,w,rotation=week(),publicView=false,running,result,notice='',personal=null;
+  let format='plain',comparison,feedback='',pairs;
   const saved=prefs.readJSON(store);
   // An older tab must not restore an opted-out name or overwrite another
   // player's history when a prediction finishes after a storage change.
@@ -29,8 +32,11 @@
     if(remembered!==current)remember.checked=false;
     remembered=current;
   });
-  if(typeof saved?.name==='string'&&saved.name.length<=64){
-    name.value=saved.name;remember.checked=true;
+  if(typeof saved?.name==='string'&&saved.name.length<=64&&
+      (saved.platform===undefined||Object.hasOwn(model.platforms,saved.platform))){
+    platform.value=saved.platform??model.detect(saved.name)??'pc';
+    name.value=model.clean(saved.name);remember.checked=true;
+    if(saved.platform&&['tag','profile'].includes(saved.format))format=saved.format;
     const prior=model.history(saved,rotation);
     if(prior){mode.value=prior.mode;setSlots(prior.slots)}
   }
@@ -53,6 +59,13 @@
     $('invResults').hidden=!result;
     if(!result)return;
     $('invUser').textContent=result.name;
+    const tag=model.aliases(result.name,result.platform).tag;
+    $('invTag').textContent=model.platforms[result.platform]+' · '+tag.slice(-4);
+    check.hidden=publicView||result.source==='verified';
+    $('invPlain').hidden=result.format==='plain';
+    $('invFeedback').textContent=feedback?w[feedback]:'';
+    check.classList.toggle('iv-adjusted',result.format!=='plain');
+    if(pairs)localizePairs();
     $('invCorrect').hidden=publicView||mode.value==='current'||result.source==='verified';
     const host=$('invWeeks');
     host.replaceChildren();
@@ -84,6 +97,9 @@
   }
   function reset(){
     running?.abort();running=null;result=null;
+    comparison?.abort();comparison=null;match.disabled=false;
+    check.open=false;feedback='';
+    if(pairs)for(const select of pairs.flat())select.value='';
     status();render();
   }
   function rollover(){
@@ -106,10 +122,12 @@
     const username=model.clean(name.value);
     if(!remember.checked||!username)return;
     if(remembered!==JSON.stringify(prefs.readJSON(store))){remember.checked=false;return}
-    const entry={name:username,week:rotation,mode:mode.value,slots:mode.value==='auto'?[]:slots.map(s=>s.value)};
+    if(!result||publicView||result.name!==username||result.platform!==platform.value||result.now!==week())return;
+    const entry={name:username,platform:result.platform,format:result.format,week:rotation,mode:mode.value,
+      slots:mode.value==='auto'?[]:slots.map(s=>s.value)};
     if(prefs.writeJSON(store,entry))remembered=JSON.stringify(entry);
   }
-  async function submit(){
+  async function submit(using=format){
     if(rotation!==week()){rollover();localize();return}
     const username=publicView?codex.name:model.clean(name.value);
     const source=publicView?'auto':mode.value;
@@ -121,15 +139,18 @@
       slots[selected.findIndex((s,i)=>!s||selected.indexOf(s)!==i)]?.focus();
       return;
     }
+    if(!publicView)player=username;
     const job=running=new AbortController();
     status('loading');
     try{
-      const res=await model.predict({name:username,mode:source,slots:selected,now:rotation,signal:job.signal});
+      const res=await model.predict({name:username,platform:publicView?'pc':platform.value,
+        format:publicView?'plain':using,mode:source,slots:selected,now:rotation,signal:job.signal});
       if(job!==running)return;
       if(week()!==rotation){rollover();localize();return}
       result=res;
-      if(!publicView){owner=username;storeInputs()}
+      if(!publicView){format=res.format;storeInputs()}
       notice='';
+      return res;
     }catch{if(job===running)notice='error'}
     finally{
       if(job===running){running=null;status(notice);render()}
@@ -137,23 +158,95 @@
   }
   if(window.codexMemory)remember.closest('label').hidden=true;
   window.codexFormAction(form,$('invRun'),name,()=>{if(!running)submit()});
-  let owner=saved?.name;
-  name.oninput=()=>{
-    // Do not discard a first-time user's slot choices if they fill in the name last.
-    if((owner&&owner!==model.clean(name.value))||result||running){
-      owner=null;
-      mode.value='auto';setSlots([]);
+  // Keep hand-entered slots if the name is filled in last. Once attached to a
+  // player they must never carry across a change of alias or platform.
+  let player=model.clean(name.value),active=platform.value;
+  function changePlayer(){
+    const alias=model.clean(name.value);
+    if((player&&player!==alias)||active!==platform.value){
+      format='plain';mode.value='auto';setSlots([]);
     }
+    if(player!==alias)player='';
+    active=platform.value;
     reset();
+  }
+  name.oninput=()=>{
+    const detected=model.detect(name.value);
+    if(detected)platform.value=detected;
+    changePlayer();
+  };
+  platform.onchange=()=>{
+    name.value=model.clean(name.value);
+    changePlayer();
   };
   mode.onchange=()=>{setSlots(mode.value==='current'&&result?model.suitNames(result.offers):[]);reset()};
-  for(const s of slots)s.onchange=reset;
+  for(const s of slots)s.onchange=()=>{player=model.clean(name.value);reset()};
   remember.onchange=()=>{
     if(remember.checked){
       remembered=JSON.stringify(prefs.readJSON(store));
       if(result)storeInputs();
-    }else if(prefs.write(store,null))remembered=JSON.stringify(null);
+    }else if(remembered===JSON.stringify(prefs.readJSON(store))&&prefs.write(store,null))remembered=JSON.stringify(null);
   };
+  // Build the optional three-pair comparison only when opened.
+  function localizePairs(){
+    pairs.forEach(([off,utility],i)=>{
+      off.parentElement.querySelector('legend').textContent=w.slot+' '+(i+1);
+      for(const select of [off,utility]){
+        const label=select===off?w.offense:w.utility;
+        select.setAttribute('aria-label',w.slot+' '+(i+1)+' · '+label);
+        for(const option of select.options)option.textContent=option.value?w[option.value]:label;
+      }
+    });
+  }
+  check.ontoggle=()=>{
+    if(!check.open||pairs)return;
+    const offensive=['PowerStrength','PowerRange','PowerDuration','MeleeDamage','PrimaryDamage',
+      'SecondaryDamage','PrimaryCritChance','SecondaryCritChance','MeleeCritChance'];
+    const utility=Object.keys(values).filter(k=>!offensive.includes(k));
+    pairs=slots.map(()=>{
+      const field=el('fieldset');
+      field.append(el('legend'));
+      $('invPairs').append(field);
+      return [offensive,utility].map(keys=>{
+        const select=el('select');
+        for(const key of ['',...keys])select.add(new Option('',key));
+        field.append(select);
+        return select;
+      });
+    });
+    localizePairs();
+  };
+  function report(key){
+    feedback=key;
+    $('invFeedback').textContent=key?w[key]:'';
+  }
+  $('invPairs').onchange=()=>{
+    comparison?.abort();comparison=null;match.disabled=false;report('');
+  };
+  match.onclick=async()=>{
+    if(!result||publicView||!pairs||comparison)return;
+    if(week()!==rotation){rollover();localize();return}
+    const empty=pairs.flat().find(select=>!select.value);
+    if(empty){report('incomplete');empty.focus();return}
+    const job=comparison=new AbortController();
+    match.disabled=true;report('checking');
+    try{
+      const buffs=pairs.map(row=>row.map(select=>select.value));
+      const found=await model.matchBuffs({...result,buffs,signal:job.signal});
+      if(job!==comparison)return;
+      if(week()!==rotation){rollover();localize();return}
+      if(!found){report('unmatched');return}
+      if(found!==result.format){
+        const updated=await submit(found);
+        if(!updated||updated!==result||publicView)return;
+        pairs.forEach((row,i)=>row.forEach((select,j)=>select.value=buffs[i][j]));
+        check.open=true;
+      }
+      report('matched');
+    }catch{if(job===comparison)report('error')}
+    finally{if(job===comparison){comparison=null;match.disabled=false}}
+  };
+  $('invPlain').onclick=()=>submit('plain');
   $('invCorrect').onclick=()=>{
     mode.value='current';setSlots(model.suitNames(result.offers));reset();
     slots[0].focus();
