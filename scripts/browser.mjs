@@ -376,6 +376,13 @@ try {
         const {lang,dir}=document.documentElement;
         const failed=[];
         if(dir!==(lang==='ar'?'rtl':'ltr'))failed.push('direction');
+        for(const [id,key] of [['shareWelcomeTitle','Welcome, Tenno!'],['offlineInstallTitle','Install Unified Tools'],
+          ['shareFeedbackLink','Submit Feedback'],['shareCopyLink','Copy website link']]){
+          const value=document.getElementById(id)?.textContent.trim();
+          if(!value||value!==window.rivenLongTranslate(key)||(lang!=='en'&&value===key))failed.push(id);
+        }
+        const cell=document.querySelector('#xp table td');
+        if(cell?.textContent!==window.rivenLongTranslate('2 pos, 0 neg'))failed.push('Riven layout table');
         for(const [id,t] of Object.entries(registry)){
           const card=document.querySelector('[data-open-calculator="'+id+'"]');
           const title=card.querySelector('.choice-title').textContent.trim();

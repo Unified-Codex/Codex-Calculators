@@ -10,7 +10,7 @@ function render(){
   updateIPSNotice();
   const cfg=C[st.c];
   btns($('wt'),W.map(rivenLabel),st.w,i=>{st.w=i;st.bow=false;$('wn').value='';$('wc').textContent='';render()});
-  btns($('cfg'),C.map(c=>`${c.p} ${rivenLabel('Positive')}, ${c.n} ${rivenLabel('Negative')}`),st.c,i=>{
+  btns($('cfg'),C.map(({p,n})=>rivenLang()==='en'?p+' Positive, '+n+' Negative':rivenUi(p+' pos, '+n+' neg')),st.c,i=>{
     const next=C[i],positive=st.sel.slice(0,Math.min(cfg.p,next.p));
     // A negative must never move into a newly opened positive slot, or vice versa.
     if(next.n&&cfg.n){
@@ -26,7 +26,7 @@ function render(){
     const lab=(isN?rivenLabel('Negative'):rivenLabel('Positive'))+' '+(isN?k-cfg.p+1:k+1);
     const heavyCritNote=v>=0&&isHeavyCritSelection(k,S[v][0]);
     const bowFireRateNote=v>=0&&isBowFireRateStat(S[v][0]);
-    d.innerHTML=`<label class="lbl tag" id="riven-label-${k}" for="s${k}">${lab}</label><div class="cb${v>=0&&ICON[S[v][0]]?' has':''}${v>=0&&SPLD.has(S[v][0])?' splv':''}">${v>=0?ic(S[v][0]):''}<input id="s${k}" type="text" role="combobox" aria-autocomplete="list" aria-controls="riven-stat-${k}" aria-expanded="false" autocomplete="off" value="${v<0?'':rivenLabel(S[v][0])}" placeholder="${rivenLabel('Select a stat')}"><ul id="riven-stat-${k}" class="cl" role="listbox" aria-labelledby="riven-label-${k}" hidden></ul></div>${v>=0&&SPLD.has(S[v][0])?'<div class="sps">'+rivenUi('Spliced Stat')+' - <a href="https://wiki.warframe.com/w/Riven_Splicer" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Riven Splicer</a> '+rivenUi('Required')+'</div>':''}${v>=0&&S[v][0]==='Weakpoint Damage'?'<div class="weakpoint-bug-note">'+rivenUi('Headshots on weakpoints apply 1.5× the listed bonus. Other weakpoint hits apply 1.0×.')+'</div>':''}${heavyCritNote?'<div class="heavycrit-note">'+rivenUi('Critical Chance is doubled for heavy attacks')+'</div>':''}${bowFireRateNote?'<div class="heavycrit-note">'+rivenUi('Fire Rate is doubled for bows')+'</div>':''}`;
+    d.innerHTML=`<label class="lbl tag" id="riven-label-${k}" for="s${k}">${lab}</label><div class="cb${v>=0&&ICON[S[v][0]]?' has':''}${v>=0&&SPLD.has(S[v][0])?' splv':''}">${v>=0?ic(S[v][0]):''}<input id="s${k}" type="text" role="combobox" aria-autocomplete="list" aria-controls="riven-stat-${k}" aria-expanded="false" autocomplete="off" value="${v<0?'':rivenLabel(S[v][0])}" placeholder="${rivenLabel('Select a stat')}"><ul id="riven-stat-${k}" class="cl" role="listbox" aria-labelledby="riven-label-${k}" hidden></ul></div>${v>=0&&SPLD.has(S[v][0])?'<div class="sps">'+rivenUi('Spliced Stat')+' - <a href="https://wiki.warframe.com/w/Riven_Splicer" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+rivenUi('Riven Splicer Required')+'</a></div>':''}${v>=0&&S[v][0]==='Weakpoint Damage'?'<div class="weakpoint-bug-note">'+rivenUi('Headshots on weakpoints apply 1.5× the listed bonus. Other weakpoint hits apply 1.0×.')+'</div>':''}${heavyCritNote?'<div class="heavycrit-note">'+rivenUi('Critical Chance is doubled for heavy attacks')+'</div>':''}${bowFireRateNote?'<div class="heavycrit-note">'+rivenUi('Fire Rate is doubled for bows')+'</div>':''}`;
     cb(d,k,v);
     slots.appendChild(d);
   });

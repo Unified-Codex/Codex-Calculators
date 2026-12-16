@@ -32,7 +32,7 @@
     guide.hidden=true;
     refreshInstallButton();
   });
-  function openGuide(){
+  function renderGuideSteps(){
     const ua=navigator.userAgent||'';
     const isiOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     const isAndroid=/Android/.test(ua);
@@ -48,6 +48,10 @@
       : ['Open this page in a browser that supports installing websites as apps.',
          'Use the browser menu to choose Install app or Add to Home Screen.'];
     guideSteps.replaceChildren(...steps.map(step=>{const li=document.createElement('li');li.textContent=window.rivenLongTranslate?.(step)||step;return li;}));
+  }
+  document.addEventListener('codex-language-changed',()=>{if(!guide.hidden)renderGuideSteps()});
+  function openGuide(){
+    renderGuideSteps();
     guide.hidden=false;
     guideClose.focus();
   }

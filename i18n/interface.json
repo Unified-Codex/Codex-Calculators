@@ -237,7 +237,7 @@
     "pl": "Mnożnik kombinacji",
     "zh": "连击倍率",
     "ja": "コンボ倍率",
-    "ar": "مضاعف الكومبو"
+    "ar": "مضاعف التتابع"
   },
   "What mods will your build use?": {
     "es": "¿Qué mods vas a usar?",
@@ -257,7 +257,7 @@
     "fr": "Quels Arcanes utiliserez-vous ?",
     "ru": "Какие мистификаторы будут в сборке?",
     "de": "Welche Arkanas verwendest du?",
-    "it": "Quali Arcane userai?",
+    "it": "Quali Arcani userai?",
     "pl": "Których arkanów użyjesz?",
     "zh": "要使用哪些赋能？",
     "ja": "使用するアルケインは？",
@@ -288,20 +288,20 @@
     "ar": "أقرب فرصة ضربة حرجة للهجمات العادية والثقيلة"
   },
   "Arcane Avenger (+45% flat)": {
-    "es": "Vengador arcano (+45 % fijo)",
-    "pt": "Arcane Avenger (+45% fixos)",
-    "fr": "Arcane Vengeance (+45 % fixes)",
+    "es": "Vengador arcano (+45 puntos porcentuales)",
+    "pt": "Vingança Arcana (+45 pontos percentuais)",
+    "fr": "Arcane Vengeance (+45 points de pourcentage)",
     "ru": "Мистический мститель (+45 п. п.)",
-    "de": "Arkaner Rächer (+45 % fest)",
-    "it": "Arcane Avenger (+45% fisso)",
+    "de": "Arkaner Rächer (+45 Prozentpunkte)",
+    "it": "Arcane Avenger (+45 punti percentuali)",
     "pl": "Arkanum Mściciela (+45 pkt proc.)",
     "zh": "复仇者赋能（固定 +45%）",
     "ja": "アルケイン アベンジャー（固定 +45%）",
-    "ar": "Arcane Avenger (زيادة ثابتة 45%)"
+    "ar": "Arcane Avenger (إضافة 45 نقطة مئوية)"
   },
   "Arcane Hot Shot (+300% at maximum stacks)": {
     "es": "Arcane Hot Shot (+300 % al máximo)",
-    "pt": "Arcane Hot Shot (+300% no máximo)",
+    "pt": "Ignição Arcana (+300% com o máximo de acúmulos)",
     "fr": "Arcane Hot Shot (+300 % au cumul maximal)",
     "ru": "Arcane Hot Shot (+300 % при максимуме зарядов)",
     "de": "Arcane Hot Shot (+300 % bei maximalen Stapeln)",
@@ -309,7 +309,7 @@
     "pl": "Arcane Hot Shot (+300% przy pełnym kumulowaniu)",
     "zh": "Arcane Hot Shot（满层 +300%）",
     "ja": "Arcane Hot Shot（最大スタックで +300%）",
-    "ar": "Arcane Hot Shot (زيادة 300% عند الحد الأقصى)"
+    "ar": "Arcane Hot Shot (زيادة 300% عند بلوغ الحد الأقصى للتراكمات)"
   },
   "Decrease": {
     "es": "Reducir",
@@ -354,7 +354,7 @@
     "ru": "Встроенный Инкарнон",
     "de": "Integriertes Inkarnon",
     "it": "Incarnon integrato",
-    "pl": "Wbudowany Inkarnon",
+    "pl": "Wbudowany Incarnon",
     "zh": "内置灵化",
     "ja": "内蔵インカーノン",
     "ar": "إنكارنون مدمج"
@@ -381,7 +381,7 @@
     "pl": "Wyczyścić wykluczenia wyposażenia?",
     "zh": "清空装备排除列表？",
     "ja": "装備の除外リストを消去しますか？",
-    "ar": "هل تريد مسح استثناءات العتاد؟"
+    "ar": "هل تريد مسح استبعادات المعدات؟"
   },
   "2 pulses": {
     "es": "2 pulsos",
@@ -504,7 +504,7 @@
     "ar": "اقبل لحفظ إعداد جديد. ستبقى اختياراتك الحالية كما هي."
   },
   "Search official Warframe item, mission, relic, bounty and enemy drop rates.": {
-    "es": "Consulta las probabilidades oficiales de obtener objetos en Warframe por misión, reliquia, recompensa o enemigo.",
+    "es": "Consulta las probabilidades oficiales de obtener objetos en Warframe por misión, reliquia, contrato o enemigo.",
     "pt": "Consulte as chances oficiais de obter itens no Warframe por missão, relíquia, contrato ou inimigo.",
     "fr": "Consultez les taux de butin officiels de Warframe par objet, mission, Relique, mise à prix ou ennemi.",
     "ru": "Проверяйте официальные шансы выпадения в Warframe по предметам, миссиям, реликвиям, заказам и врагам.",
@@ -553,7 +553,7 @@
   },
   "Headshots on weakpoints apply 1.5× the listed bonus. Other weakpoint hits apply 1.0×.": {
     "es": "Los disparos a puntos débiles que cuentan como tiros a la cabeza aplican 1,5 veces el bono indicado. Los demás aplican el bono normal (×1).",
-    "pt": "Acertos em pontos fracos que contam como tiros na cabeça aplicam 1,5 vez o bônus indicado. Os demais aplicam o bônus normal (×1).",
+    "pt": "Acertos em pontos fracos que contam como tiros na cabeça multiplicam o bônus indicado por 1,5. Os demais aplicam o bônus normal (×1).",
     "fr": "Les tirs sur un point faible qui comptent comme tirs à la tête appliquent 1,5 fois le bonus affiché. Les autres appliquent le bonus normal (×1).",
     "ru": "При попадании в слабую точку, которое засчитывается как попадание в голову, бонус умножается на 1,5. В остальных случаях действует обычный бонус (×1).",
     "de": "Bei Schwachstellentreffern, die als Kopftreffer zählen, gilt der 1,5-fache angezeigte Bonus. Sonst gilt der einfache Bonus (×1).",
@@ -742,5 +742,257 @@
     "zh": "随机抽取一项符合条件的挑战",
     "ja": "条件を満たすチャレンジからランダムに1つ選ぶ",
     "ar": "اختيار تحدٍّ عشوائي واحد من التحديات المتاحة"
+  },
+  "Install Unified Tools": {
+    "es": "Instalar Unified Tools",
+    "pt": "Instalar o Unified Tools",
+    "fr": "Installer Unified Tools",
+    "de": "Unified Tools installieren",
+    "it": "Installa Unified Tools",
+    "pl": "Zainstaluj Unified Tools",
+    "ru": "Установить Unified Tools",
+    "zh": "安装 Unified Tools",
+    "ja": "Unified Tools をインストール",
+    "ar": "تثبيت Unified Tools"
+  },
+  "Add Unified Tools to your home screen. Open it online first to make calculators available offline.": {
+    "es": "Añade Unified Tools a la pantalla de inicio. Abre el sitio por primera vez con conexión a internet para poder usar las calculadoras sin conexión.",
+    "pt": "Adicione o Unified Tools à tela inicial. No primeiro acesso, abra o site com conexão à internet para poder usar as calculadoras offline.",
+    "fr": "Ajoutez Unified Tools à votre écran d’accueil. Ouvrez le site une première fois avec une connexion Internet pour pouvoir utiliser les calculateurs hors ligne.",
+    "de": "Füge Unified Tools zu deinem Startbildschirm hinzu. Öffne die Website beim ersten Mal mit Internetverbindung, damit du die Rechner später offline nutzen kannst.",
+    "it": "Aggiungi Unified Tools alla schermata Home. La prima volta apri il sito con una connessione Internet per poter usare le calcolatrici offline.",
+    "pl": "Dodaj Unified Tools do ekranu głównego. Przy pierwszym uruchomieniu otwórz stronę z dostępem do internetu, aby móc później korzystać z kalkulatorów offline.",
+    "ru": "Добавьте Unified Tools на главный экран. В первый раз откройте сайт с подключением к интернету, чтобы затем пользоваться калькуляторами офлайн.",
+    "zh": "将 Unified Tools 添加到主屏幕。首次请联网打开网站，以便日后离线使用计算器。",
+    "ja": "Unified Tools をホーム画面に追加します。初回はオンラインでサイトを開いてください。次回から計算機をオフラインで使えます。",
+    "ar": "أضف Unified Tools إلى شاشتك الرئيسية. افتح الموقع أول مرة وأنت متصل بالإنترنت لتتمكن من استخدام الحاسبات لاحقًا دون اتصال."
+  },
+  "Open Unified Tools in a browser that supports Add to Home Screen (Safari is a reliable choice).": {
+    "es": "Abre Unified Tools en un navegador que permita añadir sitios a la pantalla de inicio, como Safari.",
+    "pt": "Abra o Unified Tools em um navegador que permita adicionar sites à tela inicial, como o Safari.",
+    "fr": "Ouvrez Unified Tools dans un navigateur permettant l’ajout à l’écran d’accueil, comme Safari.",
+    "de": "Öffne Unified Tools in einem Browser, der „Zum Home-Bildschirm“ unterstützt, zum Beispiel Safari.",
+    "it": "Apri Unified Tools in un browser che supporta l’aggiunta alla schermata Home, come Safari.",
+    "pl": "Otwórz Unified Tools w przeglądarce, która pozwala dodawać strony do ekranu głównego, np. w Safari.",
+    "ru": "Откройте Unified Tools в браузере, который позволяет добавлять сайты на экран «Домой», например в Safari.",
+    "zh": "在 Safari 等支持将网站添加到主屏幕的浏览器中打开 Unified Tools。",
+    "ja": "Safari など、ホーム画面への追加に対応したブラウザーで Unified Tools を開きます。",
+    "ar": "افتح Unified Tools في متصفح يتيح إضافة المواقع إلى الشاشة الرئيسية، مثل Safari."
+  },
+  "Launch Unified Tools from your Home Screen.": {
+    "es": "Abre Unified Tools desde la pantalla de inicio.",
+    "pt": "Abra o Unified Tools pela tela inicial.",
+    "fr": "Lancez Unified Tools depuis votre écran d’accueil.",
+    "de": "Starte Unified Tools über deinen Home-Bildschirm.",
+    "it": "Avvia Unified Tools dalla schermata Home.",
+    "pl": "Uruchom Unified Tools z ekranu głównego.",
+    "ru": "Запустите Unified Tools с экрана «Домой».",
+    "zh": "从主屏幕启动 Unified Tools。",
+    "ja": "ホーム画面から Unified Tools を起動します。",
+    "ar": "شغّل Unified Tools من الشاشة الرئيسية."
+  },
+  "Open Unified Tools in Chrome or another browser that supports installing web apps.": {
+    "es": "Abre Unified Tools en Chrome o en otro navegador que permita instalar aplicaciones web.",
+    "pt": "Abra o Unified Tools no Chrome ou em outro navegador que permita instalar aplicativos da Web.",
+    "fr": "Ouvrez Unified Tools dans Chrome ou un autre navigateur permettant d’installer des applications web.",
+    "de": "Öffne Unified Tools in Chrome oder einem anderen Browser, der die Installation von Web-Apps unterstützt.",
+    "it": "Apri Unified Tools in Chrome o in un altro browser che supporta l’installazione di app web.",
+    "pl": "Otwórz Unified Tools w Chrome lub innej przeglądarce umożliwiającej instalowanie aplikacji internetowych.",
+    "ru": "Откройте Unified Tools в Chrome или другом браузере, который поддерживает установку веб-приложений.",
+    "zh": "在 Chrome 或其他支持安装网络应用的浏览器中打开 Unified Tools。",
+    "ja": "Chrome など、ウェブアプリのインストールに対応したブラウザーで Unified Tools を開きます。",
+    "ar": "افتح Unified Tools في Chrome أو أي متصفح آخر يدعم تثبيت تطبيقات الويب."
+  },
+  "Welcome, Tenno!": {
+    "es": "¡Te doy la bienvenida, tenno!",
+    "pt": "Boas-vindas, Tenno!",
+    "fr": "Bienvenue, Tenno !",
+    "de": "Willkommen, Tenno!",
+    "it": "Ti do il benvenuto, Tenno!",
+    "pl": "Witaj, Tenno!",
+    "ru": "Добро пожаловать, Тэнно!",
+    "zh": "欢迎你，Tenno！",
+    "ja": "ようこそ、テンノ！",
+    "ar": "مرحبًا أيها التينو!"
+  },
+  "I hope this collection of tools helps you out in your Warframe journey, be sure to send this website link to other Tenno so they can use it as well! Have any feedback on the site? Let me know by submitting it directly with the": {
+    "es": "¡Espero que estas herramientas te ayuden en tu aventura en Warframe! Comparte el enlace con otros tenno para que también puedan usarlas. ¿Tienes alguna sugerencia sobre el sitio? Pulsa",
+    "pt": "Espero que estas ferramentas ajudem na sua jornada pelo Warframe! Compartilhe o link do site com outros Tenno para que também possam usá-las. Tem alguma sugestão sobre o site? Selecione",
+    "fr": "J’espère que ces outils vous aideront dans votre aventure sur Warframe ! Partagez le lien du site avec d’autres Tennos pour qu’ils puissent aussi en profiter. Une remarque sur le site ? Cliquez sur",
+    "de": "Ich hoffe, diese Tools helfen dir auf deiner Reise durch Warframe! Teile den Link mit anderen Tenno, damit auch sie die Tools nutzen können. Hast du Anregungen zur Website? Über",
+    "it": "Spero che questi strumenti ti aiutino nel tuo viaggio in Warframe! Condividi il link del sito con altri Tenno perché possano usarli anche loro. Hai suggerimenti per il sito? Seleziona",
+    "pl": "Mam nadzieję, że te narzędzia pomogą Ci w przygodzie z Warframe! Udostępnij link do strony innym Tenno, aby też mogli z nich skorzystać. Masz uwagi dotyczące strony? Wybierz",
+    "ru": "Надеюсь, эти инструменты помогут вам в путешествии по миру Warframe! Поделитесь ссылкой с другими Тэнно, чтобы они тоже могли ими воспользоваться. Есть замечания по поводу сайта? Нажмите",
+    "zh": "希望这些工具能助你畅游 Warframe！请把网站链接分享给其他 Tenno，让他们也能使用这些工具。对网站有任何意见或建议？请点击",
+    "ja": "このツール集が皆さんの Warframe での旅に役立てば幸いです。他のテンノにもぜひこのサイトのリンクを共有してください。サイトへのご意見やご要望は",
+    "ar": "آمل أن تساعدك هذه الأدوات في رحلتك في Warframe! شارك رابط الموقع مع بقية التينو ليستفيدوا منها أيضًا. هل لديك ملاحظات حول الموقع؟ اضغط على"
+  },
+  "Submit Feedback": {
+    "es": "Enviar comentarios",
+    "pt": "Enviar feedback",
+    "fr": "Envoyer un avis",
+    "de": "Feedback senden",
+    "it": "Invia feedback",
+    "pl": "Wyślij opinię",
+    "ru": "Отправить отзыв",
+    "zh": "提交反馈",
+    "ja": "フィードバックを送信",
+    "ar": "إرسال ملاحظات"
+  },
+  "button.": {
+    "es": "para hacérmela llegar.",
+    "pt": "para falar comigo.",
+    "fr": "pour m’en faire part.",
+    "de": "kannst du sie mir direkt schicken.",
+    "it": "per farmeli avere.",
+    "pl": "i przekaż je bezpośrednio do mnie.",
+    "ru": "и напишите мне напрямую.",
+    "zh": "直接告诉我。",
+    "ja": "から直接お寄せください。",
+    "ar": "لتخبرني بها مباشرةً."
+  },
+  "Copy website link": {
+    "es": "Copiar enlace del sitio",
+    "pt": "Copiar link do site",
+    "fr": "Copier le lien du site",
+    "de": "Link zur Website kopieren",
+    "it": "Copia link del sito",
+    "pl": "Kopiuj link do strony",
+    "ru": "Скопировать ссылку на сайт",
+    "zh": "复制网站链接",
+    "ja": "サイトのリンクをコピー",
+    "ar": "نسخ رابط الموقع"
+  },
+  "Continue to homepage": {
+    "es": "Ir a la página de inicio",
+    "pt": "Ir para a página inicial",
+    "fr": "Accéder à l’accueil",
+    "de": "Zur Startseite",
+    "it": "Vai alla pagina iniziale",
+    "pl": "Przejdź do strony głównej",
+    "ru": "На главную страницу",
+    "zh": "前往首页",
+    "ja": "ホームへ進む",
+    "ar": "الانتقال إلى الصفحة الرئيسية"
+  },
+  "Become a Patreon Supporter": {
+    "es": "Apóyame en Patreon",
+    "pt": "Apoie-me no Patreon",
+    "fr": "Me soutenir sur Patreon",
+    "de": "Auf Patreon unterstützen",
+    "it": "Sostienimi su Patreon",
+    "pl": "Wesprzyj mnie na Patreonie",
+    "ru": "Поддержать меня на Patreon",
+    "zh": "在 Patreon 上支持我",
+    "ja": "Patreon で支援する",
+    "ar": "ادعمني على Patreon"
+  },
+  "Configuration tools": {
+    "es": "Herramientas de configuración",
+    "pt": "Ferramentas de configuração",
+    "fr": "Outils de configuration",
+    "de": "Konfigurationswerkzeuge",
+    "it": "Strumenti di configurazione",
+    "pl": "Narzędzia konfiguracji",
+    "ru": "Управление конфигурацией",
+    "zh": "配置工具",
+    "ja": "設定ツール",
+    "ar": "أدوات الإعداد"
+  },
+  "Optional": {
+    "es": "Opcional",
+    "pt": "Opcional",
+    "fr": "Facultatif",
+    "de": "Optional",
+    "it": "Facoltativo",
+    "pl": "Opcjonalnie",
+    "ru": "Необязательно",
+    "zh": "选填",
+    "ja": "任意",
+    "ar": "اختياري"
+  },
+  "Filter weekly tasks": {
+    "es": "Filtrar tareas semanales",
+    "pt": "Filtrar tarefas semanais",
+    "fr": "Filtrer les tâches hebdomadaires",
+    "de": "Wöchentliche Aufgaben filtern",
+    "it": "Filtra attività settimanali",
+    "pl": "Filtruj zadania tygodniowe",
+    "ru": "Фильтр еженедельных заданий",
+    "zh": "筛选每周任务",
+    "ja": "週間タスクを絞り込む",
+    "ar": "تصفية المهام الأسبوعية"
+  },
+  "Type a name…": {
+    "es": "Escribe un nombre…",
+    "pt": "Digite um nome…",
+    "fr": "Saisissez un nom…",
+    "de": "Namen eingeben…",
+    "it": "Digita un nome…",
+    "pl": "Wpisz nazwę…",
+    "ru": "Введите название…",
+    "zh": "输入名称…",
+    "ja": "名前を入力…",
+    "ar": "أدخل اسمًا…"
+  },
+  "e.g. Intensify, Hydron, Axi, Gauss…": {
+    "es": "Por ejemplo, Intensify, Hydron, Axi, Gauss…",
+    "pt": "Por exemplo, Intensify, Hydron, Axi, Gauss…",
+    "fr": "Par exemple, Intensify, Hydron, Axi, Gauss…",
+    "de": "z. B. Intensify, Hydron, Axi, Gauss…",
+    "it": "Ad esempio, Intensify, Hydron, Axi, Gauss…",
+    "pl": "Np. Intensify, Hydron, Axi, Gauss…",
+    "ru": "Например, Intensify, Hydron, Axi, Gauss…",
+    "zh": "例如 Intensify、Hydron、Axi、Gauss…",
+    "ja": "例：Intensify、Hydron、Axi、Gauss…",
+    "ar": "مثل Intensify وHydron وAxi وGauss…"
+  },
+  "2 pos, 0 neg": {
+    "es": "2 positivos / 0 negativos",
+    "pt": "2 positivos / 0 negativos",
+    "fr": "2 positifs / 0 négatif",
+    "de": "2 positiv / 0 negativ",
+    "it": "2 positivi / 0 negativi",
+    "pl": "2 dodatnie / 0 ujemnych",
+    "ru": "2 положит. / 0 отриц.",
+    "zh": "2 正面 / 0 负面",
+    "ja": "プラス2 / マイナス0",
+    "ar": "٢ موجب، ٠ سالب"
+  },
+  "2 pos, 1 neg": {
+    "es": "2 positivos / 1 negativo",
+    "pt": "2 positivos / 1 negativo",
+    "fr": "2 positifs / 1 négatif",
+    "de": "2 positiv / 1 negativ",
+    "it": "2 positivi / 1 negativo",
+    "pl": "2 dodatnie / 1 ujemna",
+    "ru": "2 положит. / 1 отриц.",
+    "zh": "2 正面 / 1 负面",
+    "ja": "プラス2 / マイナス1",
+    "ar": "٢ موجب، ١ سالب"
+  },
+  "3 pos, 0 neg": {
+    "es": "3 positivos / 0 negativos",
+    "pt": "3 positivos / 0 negativos",
+    "fr": "3 positifs / 0 négatif",
+    "de": "3 positiv / 0 negativ",
+    "it": "3 positivi / 0 negativi",
+    "pl": "3 dodatnie / 0 ujemnych",
+    "ru": "3 положит. / 0 отриц.",
+    "zh": "3 正面 / 0 负面",
+    "ja": "プラス3 / マイナス0",
+    "ar": "٣ موجب، ٠ سالب"
+  },
+  "3 pos, 1 neg": {
+    "es": "3 positivos / 1 negativo",
+    "pt": "3 positivos / 1 negativo",
+    "fr": "3 positifs / 1 négatif",
+    "de": "3 positiv / 1 negativ",
+    "it": "3 positivi / 1 negativo",
+    "pl": "3 dodatnie / 1 ujemna",
+    "ru": "3 положит. / 1 отриц.",
+    "zh": "3 正面 / 1 负面",
+    "ja": "プラス3 / マイナス1",
+    "ar": "٣ موجب، ١ سالب"
   }
 }

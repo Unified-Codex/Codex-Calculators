@@ -43,7 +43,7 @@ function labels(){
  t=dict[locale()]||dict.en;
  ['rollTitle','rollIntro','rollLayoutLabel','rollCyclesLabel','rollBudgetLabel','rollIPTitle','rollIPInfo','rollCompute'].forEach((id,i)=>{$(id).textContent=t[i]});
  for(const {id,p,n} of layouts){
-   $('rollLayout').querySelector('[value="'+id+'"]').textContent=p+' '+t[8]+' / '+n+' '+t[9];
+   $('rollLayout').querySelector('[value="'+id+'"]').textContent=locale()==='en'?p+' '+t[8]+' / '+n+' '+t[9]:rivenUi(p+' pos, '+n+' neg');
  }
  $('rollCostOpen').textContent=t[0];$('rollCostClose').setAttribute('aria-label',t[23]);
  $('rollIPChecks').querySelectorAll('label span').forEach((el,i)=>el.textContent=t[24+i]);

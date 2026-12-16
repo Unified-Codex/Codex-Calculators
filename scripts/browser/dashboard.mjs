@@ -195,6 +195,21 @@ export default async function({$,page,wait,overflow,width}){
       return window.dashboardPanels({...cached,schedule:null},'en',{},Date.now()).cards.hunt.shard||null;
     });
   }),['crimson','azure','amber',null]);
+  // A placeholder needs our translated fallback. A real feed description wins.
+  assert(await page.evaluate(()=>{
+    const cached=JSON.parse(localStorage.getItem('codex-live-data-v1'));
+    cached.world.CTLAB={personalModifiers:[
+      {key:'AbilityLockout',description:'[PH] AbilityLockout'},
+      {key:'AbilityLockout',description:'Live description'},
+      {key:'UnknownModifier'}
+    ]};
+    return ['en',...Object.keys(window.codexArchimedeaLocales||{})].every(lang=>{
+      const {personal}=window.dashboardPanels({...cached,schedule:null},lang,{},Date.now()).cards.deep;
+      const source=lang==='en'?window.codexArchimedeaEffects:window.codexArchimedeaLocales[lang];
+      return personal[0].desc===source.AbilityLockout&&personal[1].desc==='Live description'&&
+        personal[2].desc===window.dashboardWords[lang].unavailable;
+    });
+  }),'Archimedea fallback and live effect descriptions');
   const tip=$('#dashEffect');
   for(const id of ['deep','temporal']){
     const mod=kind=>card(id).locator('[data-kind='+kind+']');

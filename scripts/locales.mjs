@@ -14,6 +14,7 @@ export function buildLocales(read,output){
   ];
   for(const filename of sources)vm.runInContext(read(filename),context,{filename});
   const controls=JSON.parse(read('i18n/interface.json'));
+  const effects=JSON.parse(read('i18n/archimedea.json'));
   for(const lang of languages){
     const map=context.window.mergedMaps[lang];
     if(!map||!Object.keys(map).length)throw Error('Empty language '+lang);
@@ -32,6 +33,10 @@ export function buildLocales(read,output){
       map['Lock '+slot]=map.Lock+' · '+map[slot];
       map['Reroll '+slot]=map['Reroll ↻'].replace('↻','').trim()+' · '+map[slot];
     }
-    output(localeFile(lang),'window.codexLocaleMaps.'+lang+' = '+JSON.stringify(map)+';\n');
+    // Keep fallback descriptions in the selected language bundle, indexed by
+    // stable modifier IDs so live descriptions are never translated by accident.
+    const localized={...effects[lang],AnemicShields:context.window.dashboardWords[lang].anemic};
+    output(localeFile(lang),'window.codexLocaleMaps.'+lang+' = '+JSON.stringify(map)+';\n'+
+      '(window.codexArchimedeaLocales??={}).'+lang+' = '+JSON.stringify(localized)+';\n');
   }
 }

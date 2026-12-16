@@ -39,10 +39,22 @@ const context={window:{},$:()=>({}),document:{getElementById:()=>({})},rivenLabe
 const run=p=>vm.runInNewContext(read(p),context,{filename:p});
 import {languages as localeIds,localeFile} from './locales.mjs';
 context.window.codexLocaleMaps={};
+run('data/archimedea-effects.js');
+const effectSource=context.window.codexArchimedeaEffects;
+// Compare amounts independently of translated word order, spacing and percent signs.
+const quantities=text=>(text.normalize('NFKC').replace(/[\u2066-\u2069\s]/g,'')
+  .replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replaceAll('٪','%').replaceAll('−','-')
+  .match(/[+-]?\d+%?/g)||[]).sort();
 for(const lang of localeIds){
   run('i18n/locales/'+lang+'.js');run(localeFile(lang));
   const map=context.window.codexLocaleMaps[lang];
   assert(map?.['Language'],lang);
+  const translated=context.window.codexArchimedeaLocales[lang];
+  assert.deepEqual(Object.keys(translated).sort(),Object.keys(effectSource).sort(),lang+' Archimedea modifiers');
+  for(const [id,text] of Object.entries(translated)){
+    assert(text.trim()&&!text.includes('\uFFFD'),lang+' modifier '+id);
+    assert.deepEqual(quantities(text),quantities(effectSource[id]),lang+' modifier amounts '+id);
+  }
   for(const {title,description} of Object.values(registry)){
     for(const text of [title,description])assert(map[text]?.trim(),lang+' missing home label: '+text);
   }
@@ -66,11 +78,15 @@ import {home} from './bundles.mjs';
 for(const p of new Set([...all,...home].filter(p=>p.startsWith('i18n/tools/'))))run(p);
 function checkMessages(dict){
   const ref=dict.en||dict.es;
-  const placeholders=s=>Array.from(s.matchAll(/\{[a-zA-Z_]+\}/g),m=>m[0]).sort();
+  const placeholders=s=>Array.from(s.matchAll(/\{[a-zA-Z_0-9]+\}/g),m=>m[0]).sort();
   for(const language of dict.en?['en',...languages]:languages){
     const labels=dict[language];
     assert(labels,language);
-    if(typeof ref==='string'){assert(labels.trim());continue}
+    if(typeof ref==='string'){
+      assert(labels.trim());
+      assert.deepEqual(placeholders(labels),placeholders(ref),language+' message placeholders');
+      continue;
+    }
     assert.deepEqual(Object.keys(labels).sort(),Object.keys(ref).sort(),language);
     for(const key of Object.keys(ref)){
       assert(labels[key].trim(),language+' '+key);
@@ -135,6 +151,10 @@ for(const lang of ['en',...languages]){
   assert(groups.length===5&&groups.every(Boolean),lang+' bounty group controls');
   assert(detail.length===30&&detail.every(Boolean),lang+' bounty details');
   assert(labels.length===bc.labels.en.length&&labels.every(Boolean),lang+' bounty catalog');
+  for(const [i,source] of bc.labels.en.entries()){
+    const tokens=s=>[...quantities(s).filter(x=>x.endsWith('%')),...s.match(/#/g)||[]];
+    assert.deepEqual(tokens(labels[i]),tokens(source),lang+' bounty objective '+i);
+  }
 }
 const expiry=Date.now()+60000;
 const tauSample=[{id:expiry+'TauFornaxSyndicate',expiry:new Date(expiry).toISOString(),jobs:[]}];

@@ -157,7 +157,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
     const key=text(m?.key),name=text(m?.name)||key;
     if(!name)return null;
     const raw=text(m.description),effects=window.codexArchimedeaEffects;
-    const fallback=key==='AnemicShields'?w.anemic:Object.hasOwn(effects,key)?effects[key]:'';
+    const fallback=Object.hasOwn(effects,key)?window.codexArchimedeaLocales?.[lang]?.[key]||effects[key]:'';
     const desc=raw&&raw!==name&&raw!==key&&!/^(?:\[PH\]|<PH>|\/Lotus\/)/i.test(raw)?raw:fallback;
     return {name,kind,desc:desc.replace('enemies burts','enemies burst')||w.unavailable};
   }
