@@ -1,72 +1,90 @@
-# Codex Calculators
+# Unified Tools
 
-Read this first, including when using the GitHub connector without a checkout. The only app is https://unified-tools.com/. GitHub Pages forwards old bookmarks and hosts an optional stop-alerts.html utility. Verify main, hosting/unified-tools, the active Cloudflare builds, the release checks and the public redirects before editing. Deployment records are historical. Prefer small direct GitHub updates over manual ZIP handoffs. Preserve unrelated edits.
+[Unified Tools](https://unified-tools.com/) is the only app. The GitHub repository is `Unified-Codex/Codex-Calculators`. The www host and GitHub Pages forward old bookmarks. Pages also serves the optional `stop-alerts.html` utility.
 
-## Verify the application and legacy links
+## Start work and commit fixes
 
-The account Worker serves the API, OAuth redirects and legacy install metadata. Read docs/migration/README.md and docs/migration/RUNBOOK.md before changing hosting. Exercise signed-out and signed-in modes on codex/** branches from mobile through native 4K. Test old bookmarks, the retirement worker and device-specific opt-out. Run the release, account and migration workflows. Only promote the tested revision after approval. A staging build never authorizes a production release or DNS change.
+- Verify the Git root, origin, branch, HEAD and working tree. Compare with live `main` and `hosting/unified-tools` using `git ls-remote origin refs/heads/main refs/heads/hosting/unified-tools` or GitHub. Check current Cloudflare builds, release jobs and public redirects. Deployment records are historical.
+- Start new work from current `main` on a `codex/<short-name>` or `release/<short-name>` candidate. Continue related work on its existing branch. Preserve other branches, staged changes and unrelated edits.
+- **Automatically commit completed fixes and push the candidate.** Run relevant checks, inspect the diff, stage only the intended changes and make focused commits as work is ready. No separate prompt is needed for commits, candidate pushes or follow-up fixes. Check CI on the pushed SHA, resolve failures caused by the change and report the tested commit and remaining gaps.
+- With only the GitHub connector, pin the base SHA, read this guide and the relevant parts of `scripts/owners.mjs`, then create a tree from that base. Use non-forced ref updates with `expected_sha`. Prefer direct GitHub updates over ZIP handoffs. Keep private paths out of published files.
 
-Preserve the opaque signed-in frame. Only validated settings and fixed public catalogs cross its private channel. Keep account credentials, raw storage, feedback, custom audio and live snapshots out of cloud preferences. Test overlapping edits, stale tabs, duplicate alerts and sign-out. Portau opens in the current view. Its multiplayer channel uses portau-link.html. Share static caches across modes. Never cache account responses or add idle account polling.
+## Keep this guide current
+
+Run `node scripts/context.mjs --sync-agents` at the start of a coding task and before committing changes to tools, languages, project structure or workflows. It refreshes only the three marked lists below from `tools.json`, `scripts/owners.mjs` and `scripts/locales.mjs`. Keep hand-written guidance outside those lines. The normal `--check` warns about stale lists without editing files or blocking work.
+
+- **Tools (17)** `dashboard`, `riven`, `weekly`, `fissures`, `arbitrations`, `bounties`, `drops`, `teshin`, `circuit`, `gunco`, `nightwave`, `loadout`, `relic`, `coin`, `duplicate`, `invigorations`, `portau` <!-- context:Tools -->
+- **Shared topics (9)** `widescreen`, `themes`, `timezone`, `preferences`, `translations`, `release`, `offline`, `hub`, `feedback` <!-- context:Shared topics -->
+- **Locales (16)** `en`, `ar`, `es`, `pt`, `fr`, `ru`, `de`, `it`, `pl`, `zh`, `ja`, `ko`, `tr`, `uk`, `th`, `zh-Hant` <!-- context:Locales -->
+
+**Review this guide recursively as part of the task.** Follow affected references from the changed source through its consumers, tests and release jobs. Update stale paths, commands and rules in the same change, including these maintenance instructions when the process changes. For a new tool type, document its actual entry points and checks. Adapt older conventions that no longer fit.
+
+Follow current user instructions for intent and verified source, tests and workflows for implementation facts. Correct stale guidance or a broken refresh command and continue the requested work. Preserve unrelated guidance, saved data, privacy, compatibility and release safeguards. Never revert a valid change just to match old instructions. Recheck affected instructions and rerun the command until the diff stabilizes. Stop on an unchanged result. If the same problem repeats, use a targeted manual check and report any remaining gap. A guide refresh alone never starts another task or commit cycle.
 
 ## Find the smallest source file
 
-| Change | Edit |
+Start with `node scripts/context.mjs <topic> [section]`. Use a tool ID from `tools.json` or a shared topic such as `translations`, `preferences`, `offline` or `release`. Try `dashboard feeds`, `riven sharing`, `bounties rewards`, `fissures sharing`, `teshin alerts`, `loadout import` or `weekly writes`. Add `--index` for function locations. Keep `scripts/owners.mjs` current and validate its anchors with `node scripts/context.mjs --check`.
+
+| Change | Source |
 | --- | --- |
-| Tools, order, English labels, scripts in dependency order | tools.json |
-| Card, icon, hub, tool markup | templates/card.html, templates/icons/<id>.html, templates/home.html, templates/<id>.html |
-| Page shell, global dialogs, script order | templates/shell.html |
-| Startup, default page, history, lazy scripts, hide/drag | js/calculatorRouteBoot.js, js/calculatorRouter.js, js/tool-loader.js, js/homeToolPersonalizationScript.js |
-| Theme and timezone | js/themes.js, js/codexTimezoneController.js, css/themes.css |
-| Tool behavior | tools/<id>.js, tools/duplicate-crit.js, tools/roll-cost.js |
-| Riven stats, grades, results, choices | tools/riven/stats.js, grades.js, render.js, options.js |
-| Riven names, search, saved setups, sharing, copy | tools/riven.js and tools/riven/{picker,saved,dialog,codes,restore,export}.js |
-| Riven base and splice tables | tools/riven/tables.js, data/riven-stats-and-weapons.js |
-| Weekly task definitions | data/weekly.js |
-| Shared language, individual tools, equipment | i18n/rivenI18n.js, i18n/locales/<lang>.js, i18n/tools/<id>.js, i18n/equipment.js, i18n/interface.json |
-| Release, patch history, offline updates | version.js, data/patchNotesData.js, js/offline.js, templates/sw.js |
-| Scheduled checks | scripts/watch_patches.py (two hours, read only), scripts/build_drop_database.py and scripts/build_loadout_catalog.py (four hours), scripts/check-refresh.sh and their workflows |
-| Build, tests and deployment | scripts/{build,check,browser,production,release}.mjs and .github/workflows/verify-translations.yml |
-| Pages redirects, old worker and optional alert shutdown | hosting/{build-redirect,check-redirect,browser-redirect}.mjs, hosting/retire-sw.js, stop-alerts.html, js/legacy-alerts.js, css/legacy-alerts.css |
-| Account sync, conflicts, alerts and hosting | accounts/{account,identity,routes}.mjs, js/{push-controls,desktop}.js, hosting/, feedback/, .github/workflows/migration.yml |
+| Tool IDs, hub order, English labels and dependencies in load order | `tools.json`, `templates/card.html`, `templates/icons/<id>.html`, `templates/home.html`, `templates/<id>.html` |
+| Shell, global dialogs, styles and bundles | `templates/shell.html`, `scripts/{build,bundles,shell}.mjs`, `css/` |
+| Startup, routes, default page, lazy loading, hide and reorder | `js/{launch,calculatorRouteBoot,calculatorRouter,tool-loader,homeToolPersonalizationScript}.js` |
+| Appearance, local preferences and time | `js/{preferences,theme-preference,themes,codexTimezoneController}.js`, `css/themes.css` |
+| Shared, Riven, tool and account translations | `i18n/{rivenI18n,rivenDisplayTranslations,equipment,codex_game_terms}.js`, `i18n/locales/<lang>.js`, `i18n/tools/`, `i18n/{interface,archimedea}.json`, `accounts/words.mjs` |
+| Tool behavior, shared math and browser tests | `tools/<id>.js`, `js/calculator-math.js`, `scripts/browser/<id>.mjs` |
+| Riven stats, grades, results, choices and tables | `tools/riven/{stats,grades,render,options,tables}.js`, `data/riven-stats-and-weapons.js` |
+| Riven picker, saves, sharing, import and copy | `tools/riven.js`, `tools/riven/{picker,saved,dialog,codes,restore,export}.js` |
+| Kuva costs, Melee Duplicate and Helminth forecasts | `tools/{kuva-model,roll-cost,duplicate-crit,invigoration-model,invigorations}.js`, `data/invigorations.js` |
+| Weekly tasks, Circuit and Steel Path Honors | `data/{weekly,incarnon}.js`, `tools/{weekly,weekly-rotations,circuit,teshin}.js` |
+| Drops, equipment and bounty tables | `scripts/catalog.mjs`, `js/{catalog-validation,drop-codec,drop-hotfix}.js`, `tools/{drops,drop-odds,loadout,loadout-families,bounty-rewards}.js` |
+| Account shell, authentication, sync and conflict handling | `accounts/{account,identity,routes,preferences,worker}.mjs`, `accounts/bridge.js`, `js/accountLink.js` |
+| Friends, inbox and shared presets | `accounts/{shares,share-words}.mjs`, `accounts/share-protocol.js`, `portau-server/{social,share-formats}.mjs`, `tools/favorite-groups.js` |
+| Version, patch history and offline updates | `version.js`, `data/patchNotesData.js`, `i18n/rivenPatchTranslation.js`, `js/{version-display,updates,offline}.js`, `templates/sw.js` |
+| Hosting, redirects and alert retirement | `hosting/{site,www,targets,build-redirect,verify-live}.mjs`, `hosting/retire-sw.js`, `stop-alerts.html`, `js/legacy-alerts.js`, `css/legacy-alerts.css` |
 
-Do not hand-edit index.html, js/registry.js or sw.js. They are ignored build outputs, along with css/bundle.css, build-assets.json, dist/ and redirect-dist/. Rebuild them. Skip data/drops.json, data/loadouts.json, embedded artwork and generated files in routine searches. Keep full file contents, large patches and logs out of chat. Print short matches or summaries. For large GitHub responses filter inside the tool before returning text. Current source in GitHub takes precedence over old ZIPs.
+Edit sources and rebuild. Generated outputs include root `index.html`, `privacy.html`, `terms.html`, `sw.js`, `js/registry.js`, `css/bundle.css`, `data/bounty-rewards.js`, `build-assets.json`, `generated-*` bundles in `js/`, `css/` and `i18n/`, `accounts/public/`, `push/generated.mjs`, `dist/` and `redirect-dist/`. The root policy pages come from `accounts/`.
 
-## Keep routine changes focused
+Skip generated files, embedded artwork, `data/drops.json` and `data/loadouts.json` in routine searches. Filter large GitHub responses before returning text. Show short matches and summaries in chat.
 
-- Start with `node scripts/context.mjs <tool>`. For a narrower answer use a section such as `riven grades`, `bounties rewards`, `loadout import`, `weekly pulses` or `offline catalogs`. The output gives source locations and a test command. Keep scripts/owners.mjs current. CI checks every anchor.
-- With only the GitHub connector, pin the commit once. Read scripts/owners.mjs for the relevant section, then filter for the named functions and nearby tests before returning text. Avoid fetching whole directories. Each tool has scripts/browser/<tool>.mjs. Add --index to a context command for function line numbers. Use scripts/browser/preferences.mjs for cross-tab coverage and js/preferences.js for preference notifications.
-- Edit locale sources, never i18n/generated-*.js. scripts/locale-maps.js sets dictionary precedence at build time. i18n/rivenI18n.js loads the selected language and translates changed subtrees. The worker precaches every language.
-- R8 codes use RV1, R0 uses RV2, and ranks 1–7 use RV3 with an explicit rank byte. Missing rank in saved setups means R8. Preserve all three formats and run scripts/check-riven.mjs.
-- For a tool fix, build and run `node scripts/browser.mjs --tool <id>`. Add `--dist` after building production to exercise the minified version. Full browser and release checks still run in CI.
-- Browser failures report the tool or test phase, viewport and trace path. Read the summary first and inspect traces only when needed.
-- Measure a representative change with `node scripts/context.mjs arbitrations --measure` and compare `node scripts/browser.mjs --metrics` with `node scripts/browser.mjs --tool arbitrations --metrics` against the same build. Source bytes are the upper bound if reading the entire listed set. Manifest bytes are actual default command output. For connector reads, count the UTF-8 bytes of the excerpts actually returned to the model. None of these metrics measure billing or usage limits.
+## Interface and language coverage
 
-## Editing rules
-
+- Keep the clean theme, minimal labels, hollow icons and shared controls. Avoid redundant headings and per-tool selectors. Resolve CSS URLs from the stylesheet. Check icons in a browser, dropdowns, keyboard focus, touch and back navigation. Keep large images out of code.
+- Default to Live Dashboard and show its introduction once, including for returning players. Respect explicit routes, legacy Riven fragments, shared setups and subsequent default choices. Preserve saved builds, URLs, storage keys and `codex-tool-order-v2`.
+- For a new tool, add a stable ID, dependencies, template, icon, visibility styles, translated strings and browser assertions. Reuse the card and back controls. Register CSS in `templates/shell.html` and nonstandard offline assets in the build. Initialize once and handle later view, language and timezone changes. Keep Nightwave's early hub updates and the shared bundle order.
+- Cover every locale listed above. English is the base language. `auto` detects the browser language. Keep `scripts/locales.mjs`, `templates/home.html`, startup detection, runtime support, signed-in validation and tests in sync when adding locales.
+- Use `codexResolvedLanguage()`. Preserve Simplified Chinese (`zh`), Traditional Chinese (`zh-Hant`), Arabic RTL and localized language names. Keep player and preset names intact. Prefer official game terms. Check live changes to labels, accessible names, tooltips, errors, dialogs, notifications and patch notes in both modes. `scripts/locale-maps.js` sets dictionary precedence. The worker precaches every locale.
+- Keep one language selector, one timezone selector and the 12/24-hour clock control. Use `codexTime` helpers. Preserve independent clock and timezone edits across tabs.
 - Edit the AI Disclaimer only when the site owner explicitly requests a disclaimer change. Limit edits to the requested wording and its translations.
 
-- Start on Live Dashboard and show its introduction once, including for returning players. Respect direct routes, shared Rivens and subsequent default choices. The v8 hub order uses codex-tool-order-v2. Preserve existing storage keys, saved builds, shared URLs and the frozen RV1 code dictionary.
-- Follow the existing clean theme, minimal labels and hollow icons. Avoid extra headings, redundant copy and per-tool selectors. Check desktop and narrow iPhone layouts, dropdowns and back navigation.
-- Preserve the single language and timezone selectors, browser Auto detection and RTL behavior. Use codexResolvedLanguage and existing timezone helpers. Cover en, es, pt, fr, ru, de, it, pl, zh, ja and ar. Prefer official game terms. Check dynamic text, tips, errors and patch text as well as labels.
-- Keep non-guaranteed probabilities below 100%. Preserve Riven category restrictions, mutually exclusive stats and rank scaling. Test any changed formula with known values.
-- Keep user data local. Preserve the existing aggregate GoatCounter counter. Do not add tracking or credentials. Do not submit real feedback in tests.
-- CSS URLs resolve from the stylesheet. Check every icon in a browser. Do not paste large images into code.
-- For a new tool add a stable ID in tools.json, its template and icon, visibility styles, translated text, dependencies and browser assertions. Reuse the card and back controls. Register CSS in templates/shell.html. Tool scripts initialize once and handle later view, language and timezone changes. The router opens legacy setup fragments in Rivens. Nightwave updates home labels early. scripts/bundles.mjs lists the shared and patch bundles. Edit source files only, never js/generated-*.js or css/generated-*.css. Include new nonstandard offline assets in the build.
-- Keep patch notes concise and user facing. Preserve history. The version display is independent of notes. Never publish a new feature with the same cache version.
+## Protect accounts, sharing and local data
 
-Keep catalog downloads outside the startup path. js/offline.js schedules them after load and templates/sw.js shares downloads with both tools. Test first use offline after visiting only the hub.
+- Keep guest data local. Use `js/preferences.js` for preference changes and cross-tab coordination. Keep the signed-in calculator in its opaque frame with in-memory storage. Validate messages at both ends of each private channel. Restrict catalog requests to the public drops and loadouts catalogs. Share static caches across modes. Exclude credentials, raw storage, feedback, custom audio, game sessions and live snapshots from cloud preferences. Never cache private responses.
+- Use revision checks for signed-in edits. Test simultaneous writes, stale tabs, retries, review of conflicts and sign-out. Keep optional public usernames and mutual friends in the existing Portau directory. Use change signals and authenticated reads for inbox updates. Avoid idle account polling.
+- Validate shares in the Worker, channel and receiving tool. Preserve titles and preview Riven setups, Arbitration filters and plans, Loadout exclusions and Fissure or Bounty groups before applying them. Finish acceptance after successful sync. Saving a group and adding favorites are separate actions. Confirm preset deletion.
+- Keep Portau in the current view. Use `portau-link.html` for signed-in multiplayer, with `accounts/portau-connection.js`, `tools/portau-{connection,link,social}.js` and `portau-server/worker.mjs`. Scope saved seats to the login. Test mouse and touch moves, invite cancellation, reconnects and rematches. Only verified friend matches count toward records.
+- Preserve the aggregate GoatCounter counter. Do not add tracking or credentials. Use fixtures and disposable accounts. Keep feedback tests local with `feedback/test.mjs` and `js/feedbackScript.js`. Never submit real feedback.
 
-Live Dashboard uses tools/dashboard-data.js for visible-only polling, tools/dashboard-panels.js for panel data, tools/dashboard-layout.js for saved panel settings and tools/dashboard.js for the view. Reuse tracker models and local preferences. Keep audio controls in the individual trackers. Enabled favorites continue monitoring across views through js/alerts.js. Test dashboard-first and tracker-first loading with synthetic feeds.
+## Preserve tool behavior
 
-Void Fissures uses tools/fissure-model.js, tools/fissures.js, css/fissures.css and i18n/tools/fissures.js. The latter registers hub strings before the shared translator starts. Both paths use one Railjack rotation and share one favorite per node. Keep non-Railjack modes separate. Use fixtures for deterministic browser tests. Favorites are keyed by path and node. Keep private audio in IndexedDB, use tools/fissure-audio.js for synthesized sounds and data/fissure-nodes.js only for suggestions.
+- Keep non-guaranteed probabilities below 100%. Test formula changes against known values. Preserve Riven category restrictions, mutually exclusive stats, rank scaling and the frozen RV1 dictionary. R8 uses RV1, R0 uses RV2 and ranks 1–7 use RV3 with an explicit rank byte. Missing rank means R8. Run `node scripts/check-riven.mjs`.
+- Live Dashboard polls only while visible. Use `tools/dashboard-{data,panels,details,layout}.js` and `tools/dashboard.js`. Reuse tracker models and local preferences. For public recovery see `js/rotations.js`, `accounts/{rotations,rotation-recovery}.mjs` and `push/missions.mjs`. Preserve each section's source time and expiry. Test partial feeds, delayed responses, outages and both loading orders with `scripts/browser/{feeds,recovery}.mjs`.
+- Keep enabled favorites monitoring across views through `js/alerts.js`. Match the fixed adapters in `js/alert-tools.js`, `js/{desktop,push,push-controls}.js`, `templates/sw.js` and `push/`. Cover Fissures, Bounties, Arbitrations and starred Steel Path Honors. Check opt-outs, accurate deep links and one alert per occurrence across tabs and providers. Keep tracker audio controls local, user clips in IndexedDB and bundled clips in `assets/alerts/`.
+- For Void Fissures use `tools/fissure-{model,favorites,audio,clips}.js` and `tools/fissures.js`. Both paths share the Railjack rotation and one favorite per node. Key other favorites by path and node. Open the matching tab for saved favorites. Preserve Tau node identities in `data/fissure-nodes.js`. Register hub labels before the shared translator starts.
+- Keep Arbitration storage separate, the shared audio factory stateless and the credits in `templates/arbitrations.html`. Unknown grades use `?`. See `tools/arbitration-schedule.js` and `data/arbitrations.js` for the offline schedule.
+- Preserve exact bounty level ranges for reward lookup and search all drop tables. Keep Helminth Invigorations marked Beta. Preserve platform-aware names, visit history and separate accuracy for frames and buff slots.
+- Defer large catalogs until after startup. Share downloads via `js/offline.js` and `templates/sw.js`. Test first use offline after only visiting the hub and catalog updates without a site version bump.
 
-Arbitration Tracker is independent of Fissures. Use tools/arbitrations.js for UI and preferences, tools/arbitration-schedule.js for hourly parsing, data/arbitrations.js for the compact offline snapshot and i18n/tools/arbitrations.js for UI text. The shared audio factory is stateless. Preserve separate storage and the credits in templates/arbitrations.html. Unknown grades use ?, never an automatic F. See README for source checks.
+## Verify the candidate
 
-## Release workflow
+1. Use Node 22+. Run `npm run check` for build, source anchors, translations, math, data and regression checks. The dependency-free equivalent is `node scripts/build.mjs` followed by `node scripts/check.mjs`. For catalog tests use `beautifulsoup4==4.14.3` and `python3 scripts/test_catalogs.py`.
+2. Install browser dependencies with `npm ci --ignore-scripts` and `npx playwright install --with-deps chromium`. After building, run `node scripts/browser.mjs --tool <id>`. Add `--dist` after `node scripts/production.mjs` for minified output. Run `npm test` and `npm run production` for full coverage. Check signed-out and signed-in views from narrow iPhone to native 4K. Include `scripts/browser/preferences.mjs` for cross-tab changes. Read failure summaries before opening traces.
+3. Check GitHub Actions for `event: push` on the exact candidate SHA. Under `.github/workflows/`, `verify-translations.yml` runs `verify` and calls `accounts.yml` and `migration.yml`. Check `portau.yml` and `coin-browsers.yml` too. Account and migration coverage includes the isolated frame, alert runtime, old bookmarks, retirement worker, per-device opt-out, offline rollout and recovery. Distinguish simulated checks from tests on physical devices.
+4. For context or performance work, compare `node scripts/context.mjs arbitrations --measure` and full versus focused `node scripts/browser.mjs --metrics` runs on the same build using `--tool arbitrations` for the latter. Source bytes bound full reads. Manifest bytes measure default output. For connector reads count UTF-8 excerpt bytes. These figures do not measure billing.
 
-1. Start on current main. Use node scripts/context.mjs <tool> for a focused file list. Read tools.json and the relevant source only. Data validators and packing live in scripts/catalog.mjs. The browser decoder is js/drop-codec.js. Shared formulas are in js/calculator-math.js.
-2. Use Node 22+. Run node scripts/release.mjs patch, minor or an explicit higher version once per site release. With the GitHub connector, edit version.js directly. Keep CODEX_VERSION increasing for cached clients. Update CODEX_DISPLAY_VERSION for the public release and use CODEX_VERSION as releaseOrder when the public version uses different numbering. Commit source only. The release workflow builds the generated files.
-3. Run npm run check (no dependencies). For browser coverage use npm ci, npx playwright install --with-deps chromium, npm test and npm run production. For Python tests install beautifulsoup4==4.14.3 and run python3 scripts/test_catalogs.py.
-4. Push a release/<short-name> or codex/<short-name> candidate. For the GitHub connector create a tree based on current main, commit it and use non-forced ref updates with expected_sha. Query Actions with event push. Check verify and inspect only short excerpts on failure. No generated-file bot commit is required.
-5. For authorized releases fast-forward main only to the tested SHA. If main moved, integrate its changes and retest. Never force-push. Confirm deploy-root verified the Cloudflare app and then publish verified the Pages redirect. Check affected tools, update behavior and icons. Report any gaps.
-6. Scheduled catalog updates stage a temporary candidate ref. The shared release workflow tests that exact commit once, fast-forwards main, and uses the same Cloudflare-first release order. Concurrent main updates are retried against current main on the next poll. The four-hour release schedule also retries publication after a deploy failure. No ZIP unless requested.
+## Release and recovery
+
+- Read `docs/migration/README.md` and `docs/migration/RUNBOOK.md` before changing hosting. Follow the owner's production and DNS instructions. Preserve the account Worker's API, OAuth callbacks and legacy install metadata. Forward only validated public routes, modes and setup fragments. Keep authentication data out of redirects.
+- For site releases, run `node scripts/release.mjs patch`, `minor` or an explicit higher version once. With only the connector edit `version.js` directly. Increase `CODEX_VERSION` for cached clients, set `CODEX_DISPLAY_VERSION` for users and use the cache version as `releaseOrder` if numbering differs. Keep patch notes concise, translated and historical. Documentation-only fixes need no site version bump.
+- Promote an authorized release by fast-forwarding `main` to the tested SHA. If `main` moved, integrate and retest. Never force-push. Confirm `deploy-root` advanced `hosting/unified-tools` and verified the Cloudflare app before `publish` verified the Pages redirect. Recheck affected tools, updates and icons.
+- `scripts/watch_patches.py` checks patches every two hours. The four-hour catalog workflows use `scripts/build_drop_database.py` and `scripts/build_loadout_catalog.py`. They stage a temporary candidate, run the shared release workflow and use `scripts/check-refresh.sh` to verify parent and paths before promotion. Preserve retries for concurrent changes and failed publications.

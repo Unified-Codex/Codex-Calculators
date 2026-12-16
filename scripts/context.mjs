@@ -24,14 +24,50 @@ function owners(id){
     test,'tools.json'
   ])];
 }
-if(topic==='--check'){
+// Only the three marked lists are generated. Keep prose and line endings intact.
+async function syncAgents(write){
+  const {languages}=await import('./locales.mjs');
+  const file='AGENTS.md',before=read(file);
+  const lists=[
+    ['Tools',Object.keys(tools)],
+    ['Shared topics',Object.keys(shared)],
+    ['Locales',['en',...languages]]
+  ];
+  let next=before;
+  for(const [label,ids] of lists){
+    if(!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!/^[\w.-]+$/.test(id)))
+      throw Error('Review '+label+' in the source before refreshing '+file);
+    const marker='<!-- context:'+label+' -->';
+    const lines=next.split(/\r?\n/).filter(line=>line.endsWith(marker));
+    if(lines.length!==1||!lines[0].startsWith('- **'+label+' ('))
+      throw Error('Restore one generated '+label+' list in '+file);
+    const list='- **'+label+' ('+ids.length+')** '+ids.map(id=>'`'+id+'`').join(', ')+' '+marker;
+    next=next.replace(lines[0],list);
+  }
+  if(next===before){
+    if(write)console.log('AGENTS.md lists are current');
+    return;
+  }
+  if(!write){
+    console.warn('Refresh AGENTS.md with node scripts/context.mjs --sync-agents');
+    return;
+  }
+  fs.writeFileSync(new URL(file,root),next);
+  console.log('Updated AGENTS.md lists');
+}
+if(topic==='--sync-agents'&&!args.length){
+  await syncAgents(true);
+}else if(topic==='--check'){
   for(const id of topics)for(const refs of [owners(id),...Object.values(focus[id]||{})])refs.forEach(source);
   console.log('Source map checked for '+topics.length+' topics');
+  // Documentation drift is advisory. Source and anchor errors above still fail.
+  try{await syncAgents(false)}catch(error){console.warn('Review AGENTS.md:',error.message)}
 }else{
   const format=args.find(a=>a.startsWith('--')),part=args.find(a=>!a.startsWith('--'));
   const sections=Object.keys(focus[topic]||{});
   if(!topics.includes(topic)||args.length>Number(!!format)+Number(!!part)||part&&!sections.includes(part)||format&&!['--measure','--summary','--index'].includes(format)){
     console.error('Usage: node scripts/context.mjs <topic> [section] [--measure|--summary|--index]');
+    console.error('       node scripts/context.mjs --check | --sync-agents');
     console.error(topics.join(' '),sections.join(' '));process.exit(1);
   }
   const refs=part?focus[topic][part]:owners(topic);
