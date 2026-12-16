@@ -39,7 +39,9 @@ Add `--refresh-ms 100` to expire the disposable access token before each measure
 
 For example, a 150 ms identity check alongside a 100 ms settings read adds 50 ms to the account request when no refresh is needed. Public assets can still be loading during those 50 ms. To measure the effect on the dashboard, compare `ready` with a run using `--auth-ms 0` and the same other delays. Authentication still runs in both cases.
 
-On a deployed account Worker with timing support, open the browser's Network panel and look at the **Server-Timing** response header for a successful `POST /api/load`. The three durations are local to that request. The app does not record or report them. Avoid sharing cookies, request bodies, settings or network captures.
+For a real return after updating both the site and account Worker, record a page reload in the browser's Performance panel. Use the time from navigation to the top page's `codex-launch-ready` mark. The Network panel shows the **Server-Timing** header on the same successful `POST /api/load`. Calculate `100 × (refresh + max(0, identity − settings)) / ready` with all four values in milliseconds. This estimates the share of the launch interval spent on authentication beyond the settings read. Public files may load during that interval.
+
+The mark has no payload and stays in the current document. The app never saves or uploads these timings. Avoid sharing cookies, request bodies, settings or network captures.
 
 ### Check all localized layouts
 

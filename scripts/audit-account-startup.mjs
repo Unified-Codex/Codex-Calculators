@@ -56,11 +56,15 @@ export async function auditStartup({values,browser,open,setup,destination,origin
             const files=await page.frameLocator('iframe').locator('body').evaluate(()=>performance.getEntriesByType('resource')
               .filter(r=>/\/(?:css\/bundle\.css|js\/generated-home\.js)$/.test(new URL(r.name).pathname)).length);
             assert.equal(files,cache==='cold'?2:0,'Shared styles and scripts must load once cold and reuse verified bytes warm');
-            const timing=await page.evaluate(url=>{
+            const timing=await page.evaluate(({url,build})=>{
               const entry=performance.getEntriesByName(url)[0];
-              return {ready:Math.round(performance.getEntriesByName('signed-in-ready')[0].startTime),
+              const event=performance.getEntriesByName('signed-in-ready','mark')[0].startTime;
+              const marks=performance.getEntriesByName('codex-launch-ready','mark');
+              if(build==='current'&&(marks.length!==1||marks[0].startTime>event))
+                throw Error('Expected one browser timing mark before the ready event');
+              return {ready:Math.round(event),
                 loadStart:Math.round(entry.startTime),loadEnd:Math.round(entry.responseEnd)};
-            },origin+'/api/load');
+            },{url:origin+'/api/load',build});
             assert.equal(transfers.get('/api/load'),1,'Expected one session check per open');
             assert(timing.ready>=timing.loadEnd,'Dashboard was ready before the session check');
             // Only the tail past the parallel settings read is exclusive to

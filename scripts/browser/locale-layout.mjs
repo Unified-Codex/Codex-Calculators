@@ -25,7 +25,8 @@ async function inspect(body,view){
     if(!el.offsetWidth||!el.checkVisibility()||el.closest('details:not([open])')&&!el.closest('summary'))continue;
     const tag=el.id||el.tagName+'.'+el.className;
     const name=el.innerText||el.getAttribute('aria-label')||el.title||el.placeholder||el.value||'';
-    if(el.scrollWidth>el.clientWidth+4&&el.clientWidth>15&&!el.matches('input,select')&&
+    const tolerance=el.matches('.ar-star')?0:4;
+    if(el.scrollWidth>el.clientWidth+tolerance&&el.clientWidth>15&&!el.matches('input,select')&&
        !el.querySelector('svg')&&getComputedStyle(el).overflowX!=='auto')problems.push('text overflow '+tag);
     if(el.matches('button,[role=button],a')&&!name.trim()&&!el.getAttribute('aria-labelledby'))problems.push('empty control '+tag);
     if(/\{[a-z_]+\}|undefined|NaN|�/.test(name))problems.push('unresolved text '+tag);

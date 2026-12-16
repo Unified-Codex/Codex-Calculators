@@ -582,7 +582,11 @@ function mount(route=target,retry=false,preparing=false) {
         return;
       }
       if(data.ready){
-        frame.removeAttribute('aria-busy');window.codexLaunchComplete();
+        frame.removeAttribute('aria-busy');
+        // Match the benchmark's end point in this tab's Performance panel.
+        // One timestamp only, without a tool name, session details or upload.
+        if(!window.codexLaunchReady)try{performance.mark('codex-launch-ready')}catch{}
+        window.codexLaunchComplete();
         if(restored){
           $('moveSummary').textContent=moveLabels.done.replace('{n}',String(restored.count));
           $('moveStop').textContent=moveLabels.close;

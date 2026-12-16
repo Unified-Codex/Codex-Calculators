@@ -1347,6 +1347,7 @@ async function checkEarlyReturn(){
       if(change==='none'){
         const frame=page.frameLocator('iframe[title="Unified Tools"]');
         await frame.locator('#calculatorHome').waitFor();
+        await page.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
         assert.equal(await frame.locator('html').getAttribute('data-pal'),'gold');
       }else{
         await page.locator(change==='guest'?'#calculatorHome':'#google').waitFor();
@@ -1354,6 +1355,8 @@ async function checkEarlyReturn(){
         assert.notEqual(await page.locator('html').getAttribute('data-pal'),'gold');
       }
       assert.equal(reads,['login','logout'].includes(change)?2:1);
+      assert.equal(await page.evaluate(()=>performance.getEntriesByName('codex-launch-ready','mark').length),
+        change==='none'?1:0,'Only a verified frame can mark a signed-in launch');
       assert(await page.evaluate(()=>!window.codexOpening&&!localStorage.getItem('rc-pal')));
     }finally{gate.resolve();await context.close()}
   }
