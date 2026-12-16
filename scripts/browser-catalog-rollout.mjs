@@ -131,3 +131,6 @@ try{
     finally{site.close()}
   }
 }finally{await browser.close()}
+
+// Isolated comparison on the diagnostic branch only, after the normal catalog checks.
+if(process.env.GITHUB_REF==='refs/heads/codex/compare-invigoration-oracle')await import('./audit-invigorations.mjs');
