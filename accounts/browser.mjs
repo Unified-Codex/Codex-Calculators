@@ -285,6 +285,7 @@ async function checkActions(context,width){
   await at('#invWeeks article').nth(5).waitFor();
   assert.equal(await at('#invTag').innerText(),'Nintendo Switch · #867');
   await at('#invigorationsApp [data-calc-back]').click();
+  await at('#codexClockFormat').selectOption('h23');
   await at('[data-open-calculator="arbitrations"]').click();
   await at('#arbitrationsApp:not([aria-busy])').waitFor();
   await at('#arbColors').click();await at('#arbColorMode').selectOption('row');
@@ -310,6 +311,7 @@ async function checkActions(context,width){
   await at('#rivenApp:not([aria-busy])').waitFor();
   const stored=await at('body').evaluate(()=>Object.fromEntries(['codex-arbitrations-v1-palette','codex-arbitrations-v1',
     'codex-arbitrations-v1-configs','riven-calculator-saved-setups-v1'].map(k=>[k,JSON.parse(window.codexMemory.getItem(k))])));
+  assert.equal(await at('#codexClockFormat').inputValue(),'h23','The saved account restores the clock format');
   assert.equal(stored['codex-arbitrations-v1-palette'].mode,'row');
   assert.equal(stored['codex-arbitrations-v1'].q,'level > 80');
   assert.equal(stored['codex-arbitrations-v1-configs'].active,'c:Launch');

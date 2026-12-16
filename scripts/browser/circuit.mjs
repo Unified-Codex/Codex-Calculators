@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 
 export default async function circuit({$,page,wait,welcome}){
   const key='codex-circuit-wishlist-v1';
+  await $('#codexClockFormat').selectOption('h12',{force:true});
+  assert.match(await $('#circuitResetWhen').innerText(),/AM|PM/);
+  await $('#codexClockFormat').selectOption('h23',{force:true});
+  assert.doesNotMatch(await $('#circuitResetWhen').innerText(),/AM|PM/);
+  await $('#codexClockFormat').selectOption('auto',{force:true});
   // A concurrent Steel Path edit lands before the normal view gets its
   // storage event. Both stars must survive after the write and reload.
   await page.evaluate(key=>{

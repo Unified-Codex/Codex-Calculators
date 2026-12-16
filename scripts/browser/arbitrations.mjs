@@ -147,6 +147,13 @@ export default async function arbitrations({$,page,wait,overflow,width,ctx,check
   await $('#arbCompareSearch').press('Enter');
   await settle();
   assert.equal(await $('#arbCompare').inputValue(),'Asia/Tokyo');
+  const clockCell=$('#arbRows .ar-when').first();
+  await $('#codexClockFormat').selectOption('h12',{force:true});
+  assert.equal(((await clockCell.innerText()).match(/AM|PM/g)||[]).length,2,'Both timezones use the chosen cycle');
+  await $('#codexClockFormat').selectOption('h23',{force:true});
+  assert.doesNotMatch(await clockCell.innerText(),/AM|PM/);
+  assert.match(await clockCell.locator('small').innerText(),/\d{2}:\d{2}/);
+  await $('#codexClockFormat').selectOption('auto',{force:true});
   assert.equal(await $('#codexTimezone').inputValue(),'auto');
   await $('#arbCompareSearch').fill('UTC');await $('#arbCompareSearch').press('Enter');
   await settle();

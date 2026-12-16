@@ -103,6 +103,7 @@
     };
     controls.set(scope,{render,refresh,preview});
     document.addEventListener('codex-language-changed',render);
+    document.addEventListener('codex-timezone-change',render);
     render();
   }
   const opened=Date.now();

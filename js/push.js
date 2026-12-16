@@ -63,8 +63,9 @@
     const {code,reason,retryAt}=publicFailure(error),index=limitReasons.indexOf(reason);
     if(code!=='limit'||index<0)return '';
     const words=(limitWords[locale]||limitWords.en).split('|');
-    const time=retryAt?new Intl.DateTimeFormat(Object.hasOwn(limitWords,locale)?locale:'en',
-      {timeStyle:'medium'}).format(retryAt):'';
+    const lang=Object.hasOwn(limitWords,locale)?locale:'en';
+    const time=retryAt?(window.codexTime?.format(retryAt,{timeStyle:'medium'},lang)
+      ??new Intl.DateTimeFormat(lang,{timeStyle:'medium'}).format(retryAt)):'';
     return words[index]+(time?' '+words[5].replace('{time}',time):'');
   }
   const unavailable=(status,body)=>{

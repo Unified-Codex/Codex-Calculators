@@ -163,8 +163,26 @@ try {
     assert((await $('#codexTimezoneResults').innerText()).includes('Buenos Aires, Argentina'));
     await zoneInput.fill('new york');await zoneInput.press('Enter');
     assert.equal(await $('#codexTimezone').inputValue(),'America/New_York');
+    const cycle=$('#codexClockFormat');
+    assert.equal(await cycle.inputValue(),'auto');
+    const clockSamples=()=>page.evaluate(()=>{
+      const options={hour:'numeric',minute:'2-digit',hour12:false};
+      // January 2 in New York at midnight, noon and 1 PM.
+      return [5,17,18].map(hour=>window.codexTime.format(Date.UTC(2026,0,2,hour,5),options,'en-US').replace(/\s/g,' '));
+    });
+    await cycle.selectOption('h23');
+    assert.deepEqual(await clockSamples(),['00:05','12:05','13:05']);
+    assert.equal(await page.evaluate(()=>codexTime.format(Date.UTC(2026,0,2,5,5),{timeStyle:'medium'},'en-US')),'00:05:00');
+    await cycle.selectOption('h12');
+    assert.deepEqual(await clockSamples(),['12:05 AM','12:05 PM','1:05 PM']);
+    assert(await cycle.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&el.getBoundingClientRect().left>=0));
     await zoneInput.fill('auto');await zoneInput.press('Enter');
     assert.equal(await $('#codexTimezone').inputValue(),'auto');
+    assert.equal(await cycle.inputValue(),'h12');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-timezone-preference-v1')),'h12/auto');
+    await cycle.selectOption('auto');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-timezone-preference-v1')),'auto');
+    console.log('Clock format passed at midnight, noon and afternoon, '+width);
     assert.equal(await $('[data-open-calculator]').count(),Object.keys(registry).length);
     assert.equal(await $('script[src*="guncoData.js"],script[src*="generated-riven.js"],script[src*="generated-notes.js"]').count(),0);
     const palettes=[...new Set([...fs.readFileSync(path.join(root,'css/themes.css'),'utf8').matchAll(/data-pal="([^"]+)"/g)].map(m=>m[1]))];

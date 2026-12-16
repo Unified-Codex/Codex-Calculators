@@ -33,3 +33,20 @@
 #arbitrationsApp #arbCompareResults button{background:transparent;border:0;color:var(--text)}
 #arbitrationsApp #arbCompareResults button:is(:hover,.codex-zone-active){background:var(--acc);color:var(--accfg)}
 .codex-zone-option>span:first-child{min-width:0;overflow-wrap:anywhere}
+
+#calculatorHome .codex-clock{position:relative;flex:none}
+#calculatorHome .codex-clock svg{position:absolute;inset-inline-start:9px;top:50%;transform:translateY(-50%);width:16px;height:16px;fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+#calculatorHome #codexClockFormat{width:auto;min-height:36px;padding-inline-start:30px;cursor:pointer}
+#calculatorHome #codexClockFormat:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(min-width:621px) and (max-width:1100px){
+  #calculatorHome .calc-topline #codexZonePicker{width:clamp(185px,21vw,240px)}
+}
+@media(max-width:620px){
+  #calculatorHome .calc-topline .codex-zone-box{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+  #calculatorHome .calc-topline #codexZonePicker{position:static}
+  #calculatorHome #codexClockFormat{min-height:44px}
+}
+@media(max-width:460px){
+  #calculatorHome .calc-topline .codex-zone-box{grid-template-columns:minmax(0,1fr) auto}
+  #calculatorHome .codex-zone-box>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}

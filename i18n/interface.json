@@ -59,6 +59,54 @@
     "ja": "ドラッグまたは矢印キーで並べ替え",
     "ar": "اسحب أو استخدم مفاتيح الأسهم لتغيير الترتيب"
   },
+  "Time format": {
+    "es": "Formato de hora",
+    "pt": "Formato de hora",
+    "fr": "Format de l’heure",
+    "ru": "Формат времени",
+    "de": "Zeitformat",
+    "it": "Formato orario",
+    "pl": "Format czasu",
+    "zh": "时间格式",
+    "ja": "時刻表示",
+    "ar": "تنسيق الوقت"
+  },
+  "Auto": {
+    "es": "Auto",
+    "pt": "Auto",
+    "fr": "Auto",
+    "ru": "Авто",
+    "de": "Auto",
+    "it": "Auto",
+    "pl": "Auto",
+    "zh": "自动",
+    "ja": "自動",
+    "ar": "تلقائي"
+  },
+  "12h": {
+    "es": "12 h",
+    "pt": "12 h",
+    "fr": "12 h",
+    "ru": "12 ч",
+    "de": "12 h",
+    "it": "12 h",
+    "pl": "12 h",
+    "zh": "12小时",
+    "ja": "12時間",
+    "ar": "12 س"
+  },
+  "24h": {
+    "es": "24 h",
+    "pt": "24 h",
+    "fr": "24 h",
+    "ru": "24 ч",
+    "de": "24 h",
+    "it": "24 h",
+    "pl": "24 h",
+    "zh": "24小时",
+    "ja": "24時間",
+    "ar": "24 س"
+  },
   "Search and select timezone": {
     "es": "Buscar y seleccionar zona horaria",
     "pt": "Buscar e selecionar o fuso horário",

@@ -203,7 +203,7 @@ const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown abo
     const diff=Math.max(0,Math.floor((next-now)/1000));
     const days=Math.floor(diff/86400),hrs=Math.floor((diff%86400)/3600),minutes=Math.floor((diff%3600)/60),seconds=diff%60;
     $('weeklyCountdown').textContent=`${days}d ${String(hrs).padStart(2,'0')}h ${String(minutes).padStart(2,'0')}m ${String(seconds).padStart(2,'0')}s`;
-    const key=[next,locale(),window.codexTime.zone()].join('|');
+    const key=[next,locale(),window.codexTime.zone(),window.codexTime.cycle()].join('|');
     if(key===resetLabelKey)return;
     resetLabelKey=key;
     let display='Monday 00:00 UTC';

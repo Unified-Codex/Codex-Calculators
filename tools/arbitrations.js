@@ -91,7 +91,8 @@ const rank=n=>overrides[n.id]||n.grade;
 const rankName=g=>g==='?'?words[35]:g;
 const moment=t=>new Date(t*1000);
 function formatters(){
-  const zone=window.codexTime.zone(),clock={hour:'numeric',minute:'2-digit'},date={weekday:'short',month:'short',day:'numeric'};
+  const zone=window.codexTime.zone(),date={weekday:'short',month:'short',day:'numeric'};
+  const clock=window.codexTime.clockOptions({hour:'numeric',minute:'2-digit'});
   timeFmt=new Intl.DateTimeFormat(lang,{...clock,timeZone:zone});
   dateFmt=new Intl.DateTimeFormat(lang,{...date,timeZone:zone});
   compareFmt=$('Compare').value?new Intl.DateTimeFormat(lang,{...clock,weekday:'short',timeZone:$('Compare').value}):null;

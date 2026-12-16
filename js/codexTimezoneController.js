@@ -7,6 +7,7 @@ const results=document.getElementById('codexTimezoneResults');
 const toggle=document.getElementById('codexTimezoneToggle');
 if(!chooser||!field||!picker||!results||!toggle)return;
 const KEY='codex-timezone-preference-v1';
+const clock=document.getElementById('codexClockFormat');
 const browser=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch{return 'UTC'}})();
 const normal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 const alias={'America/New_York':'eastern est edt newyork nyc','America/Chicago':'central cst cdt','America/Denver':'mountain mst mdt','America/Los_Angeles':'pacific pst pdt la','America/Phoenix':'arizona mst','America/Toronto':'eastern canada','America/Vancouver':'pacific canada','Europe/London':'britain uk england bst gmt','Europe/Dublin':'ireland','Asia/Kolkata':'india ist','Asia/Tokyo':'japan jst','Asia/Singapore':'sgt','Asia/Dubai':'uae gulf','Australia/Sydney':'australia aest aedt','Pacific/Auckland':'new zealand nzst nzdt'};
@@ -463,7 +464,16 @@ function withOffset(item){
   }
 }
 // Only resolve the detected and saved zones at startup.
-let pref='auto';try{pref=localStorage.getItem(KEY)||'auto'}catch{}
+// Keep the zone and optional hour cycle in the existing synced setting.
+// A bare IANA zone (or auto) is the original setting and retains its defaults.
+function readSetting(raw){
+  const match=/^(h12|h23)\/(.+)$/.exec(raw||'');
+  return match?{cycle:match[1],zone:match[2]}:{cycle:'auto',zone:raw||'auto'};
+}
+let stored;
+try{stored=localStorage.getItem(KEY)}catch{}
+let {cycle,zone:pref}=readSetting(stored);
+clock.value=cycle;
 const list=[],byName=new Map(),regions=new Map(locations.map(([cc,id])=>[id,cc]));
 function addZone(id){
   if(!id||id==='auto')return;
@@ -521,10 +531,19 @@ chooser.value=pref;
 populate();
 function zone(){return pref==='auto'?browser:pref}
 const formats=new Map();
+// Only change clock labels. Date-only labels, offsets and schedule math use
+// their own formatting rules regardless of the selected display cycle.
+function clockOptions(options){
+  if(cycle==='auto'||(!options.hour&&!options.timeStyle))return options;
+  const opts={...options,hourCycle:cycle};
+  delete opts.hour12;
+  if(opts.hour)opts.hour=cycle==='h23'?'2-digit':'numeric';
+  return opts;
+}
 function format(date,options={},language){
   let loc=language||document.documentElement.lang||'en';
   if(loc==='zh')loc='zh-CN';if(loc==='pt')loc='pt-BR';
-  const opts={...options,timeZone:zone()};
+  const opts={...clockOptions(options),timeZone:zone()};
   try{
     const key=JSON.stringify([loc,opts]);
     if(!formats.has(key)){
@@ -534,7 +553,7 @@ function format(date,options={},language){
     return formats.get(key).format(new Date(date));
   }catch{return new Date(date).toUTCString()}
 }
-window.codexTime={zone,format,detected:browser,city:id=>list.find(z=>z.value===canonical(id)||z.value===id)?.city||id};
+window.codexTime={zone,format,clockOptions,cycle:()=>cycle,detected:browser,city:id=>list.find(z=>z.value===canonical(id)||z.value===id)?.city||id};
 function bindPicker({chooser,field,picker,results,toggle,zones,pref,commit}){
 let matches=[];let active=-1;let isOpen=false;
 const current=()=>zones.find(z=>z.value===pref)||zones[0];
@@ -646,16 +665,26 @@ return (value,label,hint)=>{
   close();reflect();
 };
 }
-const reflectZone=bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
-  pref=value;window.codexPreferences.write(KEY,pref);
+function saveSetting(){
+  window.codexPreferences.write(KEY,cycle==='auto'?pref:cycle+'/'+pref);
   document.dispatchEvent(new Event('codex-timezone-change'));
+}
+const reflectZone=bindPicker({chooser,field,picker,results,toggle,zones,pref,commit:value=>{
+  pref=value;saveSetting();
 }});
+clock.addEventListener('change',()=>{
+  cycle=clock.value;
+  saveSetting();
+});
 window.codexPreferences.watch(KEY,value=>{
-  const next=resolve(value)||'auto';
-  if(next===pref)return;
-  pref=next;
-  if(!zones.some(z=>z.value===pref))zones.push(addZone(value));
-  reflectZone(pref,zones[0].label,field.placeholder);
+  const setting=readSetting(value),next=resolve(setting.zone)||'auto';
+  if(next===pref&&cycle===setting.cycle)return;
+  clock.value=cycle=setting.cycle;
+  if(next!==pref){
+    pref=next;
+    if(!zones.some(z=>z.value===pref))zones.push(addZone(setting.zone));
+    reflectZone(pref,zones[0].label,field.placeholder);
+  }
   document.dispatchEvent(new Event('codex-timezone-change'));
 });
 window.codexTime.bindComparison=(picker,commit)=>{

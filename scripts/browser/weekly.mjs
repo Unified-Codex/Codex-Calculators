@@ -32,6 +32,11 @@ export default async function weekly({$,page,wait,welcome}){
   await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
   assert.equal(await counter.innerText(),'1 / 1');
   assert(await add.isDisabled());
+  await $('#codexClockFormat').selectOption('h12',{force:true});
+  assert.match(await $('#weeklyResetDate').innerText(),/AM|PM/);
+  await $('#codexClockFormat').selectOption('h23',{force:true});
+  assert.doesNotMatch(await $('#weeklyResetDate').innerText(),/AM|PM/);
+  await $('#codexClockFormat').selectOption('auto',{force:true});
   const calls=await page.evaluate(()=>{
     const format=window.codexTime.format;
     let n=0;
