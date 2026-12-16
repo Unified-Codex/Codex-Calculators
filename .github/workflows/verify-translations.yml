@@ -165,7 +165,7 @@ jobs:
           path: redirect-dist
   # Keep a single required status and one source of release manifests.
   verify:
-    needs: [changes, build, browsers]
+    needs: [changes, build, browsers, accounts, migration]
     if: always() && needs.changes.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -173,11 +173,22 @@ jobs:
       root: ${{ needs.build.outputs.root }}
       redirect: ${{ needs.build.outputs.redirect }}
     steps:
-      - name: Require the build and every browser job
+      - name: Require the build and every browser, account and migration job
         run: |
+          set -euo pipefail
           test "${{ needs.changes.result }}" = success
           test "${{ needs.build.result }}" = success
           test "${{ needs.browsers.result }}" = success
+          test "${{ needs.accounts.result }}" = success
+          test "${{ needs.migration.result }}" = success
+      - name: Require both release manifests before promotion
+        env:
+          ROOT_MANIFEST: ${{ needs.build.outputs.root }}
+          REDIRECT_MANIFEST: ${{ needs.build.outputs.redirect }}
+        run: |
+          set -euo pipefail
+          test -n "$ROOT_MANIFEST"
+          test -n "$REDIRECT_MANIFEST"
   promote:
     needs: [verify, accounts, migration]
     if: inputs.catalog_sha != '' && github.ref == 'refs/heads/main'
