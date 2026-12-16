@@ -267,7 +267,11 @@ for(const [i,name] of arcana.entries()){
   const node=()=>({connect(){},disconnect(){},gain:param(),frequency:param(),start(){},stop(){}});
   class Audio {
     constructor(){context=this;this.state='suspended';this.sampleRate=44100;this.currentTime=0;this.destination={};}
-    createGain(){return node()}
+    createGain(){
+      const gain=node();
+      if(!this.master){this.master=gain;gain.gain.setValueAtTime=v=>{this.level=v}}
+      return gain;
+    }
     createBuffer(){return {}}
     createBufferSource(){return {...node(),start(){primes++}}}
     createOscillator(){return {...node(),start(){starts++}}}
@@ -288,6 +292,7 @@ for(const [i,name] of arcana.entries()){
   assert.equal(starts,0);
   context.finish();await new Promise(resolve=>setImmediate(resolve));
   assert(starts>0);assert(player.ready());
+  assert.equal(context.level,(55/100)**1.5*.48,'Set gain before the first sample');
   const count=starts;
   context.state='interrupted';
   player.play('void',55);player.stop();

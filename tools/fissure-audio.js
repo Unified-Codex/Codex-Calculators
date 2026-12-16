@@ -94,7 +94,11 @@ window.createFissureAudio=function(enabled=()=>false){
     if(mediaURL){URL.revokeObjectURL(mediaURL);mediaURL=null}
   }
   function volume(value){
-    if(output)output.gain.setTargetAtTime((value/100)**1.5*.48,ctx.currentTime,.012);
+    if(!output)return;
+    const level=(value/100)**1.5*.48;
+    // Set the first sample to the requested level. Ramp only active slider edits.
+    if(active)output.gain.setTargetAtTime(level,ctx.currentTime,.012);
+    else output.gain.setValueAtTime(level,ctx.currentTime);
   }
   function playMedia(id,value,request,declined){
     try{

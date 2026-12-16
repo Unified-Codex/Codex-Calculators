@@ -23,7 +23,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   volume.value=Number(prefs.volume)||55;
   const feedback=i=>get('AudioStatus').textContent=labels[i]||'';
   // A clip can change while every visible preference stays the same.
-  let clipRevision=prefs.clipRevision||'',clipRequest=0;
+  let clipRevision=prefs.clipRevision||'',clipRequest=0,selection=0;
   function persist(fields,change,focusId){
     window.codexPreferences.edit(storageKey,()=>{
       const latest=read(storageKey,{});
@@ -150,13 +150,13 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
   search.addEventListener('input',render);
   saved.addEventListener('click',()=>{only=!only;search.value='';render()});
   sound.addEventListener('change',()=>{
-    cue=sound.value;player.stop();feedback(-1);unlock();if(!window.codexMemory||cue!=='custom')persist({sound:cue});summary();visibility();play(true);
+    selection++;cue=sound.value;player.stop();feedback(-1);unlock();if(!window.codexMemory||cue!=='custom')persist({sound:cue});summary();visibility();play(true);
   });
   volume.addEventListener('input',()=>{player.volume(Number(volume.value));persist({volume:volume.value})});
   get('Preview').addEventListener('click',()=>{feedback(-1);unlock();play(true)});
   get('File').addEventListener('change',async e=>{
     const file=e.target.files[0];if(!file)return;
-    const request=++clipRequest;
+    const request=++clipRequest,choice=selection;
     e.target.value='';player.unlock();clipLoading=true;
     try{
       if(file.size>2097152)throw Error();
@@ -165,9 +165,13 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
       await clips.save(file);
       if(request!==clipRequest)return;
       clipRevision=crypto.randomUUID();
-      player.clip(buffer);custom=file;cue='custom';
-      if(!window.codexMemory)persist({sound:cue,clipRevision});
-      options();feedback(-1);play(true);visibility();
+      // A preset chosen while the file decoded takes precedence over auto-preview.
+      player.clip(buffer);custom=file;
+      if(choice===selection)cue='custom';
+      if(!window.codexMemory)persist(choice===selection?{sound:cue,clipRevision}:{clipRevision});
+      options();feedback(-1);
+      if(choice===selection)play(true);
+      visibility();
     }catch{if(request===clipRequest)feedback(18)}finally{if(request===clipRequest)clipLoading=false}
   });
   get('Delete').addEventListener('click',async()=>{
@@ -188,7 +192,7 @@ window.createFissureFavorites=({get,group,isTau,TAU,names,render,visibility,curr
     const localClip=window.codexMemory&&custom&&prev==='custom';
     cue=localClip?'custom':ids.includes(next.sound)?next.sound:'void';
     volume.value=Number(next.volume)||55;
-    if(prev!==cue)player.stop();
+    if(prev!==cue){selection++;player.stop()}
     player.volume(Number(volume.value));
     if(!window.codexMemory&&clipRevision!==(next.clipRevision||'')){
       clipRevision=next.clipRevision||'';

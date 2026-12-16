@@ -72,6 +72,10 @@ async function checkDrag(page){
     await page.keyboard.press('Escape');await page.mouse.up();
     assert.equal(await page.locator('.pt-floating,.pt-drop,.pt-target').count(),0);
     assert.equal(await page.locator('#ptBoard .pt-empty').count(),12);
+    // A previous keyboard selection must not determine where the dragged Joker can land.
+    await card(0).press('Space');
+    assert.equal(await card(0).getAttribute('aria-pressed'),'true');
+    assert(await slot(0).isEnabled());assert(await slot(4).isDisabled());
     // Exercise real touch events on the phone layout, including OS cancellation.
     if(page.viewportSize().width===393&&page.context().browser().browserType().name()==='chromium'){
       const session=await page.context().newCDPSession(page);

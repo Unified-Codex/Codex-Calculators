@@ -53,6 +53,24 @@ export default async function fissures({$,page,wait,overflow}){
   const played=await page.evaluate(()=>{window.restoreClips();return window.clipStarts});
   assert.equal(played.length,clips.length);
   assert(played.every(([hz,sec,audible])=>hz===16000&&sec>.5&&sec<5&&audible));
+  // Choosing a preset during a slow private upload must not auto-play the file.
+  await page.evaluate(()=>{
+    const proto=AudioContext.prototype,decode=proto.decodeAudioData;
+    proto.decodeAudioData=async function(...args){
+      proto.decodeAudioData=decode;
+      const result=await decode.apply(this,args);
+      return new Promise(resolve=>{window.finishUpload=()=>resolve(result)});
+    };
+  });
+  await $('#fxFile').setInputFiles(testClip());
+  await wait(()=>!!window.finishUpload);
+  await $('#fxSound').selectOption('ordis');
+  await page.evaluate(()=>{window.finishUpload();delete window.finishUpload});
+  await wait(()=>!document.querySelector('#fxDelete').hidden);
+  await settle();
+  assert.equal(await $('#fxSound').inputValue(),'ordis');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-fissure-favorites-v1')).sound),'ordis');
+  await $('#fxDelete').click();await wait(()=>document.querySelector('#fxDelete').hidden);
   await $('#fxFile').setInputFiles(testClip());
   await wait(()=>document.querySelector('#fxSound').value==='custom');
   await settle();
