@@ -5,10 +5,32 @@ on:
       candidate:
         type: string
         required: true
+      shards:
+        type: string
+        required: true
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        # A manual standalone account run still exercises the entire suite.
+        shard: ${{ fromJSON(inputs.shards || '["all"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.candidate || github.sha }}
+      - uses: ./.github/actions/setup-chromium
+      - run: node scripts/build.mjs && node accounts/build.mjs
+      - run: xvfb-run -a -s "-screen 0 4096x2400x24" node accounts/browser.mjs --shard "$SHARD"
+        env:
+          CODEX_NATIVE_HEADED: "1"
+          SHARD: ${{ matrix.shard }}
   accounts:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -25,10 +47,6 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check alert transport in the deployed Worker runtime
         run: node push/runtime-check.mjs
-      - run: npx playwright install --with-deps chromium
-      - run: xvfb-run -a -s "-screen 0 4096x2400x24" node accounts/browser.mjs
-        env:
-          CODEX_NATIVE_HEADED: "1"
       - name: Validate the isolated Worker bundle without deploying
         run: npx --yes wrangler@4.173.1 deploy --dry-run --config accounts/wrangler.jsonc
         env:

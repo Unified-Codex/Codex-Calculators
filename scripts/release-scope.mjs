@@ -8,6 +8,7 @@ const development=new Set([
   '.editorconfig','.gitignore','.github/dependabot.yml',
   'accounts/.gitignore','push/.gitignore',
   '.github/workflows/verify-translations.yml','.github/workflows/coin-browsers.yml','.github/workflows/portau.yml',
+  '.github/workflows/accounts.yml','.github/workflows/migration.yml','.github/actions/setup-chromium/action.yml',
   'scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs',
   'scripts/audit-alerts.mjs','scripts/audit-rollback.mjs','scripts/audit-startup.mjs',
   'scripts/verify-arbitrations.mjs','scripts/test_catalogs.py'
@@ -29,6 +30,9 @@ export function isDevelopment(file){
 
 export function selectScope({event,ref,base,catalog},git){
   if(catalog||!['push','pull_request','schedule'].includes(event))return {scope:'full'};
+  // Explicit benchmark pushes exercise the same checks as a site candidate.
+  // Main evaluates its own diff, so merging a test-only change stays lightweight.
+  if(event==='push'&&ref?.startsWith('refs/heads/codex/benchmark/'))return {scope:'full'};
   try{
     const scheduled=event==='schedule';
     if(scheduled)base='refs/remotes/origin/hosting/unified-tools';

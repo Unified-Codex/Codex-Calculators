@@ -1,6 +1,7 @@
 import sitewide from './browser/sitewide.mjs';
 import {checkToolIcons} from './browser/icons.mjs';
-import widescreen,{checkDisplay,functionalViewports,layoutDisplays} from './browser/widescreen.mjs';
+import widescreen,{checkDisplay,layoutDisplays} from './browser/widescreen.mjs';
+import {browserPlan} from './browser/plan.mjs';
 import recovery from './browser/recovery.mjs';
 import startup from './browser/startup.mjs';
 import preferences from './browser/preferences.mjs';
@@ -14,7 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const {values} = parseArgs({options: {engine: {type: 'string', default: 'chromium'}, wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, metrics: {type: 'boolean'}}});
+const {values} = parseArgs({options: {engine: {type: 'string', default: 'chromium'}, wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, shard: {type:'string'}, metrics: {type: 'boolean'}}});
+const plan=browserPlan(values);
 const dir = values.dist ? path.join(root, 'dist') : root;
 const registry=JSON.parse(fs.readFileSync(path.join(root,'tools.json'),'utf8'));
 const toolIds = Object.keys(registry);
@@ -37,7 +39,7 @@ const server=http.createServer((req,res)=>{
     res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});
     res.end(JSON.stringify({error:'offline fixture'}));return;
   }
-  // The release job writes the real aggregate after both browser runs.
+  // The separate release build writes the real aggregate.
   if(['visits','site-summary'].some(name=>url.pathname===prefix+'data/'+name+'.json')){
     res.setHeader('Content-Type','application/json');
     res.end(JSON.stringify({count:123456,time:Date.now()}));return;
@@ -61,15 +63,13 @@ const url='http://127.0.0.1:'+server.address().port+prefix;
 let browser;
 try {
   browser = await browserType.launch(edge?{channel:'msedge'}:{});
-  if(!values.wide&&!values.tool){
-    for(const viewport of functionalViewports){
-      const tabs=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce'});
-      await tabs.route('https://**',r=>r.abort());
-      console.log(mode,'sitewide',viewport.width+'x'+viewport.height);
-      try{await sitewide(tabs,url)}finally{await tabs.close()}
-    }
+  for(const viewport of plan.sitewide){
+    const tabs=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce'});
+    await tabs.route('https://**',r=>r.abort());
+    console.log(mode,'sitewide',viewport.width+'x'+viewport.height);
+    try{await sitewide(tabs,url)}finally{await tabs.close()}
   }
-  for(const viewport of values.wide?[]:functionalViewports){
+  for(const viewport of plan.functional){
     const {width,height}=viewport;
     const colorScheme=width===393?'light':'dark';
     let stage = 'setup';
@@ -530,14 +530,14 @@ try {
     }finally{await ctx.close()}
 
   }
-  if(values.wide||!values.tool)await widescreen(browser,url,values.tool?[values.tool]:['home',...toolIds]);
+  if(plan.layout)await widescreen(browser,url,values.tool?[values.tool]:['home',...toolIds]);
  } finally {
   await browser?.close();
   server.close();
 }
 if (values.metrics) {
-  const functional=values.wide?[]:functionalViewports.map(view=>({...view,dpr:1}));
-  const layout=values.wide||!values.tool?layoutDisplays:[];
+  const functional=plan.functional.map(view=>({...view,dpr:1}));
+  const layout=plan.layout?layoutDisplays:[];
   console.log(JSON.stringify({mode, target: values.tool || 'all', toolCount: targets.length,
     viewports:[...new Set([...functional,...layout].map(view=>view.width))],functional,layout,
     elapsedMs: Math.round(performance.now() - started), passed: !process.exitCode}));

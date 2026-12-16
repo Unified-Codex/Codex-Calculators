@@ -19,14 +19,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.candidate || github.sha }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 22
-      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: ./.github/actions/setup-chromium
       - run: node scripts/build.mjs
       - run: node --test feedback/test.mjs
       - run: node hosting/check.mjs
-      - run: npx playwright install --with-deps chromium
       - run: node hosting/browser-www.mjs
       - name: Validate isolated preview, production root and redirect bundles
         run: |

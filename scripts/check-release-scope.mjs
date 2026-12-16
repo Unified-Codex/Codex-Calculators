@@ -12,6 +12,7 @@ const diff=(input,files)=>selectScope(input,()=>files.join('\0')+'\0').scope;
 test('only known development paths bypass a release',()=>{
   const dev=['AGENTS.md','tools/AGENTS.md','README.md','docs/migration/RUNBOOK.md',
     '.editorconfig','.github/workflows/verify-translations.yml','.github/workflows/portau.yml',
+    '.github/workflows/accounts.yml','.github/workflows/migration.yml','.github/actions/setup-chromium/action.yml',
     '.github/workflows/coin-browsers.yml','scripts/release-scope.mjs',
     'scripts/context.mjs','scripts/owners.mjs','scripts/browser/drops.mjs',
     'scripts/check-release-scope.mjs','scripts/test_catalogs.py','accounts/test.mjs','hosting/check-redirect.mjs'];
@@ -33,9 +34,19 @@ test('only known development paths bypass a release',()=>{
 test('development context points to lightweight checks and development files only',()=>{
   const context=execFileSync(process.execPath,['scripts/context.mjs','development'],{encoding:'utf8'});
   const lines=context.trim().split(/\r?\n/);
-  assert.equal(lines.pop(),'node --test scripts/check-release-scope.mjs && node scripts/context.mjs --check');
+  assert.equal(lines.pop(),'node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs && node scripts/context.mjs --check');
   assert(lines.includes('scripts/release-scope.mjs'));
   assert(lines.every(isDevelopment));
+});
+
+test('benchmark branch runs everything while the same test-only diff on main stays lightweight',()=>{
+  const files=['AGENTS.md','scripts/browser.mjs','accounts/browser.mjs','scripts/browser/plan.mjs',
+    'scripts/check-browser-plan.mjs','.github/workflows/accounts.yml','.github/workflows/migration.yml',
+    '.github/actions/setup-chromium/action.yml','.github/workflows/verify-translations.yml'];
+  assert.equal(diff({...main,ref:'refs/heads/codex/benchmark/browser'},files),'full');
+  assert.equal(diff(main,files),'development');
+  assert.equal(diff({event:'schedule'},files),'probe');
+  assert.equal(diff(main,[...files,'js/preferences.js']),'full');
 });
 
 test('manual releases, catalog callers and unknown comparisons keep the full checks',()=>{

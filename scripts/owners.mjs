@@ -11,7 +11,7 @@ export const shared={
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
   translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
-  development:['scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','.github/workflows/verify-translations.yml'],
+  development:['scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','scripts/browser/plan.mjs','scripts/check-browser-plan.mjs','.github/workflows/verify-translations.yml'],
   release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','.github/workflows/verify-translations.yml'],
   offline:['templates/sw.js','scripts/shell.mjs','js/updates.js','js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/launch.js','js/offline.js','css/updates.css','js/catalog-validation.js','scripts/check-offline.mjs'],
   hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/homeToolPersonalizationStyles.css'],

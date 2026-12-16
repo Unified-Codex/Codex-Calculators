@@ -1,6 +1,8 @@
 import {bindings,wireGame} from '../scripts/portau-fixture.mjs';
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
-import {checkDisplay,functionalViewports} from '../scripts/browser/widescreen.mjs';
+import {checkDisplay} from '../scripts/browser/widescreen.mjs';
+import {accountPlan,desktopSize,phone} from '../scripts/browser/plan.mjs';
+import {parseArgs} from 'node:util';
 import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
 import {installFeeds} from '../scripts/browser/feeds.mjs';
 import {chromium} from 'playwright';
@@ -16,9 +18,8 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 let env,rows,authorize;
-const desktopSize=functionalViewports.find(size=>size.width===1440);
-const uhd=functionalViewports.find(size=>size.width===3840);
-const phone={width:393,height:870};
+const {values}=parseArgs({options:{shard:{type:'string'}}});
+const plan=accountPlan(values.shard);
 // Exercise real browser cookie, CORS and sandbox behavior without a public server.
 const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
@@ -2076,13 +2077,10 @@ async function checkFriends(){
     console.log('Live Portau friend requests, acceptance, collapsed invites, reconnects, cancellation, results and removal passed without refresh.');
   }finally{await desktop.close();await mobile.close()}
 }
-try {
-  await checkFriends();
-  for(const size of functionalViewports)await checkSignedFeedback(size);
-  for(const size of functionalViewports)await checkSignedRewards(size);
-  for(const size of functionalViewports)await checkMove(size);
-  for(const size of [desktopSize,uhd])await checkProfiles(size);
-  for(const size of functionalViewports){
+const checks={
+  friends:checkFriends,feedback:checkSignedFeedback,rewards:checkSignedRewards,
+  move:checkMove,profiles:checkProfiles,restart:checkRestart,cached:checkCached,
+  async sync(size){
     await checkDeviceReturn(size);
     console.log('Signed-in actions and tab sync',size);
     const actions=await setup(size);
@@ -2094,11 +2092,22 @@ try {
     await seeded.page.close();
     await sitewide(syncTabs,pages,true);
     await syncTabs.close();
+  },
+  production(){
+    production=true;
+    execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
   }
-  for(const size of [phone,uhd])await checkRestart(size);
-  production=true;
-  execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
-  for(const size of [phone,uhd])await checkCached(size);
+};
+try {
+  // Standalone sync and upgrade jobs have no preceding profile fixture.
+  if(values.shard==='sync'||values.shard==='upgrades'){
+    ({env,rows,authorize}=fake());
+    Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
+  }
+  for(const [name,size] of plan){
+    console.log('Account check',name,size||'');
+    await checks[name](size);
+  }
   assert.deepEqual(issues,[]);
 } finally {
   console.log('Browser errors',issues.slice(0,5));

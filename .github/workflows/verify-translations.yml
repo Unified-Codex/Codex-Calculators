@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     outputs:
+      browsers: ${{ steps.plan.outputs.browsers }}
+      accounts: ${{ steps.plan.outputs.accounts }}
       full: >-
         ${{ steps.select.outputs.scope != 'development' &&
             (steps.select.outputs.scope != 'probe' || steps.live.outcome != 'success') }}
@@ -34,7 +36,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: node --test scripts/check-release-scope.mjs
+      - run: node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs
+      - name: Plan all browser jobs
+        id: plan
+        run: node scripts/browser/plan.mjs >> "$GITHUB_OUTPUT"
       - name: Select checks from the entire change
         id: select
         env:
@@ -87,7 +92,41 @@ jobs:
     uses: ./.github/workflows/accounts.yml
     with:
       candidate: ${{ inputs.catalog_sha || github.sha }}
-  verify:
+      shards: ${{ needs.changes.outputs.accounts }}
+  browsers:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.browsers) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.catalog_sha || github.sha }}
+      - uses: ./.github/actions/setup-chromium
+      - run: node scripts/build.mjs
+      - if: matrix.build == 'dist'
+        run: node scripts/production.mjs
+      - name: Run the complete viewport and report coverage
+        env:
+          SHARD: ${{ matrix.shard }}
+          BUILD: ${{ matrix.build }}
+        run: |
+          set -euo pipefail
+          args=(--shard "$SHARD" --metrics)
+          if [[ "$BUILD" == dist ]]; then args+=(--dist); fi
+          node scripts/browser.mjs "${args[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: browser-traces-${{ matrix.build }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5
+  build:
     needs: changes
     if: needs.changes.outputs.full == 'true'
     outputs:
@@ -107,16 +146,6 @@ jobs:
       - run: python3 scripts/test_catalogs.py
       - run: npm run check
       - run: npm ci --no-audit --no-fund --ignore-scripts
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: chromium-ubuntu24-${{ hashFiles('package-lock.json') }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - run: node scripts/browser.mjs
-      - run: node scripts/production.mjs
-      - run: node scripts/browser.mjs --dist
       - name: Build the production app and the separate Pages redirect
         id: artifacts
         run: |
@@ -130,17 +159,25 @@ jobs:
       - name: Check the production visit snapshot build
         if: github.event_name != 'pull_request'
         run: node scripts/visit-snapshot.mjs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with:
-          name: browser-traces
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 5
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: redirect-dist
+  # Keep a single required status and one source of release manifests.
+  verify:
+    needs: [changes, build, browsers]
+    if: always() && needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      root: ${{ needs.build.outputs.root }}
+      redirect: ${{ needs.build.outputs.redirect }}
+    steps:
+      - name: Require the build and every browser job
+        run: |
+          test "${{ needs.changes.result }}" = success
+          test "${{ needs.build.result }}" = success
+          test "${{ needs.browsers.result }}" = success
   promote:
     needs: [verify, accounts, migration]
     if: inputs.catalog_sha != '' && github.ref == 'refs/heads/main'
