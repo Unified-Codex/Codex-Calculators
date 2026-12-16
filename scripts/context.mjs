@@ -72,7 +72,8 @@ if(topic==='--sync-agents'&&!args.length){
   }
   const refs=part?focus[topic][part]:owners(topic);
   const files=[...new Set(refs.map(ref=>ref.split('#')[0]))];
-  const test='node scripts/build.mjs && node scripts/browser.mjs'+(Object.hasOwn(tools,topic)?' --tool '+topic:'');
+  const test=topic==='development'?'node --test scripts/check-release-scope.mjs && node scripts/context.mjs --check':
+    'node scripts/build.mjs && node scripts/browser.mjs'+(Object.hasOwn(tools,topic)?' --tool '+topic:'');
   const data=tools[topic]?.scripts.filter(p=>p.startsWith('data/')&&p!=='data/bounty-rewards.js')||[];
   if(topic==='riven')data.push('data/riven-stats-and-weapons.js');
   const manifest=[...refs.map(source),!part&&data.length?'Data (search only) '+data.join(' '):'',

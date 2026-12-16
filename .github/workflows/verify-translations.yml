@@ -17,15 +17,79 @@ concurrency:
   group: calculator-checks-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  changes:
+    name: Development checks and release scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    outputs:
+      full: >-
+        ${{ steps.select.outputs.scope != 'development' &&
+            (steps.select.outputs.scope != 'probe' || steps.live.outcome != 'success') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.catalog_sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node --test scripts/check-release-scope.mjs
+      - name: Select checks from the entire change
+        id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CATALOG_SHA: ${{ inputs.catalog_sha }}
+        run: node scripts/release-scope.mjs
+      - name: Check source references and contributor lists
+        if: steps.select.outputs.scope == 'development'
+        run: node scripts/context.mjs --check
+      - name: Run dependency-free checks for test changes
+        if: steps.select.outputs.scope == 'development' && steps.select.outputs.unit_tests == 'true'
+        run: |
+          npm run check
+          node accounts/build.mjs
+          node hosting/check.mjs
+          node hosting/build-redirect.mjs
+          node hosting/check-redirect.mjs
+          node --test accounts/test.mjs feedback/test.mjs hosting/check-live.mjs
+      - name: Check catalog test changes
+        if: steps.select.outputs.scope == 'development' && steps.select.outputs.catalog_tests == 'true'
+        run: |
+          python3 -m pip install --disable-pip-version-check beautifulsoup4==4.14.3
+          python3 scripts/test_catalogs.py
+      # The hosting ref can intentionally trail main after a development push.
+      # Reuse the real release manifests to detect an incomplete deploy on either host.
+      - name: Verify the live files before skipping a scheduled retry
+        id: live
+        if: steps.select.outputs.scope == 'probe'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --ignore-scripts
+          node scripts/build.mjs
+          node scripts/production.mjs --root
+          node hosting/build-redirect.mjs
+          node --input-type=module <<'NODE'
+          import {confirm,manifest} from './hosting/verify-live.mjs';
+          for(const target of ['root','redirect'])
+            await confirm(target,manifest(target),process.env.GITHUB_RUN_ID);
+          NODE
   migration:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     uses: ./.github/workflows/migration.yml
     with:
       candidate: ${{ inputs.catalog_sha || github.sha }}
   accounts:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     uses: ./.github/workflows/accounts.yml
     with:
       candidate: ${{ inputs.catalog_sha || github.sha }}
   verify:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     outputs:
       root: ${{ steps.artifacts.outputs.root }}
       redirect: ${{ steps.artifacts.outputs.redirect }}
@@ -97,10 +161,11 @@ jobs:
   deploy-root:
     if: >-
       always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.changes.result == 'success' && needs.changes.outputs.full == 'true' &&
       vars.UNIFIED_TOOLS_LIVE == 'enabled' &&
       needs.verify.result == 'success' && needs.accounts.result == 'success' && needs.migration.result == 'success' &&
       (needs.promote.result == 'success' || (needs.promote.result == 'skipped' && !inputs.catalog_sha))
-    needs: [verify, accounts, migration, promote]
+    needs: [changes, verify, accounts, migration, promote]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
