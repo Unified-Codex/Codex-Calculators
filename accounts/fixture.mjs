@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import {random,digest,session} from './identity.mjs';
 import {handle} from './routes.mjs';
 import assert from 'node:assert/strict';
+import {setTimeout as wait} from 'node:timers/promises';
 
 function memory(){
   const data=new Map();
   return {get:k=>data.get(k),put:(k,v)=>data.set(k,v),deleteAll:()=>data.clear(),
     setAlarm:time=>data.set('alarm',time),deleteAlarm:()=>data.delete('alarm')};
 }
-export function fake(){
+export function fake(delays={}){
   const origin='https://accounts.invalid';
   let registrations=0;
   const stores=new Map(),users=new Map(),rows=new Map(),issued=new Map();
@@ -67,6 +68,7 @@ export function fake(){
         if(!entry || entry.challenge!==await digest(body.code_verifier))return fail();
         u=entry.user;
       }else if(type==='refresh_token'){
+        if(delays.refresh)await wait(delays.refresh);
         u=refresh.get(body.refresh_token);
         refresh.delete(body.refresh_token);
       }
@@ -86,11 +88,17 @@ export function fake(){
       rows.delete(user.id);
       return Response.json(true);
     }
-    if(path==='/auth/v1/user')return Response.json(user);
+    if(path==='/auth/v1/user'){
+      if(delays.identity)await wait(delays.identity);
+      return Response.json(user);
+    }
     if(path==='/auth/v1/logout'){issued.delete(token);return new Response(null,{status:204})}
     if(path==='/rest/v1/calculator_settings'){
       const old=rows.get(user.id);
-      if(opts.method==='GET')return Response.json(old?[old]:[]);
+      if(opts.method==='GET'){
+        if(delays.settings)await wait(delays.settings);
+        return Response.json(old?[old]:[]);
+      }
       if(opts.method==='POST' && old)return Response.json({},{status:409});
       if(opts.method==='PATCH' && url.searchParams.get('revision')!=='eq.'+old.revision)return Response.json([]);
       const row={revision:body.revision||crypto.randomUUID(),preferences:body.preferences};

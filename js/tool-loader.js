@@ -13,17 +13,9 @@
   };
   const loaded = new Map();
   const ready = new Set();
-  const hints = new Map();
+  const {hints,preload}=window.codexStart;
   const url = path => './' + path + '?v=' + self.CODEX_VERSION;
-  function preload(path) {
-    if (loaded.has(path) || hints.has(path)) return;
-    const hint = document.createElement('link');
-    hint.rel = 'preload';
-    hint.as = 'script';
-    hint.href = url(path);
-    hints.set(path, hint);
-    document.head.append(hint);
-  }
+  const cached=path=>hints.get(path)?.source??window.codexCachedAsset?.(path);
   function script(path,source) {
     if (loaded.has(path)) return loaded.get(path);
     const promise = new Promise((resolve, reject) => {
@@ -52,7 +44,8 @@
   }
   async function stylesheet(path){
     if(loaded.has(path))return loaded.get(path);
-    const source=await window.codexCachedAsset?.(path);
+    const source=await cached(path);
+    if(loaded.has(path))return loaded.get(path);
     if(source){
       const style=document.createElement('style');
       // Inline CSS resolves asset paths relative to the document, not css/.
@@ -88,19 +81,19 @@
   version.addEventListener('click',showNotes);
   window.loadCodexTool = async id => {
     const view = document.getElementById(id + 'App');
-    const paths = window.codexTools[id].scripts;
+    const {scripts:paths,styles=[]}=window.codexTools[id];
     if (!paths.length || ready.has(id) || view.hasAttribute('aria-busy')) return;
     view.querySelector('[data-tool-retry]')?.remove();
     view.setAttribute('aria-busy', 'true');
-    const sources=paths.map(path=>loaded.has(path)?null:window.codexCachedAsset?.(path));
-    if(!window.codexCachedAsset)paths.slice(1).forEach(preload);
+    const sources=paths.map(path=>loaded.has(path)?null:cached(path));
+    if(!window.codexCachedAsset)for(const path of paths.slice(1))if(!loaded.has(path))preload(path);
     const progress = document.createElement('progress');
     progress.setAttribute('aria-label', window.codexTools[id].pageTitle);
     // Most warm loads finish in a frame or two. Avoid a flash and layout shift.
     const delay=setTimeout(()=>view.prepend(progress),180);
     try {
       await Promise.all([
-        ...(window.codexTools[id].styles||[]).map(stylesheet),
+        ...styles.map(stylesheet),
         (async()=>{
           for(const [i,path] of paths.entries())await script(path,await sources[i]);
         })()
@@ -123,7 +116,7 @@
     } finally {
       clearTimeout(delay);
       progress.remove();
-      for (const path of paths) { hints.get(path)?.remove(); hints.delete(path); }
+      for (const path of [...paths,...styles]) { hints.get(path)?.hint?.remove(); hints.delete(path); }
       view.removeAttribute('aria-busy');
     }
   };

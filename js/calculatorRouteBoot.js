@@ -33,4 +33,20 @@
     try{if(localStorage.getItem(key)!=='dashboard')localStorage.setItem(key,'dashboard')}catch{}
   }
   document.documentElement.dataset.calculatorView=view;
+  // Start only the resolved first view. In account mode this script runs
+  // after verification and after the in-memory preferences are installed.
+  const tool=window.codexTools[view],hints=new Map();
+  function preload(path){
+    if(hints.has(path))return;
+    if(window.codexCachedAsset)hints.set(path,{source:window.codexCachedAsset(path)});
+    else{
+      const hint=document.createElement('link');
+      hint.rel='preload';hint.as=path.endsWith('.css')?'style':'script';
+      hint.href='./'+path+'?v='+self.CODEX_VERSION;
+      hints.set(path,{hint});
+      document.head.append(hint);
+    }
+  }
+  Object.assign(window.codexStart,{preload,hints});
+  if(tool)for(const path of [...tool.scripts,...(tool.styles||[])])preload(path);
 })();

@@ -10,7 +10,7 @@ export const shared={
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css','css/dialogs.css','scripts/browser/startup.mjs'],
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
-  translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs'],
+  translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs','scripts/browser/locale-layout.mjs'],
   development:['scripts/dev.mjs','scripts/check-dev.mjs','scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','scripts/browser/plan.mjs','scripts/check-browser-plan.mjs','.github/workflows/verify-translations.yml'],
   release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','.github/workflows/verify-translations.yml'],
   offline:['templates/sw.js','scripts/shell.mjs','js/updates.js','js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/account-hints.js','js/launch.js','js/offline.js','css/updates.css','js/catalog-validation.js','scripts/check-offline.mjs','scripts/audit-account-startup.mjs'],
@@ -68,6 +68,7 @@ export const focus={
   teshin:{alerts:['tools/teshin.js#function observeWeek(','js/alert-tools.js','js/alerts.js','js/push-controls.js','push/missions.mjs','scripts/browser/teshin.mjs'],rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
   nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
   offline:{
+    startup:['js/account-hints.js','js/launch.js#function frameFiles','accounts/account.mjs#function boot','accounts/identity.mjs#function session','accounts/routes.mjs#Server-Timing','accounts/browser.mjs#function checkEarlyReturn','scripts/audit-account-startup.mjs','scripts/check-offline.mjs#function accountHints'],
     catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs'],
     push:['js/alert-tools.js','js/push.js','js/push-controls.js','js/desktop.js','templates/sw.js','push/webpush.mjs','push/store.mjs','push/worker.mjs','push/http.mjs','push/README.md','push/test.mjs','scripts/check-push.mjs','scripts/check-desktop.mjs','scripts/check-offline.mjs']
   }

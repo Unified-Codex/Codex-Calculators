@@ -15,15 +15,19 @@ function median(values){
   return Math.round((sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2);
 }
 
-export async function auditStartup({values,browser,open,setup,destination,origin,transfers,simulate}){
+export async function auditStartup({values,browser,open,setup,destination,origin,transfers,simulate,delays}){
   const samples=number(values.samples??5,1,100);
   const assets=number(values['asset-ms']??40,0,250),load=number(values['load-ms']??200,0,4000);
-  console.log('Signed-in dashboard, added ms per static response / account load',assets,load);
+  const identity=number(values['auth-ms']??0,0,4000);
+  const settings=number(values['settings-ms']??0,0,4000);
+  const refresh=number(values['refresh-ms']??0,0,4000);
+  console.log('Signed-in dashboard, simulated delays (ms)',{assets,load,identity,settings,refresh});
   const seed=await setup(desktopSize);
   await open(seed,randomUUID(),'google','?tool=home',destination);
   // Copy only the synthetic login in memory. Each trial starts with empty caches.
   const storageState=await seed.storageState();
   await seed.close();
+  Object.assign(delays,{identity,settings,refresh});
   const builds=values.baseline?['baseline','current']:['current'];
   for(const viewport of [desktopSize,phone]){
     const rows=[];
@@ -39,7 +43,14 @@ export async function auditStartup({values,browser,open,setup,destination,origin
           const page=await context.newPage();
           for(const cache of ['cold','warm']){
             transfers.clear();
-            await page.goto(destination,{waitUntil:'domcontentloaded'});
+            const [response]=await Promise.all([
+              page.waitForResponse(r=>r.url()===origin+'/api/load'&&r.request().method()==='POST'),
+              page.goto(destination,{waitUntil:'domcontentloaded'})
+            ]);
+            assert.equal(response.status(),200);
+            const header=await response.headerValue('server-timing');
+            assert.match(header,/^refresh;dur=\d+, identity;dur=\d+, settings;dur=\d+$/);
+            const server=Object.fromEntries([...header.matchAll(/(\w+);dur=(\d+)/g)].map(([,k,v])=>[k,Number(v)]));
             await page.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
             await page.frameLocator('iframe').locator('#dashboardApp:not([aria-busy])').waitFor();
             const files=await page.frameLocator('iframe').locator('body').evaluate(()=>performance.getEntriesByType('resource')
@@ -52,7 +63,12 @@ export async function auditStartup({values,browser,open,setup,destination,origin
             },origin+'/api/load');
             assert.equal(transfers.get('/api/load'),1,'Expected one session check per open');
             assert(timing.ready>=timing.loadEnd,'Dashboard was ready before the session check');
-            const row={build,cache,width:viewport.width,sample:i+1,...timing,afterLoad:timing.ready-timing.loadEnd};
+            // Only the tail past the parallel settings read is exclusive to
+            // identity. A token refresh runs first and delays both requests.
+            const authOnly=server.refresh+Math.max(0,server.identity-server.settings);
+            const row={build,cache,width:viewport.width,sample:i+1,...timing,
+              loadMs:timing.loadEnd-timing.loadStart,afterLoad:timing.ready-timing.loadEnd,
+              ...server,authOnly,authOnlyPct:Math.round(100*authOnly/timing.ready)};
             console.log(JSON.stringify(row));rows.push(row);
             if(cache==='cold')await waitForCatalogs(page);
           }
@@ -61,7 +77,8 @@ export async function auditStartup({values,browser,open,setup,destination,origin
     }
     for(const build of builds)for(const cache of ['cold','warm']){
       const subset=rows.filter(row=>row.build===build&&row.cache===cache);
-      const medians=Object.fromEntries(['ready','loadStart','loadEnd','afterLoad'].map(k=>[k,median(subset.map(r=>r[k]))]));
+      const fields=['ready','loadStart','loadMs','loadEnd','afterLoad','refresh','identity','settings','authOnly','authOnlyPct'];
+      const medians=Object.fromEntries(fields.map(k=>[k,median(subset.map(r=>r[k]))]));
       console.log('Median ms',JSON.stringify({build,cache,width:viewport.width,samples,...medians}));
     }
   }

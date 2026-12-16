@@ -287,7 +287,15 @@ test('startup overlaps reads after refresh and withholds preferences until ident
     const response=await pending;
     assert.equal(response.status,200);
     assert.match(response.headers.get('cache-control'),/no-store/);
-    assert.deepEqual((await response.json()).prefs,preferences);
+    assert.match(response.headers.get('server-timing'),/^refresh;dur=\d+, identity;dur=\d+, settings;dur=\d+$/);
+    assert(!response.headers.has('timing-allow-origin'));
+    assert(!response.headers.has('access-control-expose-headers'));
+    const data=await response.json();
+    assert.deepEqual(data.prefs,preferences);
+    assert(!Object.hasOwn(data,'timing'));
+    const write=await api('save',{binding:data.binding,revision:data.revision,prefs:preferences},c);
+    assert.equal(write.status,200);
+    assert(!write.headers.has('server-timing'));
   }finally{for(const gate of Object.values(gates))gate.resolve();await pending}
 });
 test('rejected identity discards speculative data and handles a late read failure',async()=>{
@@ -310,6 +318,7 @@ test('rejected identity discards speculative data and handles a late read failur
     const response=await api('load',{},c);
     const unavailable=status===503||status===null;
     assert.equal(response.status,unavailable?503:401);
+    assert(!response.headers.has('server-timing'));
     assert.deepEqual(await response.json(),{});
     assert.equal(!!store.get('session'),unavailable);
     release.resolve();await readDone.promise;await new Promise(setImmediate);

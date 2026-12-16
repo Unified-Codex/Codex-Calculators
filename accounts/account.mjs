@@ -31,7 +31,8 @@ function language(lang) {
 }
 language();
 $('moveAccount').hidden=!onOld;
-const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null;
+let opening=window.codexOpening?.take();
+const channel=opening?.channel??(typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null);
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
 window.addEventListener('languagechange',()=>{
   const lang=prefs['riven-language-preference'];
@@ -47,7 +48,7 @@ function collide(...names){
 }
 let peers,sessionName='',reading=0,refreshAfterSave=false;
 const peerChecks=new Set();
-const challenge=crypto.randomUUID(),stale=new Set();
+const challenge=opening?.challenge??crypto.randomUUID(),stale=new Set();
 let desktop,lastFrameInset,discardFrame=()=>{};
 // An installing worker can publish verified rewards while the old controller
 // stays active. Relay just the build identifier, never a URL or script.
@@ -153,12 +154,13 @@ function status(index,risk=false) {
   $('latest').hidden=![9,10].includes(index);
   $('reviewEdits').hidden=!conflict;
 }
-async function request(op,body={}) {
+async function request(op,body={},started) {
   let res;
   try {
-    res=await fetch(window.codexApiOrigin+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Codex':'1'},
+    res=await (started??fetch(window.codexApiOrigin+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Codex':'1'},
       body:JSON.stringify(body),credentials:'include',cache:'no-store',redirect:'error',
-      signal:AbortSignal.timeout(15000)});
+      signal:AbortSignal.timeout(15000)}));
+    if(!res)return {error:503};
     if(!res.ok) return {error:res.status};
     const data=await res.json();
     if((op==='save'||op==='load')&&!validSnapshot(data,body))return {error:503};
@@ -475,8 +477,7 @@ function mount(route=target,retry=false,preparing=false) {
       if(marker)return {cache,hashes:await marker.json()};
     }
   }
-  async function asset(path,reply){
-    let bytes=null;
+  async function readAsset(path){
     try{
       if(typeof path!=='string'||path.length>160||!/^[-\w./]+\.(js|css)$/.test(path)||path.includes('..'))return;
       const snapshot=await (shell??=findShell());
@@ -486,9 +487,21 @@ function mount(route=target,retry=false,preparing=false) {
       const buffer=await response.arrayBuffer();
       const digest=await crypto.subtle.digest('SHA-256',buffer);
       const hash=Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('');
-      if(hash===snapshot.hashes[path])bytes=buffer;
+      if(hash===snapshot.hashes[path])return buffer;
     }catch{}
-    finally{reply.postMessage(bytes,bytes?[bytes]:[]);reply.close()}
+    return null;
+  }
+  // Warm the same fixed public files as a cold frame while Auth is in
+  // flight. No tool, language, private data or network fallback here.
+  const prepared=new Map();
+  if(preparing&&navigator.serviceWorker?.controller){
+    for(const path of window.codexFrameFiles)prepared.set(path,readAsset(path));
+  }
+  async function asset(path,reply){
+    const job=prepared.get(path)??readAsset(path);
+    prepared.delete(path);
+    const bytes=await job;
+    reply.postMessage(bytes??null,bytes?[bytes]:[]);reply.close();
   }
   const release=(route?'&':'?')+'_codex_frame='+encodeURIComponent(version);
   const refresh=retry?'&_release_check='+encodeURIComponent(version):'';
@@ -1100,7 +1113,9 @@ async function boot(){
     failed=!!claim.error;wrong=claim.error===409;
   }
   const serial=++reading;
-  const data=failed?{error:401}:await request('load',incoming?{challenge,moving:true,moveChallenge:incoming.challenge}:{challenge});
+  const started=opening?.response;
+  opening=null;
+  const data=failed?{error:401}:await request('load',incoming?{challenge,moving:true,moveChallenge:incoming.challenge}:{challenge},started);
   // Another tab may switch accounts or sign out after the server read and
   // before this tab receives the reply. Never mount that old account.
   if(serial!==reading){if(incoming)return moveError(moveLabels.changed);exit();return}

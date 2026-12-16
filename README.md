@@ -21,7 +21,29 @@ Run `npm run check` to build and validate registration, translations, math and b
 
 After `npm ci`, `npx playwright install chromium` and `npm run build`, run `node accounts/browser.mjs --audit-startup` with OpenSSL on your path. Chromium signs in to a local HTTP/2 fixture over HTTPS with a disposable identity. The audit times navigation through the dashboard's ready signal on desktop and phone layouts. Each sample starts with an empty cache and repeats after the offline worker and catalogs are ready.
 
-The defaults are five samples, 40 ms of added delay per static response and 200 ms per session load. Change them with `--samples 10 --asset-ms 40 --load-ms 200`. For alternating before-and-after runs, save the previous `node scripts/production.mjs --root` output in a separate directory, copy its matching `build-assets.json` and `templates/sw.js` there preserving paths, then pass `--baseline <directory>`. The audit rebuilds the current `dist/` and reports medians in milliseconds. These are simulated timings.
+The defaults are five samples, 40 ms per static response and 200 ms of general account delay. The general delay is outside both backend calls. To model the calls independently, split the delays explicitly.
+
+```sh
+node accounts/browser.mjs --audit-startup --samples 10 --asset-ms 40 --load-ms 50 --auth-ms 150 --settings-ms 100
+```
+
+Add `--refresh-ms 100` to expire the disposable access token before each measured open and simulate its refresh. To compare builds, save the previous `node scripts/production.mjs --root` output in a separate directory, copy its matching `build-assets.json` and `templates/sw.js` there preserving paths, then pass `--baseline <directory>`. The audit alternates the client builds against the same local account fixture. It rebuilds the current `dist/` and reports per-open timings and medians in milliseconds. These measurements simulate returning sessions and exclude interactive Google or Discord login.
+
+| Field | Meaning |
+| --- | --- |
+| `ready` | Navigation to the dashboard ready signal |
+| `loadStart`, `loadEnd`, `loadMs` | Start, finish and total elapsed time of the one session request, including transport |
+| `refresh`, `identity`, `settings` | Token refresh if needed, then two parallel reads for user verification and settings |
+| `authOnly`, `authOnlyPct` | Refresh plus any verification time beyond the parallel settings read, in ms and as a percentage of `ready` |
+| `afterLoad` | Time from the account response to dashboard readiness |
+
+For example, a 150 ms identity check alongside a 100 ms settings read adds 50 ms to the account request when no refresh is needed. Public assets can still be loading during those 50 ms. To measure the effect on the dashboard, compare `ready` with a run using `--auth-ms 0` and the same other delays. Authentication still runs in both cases.
+
+On a deployed account Worker with timing support, open the browser's Network panel and look at the **Server-Timing** response header for a successful `POST /api/load`. The three durations are local to that request. The app does not record or report them. Avoid sharing cookies, request bodies, settings or network captures.
+
+### Check all localized layouts
+
+With the same prerequisites, run `node accounts/browser.mjs --audit-layout` separately. This rebuilds the optimized root site, then opens the hub and every tool in Chromium as both a guest and a disposable signed-in user. It checks live language switches, text direction, the latest patch translation, visible control labels, overflow and Back navigation at nine widths from 320 to 3840 pixels. The sweep uses local feed fixtures and blocks service workers. Run the normal browser and account suites separately for calculator behavior, offline updates and native input.
 
 ## Install and update
 

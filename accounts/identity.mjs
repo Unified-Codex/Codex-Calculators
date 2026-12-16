@@ -189,8 +189,12 @@ export async function session(store,env,op,body,fromPages=false) {
     await revoke(env,record.token);
     return {status:200};
   }
+  // Per-request elapsed I/O only. Never store timings in the session or prefs.
+  const timing=op==='load'?{refresh:0}:null;
   if(!(record.expires>Date.now()+minute)) {
+    const start=performance.now();
     const next=await grant(env,'refresh_token',{refresh_token:record.refresh});
+    if(timing)timing.refresh=Math.round(performance.now()-start);
     if(!next.value?.access_token || !next.value.refresh_token || !(next.value.expires_in>0) || next.value.user?.id!==record.uid) {
       if([400,401,403].includes(next.status)) await store.deleteAll();
       return reject(next);
@@ -204,9 +208,14 @@ export async function session(store,env,op,body,fromPages=false) {
   // Never return these preferences until Auth verifies the current identity;
   // saves and deletion must still wait for verification before touching data.
   // Handle a speculative read failure even when Auth rejects first.
-  const loading=op==='load'?preferences(env,record,op,body).catch(()=>unavailable):null;
+  const start=performance.now();
+  const loading=timing?preferences(env,record,op,body).then(result=>{
+    timing.settings=Math.round(performance.now()-start);
+    return result;
+  },()=>unavailable):null;
   // Supabase can invalidate a session before its signed access token expires.
   const user=await auth(env,'user',undefined,record.token,'GET');
+  if(timing)timing.identity=Math.round(performance.now()-start);
   if(user.status!==200){
     if([401,403,404].includes(user.status))await store.deleteAll();
     return reject(user);
@@ -232,6 +241,7 @@ export async function session(store,env,op,body,fromPages=false) {
     return {status:200};
   }
   const result=await (loading||preferences(env,record,op,body));
+  if(timing&&result.status===200)result.timing=timing;
   // Renew only on an authenticated load or save, at most once per day.
   const until=Date.now()+deviceLifetime*1000;
   if(fromPages&&result.status===200&&until-record.until>=day*1000){

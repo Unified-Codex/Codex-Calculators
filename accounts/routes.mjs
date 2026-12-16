@@ -237,6 +237,12 @@ async function route(req,env) {
     if(!valid(result.prefs)) return json(422);
     const {prefs,revision,binding,owner,move}=result;
     const response=json(200,{prefs,revision,binding,owner,move});
+    // DevTools only, on verified loads. No cross-origin timing grant, user
+    // metadata, logs or extra request. Both parallel reads start after refresh.
+    if(op==='load'&&result.timing){
+      const {refresh,identity,settings}=result.timing;
+      response.headers.set('Server-Timing','refresh;dur='+refresh+', identity;dur='+identity+', settings;dur='+settings);
+    }
     if(fromPages&&result.renew)response.headers.set('Set-Cookie',partition(fromPages,id,deviceLifetime));
     return response;
   }

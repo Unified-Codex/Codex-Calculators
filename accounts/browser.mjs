@@ -20,13 +20,16 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 let env,rows,authorize;
-const {values}=parseArgs({options:{shard:{type:'string'},'audit-startup':{type:'boolean'},
-  baseline:{type:'string'},samples:{type:'string'},'asset-ms':{type:'string'},'load-ms':{type:'string'}}});
-const audit=values['audit-startup'];
-if(audit&&values.shard)throw Error('Run the startup audit separately from an account shard');
-if(!audit&&Object.keys(values).some(key=>key!=='shard'))throw Error('Timing options require --audit-startup');
-const plan=audit?[]:accountPlan(values.shard);
+const {values}=parseArgs({options:{shard:{type:'string'},'audit-startup':{type:'boolean'},'audit-layout':{type:'boolean'},
+  baseline:{type:'string'},samples:{type:'string'},'asset-ms':{type:'string'},'load-ms':{type:'string'},
+  'auth-ms':{type:'string'},'settings-ms':{type:'string'},'refresh-ms':{type:'string'}}});
+const audit=values['audit-startup'],layout=values['audit-layout'];
+if([audit,layout,values.shard].filter(Boolean).length>1)throw Error('Run each audit or account shard separately');
+if(!audit&&Object.keys(values).some(key=>!['shard','audit-layout'].includes(key)))throw Error('Timing options require --audit-startup');
+const plan=audit||layout?[]:accountPlan(values.shard);
 let baseline='',assetDelay=0,loadDelay=0;
+const delays={};
+let sessions;
 // Exercise real browser cookie, CORS and sandbox behavior without a public server.
 const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
@@ -102,7 +105,13 @@ const server=(audit?createSecureServer:createServer)(tls,async(req,res)=>{
     res.end(body);return;
   }
   if(req.method==='POST')transfers.set(req.url,(transfers.get(req.url)||0)+1);
-  if(loadDelay&&req.method==='POST'&&req.url==='/api/load')await delay(loadDelay);
+  if(audit&&req.method==='POST'&&req.url==='/api/load'){
+    if(loadDelay)await delay(loadDelay);
+    if(delays.refresh)for(const store of sessions.values()){
+      const record=store.get('session');
+      if(record)record.expires=0;
+    }
+  }
   const chunks=[];
   for await(const chunk of req)chunks.push(chunk);
   if(req.url==='/v1'){
@@ -155,7 +164,7 @@ const browser=await chromium.launch({args});
 const issues=[];
 async function setup(size,existing,rooms) {
   const context=existing||await browser.newContext({viewport:size,screen:size});
-  if(!production){
+  if(!production||layout){
     await context.route(url=>url.origin!==origin&&url.origin!==site&&url.origin!==newOrigin,route=>route.abort());
     if(rooms)await wireGame(context,newOrigin,rooms);
     else await installLobbies(context,site);
@@ -1303,20 +1312,71 @@ async function checkProfiles(size){
   console.log('Confirmed removal of the disposable profile left the other user intact.');
   await desktop.close();await mobile.close();
 }
+// Hold the launcher so that the signed-in response arrives before the
+// profile controller starts. A change of account must invalidate that reply.
+async function checkEarlyReturn(){
+  const marker='codex-account-enabled-v1';
+  for(const change of ['none','login','logout','guest']){
+    const context=await setup(phone,await browser.newContext({viewport:phone,screen:phone,serviceWorkers:'block',
+      storageState:{cookies:[],origins:[{origin:site,localStorage:[{name:marker,value:'1'}]}]}}));
+    const gate=Promise.withResolvers();
+    try{
+      await context.route(url=>![origin,site].includes(url.origin),r=>r.abort());
+      const page=await context.newPage();
+      await page.route('**/js/generated-launch.js*',async r=>{await gate.promise;await r.continue()});
+      let reads=0;
+      await page.route(origin+'/api/load',r=>{
+        if(++reads>1)return r.continue();
+        return r.fulfill({headers:{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true',
+          'Cache-Control':'private, no-store'},json:{owner:random(),binding:random(),revision:crypto.randomUUID(),
+          prefs:{'rc-pal':'gold'}}});
+      });
+      const first=page.waitForResponse(r=>r.url()===origin+'/api/load'&&r.request().method()==='POST');
+      await page.goto(pages+'?tool=home',{waitUntil:'commit'});
+      // Wait for headers only. Chromium can defer consuming the body until
+      // the paused profile controller asks for it.
+      assert.equal((await first).status(),200);
+      assert.equal(await page.evaluate(()=>!!window.codexOpening&&!window.codexTools),true);
+      if(change==='guest')await page.evaluate(key=>localStorage.removeItem(key),marker);
+      else if(change!=='none')await page.evaluate(event=>new Promise(resolve=>{
+        const sender=new BroadcastChannel('codex-accounts'),observer=new BroadcastChannel('codex-accounts');
+        observer.onmessage=()=>{sender.close();observer.close();resolve()};
+        sender.postMessage(event);
+      }),change);
+      gate.resolve();
+      if(change==='none'){
+        const frame=page.frameLocator('iframe[title="Unified Tools"]');
+        await frame.locator('#calculatorHome').waitFor();
+        assert.equal(await frame.locator('html').getAttribute('data-pal'),'gold');
+      }else{
+        await page.locator(change==='guest'?'#calculatorHome':'#google').waitFor();
+        assert.equal(await page.locator('iframe[title="Unified Tools"]').count(),0);
+        assert.notEqual(await page.locator('html').getAttribute('data-pal'),'gold');
+      }
+      assert.equal(reads,['login','logout'].includes(change)?2:1);
+      assert(await page.evaluate(()=>!window.codexOpening&&!localStorage.getItem('rc-pal')));
+    }finally{gate.resolve();await context.close()}
+  }
+  console.log('Early account load reused once and discarded on login, logout or guest transition.');
+}
 async function checkCached(viewport){
   upgrade='';pauseSave=false;
   upgradePhase='setup';upgradePhaseStarted=0;
   console.log('Production upgrade and native alerts',viewport);
   // Use full Chromium for the web notification API. The headless shell
   // reports denied even after its Permissions API returns granted.
+  const headless=process.env.CODEX_NATIVE_HEADED!=='1';
+  // Match CI's Xvfb surface for local 4K input. A smaller native screen
+  // can drop clicks inside the isolated frame even with a 4K CSS viewport.
+  const screenArgs=headless&&viewport.width===3840?['--window-size=4096,2400','--screen-info={4096x2400}']:[];
   const cached=await setup(viewport,await chromium.launchPersistentContext('',{
     // Keep production traffic on loopback without CDP interception across
     // worker replacement. The HTTPS fixture counts real network transfers.
-    args:[...args,'--host-resolver-rules=MAP localhost 127.0.0.1, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND','--no-proxy-server'],
+    args:[...args,...screenArgs,'--host-resolver-rules=MAP localhost 127.0.0.1, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND','--no-proxy-server'],
     // CI uses a normal Chrome window under Xvfb. New-headless Chromium can
     // swallow OOPIF clicks (microsoft/playwright#33674); preserve real input
     // and the isolated frame rather than synthesizing DOM click events.
-    viewport,screen:viewport,channel:'chromium',headless:process.env.CODEX_NATIVE_HEADED!=='1',
+    viewport,screen:viewport,channel:'chromium',headless,
     ignoreDefaultArgs:['--disable-notifications']
   }));
 
@@ -2125,21 +2185,27 @@ const checks={
     await sitewide(syncTabs,pages,true);
     await syncTabs.close();
   },
-  production(){
+  async production(){
     production=true;
     execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
+    await checkEarlyReturn();
   }
 };
 try {
   // Standalone sync and upgrade jobs have no preceding profile fixture.
-  if(audit||values.shard==='sync'||values.shard==='upgrades'){
-    ({env,rows,authorize}=fake());
+  if(audit||layout||values.shard==='sync'||values.shard==='upgrades'){
+    ({env,rows,authorize,stores:sessions}=fake(delays));
     Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
+  }
+  if(layout||audit)execFileSync(process.execPath,['scripts/production.mjs','--root'],{stdio:'inherit'});
+  if(layout){
+    production=true;
+    const {auditLayout}=await import('../scripts/browser/locale-layout.mjs');
+    await auditLayout({browser,setup,open,destination});
   }
   if(audit){
     const {auditStartup}=await import('../scripts/audit-account-startup.mjs');
-    execFileSync(process.execPath,['scripts/production.mjs','--root'],{stdio:'inherit'});
-    await auditStartup({values,browser,open,setup,destination,origin,transfers,
+    await auditStartup({values,browser,open,setup,destination,origin,transfers,delays,
       simulate:(dir,assets,load)=>{production=true;baseline=dir;assetDelay=assets;loadDelay=load}});
   }
   for(const [name,size] of plan){

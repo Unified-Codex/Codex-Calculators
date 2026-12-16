@@ -1,7 +1,7 @@
 // Choose a storage context before any tool, feedback or analytics script runs.
 (()=>{
   'use strict';
-  window.codexApiOrigin='https://codex-accounts.unified-codex.workers.dev';
+  window.codexApiOrigin=document.querySelector('meta[name="codex-accounts"]').content;
   // Guest and signed-in Auto must agree. An explicit Chinese script takes
   // precedence over the region, including for tags with Unicode extensions.
   window.codexBrowserLanguage=available=>{
@@ -86,12 +86,19 @@
   const account=document.getElementById('accountScripts').content;
   const programs=[...document.getElementById('calculatorScripts').content.querySelectorAll('script')];
   const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard'&&s.id!=='goatcounterConfig');
+  const homeScript=frameScripts.find(s=>s.getAttribute('src').startsWith('./js/generated-home.js'));
   // Hints only. The private bridge still starts the scripts in order, after
   // version and session checks. Never speculate about a saved tool or language.
   function frameFiles(){
     const style=document.getElementById('calculatorStyles').content.querySelector('link');
     return [style.getAttribute('href'),...frameScripts.map(s=>s.getAttribute('src'))]
       .filter(href=>/^\.\/(?:js|css)\/[\w-]+\.(?:js|css)\?v=[\d.]+$/.test(href));
+  }
+  function preload(href){
+    if(document.querySelector('link[rel="preload"][href="'+href+'"]'))return;
+    const hint=document.createElement('link');
+    hint.rel='preload';hint.as=href.startsWith('./css/')?'style':'script';hint.href=href;
+    document.head.append(hint);
   }
   function load(source,code) {
     return new Promise((resolve,reject)=>{
@@ -143,15 +150,18 @@
       // even if a single damaged or evicted file needs an external load.
       const jobs=frameScripts.map(s=>window.codexCachedAsset(s.getAttribute('src').split('?')[0].slice(2)));
       for(const [i,source] of frameScripts.entries()){
-        if(source.getAttribute('src').startsWith('./js/generated-home.js')){await styles;visible()}
+        if(source===homeScript){await styles;visible()}
         await load(source,await jobs[i]);
       }
       return toolsReady();
     }
     const pending=[styles];
+    // Start the home bundle alongside its prerequisites. It still executes
+    // last, after styles and the route decision, in both storage modes.
+    preload(homeScript.getAttribute('src'));
     for(const source of sandbox?frameScripts:programs){
       if(source.hasAttribute('async'))void load(source).catch(()=>{});
-      else if(source.getAttribute('src').startsWith('./js/generated-home.js')){
+      else if(source===homeScript){
         await Promise.all(pending);
         visible();
         await load(source);
@@ -181,15 +191,12 @@
       parent.postMessage({nonce:location.hash.slice(1)},new URL(location.href).origin,[port2]);
       port1.close();
     });
-    if(params.get('_codex_preload')==='1')for(const href of frameFiles()){
-      const hint=document.createElement('link');
-      hint.rel='preload';hint.as=href.startsWith('./css/')?'style':'script';hint.href=href;
-      document.head.append(hint);
-    }
+    if(params.get('_codex_preload')==='1')frameFiles().forEach(preload);
   }else if(parent===window&&!params.has('guest')&&
     (!/^#setup=/.test(location.hash)||(resume&&navigator.onLine&&window.codexRivenFragment(location.hash)))&&
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
-    if(navigator.onLine){
+    window.codexFrameFiles=frameFiles().map(href=>href.split('?')[0].slice(2));
+    if(navigator.onLine&&!window.codexOpening){
       const hint=document.createElement('link');
       hint.rel='preconnect';hint.href=window.codexApiOrigin;
       document.head.append(hint);
@@ -203,9 +210,13 @@
     document.body.replaceChildren(controls.content,feedback,document.getElementById('pwaUpdateNotice'));
     visible();
     void load(account.querySelector('script[src*="profile"]')).catch(()=>{
+      window.codexOpening?.cancel();
       document.querySelector('#entry a[data-t="2"]').textContent='Continue as guest';
     });
   }else{
+    // The marker or connectivity may have changed while parsing. Discard
+    // the private handoff before any guest or third-party script can run.
+    window.codexOpening?.cancel();
     if(parent===window)window.codexGuestDesktop();
     void window.codexPrograms().catch(visible);
   }

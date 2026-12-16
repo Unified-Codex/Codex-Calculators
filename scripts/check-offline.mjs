@@ -37,17 +37,36 @@ for(const mode of ['ready','stalled','existing','guest','dev']){
 
 // No account traffic on guest, offline or blocked-storage paths. A preload
 // only names public, release-versioned assets and never contains input data.
-function accountHints(query='',remembered='1',onLine=true,frame=false){
-  const window={},url=new URL(query,'https://example.test/'),links=[];
-  const document={querySelector:()=>({content:'10.5.1'}),createElement:()=>({}),
+function accountHints(query='',remembered='1',onLine=true,frame=false,opening){
+  const window=Object.assign(new EventTarget(),{isSecureContext:true});
+  const url=new URL(query,'https://example.test/'),links=[];
+  const document={querySelector:key=>({content:key.includes('accounts')?'https://accounts.invalid':'10.5.1'}),createElement:()=>({}),
     head:{append:link=>links.push(link.href)}};
   const localStorage={getItem(key){
     assert.equal(key,'codex-account-enabled-v1');
     if(remembered==='denied')throw Error('Storage unavailable');
     return remembered;
   }};
+  const navigator={onLine};
+  class BroadcastChannel{
+    constructor(name){assert.equal(name,'codex-accounts');if(opening)opening.channel=this}
+    close(){this.closed=true}
+  }
+  function fetch(endpoint,opts){
+    assert(opening&&!opening.request,'Unexpected or duplicate early session request');
+    assert.equal(endpoint,'https://accounts.invalid/api/load');
+    assert.equal(opts.method,'POST');
+    assert.equal(opts.credentials,'include');
+    assert.equal(opts.cache,'no-store');
+    assert.equal(opts.redirect,'error');
+    assert.equal(opts.headers['X-Codex'],'1');
+    assert.equal(opts.headers['Content-Type'],'application/json');
+    opening.request=opts;
+    return Promise.resolve(new Response('{}'));
+  }
   vm.runInNewContext(read('js/account-hints.js'),{window,parent:frame?{}:window,location:url,URLSearchParams,
-    navigator:{onLine},localStorage,document});
+    navigator,localStorage,document,fetch,BroadcastChannel,crypto:webcrypto,AbortController,AbortSignal});
+  if(opening)Object.assign(opening,{window,document,navigator,clear:()=>{remembered=null}});
   return links;
 }
 assert.deepEqual(accountHints('','0'),[]);
@@ -55,9 +74,37 @@ assert.deepEqual(accountHints('','denied'),[]);
 assert.deepEqual(accountHints('','1',false),[]);
 assert.deepEqual(accountHints('?guest=1&account=1'),[]);
 assert.deepEqual(accountHints('#setup=shared'),[]);
-assert.deepEqual(accountHints(),['./js/generated-profile.js?v=10.5.1','./css/generated-profile.css?v=10.5.1']);
+for(const query of ['?account=1&move=1','?error=signin','#finish=proof','#unrelated'])accountHints(query);
+accountHints('?account=1','0');
+for(const change of ['login','logout','offline','cleared','guest','pagehide','unchanged']){
+  const trial={};
+  assert.deepEqual(accountHints('?tool=home','1',true,false,trial),
+    ['./js/generated-profile.js?v=10.5.1','./css/generated-profile.css?v=10.5.1']);
+  const {window,request,channel}=trial;
+  assert.equal(window.codexOpening.take(),undefined,'Only the profile controller may take the response');
+  trial.document.currentScript={getAttribute:()=>'./js/generated-profile.js?v=10.5.1'};
+  if(change==='offline')trial.navigator.onLine=false;
+  if(change==='cleared')trial.clear();
+  if(['login','logout'].includes(change))channel.onmessage({data:change});
+  if(change==='guest')window.codexOpening.cancel();
+  if(change==='pagehide')window.dispatchEvent(new Event('pagehide'));
+  const result=window.codexOpening?.take();
+  assert(!window.codexOpening);
+  if(change==='unchanged'){
+    assert.equal(request.signal.aborted,false);
+    assert.equal(result.channel,channel);
+    assert.deepEqual(JSON.parse(request.body),{challenge:result.challenge});
+    assert.equal((await result.response).status,200);
+  }else{
+    assert.equal(result,undefined,change);
+    assert(request.signal.aborted&&channel.closed,change);
+  }
+}
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#invalid','1',true,true),[]);
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#'+'a'.repeat(36),'1',true,true),['./js/generated-bridge.js?v=10.5.1']);
+assert.deepEqual(accountHints('?_codex_frame=10.5.1&_codex_preload=1#'+'a'.repeat(36),'1',true,true),
+  ['./js/generated-bridge.js?v=10.5.1','./css/bundle.css?v=10.5.1','./js/theme-preference.js?v=10.5.1',
+    './js/registry.js?v=10.5.1','./js/calculatorRouteBoot.js?v=10.5.1','./js/generated-home.js?v=10.5.1']);
 
 const alertScopes=Object.keys(globalThis.codexAlertTools);
 const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',url=scope+'data/drops.json';
