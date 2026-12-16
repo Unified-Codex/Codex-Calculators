@@ -3,7 +3,7 @@ export default async function({page,$,overflow}){
   const calls=[],frames=await page.evaluate(()=>window.invigorationsData.frames);
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
   const platform=$('#invPlatform'),tag=$('#invTag');
-  let broken=false,unlisted=false,missingCurrent=false,distinct=false;
+  let broken=false,unlisted=false,missingCurrent=false,distinct=false,tagDown=false;
   const future='/Lotus/Powersuits/Future/FutureBaseSuit';
   assert.equal(frames.Narin,'/Lotus/Powersuits/Duelist/DuelistBaseSuit');
   assert.equal(frames.Brysko,'/Lotus/Powersuits/Brysko/BryskoBaseSuit');
@@ -17,7 +17,7 @@ export default async function({page,$,overflow}){
     if(distinct&&req.n==='Test_Tenno#077')json.offensiveUpgrades[0]=upgrade('Offensive','PowerRange');
     if(distinct&&req.n==='Test_Tenno\uE002')json.offensiveUpgrades[0]=upgrade('Offensive','PowerStrength');
     if(unlisted&&!req.p){suits[1]=future;json.offensiveUpgrades[2]=upgrade('Offensive','FutureBoost')}
-    await route.fulfill({json:broken||missingCurrent&&!req.p?{suits:[]}:json,headers:{'access-control-allow-origin':'*'}});
+    await route.fulfill({json:broken||missingCurrent&&!req.p||tagDown&&req.n==='Test_Tenno#077'?{suits:[]}:json,headers:{'access-control-allow-origin':'*'}});
   });
   const ready=()=>cards.nth(5).waitFor();
   assert.equal(await cards.count(),0);
@@ -130,8 +130,10 @@ export default async function({page,$,overflow}){
   assert(await $('#invPlain').isHidden());
   await buffs.nth(5).selectOption('Energy');
   await $('#invRemember').check();
+  const start=calls.length;
   await match.click();await feedback.filter({hasText:'All three pairs match'}).waitFor();
-  assert.equal(calls.at(-2).n,'Test_Tenno#077');
+  assert.equal(calls.length,start+3,'Check two alternatives and use the winning response for this week');
+  assert.equal(calls.slice(start).filter(q=>!q.p&&q.n==='Test_Tenno#077').length,1);
   assert.equal(calls.at(-1).n,'Test_Tenno#077');
   assert.equal(calls.at(-1).p,true);
   assert.match(await cards.first().innerText(),/Ability Range/);
@@ -146,8 +148,12 @@ export default async function({page,$,overflow}){
   assert.equal((await saved()).platform,'xbox');
   await $('#invCodex').click();
   assert.equal(await tag.innerText(),'Xbox · #077');
-  await $('#invCheck summary').click();
+  tagDown=true;
+  await predict.click();
+  await $('#invStatus').filter({hasText:'unavailable'}).waitFor();
+  assert.equal((await saved()).format,'tag');
   await $('#invPlain').click();await ready();
+  tagDown=false;
   assert.equal(calls.at(-1).n,'Test_Tenno');
   assert.equal((await saved()).format,'plain');
   await $('#invCorrect').click();
@@ -162,6 +168,32 @@ export default async function({page,$,overflow}){
   assert.equal(calls.at(-1).n,'Test_Tenno');
   assert.equal((await saved()).platform,'ps');
   await $('#invRemember').uncheck();assert.equal(await saved(),null);
+  // Pasting the first complete identity after the frames must not discard them.
+  await name.fill('');
+  await mode.selectOption('current');
+  for(const [i,f] of ['Mag','Frost','Ash'].entries())await $('#invSlot'+(i+1)).selectOption(f);
+  await name.fill('Test_Tenno#077');
+  assert.equal(await platform.inputValue(),'xbox');
+  assert.equal(await mode.inputValue(),'current');
+  assert.equal(await $('#invSlot3').inputValue(),'Ash');
+  missingCurrent=true;
+  await predict.click();await ready();
+  assert.match(await cards.first().innerText(),/Unknown/);
+  missingCurrent=false;
+  await $('#invCheck summary').click();
+  for(const [i,key] of ['PowerDuration','Armor','MeleeCritChance','PowerEfficiency','MeleeDamage','Energy'].entries()){
+    await buffs.nth(i).selectOption(key);
+  }
+  await match.click();await feedback.filter({hasText:'All three pairs match'}).waitFor();
+  assert.match(await cards.first().innerText(),/Ability Duration/);
+  assert.match(await cards.first().innerText(),/Mag/);
+  assert.equal(calls.at(-1).n,'Test_Tenno');
+  assert.deepEqual(calls.at(-1).s,[frames.Mag,frames.Frost,frames.Ash]);
+  await buffs.first().selectOption('PowerStrength');
+  await match.click();await feedback.filter({hasText:'All three pairs match'}).waitFor();
+  assert.match(await cards.first().innerText(),/Ability Strength/);
+  assert.equal(calls.at(-1).n,'Test_Tenno\uE002');
+  assert.equal(await $('#invUser').innerText(),'Test_Tenno');
   // The same alias on another platform cannot inherit a verified PC rotation.
   const other=await page.evaluate(async()=>{
     const m=window.invigorationsModel;

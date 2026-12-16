@@ -36,11 +36,14 @@ window.invigorationsModel=(()=>{
   async function matchBuffs({name,platform,prior,buffs,signal,format:active,offers:shown}){
     const names=aliases(name,platform),formats=Object.keys(names);
     const checks=await Promise.all(formats.map(async format=>{
-      const offers=format===active&&shown.every(([,a,b])=>a&&b)
-        ?shown:(await lookup(names[format],prior,false,signal)).offers;
-      return buffs.length===3&&offers.every(([,a,b],i)=>a&&b&&a===buffs[i][0]&&b===buffs[i][1]);
+      const sample=format===active&&shown.every(([,a,b])=>a&&b)
+        ?null:await lookup(names[format],prior,false,signal);
+      const offers=sample?.offers??shown;
+      const matches=buffs.length===3&&offers.every(([,a,b],i)=>a&&b&&a===buffs[i][0]&&b===buffs[i][1]);
+      return matches?{format,sample}:null;
     }));
-    return checks.filter(Boolean).length===1?formats[checks.indexOf(true)]:null;
+    const matches=checks.filter(Boolean);
+    return matches.length===1?matches[0]:null;
   }
   const suitNames=offers=>offers.map(row=>row[0]);
   function parse(data){
@@ -76,7 +79,7 @@ window.invigorationsModel=(()=>{
     if(saved.week===now-week&&saved.mode==='current')return {...saved,mode:'previous'};
     return null;
   }
-  async function predict({name,platform='pc',format='plain',mode,slots,now,signal}){
+  async function predict({name,platform='pc',format='plain',mode,slots,now,signal,sample}){
     const names=aliases(name,platform);
     if(!Object.hasOwn(names,format))throw Error('Invalid name format');
     const seed=names[format];
@@ -88,7 +91,7 @@ window.invigorationsModel=(()=>{
     const identity={name,platform,format,prior,now};
     if(mode==='current'){
       const [current,next]=await Promise.allSettled([
-        lookup(seed,[],false,signal),lookup(seed,slots.map(n=>frames[n]),true,signal)
+        sample??lookup(seed,[],false,signal),lookup(seed,slots.map(n=>frames[n]),true,signal)
       ]);
       if(signal?.aborted||current.status==='rejected'&&next.status==='rejected')throw Error('Oracle unavailable');
       const buffs=current.value?.offers;
@@ -98,7 +101,7 @@ window.invigorationsModel=(()=>{
     let current,ids;
     try{
       if(verified)current=codex.confirmed;
-      else ({offers:current,ids}=await lookup(seed,prior,false,signal));
+      else ({offers:current,ids}=sample??await lookup(seed,prior,false,signal));
     }catch(error){
       if(!useCodex||now!==anchor+week||signal?.aborted)throw error;
       current=codex.forecast;

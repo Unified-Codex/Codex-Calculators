@@ -46,6 +46,7 @@
     $('invStatus').textContent=id?w[id]:'';
     $('invStatus').classList.toggle('iv-error',!!id&&id!=='loading'&&id!=='resetNotice');
     $('invRun').disabled=!!running;
+    $('invPlain').disabled=!!running;
   }
   function inputs(){
     $('invSlots').hidden=mode.value==='auto';
@@ -53,6 +54,7 @@
     $('invCodex').textContent=publicView?w.mine:w.codex;
     $('invCodex').setAttribute('aria-pressed',String(publicView));
     form.hidden=publicView;
+    $('invPlain').hidden=publicView||!!running||format==='plain';
   }
   function render(){
     inputs();
@@ -62,7 +64,6 @@
     const tag=model.aliases(result.name,result.platform).tag;
     $('invTag').textContent=model.platforms[result.platform]+' · '+tag.slice(-4);
     check.hidden=publicView||result.source==='verified';
-    $('invPlain').hidden=result.format==='plain';
     $('invFeedback').textContent=feedback?w[feedback]:'';
     check.classList.toggle('iv-adjusted',result.format!=='plain');
     if(pairs)localizePairs();
@@ -127,7 +128,7 @@
       slots:mode.value==='auto'?[]:slots.map(s=>s.value)};
     if(prefs.writeJSON(store,entry))remembered=JSON.stringify(entry);
   }
-  async function submit(using=format){
+  async function submit(using=format,sample){
     if(rotation!==week()){rollover();localize();return}
     const username=publicView?codex.name:model.clean(name.value);
     const source=publicView?'auto':mode.value;
@@ -144,7 +145,7 @@
     status('loading');
     try{
       const res=await model.predict({name:username,platform:publicView?'pc':platform.value,
-        format:publicView?'plain':using,mode:source,slots:selected,now:rotation,signal:job.signal});
+        format:publicView?'plain':using,mode:source,slots:selected,now:rotation,signal:job.signal,sample});
       if(job!==running)return;
       if(week()!==rotation){rollover();localize();return}
       result=res;
@@ -163,7 +164,7 @@
   let player=model.clean(name.value),active=platform.value;
   function changePlayer(){
     const alias=model.clean(name.value);
-    if((player&&player!==alias)||active!==platform.value){
+    if(player&&(player!==alias||active!==platform.value)){
       format='plain';mode.value='auto';setSlots([]);
     }
     if(player!==alias)player='';
@@ -236,8 +237,9 @@
       if(job!==comparison)return;
       if(week()!==rotation){rollover();localize();return}
       if(!found){report('unmatched');return}
-      if(found!==result.format){
-        const updated=await submit(found);
+      if(found.sample){
+        // Keep the exact current-week response we checked, including its suit IDs.
+        const updated=await submit(found.format,found.sample);
         if(!updated||updated!==result||publicView)return;
         pairs.forEach((row,i)=>row.forEach((select,j)=>select.value=buffs[i][j]));
         check.open=true;

@@ -29,6 +29,7 @@
 .iv-player .iv-badge{margin:0}
 #invCheck summary{color:var(--acc);cursor:pointer;font-weight:700}
 #invCheck.iv-adjusted{border-color:var(--acc)}
+#invPlain{margin-top:12px}
 #invCheck .iv-actions{margin-top:14px}
 #invFeedback:empty{display:none}
 #invPairs fieldset{display:grid;gap:8px;padding:0;border:0;margin:0;min-width:0}
