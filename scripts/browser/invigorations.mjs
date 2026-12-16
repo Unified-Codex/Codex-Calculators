@@ -3,7 +3,8 @@ export default async function({page,$,overflow}){
   const calls=[],frames=await page.evaluate(()=>window.invigorationsData.frames);
   const predict=$('#invRun'),name=$('#invName'),mode=$('#invMode'),cards=$('#invWeeks article');
   const platform=$('#invPlatform'),tag=$('#invTag');
-  const primary=$('#invPrimary');
+  const primary=$('#invPrimary'),accuracy=$('#invAccuracy');
+  assert(await accuracy.isHidden());
   assert(await primary.isVisible());
   assert.match(await primary.innerText(),/multiple platforms.*primary account/i);
   assert.equal(await name.getAttribute('aria-describedby'),'invPrimary');
@@ -27,6 +28,9 @@ export default async function({page,$,overflow}){
   const ready=()=>cards.nth(5).waitFor();
   assert.equal(await cards.count(),0);
   await name.fill('Test_Tenno#123');await predict.click();await ready();
+  assert(await accuracy.isVisible());
+  assert.match(await accuracy.innerText(),/Warframes are often incorrect.*buffs should be accurate.*in-game name and platform/i);
+  assert(await accuracy.evaluate(note=>note.getBoundingClientRect().bottom<=document.getElementById('invWeeks').getBoundingClientRect().top+1));
   assert.deepEqual(calls[0],{n:'Test_Tenno',s:[],p:false});
   assert.deepEqual(calls[1],{n:'Test_Tenno',s:[frames.Harrow,frames.Garuda,frames.Limbo],p:true});
   assert.match(await cards.nth(2).innerText(),/Limbo/);
@@ -65,6 +69,7 @@ export default async function({page,$,overflow}){
   missingCurrent=false;
   await $('#invCodex').click();await ready();
   assert.equal(await $('#invUser').innerText(),'Unified_Codex');
+  assert(await accuracy.isVisible(),'The public Codex forecast needs the same accuracy note');
   assert.equal(calls.at(-1).n,'Unified_Codex');
   assert(await overflow()<=3);
   await $('#invCodex').click();
@@ -86,6 +91,7 @@ export default async function({page,$,overflow}){
   broken=true;await predict.click();
   await $('#invStatus').filter({hasText:'unavailable'}).waitFor();
   assert.equal(await $('#invResults').isVisible(),false);
+  assert(await accuracy.isHidden());
   // Monday UTC boundaries and screenshot evidence must remain independent of the test date.
   const audit=await page.evaluate(async()=>{
     const m=window.invigorationsModel,now=m.anchor;

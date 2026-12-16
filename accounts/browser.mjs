@@ -284,6 +284,7 @@ async function checkActions(context,width){
   await at('#invName').fill('Test_Tenno');await at('#invName').press('Enter');
   await at('#invWeeks article').nth(5).waitFor();
   assert.equal(await at('#invTag').innerText(),'Nintendo Switch · #867');
+  assert(await at('#invAccuracy').isVisible());
   await at('#invigorationsApp [data-calc-back]').click();
   await at('#codexClockFormat').selectOption('h23');
   await at('[data-open-calculator="arbitrations"]').click();
