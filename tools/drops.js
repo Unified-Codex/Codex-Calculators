@@ -174,7 +174,9 @@ function display(data){
  if(dialog.open)dialog.close();
  catalog=data;rows=distinct;summary();search();
 }
-function search(){if(!catalog)return;
+function search(){
+ clearTimeout(searchTimer);
+ if(!catalog)return;
  const q=clean($('ddSearch').value).toLowerCase(),scope=$('ddScope').value,min=Number($('ddMinimum').value)||0,sort=$('ddSort').value;
  if(!q&&!min&&sort==='relevance'){matches=rows;limit=50;paint();return}
  const scored=[];
@@ -182,7 +184,7 @@ function search(){if(!catalog)return;
   const known=overall(row);if(min>0&&(known===null||known<min))continue;
   const [item,src,context,kind]=row.lookup;
   if(q&&!(scope==='item'?item.includes(q):scope==='source'?(src.includes(q)||context.includes(q)||kind.includes(q)):(item.includes(q)||src.includes(q)||context.includes(q)||kind.includes(q))))continue;
-  const score=q?(item===q?6:item.startsWith(q)?5:src===q?4:item.includes(q)?3:src.startsWith(q)?2:1):0;
+  const score=q&&sort==='relevance'?(item===q?6:item.startsWith(q)?5:src===q?4:item.includes(q)?3:src.startsWith(q)?2:1):0;
   scored.push([row,score]);
  }
  if(sort==='high')scored.sort((a,b)=>(overall(b[0])??-1)-(overall(a[0])??-1));

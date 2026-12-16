@@ -40,7 +40,7 @@ html:not([data-calculator-view="arbitrations"]) #arbitrationsApp{display:none!im
 #arbitrationsApp .ar-row{display:grid;grid-template-columns:35px minmax(115px,1fr) minmax(0,1.5fr) minmax(0,1.6fr) 40px 26px minmax(90px,auto);align-items:center;gap:12px;border:1px solid var(--line);padding:12px 14px;border-radius:12px;background:var(--panel);margin:6px 0}
 #arbitrationsApp .ar-row button.ar-copy{font-size:.83rem;padding:7px;max-width:132px;white-space:normal}
 #arbitrationsApp .ar-row.is-fav{border-inline-start:3px solid var(--ar-gold)}
-#arbitrationsApp button.ar-star{background:transparent;border:none;font:1.5rem/1 sans-serif;padding:5px;color:var(--mute);min-height:36px}
+#arbitrationsApp button.ar-star{background:transparent;border:none;font:1.5rem/1 sans-serif;padding:5px 0;color:var(--mute);min-height:36px}
 #arbitrationsApp button.ar-star[aria-pressed=true]{color:var(--ar-gold)}
 #arbitrationsApp button.ar-rank{font-weight:700;color:var(--acc);background:var(--panel2);padding:8px 3px}
 #arbitrationsApp .ar-row button.ar-rank{color:var(--grade-color,var(--text))}

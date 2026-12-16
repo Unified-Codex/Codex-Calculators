@@ -50,23 +50,31 @@ window.codexPreferences=(()=>{
   function edit(key,apply){
     if(window.codexMemory)return apply();
     function fallback(){
-      if(!window.indexedDB)return apply();
+      let factory;
+      try{factory=window.indexedDB}catch{}
+      if(!factory)return apply();
       database??=new Promise((resolve,reject)=>{
-        const request=indexedDB.open('codex-preference-locks',1);
+        const request=factory.open('codex-preference-locks',1);
         request.onupgradeneeded=()=>request.result.createObjectStore('writes');
         request.onsuccess=()=>resolve(request.result);
         request.onerror=()=>reject(request.error);
       });
-      return database.then(db=>{
+      // The request only schedules the edit. Its callers need the actual
+      // result (e.g. whether to close a dialog) after the writer runs.
+      return database.then(db=>new Promise((resolve,reject)=>{
         const tx=db.transaction('writes','readwrite');
-        tx.objectStore('writes').get(key).onsuccess=()=>apply();
-        tx.onabort=warn;
-      },()=>apply());
+        tx.objectStore('writes').get(key).onsuccess=()=>{
+          try{resolve(apply())}catch(error){reject(error)}
+        };
+        tx.onabort=()=>reject(tx.error);
+      }),()=>apply()).catch(()=>{warn();return false});
     }
     if(!navigator.locks)return fallback();
-    return navigator.locks.request(key,apply).catch(error=>{
-      if(error.name==='SecurityError')return fallback();
+    let started=false;
+    return navigator.locks.request(key,()=>{started=true;return apply()}).catch(error=>{
+      if(!started&&error.name==='SecurityError')return fallback();
       warn();
+      return false;
     });
   }
   return {watch,write,warn,readJSON,writeJSON,edit};

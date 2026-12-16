@@ -249,6 +249,18 @@ export default async function drops({$,page,wait,dropRequests}){
   }
   await $('#ddSearch').fill('zzzzzz-no-result');
   await wait(()=>document.querySelector('#ddMore').hidden&&document.querySelector('#ddResults .dd-empty'));
+  // Clearing a pending search renders immediately. Its old timer must not
+  // discard the second page or destroy keyboard focus after Show more.
+  const expanded=await page.evaluate(async()=>{
+    const field=document.getElementById('ddSearch');
+    field.value='Prime';field.dispatchEvent(new Event('input'));
+    document.getElementById('ddClear').click();
+    document.getElementById('ddMore').click();
+    const first=document.querySelector('#ddResults .dd-entry');
+    await new Promise(done=>setTimeout(done,200));
+    return [first.isConnected,document.querySelectorAll('#ddResults .dd-entry').length];
+  });
+  assert.deepEqual(expanded,[true,100],'A pending search must not replace the expanded result set');
   await odds({$,page});
   // A corrected device clock must not leave a future-dated entry fresh indefinitely.
   await page.evaluate(()=>{

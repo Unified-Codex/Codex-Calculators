@@ -183,20 +183,17 @@
   }
   function addFavorites(list){
     const incoming=parseFavorites(list);
-    return new Promise(resolve=>{
-      // Read again under the normal favorite lock. Leave board visibility,
-      // audio, and any unrelated preferences on the recipient's device alone.
-      const result=window.codexPreferences.edit(key,()=>{
-        try{
-          const latest=JSON.parse(localStorage.getItem(key)??'[]');
-          if(!Array.isArray(latest))return resolve(false);
-          const known=new Set(preferences(latest).map(f=>signature({...f,task:taskKey(f.task||'')})));
-          const additions=incoming.filter(f=>!known.has(signature(f))).map(f=>boardOnly(f)?{board:f.board}:f);
-          if(additions.length&&!write('',[...latest,...additions]))return resolve(false);
-          readFavorites();render();view();resolve(true);
-        }catch{resolve(false)}
-      });
-      result?.catch(()=>resolve(false));
+    // Read again under the normal favorite lock. Leave board visibility,
+    // audio, and any unrelated preferences on the recipient's device alone.
+    return window.codexPreferences.edit(key,()=>{
+      try{
+        const latest=JSON.parse(localStorage.getItem(key)??'[]');
+        if(!Array.isArray(latest))return false;
+        const known=new Set(preferences(latest).map(f=>signature({...f,task:taskKey(f.task||'')})));
+        const additions=incoming.filter(f=>!known.has(signature(f))).map(f=>boardOnly(f)?{board:f.board}:f);
+        if(additions.length&&!write('',[...latest,...additions]))return false;
+        readFavorites();render();view();return true;
+      }catch{return false}
     });
   }
   function configure(rule=menuState()){

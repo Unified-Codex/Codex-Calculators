@@ -161,6 +161,29 @@ export default async function preferences(browser,url,viewport){
     await both(k=>JSON.parse(localStorage.getItem(k))?.counts?.netracells===2);
     assert.equal((await counts()).netracells,2);
     await open(a,'relic');await open(b,'relic');
+    // Browsers without Web Locks serialize edits via IndexedDB. A caller
+    // awaiting the edit must receive its result and see the completed write.
+    const fallback=await Promise.all(tabs.map(tab=>tab.evaluate(async()=>{
+      const key='fixture-serialized-edit';
+      Object.defineProperty(navigator,'locks',{value:undefined,configurable:true});
+      try{
+        const value=await window.codexPreferences.edit(key,()=>{
+          const next=Number(localStorage.getItem(key))+1;
+          localStorage.setItem(key,String(next));
+          return next;
+        });
+        return [value,Number(localStorage.getItem(key))>=value];
+      }finally{delete navigator.locks}
+    })));
+    assert.deepEqual(fallback.sort(),[[1,true],[2,true]]);
+    assert.deepEqual(await a.evaluate(async()=>{
+      let calls=0;
+      const result=await window.codexPreferences.edit('fixture-denied-edit',()=>{
+        calls++;
+        throw new DOMException('Write blocked','SecurityError');
+      });
+      return [result,calls];
+    }),[false,1],'Do not replay a callback that already ran');
     await a.fill('#relicRuns','17');
     await b.waitForFunction(()=>document.querySelector('#relicRuns').value==='17');
     await b.locator('#relicApp [data-calc-back]').click();

@@ -207,11 +207,16 @@ function searchable(item){
  return exclusionIndex.get(item);
 }
 function renderExcluded(){if(!catalog){dom.excludeList.textContent=tr('loading');return;}
- const cat=dom.category.value,query=dom.search.value.trim().toLocaleLowerCase('en-US');const items=catalog.categories[cat]||[];const filtered=items.filter(x=>searchable(x).includes(query));
+ const cat=dom.category.value,query=dom.search.value.trim().toLocaleLowerCase('en-US');
+ const items=catalog.categories[cat]||[];
+ // Opening the list or switching languages with an empty query only needs
+ // the visible page. Build the localized search index on the first search.
+ const filtered=query?items.filter(x=>searchable(x).includes(query)):items;
+ const excluded=new Set(settings.excluded);
  dom.excludeCount.textContent=tr('excluded')+' · '+settings.excluded.length;dom.excludeList.replaceChildren();
  if(!filtered.length)dom.excludeList.textContent=tr('noMatch');
  for(const item of filtered.slice(0,shown)){
-  const label=document.createElement('label');label.className='lr-exclude-row';const input=document.createElement('input');input.type='checkbox';input.checked=settings.excluded.includes(keyOf(cat,item));input.setAttribute('aria-label',tr('exclude')+' · '+displayEquipment(item.name));
+  const label=document.createElement('label');label.className='lr-exclude-row';const input=document.createElement('input');input.type='checkbox';input.checked=excluded.has(keyOf(cat,item));input.setAttribute('aria-label',tr('exclude')+' · '+displayEquipment(item.name));
   input.addEventListener('change',()=>{const key=keyOf(cat,item);
    const locked=input.checked&&settings.locks.includes(cat)&&settings.rolls[cat]&&keyOf(cat,settings.rolls[cat])===key;
    settings.excluded=input.checked?[...new Set([...settings.excluded,key])]:settings.excluded.filter(x=>x!==key);reconcileIncarnonModifier();save();

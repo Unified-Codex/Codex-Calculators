@@ -115,11 +115,11 @@ html[lang="ar"] #calculatorHome .calc-choice{direction:rtl;text-align:right;alig
 #weeklyApp .weekly-task-why{margin:4px 0 0;font-size:.79rem;color:var(--mute);line-height:1.5;max-width:85ch}
 #weeklyApp .weekly-task-note{margin:8px 0 0;padding-inline-start:10px;border-inline-start:2px solid var(--acc);font-size:.77rem;line-height:1.45;color:var(--text);opacity:.87;max-width:85ch}
 #weeklyApp .weekly-tag{display:inline-block;margin:0 0 0 8px;vertical-align:2px;font-size:.66rem;border:1px solid var(--line);border-radius:5px;padding:2px 5px;color:var(--mute);white-space:nowrap}
-#weeklyApp .weekly-steps{display:flex;align-items:center;gap:5px;white-space:nowrap;margin-top:1px}
+#weeklyApp .weekly-steps{display:flex;align-items:center;gap:5px;white-space:nowrap;margin-top:1px;flex-wrap:wrap;max-width:100%}
 #weeklyApp .weekly-step{width:31px;height:31px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font:700 1.1rem system-ui;cursor:pointer}
 #weeklyApp .weekly-step:disabled{opacity:.3;cursor:default}
 #weeklyApp .weekly-step-count{min-width:44px;text-align:center;font-size:.83rem;color:var(--text);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
-#weeklyApp .weekly-done-btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--mute);font:inherit;font-size:.66rem;padding:6px;cursor:pointer;margin-inline-start:4px}
+#weeklyApp .weekly-done-btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--mute);font:inherit;font-size:.66rem;padding:6px;cursor:pointer;margin-inline-start:4px;white-space:normal;overflow-wrap:anywhere}
 #weeklyApp .weekly-done-btn:hover{border-color:var(--acc);color:var(--text)}
 #weeklyApp .weekly-task-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:9px;min-width:0}
 #weeklyApp .weekly-hide-btn,#weeklyApp .weekly-unhide-btn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;color:var(--mute);font:inherit;font-size:.75rem;padding:7px 10px;cursor:pointer;white-space:nowrap}

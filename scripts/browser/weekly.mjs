@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export default async function weekly({$,page,wait,welcome}){
+export default async function weekly({$,page,wait,welcome,width}){
   const settle=()=>page.evaluate(()=>navigator.locks.request('codex-calcs-weekly-tracker-v1',()=>{}));
   const add=$('[data-w-id=netracells][data-w-change="1"]');
   const remove=$('[data-w-id=netracells][data-w-change="-1"]');
@@ -53,6 +53,22 @@ export default async function weekly({$,page,wait,welcome}){
   await $('#weekly-check-catulast').evaluate(el=>el.click());await settle();
   assert.equal(await $('.weekly-note').textContent(),note);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts.catulast),3);
+  if(width===393){
+    const viewport=page.viewportSize();
+    await page.setViewportSize({...viewport,width:320});
+    // Long localized completion labels must wrap inside the clipped card,
+    // keeping the minus, count and plus together on one line.
+    for(const lang of ['tr','uk','th']){
+      await page.selectOption('#rivenLanguage',lang,{force:true});
+      await page.waitForFunction(code=>document.documentElement.lang===code,lang);
+      assert(await $('.weekly-steps').evaluateAll(groups=>groups.every(group=>{
+        const box=group.closest('.weekly-task-actions').getBoundingClientRect();
+        const [minus,count,plus,done]=[...group.children].map(el=>el.getBoundingClientRect());
+        return minus.top===plus.top&&count.top<minus.bottom&&(!done||done.left>=box.left-1&&done.right<=box.right+1);
+      })),lang+' weekly counter and completion button');
+    }
+    await page.setViewportSize(viewport);
+  }
   await page.selectOption('#rivenLanguage','auto',{force:true});
   await wait(()=>document.documentElement.lang==='en');
   const countsAtReset=await page.evaluate(async()=>{
