@@ -21,6 +21,9 @@ export default async function startup(browser,url,width){
     };
     await page.goto(url);
     await tour.waitFor();
+    assert(await page.evaluate(()=>![...document.querySelectorAll('link[rel=preconnect],link[rel=preload]')]
+      .some(link=>new URL(link.href).origin===window.codexApiOrigin||/generated-(profile|bridge)\./.test(link.href))),
+      'Guest launches must not connect to account services or preload signed-in assets');
     await checkDisplay(page,viewport);
     assert(await $('#dashDefault').isChecked());
     assert(await $('#dashIntro [data-calc-back]').isVisible());

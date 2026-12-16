@@ -15,7 +15,7 @@ test('only known development paths bypass a release',()=>{
     '.github/workflows/accounts.yml','.github/workflows/migration.yml','.github/actions/setup-chromium/action.yml',
     '.github/workflows/coin-browsers.yml','scripts/release-scope.mjs',
     'scripts/context.mjs','scripts/owners.mjs','scripts/browser/drops.mjs',
-    'scripts/dev.mjs','scripts/check-dev.mjs',
+    'scripts/dev.mjs','scripts/check-dev.mjs','scripts/audit-account-startup.mjs',
     'scripts/check-release-scope.mjs','scripts/test_catalogs.py','accounts/test.mjs','hosting/check-redirect.mjs'];
   assert.equal(diff(main,dev),'development');
   assert.deepEqual(dev.filter(isTest),['scripts/browser/drops.mjs','accounts/test.mjs','hosting/check-redirect.mjs']);

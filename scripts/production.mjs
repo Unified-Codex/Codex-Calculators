@@ -31,18 +31,23 @@ function checkPublic(file,data){
 // Never allow arbitrary inline code, blob scripts or evaluation.
 function pinScripts(){
   const file='dist/index.html',html=fs.readFileSync(file,'utf8');
-  const hashes=[];
+  // Preview has no account service and its outer policy disallows inline code.
+  const hints=target==='preview'?'':transformSync(fs.readFileSync('js/account-hints.js','utf8'),{minify:true,target:'es2022'}).code.trim();
+  if(!html.includes('<!--ACCOUNT_HINTS-->')||/<\/script/i.test(hints))throw Error('Invalid account hints');
+  const pin=source=>"'sha256-"+createHash('sha256').update(source).digest('base64')+"'";
+  const hashes=hints?[pin(hints)]:[];
   for(const ref of files){
     const name=ref.split('?')[0].slice(2);
     if(!name.endsWith('.js')||['version.js','js/generated-profile.js','js/generated-bridge.js','js/generated-launch.js'].includes(name))continue;
     const source=fs.readFileSync(path.join('dist',name),'utf8');
-    hashes.push("'sha256-"+createHash('sha256').update(source).digest('base64')+"'");
+    hashes.push(pin(source));
   }
   const pinned=html.replace("script-src 'self'","script-src 'self' "+hashes.join(' '));
   if(pinned===html)throw Error('Missing script policy');
-  checkPublic(file,pinned);
-  fs.writeFileSync(file,pinned);
-  after+=Buffer.byteLength(pinned)-Buffer.byteLength(html);
+  const page=pinned.replace('<!--ACCOUNT_HINTS-->',()=>hints?'<script>'+hints+'</script>':'');
+  checkPublic(file,page);
+  fs.writeFileSync(file,page);
+  after+=Buffer.byteLength(page)-Buffer.byteLength(html);
 }
 // The signed-in Portau transport is online-only and served by Pages.
 for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js']){

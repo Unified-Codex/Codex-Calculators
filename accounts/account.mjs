@@ -492,7 +492,10 @@ function mount(route=target,retry=false,preparing=false) {
   }
   const release=(route?'&':'?')+'_codex_frame='+encodeURIComponent(version);
   const refresh=retry?'&_release_check='+encodeURIComponent(version):'';
-  frame.src='./'+route+release+refresh+'#'+nonce;
+  // With a controlling worker the bridge will reuse verified public bytes.
+  // On a cold return the frame may fetch its fixed public files during auth.
+  const preload=preparing&&!navigator.serviceWorker?.controller?'&_codex_preload=1':'';
+  frame.src='./'+route+release+refresh+preload+'#'+nonce;
   // Load only the public shell while sign-in is checked. Its bridge remains
   // paused: no settings or calculator scripts run before the verified reply.
   let waiting,released=!preparing;

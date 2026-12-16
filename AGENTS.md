@@ -30,7 +30,7 @@ Start with `node scripts/context.mjs <topic> [section]`. Use a tool ID from `too
 | Tool IDs, hub order, English labels and dependencies in load order | `tools.json`, `templates/card.html`, `templates/icons/<id>.html`, `templates/home.html`, `templates/<id>.html` |
 | Shell, global dialogs, styles and bundles | `templates/shell.html`, `scripts/{build,bundles,shell}.mjs`, `css/` |
 | Local development and artwork | `scripts/{dev,check-dev,prepare-icons}.mjs`, `assets/README.md`, `assets/source/`, `assets/icons/` |
-| Startup, routes, default page, lazy loading, hide and reorder | `js/{launch,calculatorRouteBoot,calculatorRouter,tool-loader,homeToolPersonalizationScript}.js` |
+| Startup, routes, default page, lazy loading, hide and reorder | `js/{account-hints,launch,calculatorRouteBoot,calculatorRouter,tool-loader,homeToolPersonalizationScript}.js` |
 | Appearance, local preferences and time | `js/{preferences,theme-preference,themes,codexTimezoneController}.js`, `css/themes.css` |
 | Shared, Riven, tool and account translations | `i18n/{rivenI18n,rivenDisplayTranslations,equipment,codex_game_terms}.js`, `i18n/locales/<lang>.js`, `i18n/tools/`, `i18n/{interface,archimedea}.json`, `accounts/words.mjs` |
 | Tool behavior, shared math and browser tests | `tools/<id>.js`, `js/calculator-math.js`, `scripts/browser/<id>.mjs` |
@@ -80,7 +80,7 @@ Skip generated files, embedded artwork, `data/drops.json` and `data/loadouts.jso
 
 Check the change type first. `scripts/release-scope.mjs` selects the checks for `.github/workflows/verify-translations.yml`. Pushes to candidate branches and pull requests include the entire proposed change. Pushes to `main` include all commits since the previous tip.
 
-- Use `npm run dev` for local edits and live reload. Use `npm run preview` after `npm ci` for an optimized local build with its service worker. Both use the public file list and isolated preview endpoints. Test sign-in with the account fixtures.
+- Use `npm run dev` for local edits and live reload. Use `npm run preview` after `npm ci` for an optimized local build with its service worker. Both use the public file list and isolated preview endpoints. Test sign-in with the account fixtures. See README for the startup benchmark.
 - **For development-only changes**, use `node scripts/context.mjs development`. Run `node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs scripts/check-dev.mjs`, `node scripts/context.mjs --check` and syntax checks on changed JavaScript helpers. Test changes also run the applicable dependency-free or Python checks. Verify the `changes` job on the pushed SHA. Guide, documentation and context helper edits are complete when this passes and the full suites and deployment jobs are skipped. No browser install, version bump or site publication is needed.
 - **For site or mixed changes**, follow the full checks below. Unknown paths and missing comparison history use this path. When adding a development helper, verify it cannot affect shipped files, Workers or catalog generation before adding it to the allowlist. Cover both standalone and mixed edits in `scripts/check-release-scope.mjs`.
 

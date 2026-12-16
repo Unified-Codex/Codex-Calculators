@@ -11,7 +11,7 @@ const development=new Set([
   '.github/workflows/accounts.yml','.github/workflows/migration.yml','.github/actions/setup-chromium/action.yml',
   'scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs',
   'scripts/dev.mjs','scripts/check-dev.mjs',
-  'scripts/audit-alerts.mjs','scripts/audit-rollback.mjs','scripts/audit-startup.mjs',
+  'scripts/audit-alerts.mjs','scripts/audit-rollback.mjs','scripts/audit-startup.mjs','scripts/audit-account-startup.mjs',
   'scripts/verify-arbitrations.mjs','scripts/test_catalogs.py'
 ]);
 const testFiles=new Set([

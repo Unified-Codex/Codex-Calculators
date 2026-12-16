@@ -6,6 +6,59 @@ import {packDrops} from './catalog.mjs';
 import {parseTotal,snapshot} from './visit-snapshot.mjs';
 import {shell} from './shell.mjs';
 const read=p=>fs.readFileSync(p,'utf8');
+
+// A first account launch gives foreground files priority. Public offline
+// installation must also start if the account service never replies.
+for(const mode of ['ready','stalled','existing','guest','dev']){
+  const window=Object.assign(new EventTarget(),{isSecureContext:true});
+  const document=Object.assign(new EventTarget(),{documentElement:{hasAttribute:()=>mode==='dev'},
+    getElementById:()=>({}),querySelector:()=>null});
+  let installs=0;
+  const serviceWorker=Object.assign(new EventTarget(),{
+    getRegistration:async()=>mode==='existing'?new EventTarget():undefined,
+    register:async()=>{installs++;return new EventTarget()}
+  });
+  const timers=new Map();
+  vm.runInNewContext(read('js/updates.js'),{window,parent:window,document,navigator:{serviceWorker,onLine:false},
+    setInterval(){},setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout:fn=>timers.delete(fn)});
+  const done=window.codexOffline(mode==='guest'?undefined:async()=>true);
+  await new Promise(resolve=>setImmediate(resolve));
+  if(mode==='ready'||mode==='stalled'){
+    assert.equal(installs,0,mode);
+    assert.deepEqual([...timers.values()],[3000]);
+    if(mode==='ready')window.dispatchEvent(new Event('codex-launch-ready'));
+    else timers.keys().next().value();
+  }else assert.equal(timers.size,0,mode);
+  await done;
+  window.dispatchEvent(new Event('codex-launch-ready'));
+  assert.equal(installs,mode==='dev'?0:1,mode);
+  assert.equal(timers.size,0,mode);
+}
+
+// No account traffic on guest, offline or blocked-storage paths. A preload
+// only names public, release-versioned assets and never contains input data.
+function accountHints(query='',remembered='1',onLine=true,frame=false){
+  const window={},url=new URL(query,'https://example.test/'),links=[];
+  const document={querySelector:()=>({content:'10.5.1'}),createElement:()=>({}),
+    head:{append:link=>links.push(link.href)}};
+  const localStorage={getItem(key){
+    assert.equal(key,'codex-account-enabled-v1');
+    if(remembered==='denied')throw Error('Storage unavailable');
+    return remembered;
+  }};
+  vm.runInNewContext(read('js/account-hints.js'),{window,parent:frame?{}:window,location:url,URLSearchParams,
+    navigator:{onLine},localStorage,document});
+  return links;
+}
+assert.deepEqual(accountHints('','0'),[]);
+assert.deepEqual(accountHints('','denied'),[]);
+assert.deepEqual(accountHints('','1',false),[]);
+assert.deepEqual(accountHints('?guest=1&account=1'),[]);
+assert.deepEqual(accountHints('#setup=shared'),[]);
+assert.deepEqual(accountHints(),['./js/generated-profile.js?v=10.5.1','./css/generated-profile.css?v=10.5.1']);
+assert.deepEqual(accountHints('?_codex_frame=10.5.1#invalid','1',true,true),[]);
+assert.deepEqual(accountHints('?_codex_frame=10.5.1#'+'a'.repeat(36),'1',true,true),['./js/generated-bridge.js?v=10.5.1']);
+
 const alertScopes=Object.keys(globalThis.codexAlertTools);
 const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',url=scope+'data/drops.json';
 const db=new Map([[home,new Response('known good')]]),listeners={};

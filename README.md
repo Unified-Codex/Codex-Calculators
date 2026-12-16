@@ -17,6 +17,12 @@ With Node 22 or newer, run `npm run dev` from the repository root and open [the 
 
 Run `npm run check` to build and validate registration, translations, math and both data catalogs. Use `node scripts/context.mjs drops` to locate a tool. See [artwork and audio](assets/README.md) for icon sources and [AGENTS.md](AGENTS.md) for tests and releases.
 
+### Measure signed-in startup
+
+After `npm ci`, `npx playwright install chromium` and `npm run build`, run `node accounts/browser.mjs --audit-startup` with OpenSSL on your path. Chromium signs in to a local HTTP/2 fixture over HTTPS with a disposable identity. The audit times navigation through the dashboard's ready signal on desktop and phone layouts. Each sample starts with an empty cache and repeats after the offline worker and catalogs are ready.
+
+The defaults are five samples, 40 ms of added delay per static response and 200 ms per session load. Change them with `--samples 10 --asset-ms 40 --load-ms 200`. For alternating before-and-after runs, save the previous `node scripts/production.mjs --root` output in a separate directory, copy its matching `build-assets.json` and `templates/sw.js` there preserving paths, then pass `--baseline <directory>`. The audit rebuilds the current `dist/` and reports medians in milliseconds. These are simulated timings.
+
 ## Install and update
 
 Install through your browser's app menu or Add to Home Screen. Let the first online visit finish. After the first page loads, the app saves both catalogs in the background, even if you stay on the hub. Allow the downloads to finish before disconnecting. The app checks again after a day on the next online visit or when you request a refresh. Browser storage can be cleared or evicted. Accept the site's update prompt to activate a new release.

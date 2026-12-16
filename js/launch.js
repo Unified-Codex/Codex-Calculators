@@ -85,6 +85,14 @@
   const controls=document.getElementById('accountControls');
   const account=document.getElementById('accountScripts').content;
   const programs=[...document.getElementById('calculatorScripts').content.querySelectorAll('script')];
+  const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard'&&s.id!=='goatcounterConfig');
+  // Hints only. The private bridge still starts the scripts in order, after
+  // version and session checks. Never speculate about a saved tool or language.
+  function frameFiles(){
+    const style=document.getElementById('calculatorStyles').content.querySelector('link');
+    return [style.getAttribute('href'),...frameScripts.map(s=>s.getAttribute('src'))]
+      .filter(href=>/^\.\/(?:js|css)\/[\w-]+\.(?:js|css)\?v=[\d.]+$/.test(href));
+  }
   function load(source,code) {
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
@@ -133,7 +141,6 @@
     if(window.codexCachedAsset){
       // Start independent reads together. Preserve classic-script dependencies
       // even if a single damaged or evicted file needs an external load.
-      const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard'&&s.id!=='goatcounterConfig');
       const jobs=frameScripts.map(s=>window.codexCachedAsset(s.getAttribute('src').split('?')[0].slice(2)));
       for(const [i,source] of frameScripts.entries()){
         if(source.getAttribute('src').startsWith('./js/generated-home.js')){await styles;visible()}
@@ -142,8 +149,7 @@
       return toolsReady();
     }
     const pending=[styles];
-    for(const source of programs){
-      if(sandbox&&(source.id==='rivenShareVisitGuard'||source.id==='goatcounterConfig'||source.hasAttribute('async')))continue;
+    for(const source of sandbox?frameScripts:programs){
       if(source.hasAttribute('async'))void load(source).catch(()=>{});
       else if(source.getAttribute('src').startsWith('./js/generated-home.js')){
         await Promise.all(pending);
@@ -175,9 +181,19 @@
       parent.postMessage({nonce:location.hash.slice(1)},new URL(location.href).origin,[port2]);
       port1.close();
     });
+    if(params.get('_codex_preload')==='1')for(const href of frameFiles()){
+      const hint=document.createElement('link');
+      hint.rel='preload';hint.as=href.startsWith('./css/')?'style':'script';hint.href=href;
+      document.head.append(hint);
+    }
   }else if(parent===window&&!params.has('guest')&&
     (!/^#setup=/.test(location.hash)||(resume&&navigator.onLine&&window.codexRivenFragment(location.hash)))&&
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
+    if(navigator.onLine){
+      const hint=document.createElement('link');
+      hint.rel='preconnect';hint.href=window.codexApiOrigin;
+      document.head.append(hint);
+    }
     for(const sheet of document.querySelectorAll('link[rel="stylesheet"]'))sheet.remove();
     document.head.append(account.querySelector('link'));
     // Keep the shared form inert until a signed-in user asks for it.

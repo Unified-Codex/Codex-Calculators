@@ -173,6 +173,16 @@ window.codexOffline=async function(prepare){
   try{
     if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
     const existing=await navigator.serviceWorker.getRegistration('./');
+    // A first install fetches the entire shell. Give a signed-in tab's
+    // foreground scripts priority over that work. Updates keep their old path.
+    if(prepare&&!existing&&!window.codexLaunchReady)await new Promise(resolve=>{
+      // A stalled sign-in must not prevent installing the offline guest app.
+      function resumeInstall(){
+        clearTimeout(timer);window.removeEventListener('codex-launch-ready',resumeInstall);resolve();
+      }
+      const timer=setTimeout(resumeInstall,3000);
+      window.addEventListener('codex-launch-ready',resumeInstall);
+    });
     // Don't race registration against activation of an already downloaded
     // update when a tab opens in the middle of a rollout.
     reg=existing?.waiting||existing?.installing?existing:

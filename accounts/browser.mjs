@@ -3,6 +3,7 @@ import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {checkDisplay} from '../scripts/browser/widescreen.mjs';
 import {accountPlan,desktopSize,phone} from '../scripts/browser/plan.mjs';
 import {parseArgs} from 'node:util';
+import {setTimeout as delay} from 'node:timers/promises';
 import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
 import {installFeeds} from '../scripts/browser/feeds.mjs';
 import {chromium} from 'playwright';
@@ -13,13 +14,19 @@ import assert from 'node:assert/strict';
 import {random} from './identity.mjs';
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:https';
+import {createSecureServer} from 'node:http2';
 import {X509Certificate,createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 let env,rows,authorize;
-const {values}=parseArgs({options:{shard:{type:'string'}}});
-const plan=accountPlan(values.shard);
+const {values}=parseArgs({options:{shard:{type:'string'},'audit-startup':{type:'boolean'},
+  baseline:{type:'string'},samples:{type:'string'},'asset-ms':{type:'string'},'load-ms':{type:'string'}}});
+const audit=values['audit-startup'];
+if(audit&&values.shard)throw Error('Run the startup audit separately from an account shard');
+if(!audit&&Object.keys(values).some(key=>key!=='shard'))throw Error('Timing options require --audit-startup');
+const plan=audit?[]:accountPlan(values.shard);
+let baseline='',assetDelay=0,loadDelay=0;
 // Exercise real browser cookie, CORS and sandbox behavior without a public server.
 const dir=mkdtempSync(join(tmpdir(),'codex-https-'));
 let tls;
@@ -34,7 +41,7 @@ const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\
 const transfers=new Map();
 let rewardFixture='';
 function asset(file){
-  let body=readFileSync(production?join('dist',file):file);
+  let body=readFileSync(production?join(baseline||'dist',file):file);
   if(rewardFixture==='changed'&&file==='data/bounty-rewards.js')
     body=body.toString().replaceAll('[["','[["Catalog update ');
   if(upgrade&&(file==='version.js'||file==='index.html'))body=body.toString().replaceAll(original,upgrade);
@@ -45,9 +52,12 @@ function asset(file){
       .replaceAll('https://codex-alerts.unified-codex.workers.dev',origin);
   return body;
 }
-const server=createServer(tls,async(req,res)=>{
-  if(req.headers.host===new URL(pages).host||req.headers.host===new URL(destination).host){
-    const base=new URL(req.headers.host===new URL(pages).host?pages:destination);
+// Multiplex the timing runs so a browser's HTTP/1 connection limit doesn't
+// exaggerate the gain from reordering independent static requests.
+const server=(audit?createSecureServer:createServer)(tls,async(req,res)=>{
+  const host=req.headers[':authority']||req.headers.host;
+  if(host===new URL(pages).host||host===new URL(destination).host){
+    const base=new URL(host===new URL(pages).host?pages:destination);
     const path=new URL(req.url,base).pathname;
     const file=path.slice(base.pathname.length)||'index.html';
     if(!path.startsWith(base.pathname)||!/^[\w./-]+$/.test(file)||file.includes('..')){
@@ -66,8 +76,8 @@ const server=createServer(tls,async(req,res)=>{
         // The source tests inject script failures. The production pass below
         // uses the real worker with hashes matching the local HTTPS origins.
         if(!production&&!rewardFixture){res.writeHead(404);res.end();return}
-        const files=JSON.parse(readFileSync('build-assets.json')).files;
-        body=shell(readFileSync('templates/sw.js','utf8'),
+        const files=JSON.parse(readFileSync(join(baseline,'build-assets.json'))).files;
+        body=shell(readFileSync(join(baseline,'templates/sw.js'),'utf8'),
           upgrade?files.map(path=>path.replace('?v='+original,'?v='+upgrade)):files,asset);
         // Exercise malformed and duplicate signals through a genuine worker.
         if(rewardFixture)body+=`
@@ -86,11 +96,13 @@ const server=createServer(tls,async(req,res)=>{
     // Keep versioned page requests in the measured startup/download counts.
     const metric=file==='js/catalog-validation.js'&&!new URL(req.url,pages).search?'worker validation import':file;
     transfers.set(metric,(transfers.get(metric)||0)+1);
+    if(assetDelay)await delay(assetDelay);
     res.writeHead(200,{'Content-Type':types[file.split('.').pop()]||'application/octet-stream',
       'Access-Control-Allow-Origin':'*'});
     res.end(body);return;
   }
   if(req.method==='POST')transfers.set(req.url,(transfers.get(req.url)||0)+1);
+  if(loadDelay&&req.method==='POST'&&req.url==='/api/load')await delay(loadDelay);
   const chunks=[];
   for await(const chunk of req)chunks.push(chunk);
   if(req.url==='/v1'){
@@ -102,7 +114,8 @@ const server=createServer(tls,async(req,res)=>{
     pushActions.push(op);
     res.end(JSON.stringify(failure||(op.op==='key'?{publicKey:'B'+'A'.repeat(86)}:{ok:true,...(op.op==='test'&&op.delay===15?{delayed:true}:{})})));return;
   }
-  const input=new Request(origin+req.url,{method:req.method,headers:req.headers,
+  const input=new Request(origin+req.url,{method:req.method,
+    headers:audit?Object.entries(req.headers).filter(([key])=>!key.startsWith(':')):req.headers,
     body:chunks.length?Buffer.concat(chunks):undefined});
   if(pauseSave&&req.method==='POST'&&req.url==='/api/save'){
     res.writeHead(503,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true','Content-Type':'application/json'});
@@ -135,7 +148,9 @@ const destination=newOrigin+'/';
 // Trust this ephemeral loopback key for service worker requests as well as pages.
 const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'});
 const pin=createHash('sha256').update(spki).digest('base64');
-const args=['--ignore-certificate-errors-spki-list='+pin,'--host-resolver-rules=MAP move.invalid 127.0.0.1'];
+const hosts='--host-resolver-rules=MAP move.invalid 127.0.0.1';
+const args=['--ignore-certificate-errors-spki-list='+pin,hosts+(audit?', MAP localhost 127.0.0.1, EXCLUDE 127.0.0.1, MAP * ~NOTFOUND':'')];
+if(audit)args.push('--no-proxy-server');
 const browser=await chromium.launch({args});
 const issues=[];
 async function setup(size,existing,rooms) {
@@ -216,18 +231,27 @@ async function checkStartup(context,width){
         };
       });
     },{times:1});
-    const bridge=page.waitForEvent('requestfinished',{
-      predicate:req=>new URL(req.url()).pathname.endsWith('/js/generated-bridge.js')
-    });
+    const loaded=Promise.all(['js/generated-bridge.js','js/generated-home.js','css/bundle.css'].map(file=>
+      page.waitForEvent('requestfinished',{predicate:req=>new URL(req.url()).pathname.endsWith('/'+file)})));
     try{
       await page.goto(pages+'?tool=home',{waitUntil:'domcontentloaded'});
-      await requested;await bridge;
+      await Promise.all([requested,loaded]);
       const frame=page.frames().find(f=>f!==page.mainFrame());
       assert(frame,'The public calculator shell must load during the account check');
       assert.equal(await page.locator('#title').innerText(),'Opening Unified Tools…');
       assert.equal(await page.locator('#entry').getAttribute('aria-busy'),'true');
       assert(await page.locator('#desk').isHidden());
       assert(await frame.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools));
+      assert.equal(await page.evaluate(()=>[...document.querySelectorAll('link[rel="preconnect"]')]
+        .filter(link=>new URL(link.href).origin===window.codexApiOrigin).length),1);
+      const hints=await frame.evaluate(()=>[...document.querySelectorAll('link[rel=preload]')].map(link=>{
+        const url=new URL(link.href);
+        return url.origin===new URL(location.href).origin&&url.search==='?v='+window.CODEX_VERSION?
+          link.as+' '+url.pathname.split('/').slice(-2).join('/'):'unexpected';
+      }).sort());
+      assert.deepEqual(hints,['script js/calculatorRouteBoot.js','script js/generated-home.js',
+        'script js/registry.js','script js/theme-preference.js','style css/bundle.css']);
+      assert.equal(await frame.evaluate(()=>document.querySelectorAll('script[src*="generated-home"],link[rel=stylesheet][href*="bundle.css"]').length),0);
       assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
       // The DOM removal and Chromium's separate frame detach event can arrive in either order.
       const detached=status!==200&&page.waitForEvent('framedetached',{predicate:removed=>removed===frame});
@@ -1298,6 +1322,13 @@ async function checkCached(viewport){
 
   transfers.clear();
   const {page,frame}=await open(cached,random(),'discord','/?tool=home');
+  assert.equal(await page.locator('link[rel=preload][href*="js/generated-profile.js"]').count(),1);
+  assert.equal(await frame.locator('link[rel=preload][href*="js/generated-bridge.js"]').count(),1);
+  for(const body of [page.locator('body'),frame.locator('body')]){
+    assert.equal(await body.evaluate(()=>performance.getEntriesByType('resource')
+      .filter(r=>/\/js\/generated-(profile|bridge)\.js$/.test(new URL(r.name).pathname)).length),1,
+      'The public controller preload must be reused');
+  }
   await checkDisplay(page,viewport);
   const files=['data/drops.json','data/loadouts.json'];
   const counts=()=>files.map(f=>transfers.get(f)||0);
@@ -1330,6 +1361,7 @@ async function checkCached(viewport){
   await offline.locator('#ddSearch').fill('Calda Toroid');
   await offline.locator('#ddResults').filter({hasText:'Calda Toroid'}).waitFor();
   assert.equal(await offline.locator('#desk').count(),0);
+  assert.equal(await offline.locator('link[rel=preload][href*="generated-profile"]').count(),0);
   assert.equal(transfers.get('/api/load'),loads);
   assert.deepEqual(counts(),[1,1]);
   assert(await page.evaluate(async()=>{
@@ -2100,9 +2132,15 @@ const checks={
 };
 try {
   // Standalone sync and upgrade jobs have no preceding profile fixture.
-  if(values.shard==='sync'||values.shard==='upgrades'){
+  if(audit||values.shard==='sync'||values.shard==='upgrades'){
     ({env,rows,authorize}=fake());
     Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
+  }
+  if(audit){
+    const {auditStartup}=await import('../scripts/audit-account-startup.mjs');
+    execFileSync(process.execPath,['scripts/production.mjs','--root'],{stdio:'inherit'});
+    await auditStartup({values,browser,open,setup,destination,origin,transfers,
+      simulate:(dir,assets,load)=>{production=true;baseline=dir;assetDelay=assets;loadDelay=load}});
   }
   for(const [name,size] of plan){
     console.log('Account check',name,size||'');
