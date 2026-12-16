@@ -10,11 +10,7 @@ const onNew=localSite===newSite.href&&oldSite.origin!==newSite.origin;
 const moveFlag=onNew&&new URLSearchParams(location.search).get('move');
 // Match the calculator's Auto choice, including secondary browser languages.
 function browserLanguage(){
-  for(const value of [...(navigator.languages||[]),navigator.language||'en']){
-    const lang=String(value).toLowerCase().split('-')[0];
-    if(Object.hasOwn(languages,lang))return lang;
-  }
-  return 'en';
+  return window.codexBrowserLanguage(Object.keys(languages));
 }
 let sharedRiven=window.codexRivenFragment(location.hash);
 const tool=sharedRiven?'riven':new URLSearchParams(location.search).get('tool');

@@ -93,11 +93,12 @@ function renderPatchNotes(){
 }
 function patchMatchCount(total){
   const lang=rivenLang();
-  // Polish uses the existing plural label for "few", Russian for "many".
-  if(lang==='pl'||lang==='ru'){
+  // The plural entry covers Polish "few" and Russian/Ukrainian "many".
+  if(lang==='pl'||lang==='ru'||lang==='uk'){
     const form=new Intl.PluralRules(lang).select(total);
     if(lang==='pl'&&form==='many')return total+' pasujących aktualizacji';
     if(lang==='ru'&&form==='few')return total+' найденных обновления';
+    if(lang==='uk'&&form==='few')return total+' відповідні оновлення';
     return total+rivenUi(form==='one'?' matching update':' matching updates');
   }
   return total+rivenUi(total===1?' matching update':' matching updates');

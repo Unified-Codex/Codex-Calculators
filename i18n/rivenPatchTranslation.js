@@ -1,5 +1,11 @@
 
 const RIVEN_PATCH_SUMMARIES={
+  "ko": ["","브라우저 언어 자동 감지와 선택을 저장하는 수동 언어 선택기를 추가했습니다.","","","","패치 노트를 업데이트 규모별로 묶고 하위 기록과 버전 및 키워드 검색을 도입했습니다. 이후 업데이트 확인 기능도 개선했습니다.","긴 공유 URL 대신 오프라인에서도 작동하는 짧은 리벤 코드를 도입했습니다.","","","","","","오프라인 및 PWA 지원, 버전별 HTML 다운로드, 홈 화면 설치, 테마를 반영한 특성 복사 카드를 추가하고 업데이트와 방문 수 집계를 개선했습니다."],
+  "tr": ["","Tarayıcı dilini algılama ve tercihinizi kaydeden manuel dil seçicisi eklendi.","","","","Yama notlarına kademeli sürüm grupları, iç içe geçmiş sürüm geçmişi ve sürüm veya anahtar sözcük araması eklendi. Güncelleme denetimleri daha sonra iyileştirildi.","Riven kodları kullanıma sunuldu. Uzun paylaşım bağlantılarının yerini çevrimdışı da çalışan kısa kodlar aldı.","","","","","","Çevrimdışı kullanım ve PWA desteği, sürümlü HTML indirmeleri, ana ekrana yükleme ve temalı özellik kopyalama kartları eklendi. Güncellemeler ve ziyaret sayacı iyileştirildi."],
+  "uk": ["","Додано визначення мови браузера й ручний вибір мови зі збереженням налаштувань.","","","","Перелік змін згруповано за рівнями випусків, додано вкладену історію й пошук за версією або ключовим словом. Згодом поліпшено перевірку оновлень.","Замість довгих посилань додано короткі коди розколів, що працюють навіть без інтернету.","","","","","","Додано офлайн-режим і PWA, завантаження HTML за версіями, установлення на головний екран і тематичні картки для копіювання рис. Поліпшено оновлення й лічильник відвідувань."],
+  "th": ["","เพิ่มการตรวจภาษาเบราว์เซอร์และตัวเลือกภาษาด้วยตนเองที่จำการตั้งค่าได้","","","","ออกแบบบันทึกการอัปเดตใหม่ จัดกลุ่มตามระดับรุ่น ประวัติแบบซ้อน ค้นหาตามเวอร์ชันหรือคำสำคัญ และปรับการตรวจอัปเดตในภายหลัง","เพิ่มระบบโค้ด Riven ใช้รหัสสั้นที่ใช้ได้แม้ออฟไลน์แทนลิงก์แชร์แบบยาว","","","","","","เพิ่มการใช้งานออฟไลน์และ PWA ดาวน์โหลด HTML ระบุเวอร์ชัน ติดตั้งบนหน้าจอหลัก การ์ดคัดลอกค่าสถานะตามธีม และปรับระบบอัปเดตกับตัวนับการเข้าชม"],
+  "zh-Hant": ["","新增瀏覽器語言自動偵測，也可手動選擇語言並儲存偏好。","","","","重新設計更新日誌，依版本層級分組並收納歷史紀錄。支援版本與關鍵字搜尋，後續也改善了更新檢查。","新增裂罅代碼，以離線也能使用的短代碼取代冗長的分享網址。","","","","","","新增離線與 PWA 支援、分版本下載 HTML、加入主畫面及套用主題色的特性卡片，並改善更新流程與瀏覽次數計數器。"],
+
   "ar": [
     "إضافة اللغة العربية ودعم اتجاه الكتابة من اليمين إلى اليسار",
     "تعريب عناصر الواجهة والإحصائيات وملاحظات التحديث",
@@ -168,6 +174,12 @@ const RIVEN_PATCH_VERSION_ORDER=[
   "3.6"
 ];
 const RIVEN_PATCH_RECENT={
+  "ko": ["","","","동적 화면, 공식 설명, 접합 특성과 결과 문구까지 계산기 번역을 확대했습니다."],
+  "tr": ["","","","Dinamik arayüz, formül açıklamaları, birleştirilmiş özellikler ve sonuç metinleri dâhil hesaplayıcının çeviri kapsamı genişletildi."],
+  "uk": ["","","","Розширено переклад калькулятора, зокрема динамічного інтерфейсу, пояснень формул, зрощених рис і результатів."],
+  "th": ["","","","ขยายคำแปลทั่วเครื่องคำนวณ รวมถึงข้อความที่เปลี่ยนตามข้อมูล คำอธิบายสูตร ค่าสถานะผสาน และผลลัพธ์"],
+  "zh-Hant": ["","","","擴充計算機的翻譯範圍，涵蓋動態介面、公式說明、拼接特性與計算結果。"],
+
   "ar": [
     "تعريب شامل للواجهة والإحصائيات وأدلة التثبيت والرسائل الديناميكية مع تدقيق جميع اللغات.",
     "تحسين ترجمة أسماء الإحصائيات المدمجة ووصفات الدمج.",
@@ -230,6 +242,12 @@ const RIVEN_PATCH_RECENT={
   ]
 };
 const RIVEN_PATCH_LEGACY={
+  "ko": ["<span class=\"void-whisper\"><em>보̸이̴드̵가̶…… 그것이 <span class=\"void-redact\">█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴</span>…… 그리고는 웃었다</em></span><br>월리의 영역 테마를 추가했습니다. 사용에 따른 책임은 본인에게 있습니다.","","","","","","","","","공유와 특성 복사를 전면 개편했습니다. 리벤 형태의 복사 카드를 추가하고 공유 링크와 가져오기 검증을 개선했습니다. 근접 무기 및 활의 일부 표시 오류를 고치고 월리의 영역 테마를 다듬었습니다.","","","","저장 및 불러오기, 설정 공유 링크, 리벤 URL 가져오기와 빌드 가져오기 후 강제 새로고침 처리를 추가했습니다.","모바일 배치를 개선하고 최초의 스크롤 및 간략 보기 옵션을 추가했습니다.","계산기를 웹사이트로 출시했습니다. 자동 업데이트와 상단 작업 버튼을 추가하고 도구를 더 빠르게 공유할 수 있게 했습니다."],
+  "tr": ["<span class=\"void-whisper\"><em>V̸o̴i̵d̶...... o <span class=\"void-redact\">█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴</span>......sonra da güldü</em></span><br>Wally’s Domain teması eklendi. Kullanmak kendi sorumluluğunuzda.","","","","","","","","","Paylaşım ve özellik kopyalama yenilendi. Riven tarzında kopyalanan kart eklendi. Paylaşım ve içe aktarma doğrulaması, yakın dövüş ve yay göstergeleri ile Wally’s Domain teması iyileştirildi.","","","","Kaydetme ve yükleme, paylaşılabilir dizilim bağlantıları, Riven URL’sini içe aktarma ve içe aktarılan dizilimleri zorla yenileme eklendi.","Mobil düzen iyileştirildi ve ilk Kaydırmalı ve Kompakt mobil görünüm seçenekleri eklendi.","Hesaplayıcı otomatik güncellemeler, üst çubuk işlemleri ve daha hızlı paylaşım özelliğiyle web sitesi olarak yayımlandı."],
+  "uk": ["<span class=\"void-whisper\"><em>П̸о̴р̵о̶ж̸н̴е̵ч̶а̸...... вона <span class=\"void-redact\">█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴</span>......а потім засміялася</em></span><br>Додано тему «Володіння Воллі». Користуйтеся на власний ризик.","","","","","","","","","Перероблено надсилання й копіювання рис. Додано картку в стилі розколу, посилено перевірку посилань та імпорту, виправлено показ холодної зброї й луків і поліпшено тему «Володіння Воллі».","","","","Додано збереження й завантаження, посилання на конфігурації, імпорт розколу за адресою й оброблення примусового оновлення імпортованих збірок.","Поліпшено вигляд на телефонах і додано початкові режими перегляду з прокручуванням або компактним розташуванням.","Калькулятор став сайтом з автоматичним оновленням, діями на верхній панелі й швидким способом поділитися інструментом."],
+  "th": ["<span class=\"void-whisper\"><em>ว̸อ̴ย̵ด์̶...... มัน<span class=\"void-redact\">█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴</span>......แล้วมันก็หัวเราะ</em></span><br>เพิ่มธีม Wally’s Domain ใช้ด้วยความระมัดระวัง","","","","","","","","","ปรับการแชร์และคัดลอกค่าสถานะครั้งใหญ่ เพิ่มการ์ดแบบ Riven ตรวจสอบลิงก์แชร์และการนำเข้า แก้การแสดงผลอาวุธระยะประชิดกับธนูบางกรณี และปรับธีม Wally’s Domain","","","","เพิ่มการบันทึกและโหลด ลิงก์แชร์ชุดค่า การนำเข้า URL ของ Riven และการบังคับรีเฟรชบิลด์ที่นำเข้า","ปรับการจัดวางมือถือและเพิ่มตัวเลือกมุมมองแบบเลื่อนกับแบบกะทัดรัดครั้งแรก","เปิดตัวเครื่องคำนวณในรูปแบบเว็บไซต์พร้อมอัปเดตอัตโนมัติ ปุ่มบนแถบด้านบน และวิธีแชร์ที่รวดเร็วขึ้น"],
+  "zh-Hant": ["<span class=\"void-whisper\"><em>虛̸空̴……它<span class=\"void-redact\">█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴█̵█̶█̸█̴</span>……然後它笑了</em></span><br>新增 Wally’s Domain 主題，請自行斟酌使用。","","","","","","","","","改版分享與複製特性功能。新增裂罅風格卡片，改善分享連結和匯入驗證，修正近戰與弓類的顯示問題，並微調 Wally’s Domain 的外觀。","","","","加入儲存與載入配置、分享配置連結、匯入裂罅網址，以及匯入配裝後強制重新整理的處理方式。","改善行動版排版，加入最初的捲動與精簡兩種檢視選項。","計算機正式以網站形式上線，支援自動更新、頂端工具列及快速分享。"],
+
   "ar": [
     "إضافة سمة نطاق والي الداكنة.",
     "تحسينات بصرية طفيفة للسمات.",
@@ -430,6 +448,12 @@ const RIVEN_PATCH_LEGACY_VERSIONS=[
   "3.0"
 ];
 const RIVEN_PATCH_45={
+  "ko": "첫 방문 시 공유 안내를 추가하고 카운터를 총 방문 횟수로 변경했습니다. 패치 노트 상단 도구를 정리했습니다.",
+  "tr": "İlk ziyaret için paylaşım isteği eklendi. Sayacın adı Toplam ziyaret olarak değiştirildi ve yama notlarının üst kısmındaki araçlar düzenlendi.",
+  "uk": "Додано пропозицію поділитися під час першого візиту, лічильник перейменовано на «Усього відвідувань» і поліпшено керування в заголовку переліку змін.",
+  "th": "เพิ่มคำชวนแชร์สำหรับการเข้าครั้งแรก เปลี่ยนชื่อตัวนับเป็นจำนวนการเข้าชมทั้งหมด และปรับเครื่องมือส่วนหัวบันทึกการอัปเดต",
+  "zh-Hant": "計數器說明改為「總瀏覽次數」。新增僅對首次瀏覽者顯示一次的分享提示，預設勾選「不再顯示」，並提供複製連結按鈕。",
+
   "ar": "أُعيدت تسمية تلميح العدّاد إلى «إجمالي الزيارات»، وأضيفت رسالة مشاركة تظهر مرة واحدة للزوار الجدد فقط، مع خيار عدم الإظهار مجددًا محدّد مسبقًا وزر لنسخ الرابط. الزيارات السابقة معروفة محليًا ولا تُعرض لها الرسالة عند التحديث.",
   "es": "Se cambió la etiqueta del contador a «Visitas totales» y se añadió un mensaje para compartir la calculadora, visible solo en la primera visita. «No volver a mostrar» está activado por defecto y se puede copiar el enlace.",
   "pt": "O indicador agora diz «Total de visitas» e foi adicionado um convite para compartilhar na primeira visita, com a opção de não mostrar novamente marcada por padrão e um botão para copiar o link.",
@@ -442,6 +466,12 @@ const RIVEN_PATCH_45={
   "ja": "カウンターの表示を「総訪問数」に変更しました。初回訪問時だけ共有をお願いする案内を表示し、「今後表示しない」を標準でオンにしてリンクのコピー機能を追加しました。"
 };
 const RIVEN_PATCH_46={
+  "ko": "밀리 듀플리케이트를 사이트에 통합하고 첫 도구 선택 홈 화면을 도입했습니다.",
+  "tr": "Melee Duplicate siteye eklendi ve ilk araç seçimi ana sayfası kullanıma açıldı.",
+  "uk": "Melee Duplicate інтегровано в сайт. З’явилася перша головна сторінка вибору інструментів.",
+  "th": "รวม Melee Duplicate เข้าเว็บและเปิดตัวหน้าเลือกเครื่องมือครั้งแรก",
+  "zh-Hant": "新增首頁，可選擇裂罅 MOD 或近戰複製計算機。可選擇記住偏好，下次瀏覽時自動開啟。兩個計算機都有返回選擇頁的按鈕，並繼續支援離線使用及原有功能。",
+
   "ar": "أضيفت صفحة رئيسية لاختيار حاسبة الريفن أو Melee Duplicate، مع خيار تذكر الاختيار لفتحه تلقائيًا عند العودة، وزر للرجوع إلى شاشة الاختيار في كلتا الحاسبتين. تعمل الحاسبتان دون اتصال ضمن الموقع نفسه مع الحفاظ على الوظائف السابقة.",
   "es": "Nueva pantalla para elegir entre Rivens y Melee Duplicate, con una opción para recordar la elección y abrirla automáticamente en futuras visitas. Ambas calculadoras permiten volver al inicio y funcionan sin conexión, conservando las funciones existentes.",
   "pt": "Nova tela inicial para escolher entre Rivens e Melee Duplicate, com opção de lembrar a escolha e abri-la automaticamente em visitas futuras. Ambas permitem voltar à seleção e funcionam offline, preservando os recursos existentes.",
@@ -454,6 +484,12 @@ const RIVEN_PATCH_46={
   "ja": "Riven と Melee Duplicate を選べるホーム画面を追加しました。選択を記憶して次回から自動的に開くことができます。両方の計算ツールに選択画面へ戻るボタンを追加し、従来の機能とオフライン動作も維持しています。"
 };
 const RIVEN_PATCH_44={
+  "ko": "방문 횟수 카운터를 패치 노트로 옮기고 상단 배치를 정리했습니다.",
+  "tr": "Site ziyaret sayacı Yama notları bölümüne taşındı ve bölümün üst kısmı sadeleştirildi.",
+  "uk": "Лічильник відвідувань перенесено до переліку змін і впорядковано заголовок.",
+  "th": "ย้ายตัวนับการเข้าชมไปไว้ในบันทึกการอัปเดตและจัดส่วนหัวใหม่",
+  "zh-Hant": "將網站瀏覽次數移到更新日誌，並簡化日誌頂端的版面。",
+
   "ar": "نقل عدّاد مشاهدات الموقع من الصفحة الرئيسية إلى شريط ملاحظات التحديثات، مع تلميح مترجم وألوان هادئة تتبع السمة وتنسيق مناسب للهاتف. أضيف تاريخ أول إصدار وإصدار الموقع الحالي دون تغيير آلية العد.",
   "es": "El contador de visitas se trasladó de la página principal a la cabecera de las notas, con información emergente traducida, colores discretos según el tema y diseño móvil. Se añadieron la fecha de lanzamiento y la versión actual sin cambiar el seguimiento.",
   "pt": "O contador de visualizações saiu da página principal e foi para o cabeçalho das notas, com dica traduzida, cores discretas do tema e ajuste para celular. Foram adicionados o lançamento inicial e a versão atual, sem alterar o rastreamento.",
@@ -466,6 +502,12 @@ const RIVEN_PATCH_44={
   "ja": "サイト閲覧数の表示をメイン画面からパッチノート上部に移動しました。翻訳済みのツールチップ、テーマに合わせた控えめな配色、モバイル表示に加え、初回公開時期と現在のバージョンも表示します。集計方法は変更していません。"
 };
 const RIVEN_PATCH_47={
+  "ko": "리벤 결과에 등급별 범위 보기를 추가했습니다. 표를 S부터 F까지 정렬하고 F 및 S의 경계를 실제 수치 범위 안으로 제한했습니다.",
+  "tr": "Riven sonuçlarına Not aralıklarını göster seçeneği eklendi. Tablolar S’den F’ye sıralandı ve F/S uçları mümkün olan değer aralığıyla sınırlandı.",
+  "uk": "Додано межі оцінок розколу. Таблиці впорядковано від S до F, а крайні значення F і S обмежено можливим діапазоном риси.",
+  "th": "เพิ่มการแสดงช่วงเกรดในผล Riven เรียงตารางจาก S ถึง F และจำกัดขอบเขตเกรด F/S ให้อยู่ในช่วงค่าสุ่ม",
+  "zh-Hant": "為每項裂罅特性加入 F 至 S 評分區間，使用未四捨五入的中點計算，支援負面特性及雙倍數值，並配合所有語言。評分屬於社群推算。",
+
   "es": "Se añadieron los rangos de notas de F a S para cada atributo, con cálculo basado en el punto medio sin redondear, compatibilidad con atributos negativos y valores duplicados. Disponible en todos los idiomas. Clasificación estimada por la comunidad.",
   "pt": "Foram adicionadas faixas de nota de F a S para cada atributo, calculadas a partir do ponto médio exato, com suporte a negativos e valores dobrados. Disponível em todos os idiomas. Classificação estimada pela comunidade.",
   "fr": "Ajout des plages de notes F à S pour chaque statistique, basées sur le centre exact, avec prise en charge des valeurs négatives et doublées. Disponible dans toutes les langues. Notes estimées par la communauté.",
@@ -502,6 +544,12 @@ const RIVEN_PATCH_472={
   "ar": "أصبح الحد الأدنى المعروض لتقييم F والحد الأقصى لتقييم S مطابقين تمامًا لحدود النطاق المعروض في البطاقة الرئيسية. لم تتغير الصيغ أو الحدود الداخلية."
 };
 const RIVEN_PATCH_48={
+  "ko": "주간 활동 추적기를 추가해 주간 활동, 상인, 공유 수색 펄스와 숨긴 항목을 관리할 수 있습니다. 이후 자원 수치 점검, 크라이오키 정리 등으로 목록과 데이터를 개선했습니다.",
+  "tr": "Haftalık takip eklendi. Haftalık görevleri, satıcıları, ortak Arama Sinyallerini ve gizlenmiş kayıtları izleyin. Sonraki liste ve veri düzeltmelerinde kaynaklar kontrol edildi ve Cryokey kayıtları temizlendi.",
+  "uk": "Додано список щотижневих завдань із торговцями, спільними пошуковими імпульсами й прихованими записами. Згодом уточнено ресурси й упорядковано ключі Cryokey.",
+  "th": "เพิ่มตัวติดตามรายสัปดาห์สำหรับกิจกรรม ร้านค้า พัลส์ค้นหาที่ใช้ร่วมกัน และรายการที่ซ่อน ปรับรายการตรวจและข้อมูลในภายหลัง รวมถึงตรวจทรัพยากรและแก้ข้อมูล Cryokey",
+  "zh-Hant": "新增每週進度追蹤，可管理每週活動、商人、共用搜尋脈衝與隱藏項目。後續也改善清單、核對資源資料並清理 Cryokey 項目。",
+
   "es": "Nuevo Weekly Tracker en la pantalla inicial: 35 tareas y vendedores semanales, compras por unidades, 5 pulsos de búsqueda compartidos, progreso guardado y reinicio automático. Las calculadoras originales no cambian.",
   "pt": "Novo Rastreador Semanal na página inicial: 35 tarefas e vendedores, compras contadas individualmente, 5 pulsos de busca compartilhados, progresso salvo e reinício automático. Os cálculos anteriores não mudaram.",
   "fr": "Nouveau suivi hebdomadaire sur l’accueil : 35 activités et marchands, achats comptés séparément, 5 impulsions partagées, progression enregistrée et réinitialisation automatique. Les calculs restent inchangés.",
@@ -514,6 +562,12 @@ const RIVEN_PATCH_48={
   "ar": "أضيف متعقب المهام الأسبوعية إلى الصفحة الرئيسية، مع 35 نشاطًا ومتجرًا، وعدّادات للمشتريات و5 نبضات بحث مشتركة، وحفظ التقدم وإعادة الضبط التلقائية. لم تتغير الحسابات السابقة."
 };
 const RIVEN_PATCH_51={
+  "ko": "번역을 전반적으로 개선했습니다. 가능한 경우 공개된 워프레임 자료와 대조하고 리벤 특성 용어와 주간 자원 이름을 수정하며 도구 전반의 번역 범위를 넓혔습니다.",
+  "tr": "Çeviriler yenilendi. Mümkün olduğunda herkese açık Warframe metinleriyle karşılaştırma yapıldı. Riven özellikleri ve haftalık kaynak adları düzeltildi, araçların çeviri kapsamı genişletildi.",
+  "uk": "Розширено переклади всіх інструментів. Терміни звірено з доступними текстами Warframe, виправлено назви рис розколів і щотижневих ресурсів.",
+  "th": "ปรับคำแปลครั้งใหญ่ ตรวจเทียบข้อความสาธารณะของ Warframe เท่าที่มี แก้ศัพท์ค่าสถานะ Riven กับชื่อทรัพยากรรายสัปดาห์ และเพิ่มคำแปลทั่วทุกเครื่องมือ",
+  "zh-Hant": "在地化全面整理：已核對並修正裂罅特性用語、每週資源名稱及相關術語；計算公式保持不變。",
+
   "es": "Actualización de localización: terminología de atributos Riven contrastada con los textos del juego y nombres de recursos semanales actualizados; correcciones en todas las herramientas sin modificar fórmulas.",
   "pt": "Revisão da localização: atributos Riven alinhados às traduções presentes no jogo e recursos semanais atualizados; nenhuma fórmula foi alterada.",
   "fr": "Révision de la localisation : les attributs Riven utilisent les termes du jeu lorsqu’ils sont vérifiés, avec les noms des ressources hebdomadaires correspondants. Aucun calcul modifié.",
@@ -526,6 +580,12 @@ const RIVEN_PATCH_51={
   "ar": "مراجعة التعريب: تحسين اتساق أسماء إحصائيات الريفن والموارد الأسبوعية مع مصطلحات اللعبة عندما تتوفر مراجع موثوقة. لم تتغير الحسابات."
 };
 const RIVEN_PATCH_50={
+  "ko": "Codex Calcs가 여러 워프레임 도구를 모은 사이트로 확장됐습니다. 홈에 도구 목록, 다운로드와 지원 링크를 추가했습니다. 리벤, 밀리 듀플리케이트, 주간 활동 추적기, 성유물 확률의 기본 페이지 선택과 모바일 테마를 지원합니다.",
+  "tr": "Codex Calcs birden fazla Warframe aracı sunmaya başladı. Ortak ana sayfa, indirme ve destek bağlantıları, araç başına varsayılan sayfa seçimi ile Riven, Melee Duplicate, haftalık takip ve relik olasılıkları için mobil tema desteği eklendi.",
+  "uk": "Codex Calcs став набором інструментів Warframe зі спільною головною сторінкою, посиланнями для завантаження й підтримки, вибором початкової сторінки й мобільними темами для розколів, Melee Duplicate, щотижневих завдань і шансів реліквій.",
+  "th": "Codex Calcs กลายเป็นเว็บรวมเครื่องมือ Warframe เพิ่มหน้าแรกรวม ลิงก์ดาวน์โหลดและสนับสนุน ตัวเลือกหน้าเริ่มต้นรายเครื่องมือ และธีมสำหรับมือถือใน Riven, Melee Duplicate ตัวติดตามรายสัปดาห์ และเครื่องคำนวณรีลิก",
+  "zh-Hant": "Codex Calcs 擴充為 Warframe 多工具網站。裂罅、近戰複製、每週進度追蹤和遺物機率共用首頁，加入下載與支持連結、各工具的預設頁面選項，並改善行動版主題切換。",
+
   "es": "Codex Calcs ya no es solo una calculadora de Rivens. La versión 5.0 convierte el sitio en una colección de cuatro herramientas de Warframe: Riven Calculator (rangos, notas F–S y configuraciones guardadas), Melee Duplicate (probabilidad crítica óptima y daño medio), Weekly Tracker (actividades, compras, pulsos compartidos, ocultación y reinicio semanal) y Relic Probability (probabilidades de recompensas y comparación entre Radshare y apertura escalonada). Una sola página de inicio, temas, idiomas, uso sin conexión y la opción de recordar tu herramienta preferida.",
   "pt": "O Codex Calcs deixou de ser apenas uma calculadora de Rivens. A versão 5.0 transforma o site numa coleção de quatro ferramentas de Warframe: Riven Calculator (intervalos, notas F–S e configurações salvas), Melee Duplicate (chance crítica ideal e dano médio), Weekly Tracker (atividades, compras, pulsos compartilhados, ocultação e reinício semanal) e Relic Probability (chances de recompensas e comparação entre Radshare e aberturas alternadas). Tudo numa página inicial, com temas, idiomas, modo offline e opção de lembrar a ferramenta escolhida.",
   "fr": "Codex Calcs n’est plus seulement un calculateur de Rivens. La version 5.0 transforme le site en une collection de quatre outils Warframe : Riven Calculator (fourchettes, notes F–S et configurations sauvegardées), Melee Duplicate (chance critique optimale et dégâts moyens), Weekly Tracker (activités, achats, impulsions partagées, masquage et réinitialisation hebdomadaire) et Relic Probability (probabilités de récompenses et comparaison Radshare/ouverture échelonnée). Le tout depuis un accueil unique, avec thèmes, langues, accès hors ligne et mémorisation de l’outil préféré.",
@@ -538,6 +598,12 @@ const RIVEN_PATCH_50={
   "ar": "لم يعد Codex Calcs مجرد حاسبة لخصائص الريفن! يحوّل الإصدار 5.0 الموقع إلى مجموعة تضم أربع أدوات للعبة Warframe: حاسبة Riven Calculator لنطاقات القيم وتقييمات F–S والإعدادات المحفوظة، وMelee Duplicate لاختيار فرصة الضربة الحرجة المثلى، وWeekly Tracker لمتابعة المهام والمشتريات والنبضات المشتركة والإخفاء وإعادة الضبط الأسبوعية، وRelic Probability لحساب فرص المكافآت ومقارنة فتح الآثار معًا أو بالتناوب. تتوفر جميع الأدوات من صفحة رئيسية واحدة مع المظاهر واللغات والعمل دون اتصال وخيار تذكّر الأداة المفضلة."
 };
 const RIVEN_PATCH_52={
+  "ko": "순환로 로테이션 달력을 추가했습니다. 일반 및 강철의 길 순환로를 전환하고 향후 일정을 확인하며 원하는 보상의 다음 등장 시점을 검색하고 희망 목록을 저장할 수 있습니다.",
+  "tr": "Devre rotasyon takvimi eklendi. Normal Devre ve Çelik Yol Devresi arasında geçiş yapın, gelecek rotasyonları inceleyin, bir ödülün tekrar sunulacağı tarihi arayın ve istek listenizi kaydedin.",
+  "uk": "Додано календар «Ланцюга». Перемикайте звичайний режим і «Шлях сталі», переглядайте майбутні ротації, шукайте наступну появу нагород і зберігайте список бажань.",
+  "th": "เพิ่มปฏิทิน Circuit สลับโหมดปกติและ Steel Path ดูรอบล่วงหน้า ค้นหารอบถัดไปของรางวัล และเก็บรายการที่ต้องการได้",
+  "zh-Hant": "新增無盡巡迴行事曆。可切換普通與鋼韌之道，查看未來輪替、查詢獎勵下次出現的時間，並儲存願望清單。",
+
   "es": "Nuevo Calendario del Circuito: alterna entre Circuito normal (11 grupos de Warframes) y Senda de Acero (9 grupos de adaptadores Incarnon). Consulta semanas futuras, busca la próxima aparición de una recompensa y guarda una lista de deseos. Funciona sin conexión en los 11 idiomas.",
   "pt": "Novo Calendário do Circuito: alterne entre Circuito Normal (11 grupos de Warframes) e Caminho de Aço (9 grupos de adaptadores Incarnon). Veja semanas futuras, encontre a próxima aparição de uma recompensa e salve favoritos. Funciona offline em 11 idiomas.",
   "fr": "Nouveau calendrier du Circuit : passez du Circuit normal (11 groupes de Warframes) à la Route de l’Acier (9 groupes d’adaptateurs Incarnon). Consultez les semaines à venir, retrouvez la prochaine rotation d’une récompense et gardez une liste de souhaits, même hors ligne.",

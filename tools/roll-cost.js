@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), overlay=$('rollCostOverlay');if(!overlay)return;
 const { dict } = window.codex_roll_cost_strings;
 
-const locale=()=>{let v=$('rivenLanguage')?.value||'auto';if(v==='auto'){v=(window.codexResolvedLanguage?.()||document.documentElement.lang||'en').split('-')[0].toLowerCase();}return dict[v]?v:'en'};
+const locale=()=>{const value=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';return dict[value]?value:'en'};
 const { rollExtras } = window.codex_roll_cost_strings;
 
 let t=dict.en, chosen=[], previousLayout=null, lastFocus=null;

@@ -1,3 +1,4 @@
+import {languages} from './locales.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -370,12 +371,12 @@ test('popup uses bounded text and fixed tracker navigation without focus theft o
   const popup=h.popup();assert.equal(popup.querySelector('strong').textContent.length,100);
   assert.equal(popup.querySelector('p').textContent.length,240);assert.equal(h.document.activeElement,focused);
   const seen=new Set();
-  for(const locale of ['en','es','pt','fr','ru','de','it','pl','zh','ja','ar']){
+  for(const locale of ['en',...languages]){
     h.state.lang=locale;receive({scope:'fissures',tag:'locale-'+locale,title:'Title',body:'Mission'});
     seen.add(popup.querySelector('[data-alert-open]').textContent+'|'+popup.querySelector('[data-alert-close]').textContent);
     assert.equal(popup.dir,locale==='ar'?'rtl':'ltr');
   }
-  assert.equal(seen.size,11);assert.equal(h.document.body.children.length,1);
+  assert.equal(seen.size,languages.length+1);assert.equal(h.document.body.children.length,1);
   popup.querySelector('[data-alert-open]').click();
   assert.equal(h.state.route,'fissures');assert.equal(popup.hidden,true);
   receive({scope:'bounties',tag:'close',title:'Title',body:'Mission'});

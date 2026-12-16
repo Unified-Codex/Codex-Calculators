@@ -61,7 +61,7 @@ function saveNamedSetup(name,replace,snap=setupSnapshot()){
     }
     if(idx>=0&&!replace){
       const original=list[idx];
-      showSetupDialog('Replace saved setup?',rivenUi('A setup named')+' "'+snap.name+'" '+rivenUi('already exists. Replace it?'));
+      showSetupDialog('Replace saved setup?',rivenUi('A setup named "{name}" already exists. Replace it?').replace('{name}',()=>snap.name));
       setupActions.append(dialogButton('Cancel',()=>openSaveDialog(snap.name)),dialogButton('Replace',()=>saveNamedSetup(snap.name,original,snap),true));
       return false;
     }
@@ -135,7 +135,7 @@ function savedRow(item,index){
     row.append(send);
   }
   const del=dialogButton('Delete',()=>{
-    showSetupDialog('Delete saved configuration?',window.codexAccountText?.().remove||rivenUi('Delete')+' "'+(item.name||rivenUi('this setup'))+'" '+rivenUi('from this browser?'));
+    showSetupDialog('Delete saved configuration?',window.codexAccountText?.().remove||rivenUi('Delete "{name}" from this browser?').replace('{name}',()=>item.name||rivenUi('this setup')));
     setupActions.append(dialogButton('Cancel',openLoadDialog),dialogButton('Delete',()=>deleteSaved(item),true));
   });
   del.className='saved-delete';row.append(del);return row;

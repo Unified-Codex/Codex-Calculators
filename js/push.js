@@ -31,6 +31,12 @@
     'ClientNetwork','ClientResponse','ServicePaused','ApiLimiter','Dispatch','DispatchOverloaded','SenderPrepare','ProviderTransport']);
   const limitReasons=['api','cooldown','delivery','edits','devices'];
   const limitWords={
+  "ko": "이 연결에서 요청이 너무 많이 발생했습니다.|이 기기에서 방금 테스트를 요청했습니다.|알림 서비스의 일일 전송 한도에 도달했습니다.|알림 서비스의 일일 설정 변경 한도에 도달했습니다.|알림 서비스의 기기 수 한도에 도달했습니다.|{time} 후 다시 시도하세요.",
+  "tr": "Bu bağlantıdan çok fazla istek gönderildi.|Bu cihazda az önce bir test istendi.|Uyarı hizmeti günlük gönderim sınırına ulaştı.|Uyarı hizmeti günlük ayar değişikliği sınırına ulaştı.|Uyarı hizmeti cihaz sınırına ulaştı.|{time} sonrasında tekrar deneyin.",
+  "uk": "Забагато запитів із цього з’єднання.|На цьому пристрої щойно надіслано запит на тест.|Служба сповіщень вичерпала денний ліміт доставки.|Служба сповіщень вичерпала денний ліміт зміни налаштувань.|Служба сповіщень досягла ліміту пристроїв.|Повторіть спробу після {time}.",
+  "th": "มีคำขอจากการเชื่อมต่อนี้มากเกินไป|เพิ่งมีคำขอทดสอบบนอุปกรณ์นี้|บริการแจ้งเตือนส่งครบขีดจำกัดรายวันแล้ว|บริการแจ้งเตือนถึงขีดจำกัดการตั้งค่ารายวันแล้ว|บริการแจ้งเตือนรองรับอุปกรณ์ครบจำนวนสูงสุดแล้ว|ลองอีกครั้งหลัง {time}",
+  "zh-Hant": "此連線的請求過多。|此裝置剛剛請求了測試。|提醒服務已達到每日傳送上限。|提醒服務已達到每日設定修改上限。|提醒服務已達到裝置數量上限。|請在 {time} 後重試。",
+
     en:'Too many requests from this connection.|A test was just requested on this device.|The alert service has reached its daily delivery limit.|The alert service has reached its daily settings limit.|The alert service has reached its device limit.|Try again after {time}.',
     es:'Demasiadas solicitudes desde esta conexión.|Se acaba de solicitar una prueba en este dispositivo.|El servicio de alertas alcanzó su límite diario de envíos.|El servicio de alertas alcanzó su límite diario de cambios de ajustes.|El servicio de alertas alcanzó su límite de dispositivos.|Inténtalo de nuevo después de las {time}.',
     pt:'Muitas solicitações desta conexão.|Um teste acabou de ser solicitado neste dispositivo.|O serviço de alertas atingiu o limite diário de envios.|O serviço de alertas atingiu o limite diário de alterações de configurações.|O serviço de alertas atingiu o limite de dispositivos.|Tente novamente após {time}.',
@@ -354,7 +360,7 @@
           const enabled=new Set(s?.enabled||[]);
           if(op==='enable')enabled.add(scope);
           if(op==='disable')enabled.delete(scope);
-          const settings={guest:!login,lang:Object.hasOwn(window.codexAlertWords,req.lang)?req.lang:'en',
+          const settings={guest:!login,lang:typeof req.lang==='string'&&Object.hasOwn(window.codexAlertWords,req.lang)?req.lang:'en',
             hidden:enabled.has('bounties')?list(req.hidden).filter(id=>/^[zchevdnt]$/.test(id)):[],filters:{}};
           for(const name of enabled){
             if(!Array.isArray(req.filters?.[name]))return;

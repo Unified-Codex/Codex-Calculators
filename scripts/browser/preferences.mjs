@@ -94,8 +94,30 @@ export default async function preferences(browser,url,viewport){
     await b.waitForFunction(()=>document.documentElement.lang==='ja');
     assert.equal(await b.inputValue('#codexClockFormat'),'h23');
     assert.equal(await b.locator('#codexClockFormat').getAttribute('aria-label'),'時刻表示');
+    for(const code of ['ko','tr','uk','th','zh','zh-Hant']){
+      await a.selectOption('#rivenLanguage',code,{force:true});
+      await b.waitForFunction(code=>document.documentElement.lang===code&&
+        window.codexResolvedLanguage()===code&&document.getElementById('rivenLanguage').value===code,code);
+      assert.equal(await b.evaluate(()=>localStorage.getItem('riven-language-preference')),code);
+    }
+    // A manual choice wins over the browser, but Auto follows each tab's browser.
+    const browserLanguage=region=>b.evaluate(region=>{
+      if(region)Object.defineProperty(navigator,'languages',{configurable:true,value:['xx-XX',region,'en']});
+      else delete navigator.languages;
+      window.dispatchEvent(new Event('languagechange'));
+    },region);
+    await browserLanguage('zh-CN');
+    assert.equal(await b.evaluate(()=>document.documentElement.lang),'zh-Hant');
     await a.selectOption('#rivenLanguage','auto',{force:true});
+    await b.waitForFunction(()=>document.documentElement.lang==='zh'&&document.getElementById('rivenLanguage').value==='auto');
+    for(const [region,expected] of [['zh-Hant-TW','zh-Hant'],['zh-Hans','zh'],['zh-HK','zh-Hant'],['zh-CN','zh'],['zh-MO','zh-Hant']]){
+      await browserLanguage(region);
+      await b.waitForFunction(code=>document.documentElement.lang===code,expected);
+      assert.equal(await b.inputValue('#rivenLanguage'),'auto');
+    }
+    await browserLanguage(null);
     await b.waitForFunction(()=>document.documentElement.lang==='en');
+    assert.equal(await a.evaluate(()=>localStorage.getItem('riven-language-preference')),'auto');
     const settings='codex-loadout-settings-v1',catalog='codex-loadout-catalog-v2';
     await open(a,'loadout');await a.waitForFunction(k=>!!localStorage.getItem(k),catalog);
     assert.deepEqual(await a.evaluate(()=>[codexTime.cycle(),codexTime.zone()]),['h23','Asia/Tokyo']);

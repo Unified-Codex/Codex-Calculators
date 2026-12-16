@@ -6,7 +6,7 @@ const { EN, changes, reset:resetNotice } = window.codex_nightwave_strings;
 const locales={en:EN};for(const [key,val] of Object.entries(changes))locales[key]={...EN,...val};
 const root=document.getElementById('nightwaveApp');if(!root)return;
 const result=document.getElementById('nwResult');let lastCalculated=false;
-function lang(){const code=(window.codexResolvedLanguage?.()||document.documentElement.lang||'en').toLowerCase().split('-')[0];return locales[code]?code:'en';}
+function lang(){const code=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';return locales[code]?code:'en';}
 function l(k){return locales[lang()][k];}
 function translate(){for(const [key,id] of Object.entries(fields)){const node=document.getElementById(id);if(node)node.textContent=l(key);}refreshResult();}
 function num(id,min,max){const v=document.getElementById(id).value.trim();if(!/^\d+$/.test(v))throw Error('invalid');const n=Number(v);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('invalid');return n;}

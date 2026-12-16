@@ -3,7 +3,7 @@
 'use strict';
 // Locale maps are compiled once at build time and all remain available offline.
 const maps=window.codexLocaleMaps=Object.create(null);
-const supported=Object.freeze(['en','ar','es','pt','fr','ru','de','it','pl','zh','ja']);
+const supported=Object.freeze(['en','ar','es','pt','fr','ru','de','it','pl','uk','tr','zh','zh-Hant','ja','ko','th']);
 const pending=new Map(),keySet=new Set();
 function loadLanguage(lang){
  if(pending.has(lang))return pending.get(lang);
@@ -37,7 +37,7 @@ const STORAGE='riven-language-preference';
 let preferred='auto';try{preferred=localStorage.getItem(STORAGE)||'auto'}catch(e){}
 if(!['auto',...supported].includes(preferred))preferred='auto';
 select.value=preferred;
-function browserLang(){const choices=[...(navigator.languages||[]),navigator.language||'en'];for(const value of choices){const lang=String(value).toLowerCase().split('-')[0];if(supported.includes(lang))return lang}return 'en'}
+function browserLang(){return window.codexBrowserLanguage(supported)}
 let active='en';
 window.codexResolvedLanguage=()=>active;
 window.codexSupportedLanguages=supported;
@@ -126,7 +126,7 @@ window.codexPreferences.watch(STORAGE,value=>{
  syncChoice(supported.includes(value)?value:'auto',false);
 });
 window.addEventListener('languagechange',()=>{
- if(preferred==='auto')choose('auto',false);
+ if(preferred==='auto'&&select.value==='auto')choose('auto',false);
 });
 choose(preferred,false);observer.observe(document.body,{childList:true,subtree:true,characterData:true});
 })();

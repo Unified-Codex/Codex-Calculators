@@ -3,6 +3,12 @@ const versionPopup=$('versionPopup');
 // Preference writes stay local. Read the current value even if several storage events queued.
 window.codexPreferences=(()=>{
   const warnings={
+  "ko": "이 기기에 변경 사항을 저장하지 못했습니다.",
+  "tr": "Değişiklikler bu cihaza kaydedilemedi.",
+  "uk": "Не вдалося зберегти зміни на цьому пристрої.",
+  "th": "บันทึกการเปลี่ยนแปลงบนอุปกรณ์นี้ไม่ได้",
+  "zh-Hant": "無法在此裝置上儲存變更。",
+
     en:'Changes could not be saved on this device.',es:'No se pudieron guardar los cambios en este dispositivo.',
     pt:'Não foi possível salvar as alterações neste dispositivo.',fr:'Impossible d’enregistrer les modifications sur cet appareil.',
     ru:'Не удалось сохранить изменения на этом устройстве.',de:'Änderungen konnten auf diesem Gerät nicht gespeichert werden.',

@@ -2,6 +2,16 @@
 (()=>{
   'use strict';
   window.codexApiOrigin='https://codex-accounts.unified-codex.workers.dev';
+  // Guest and signed-in Auto must agree. An explicit Chinese script takes
+  // precedence over the region, including for tags with Unicode extensions.
+  window.codexBrowserLanguage=available=>{
+    for(const value of [...(navigator.languages||[]),navigator.language]){
+      const [base,variant]=String(value).toLowerCase().split(/[-_]/);
+      const lang=base==='zh'&&['hant','tw','hk','mo'].includes(variant)?'zh-Hant':base;
+      if(available.includes(lang))return lang;
+    }
+    return 'en';
+  };
   window.codexLaunchReady=false;
   window.codexLaunchComplete=()=>{
     if(window.codexLaunchReady)return;

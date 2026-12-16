@@ -21,7 +21,7 @@ function bounty(lang){
 const topic=(tier,mission,task)=>JSON.stringify([tier,mission,task||'']);
 export function preferences(input){
   const {lang,guest,filters}=input;
-  if(!Object.hasOwn(labels,lang)||typeof guest!=='boolean')throw Error('settings');
+  if(typeof lang!=='string'||!Object.hasOwn(labels,lang)||typeof guest!=='boolean')throw Error('settings');
   const topics=new Map(),saved={};
   for(const scope of scopes){
     const list=filters[scope];

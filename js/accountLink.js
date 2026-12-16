@@ -1,6 +1,12 @@
 // Guest browsing never starts a session or sends preferences to the account site.
 (()=>{
   const labels={
+  "ko": "계정|개인정보 처리방침|서비스 이용약관|계정 없이도 이용 가능|로그인하면 기기 간에 설정, 즐겨찾기, 저장한 빌드가 동기화됩니다. 사용자 이름을 선택하면 친구를 추가하고 항목을 공유할 수 있습니다.|확인",
+  "tr": "Hesap|Gizlilik Politikası|Hizmet Koşulları|Hesap açmak isteğe bağlıdır|Ayarlarınızı, favorilerinizi ve kayıtlı dizilimlerinizi cihazlarınız arasında eşitlemek için giriş yapın. Arkadaş eklemek ve paylaşım yapmak için bir kullanıcı adı seçin.|Anladım",
+  "uk": "Обліковий запис|Політика конфіденційності|Умови надання послуг|Обліковий запис необов’язковий|Увійдіть, щоб синхронізувати налаштування, обране й збережені збірки на різних пристроях. Виберіть ім’я користувача, щоб додавати друзів і ділитися з ними.|Зрозуміло",
+  "th": "บัญชี|นโยบายความเป็นส่วนตัว|ข้อกำหนดการให้บริการ|ไม่จำเป็นต้องมีบัญชี|ลงชื่อเข้าใช้เพื่อซิงค์การตั้งค่า รายการโปรด และบิลด์ที่บันทึกไว้ระหว่างอุปกรณ์ เลือกชื่อผู้ใช้เพื่อเพิ่มเพื่อนและแชร์ให้กัน|เข้าใจแล้ว",
+  "zh-Hant": "帳號|隱私權政策|服務條款|可自由選擇是否建立帳號|登入後即可在不同裝置同步設定、收藏和已儲存的配裝。設定使用者名稱後，就能加入好友並分享內容。|知道了",
+
     "en": "Account|Privacy Policy|Terms of Service|Accounts are optional|Sign in to sync settings, favorites and saved builds across devices. Choose a username to add friends and share with them.|Got it",
     "es": "Cuenta|Política de privacidad|Términos de servicio|La cuenta es opcional|Inicia sesión para sincronizar ajustes, favoritos y configuraciones guardadas entre dispositivos. Elige un nombre de usuario para añadir amigos y compartir con ellos.|Entendido",
     "pt": "Conta|Política de privacidade|Termos de serviço|A conta é opcional|Entre para sincronizar ajustes, favoritos e configurações salvas entre dispositivos. Escolha um nome de usuário para adicionar amigos e compartilhar itens com eles.|Entendi",

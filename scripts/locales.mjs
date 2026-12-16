@@ -1,6 +1,6 @@
 import vm from 'node:vm';
 
-export const languages='ar es pt fr ru de it pl zh ja'.split(' ');
+export const languages='ar es pt fr ru de it pl zh ja ko tr uk th zh-Hant'.split(' ');
 export const localeFile=lang=>'i18n/generated-'+lang+'.js';
 export function buildLocales(read,output){
   const context=vm.createContext({window:{}});
@@ -30,7 +30,7 @@ export function buildLocales(read,output){
     // language picker so a player or saved preset named "English" stays intact.
     const names=new Intl.DisplayNames(lang,{type:'language',fallback:'none'});
     for(const id of ['en',...languages]){
-      const name=names.of(id);
+      const name=names.of(id==='zh'?'zh-Hans':id);
       if(!name)throw Error('Missing language name '+lang+' / '+id);
       map['language.'+id]=name[0].toLocaleUpperCase(lang)+name.slice(1);
     }
@@ -44,7 +44,7 @@ export function buildLocales(read,output){
     // Keep fallback descriptions in the selected language bundle, indexed by
     // stable modifier IDs so live descriptions are never translated by accident.
     const localized={...effects[lang],AnemicShields:context.window.dashboardWords[lang].anemic};
-    output(localeFile(lang),'window.codexLocaleMaps.'+lang+' = '+JSON.stringify(map)+';\n'+
-      '(window.codexArchimedeaLocales??={}).'+lang+' = '+JSON.stringify(localized)+';\n');
+    output(localeFile(lang),'window.codexLocaleMaps['+JSON.stringify(lang)+'] = '+JSON.stringify(map)+';\n'+
+      '(window.codexArchimedeaLocales??={})['+JSON.stringify(lang)+'] = '+JSON.stringify(localized)+';\n');
   }
 }

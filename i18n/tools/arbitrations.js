@@ -1,4 +1,10 @@
 window.arbitrationWords={
+  "ko": "중재 추적기|매시간 열리는 중재에 맞춰 일정을 짜고 즐겨찾는 노드를 추적하세요. 필터와 일정을 친구에게 공유할 수 있습니다.|예측|갱신됨|저장된 예측|새로고침|현재 시간대|다음 중재|즐겨찾기|즐겨찾기 추가|소리|무음|미리 듣기|미리 듣기를 누르면 소리가 활성화됩니다. 사이트가 열려 있는 동안은 다른 도구에서도 알림이 작동합니다.|일정표|미션 유형, 노드, 행성, 팩션 또는 타일셋 검색|일|모든 미션|계획에 추가됨|필터 및 등급|모두 선택|모두 해제|프로필 이름|저장|삭제|시간대 제외|노드 숨기기|시간대 비교|필터 초기화|표시된 미션 추가|친구에게 보내기|계획 비우기|복사됨|더 보기|일치하는 항목 없음|미분류|기본값|커뮤니티 등급|커뮤니티의 Arbitration Schedule v2.1에서 영감을 받았습니다. 원작자는 알려지지 않았습니다.|시작|종료|현지 시간만|예측 정보 없음|등급|노드|추천|알림음|계획한 미션|다음 5개|즐겨찾기 해제|그리니어 또는 코퍼스|모든 등급을 표시하려면 아무 항목도 선택하지 마세요.|추천 기본 설정|사용자 설정 만들기|설정 이름을 입력하세요|새 설정을 만들까요?|취소|만들기|이미 사용 중인 이름입니다.|이 설정을 저장할 수 없습니다.|등급 색상|행 전체에 적용|등급만|끄기",
+  "tr": "Arbitrasyon takibi|Saatlik Arbitrasyonları planlayın, favori görev noktalarınızı izleyin, filtre ve planlarınızı arkadaşlarınızla paylaşın.|Tahmin|Güncellendi|Kayıtlı tahmin|Yenile|Bu saat|Sıradaki|Favoriler|Favori ekle|Ses|Sessiz|Dinle|Dinle düğmesi sesi açar. Site açıkken uyarılar tüm araçlarda çalışır.|Takvim|Görev türü, nokta, gezegen, grup veya harita türü ara|gün|Tüm görevler|Planlananlar|Filtreler ve notlar|Tümü|Hiçbiri|Profil adı|Kaydet|Sil|Saatleri hariç tut|Görev noktasını gizle|Saat dilimini karşılaştır|Filtreleri sıfırla|Görünenleri planla|Arkadaşa gönder|Planı temizle|Kopyalandı|Daha fazla göster|Eşleşme yok|Not verilmedi|Varsayılan|Topluluk sıralaması|Topluluğun hazırladığı Arbitration Schedule v2.1 tablosundan esinlenildi. İlk hazırlayan kişi bilinmiyor.|Başlangıç|Bitiş|Yalnızca yerel saat|Tahmin yok|Not|Görev noktası|Önerilenler|Uyarı sesi|Planlanan görevler|Sonraki 5|Favorilerden kaldır|Grineer veya Corpus|Tüm notları görmek için kutuların tamamını boş bırakın.|Önerilen temel ayarlar|Özel ayar oluştur|Ayar adı ne olsun?|Yeni ayar oluşturulsun mu?|İptal|Oluştur|Bu ad zaten kullanılıyor.|Bu ayar kaydedilemedi.|Not renkleri|Tüm satırı renklendir|Yalnızca not|Kapalı",
+  "uk": "Розклад арбітражів|Плануйте щогодинні арбітражі, відстежуйте улюблені вузли й діліться фільтрами та планами з друзями.|Прогноз|Оновлено|Збережений прогноз|Оновити|Поточна година|Далі|Обране|До обраного|Звук|Без звуку|Прослухати|Прослуховування вмикає звук. Поки сайт відкритий, сповіщення діють у всіх інструментах.|Розклад|Тип завдання, вузол, планета, фракція або локація|дн.|Усі завдання|Заплановано|Фільтри й оцінки|Усі|Немає|Назва профілю|Зберегти|Видалити|Виключити години|Сховати вузол|Порівняти часові пояси|Скинути фільтри|Запланувати видимі|Надіслати другу|Очистити план|Скопійовано|Показати ще|Немає збігів|Без оцінки|Типово|Оцінки спільноти|За мотивами розкладу арбітражів v2.1 від спільноти. Автор оригіналу невідомий.|Початок|Кінець|Лише локально|Прогноз недоступний|Оцінка|Вузол|Рекомендовано|Звук сповіщення|Заплановані завдання|Наступні 5|Вилучити з обраного|Ґрінери або Корпус|Залиште всі поля непозначеними, щоб бачити всі оцінки.|Рекомендовані налаштування|Створити власну конфігурацію|Назвати конфігурацію?|Створити конфігурацію?|Скасувати|Створити|Ця назва вже зайнята.|Не вдалося зберегти конфігурацію.|Кольори оцінок|Забарвити весь рядок|Лише оцінка|Вимкнено",
+  "th": "ติดตาม Arbitration|วางแผนภารกิจ Arbitration รายชั่วโมง ติดตามโหนดโปรด และแชร์ตัวกรองกับแผนให้เพื่อน|คาดการณ์|อัปเดตเมื่อ|ผลคาดการณ์ที่บันทึกไว้|รีเฟรช|ชั่วโมงนี้|ถัดไป|รายการโปรด|เพิ่มในรายการโปรด|เสียง|ปิดเสียง|ทดลองฟัง|กดทดลองฟังเพื่อเปิดเสียง การแจ้งเตือนทำงานข้ามเครื่องมือขณะเปิดเว็บไซต์|ตารางเวลา|ค้นหาประเภทภารกิจ โหนด ดาว ฝ่าย หรือชุดแผนที่|วัน|ทุกภารกิจ|วางแผนแล้ว|ตัวกรองและเกรด|ทั้งหมด|ไม่มี|ชื่อโปรไฟล์|บันทึก|ลบ|ยกเว้นช่วงเวลา|ซ่อนโหนด|เปรียบเทียบเขตเวลา|รีเซ็ตตัวกรอง|เพิ่มรายการที่แสดงลงในแผน|ส่งให้เพื่อน|ล้างแผน|คัดลอกแล้ว|แสดงเพิ่ม|ไม่พบรายการที่ตรงกัน|ยังไม่มีเกรด|ค่าเริ่มต้น|อันดับจากชุมชน|ได้แรงบันดาลใจจาก Arbitration Schedule v2.1 ของชุมชน ไม่ทราบชื่อผู้สร้างต้นฉบับ|เริ่ม|สิ้นสุด|เวลาในพื้นที่เท่านั้น|ไม่มีข้อมูลคาดการณ์|เกรด|โหนด|แนะนำ|เสียงแจ้งเตือน|ภารกิจที่วางแผนไว้|5 รายการถัดไป|นำออกจากรายการโปรด|Grineer หรือ Corpus|ไม่ต้องเลือกช่องใดเลยเพื่อแสดงทุกเกรด|การตั้งค่าพื้นฐานที่แนะนำ|สร้างชุดตั้งค่าเอง|ตั้งชื่อชุดตั้งค่า|สร้างชุดตั้งค่าใหม่หรือไม่?|ยกเลิก|สร้าง|ชื่อนี้ถูกใช้แล้ว|บันทึกชุดตั้งค่านี้ไม่ได้|สีตามเกรด|ระบายสีทั้งแถว|เฉพาะเกรด|ปิด",
+  "zh-Hant": "仲裁追蹤|規劃每小時的仲裁任務、追蹤收藏的節點，並與好友分享篩選條件和計畫。|預測|已更新|已儲存的預測|重新整理|目前時段|即將開始|收藏|加入收藏|提示音|靜音|試聽|點選「試聽」啟用音效。網站開啟期間，所有工具都能收到提醒。|時間表|搜尋任務類型、節點、星球、派系或地圖|天|全部任務|已排入計畫|篩選與評級|全選|全部取消|配置名稱|儲存|刪除|排除時段|隱藏節點|比較時區|重置篩選|將顯示的任務排入計畫|傳送給好友|清空計畫|已複製|顯示更多|沒有符合的項目|未評級|預設|社群評級|靈感來自社群工具 Arbitration Schedule v2.1，原作者未知。|開始|結束|僅本地時間|目前沒有預測|評級|節點|推薦|提醒音|已排入計畫的任務|接下來 5 場|取消收藏|Grineer 或 Corpus|不勾選時顯示所有評級。|推薦基礎配置|建立自訂配置|配置名稱？|建立新配置？|取消|建立|該名稱已有人使用。|無法儲存配置。|評級顏色|整列上色|僅評級|關閉",
+
   "en": "Arbitration Tracker|Plan hourly Arbitrations, track favorite nodes and share filters and plans with friends.|Forecast|Updated|Saved forecast|Refresh|Current hour|Next up|Favorites|Add favorite|Sound|Silent|Preview|Preview enables sound. Alerts work across tools while the site is open.|Schedule|Search mission type, node, planet, faction or tileset|days|All missions|Planned|Filters & grades|All|None|Profile name|Save|Delete|Exclude hours|Hide node|Compare timezone|Reset filters|Plan visible|Send to friend|Clear plan|Copied|Show more|No matches|Unranked|Default|Community rankings|Inspired by the community Arbitration Schedule v2.1. Original author unknown.|Start|End|Local only|No forecast available|Grade|Node|Suggested|Alert sound|Planned missions|Next 5|Remove favorite|Grineer or Corpus|Leave all boxes unchecked to show all grades.|Recommended Basics|Create Custom Config|Name Config?|Create New Config?|Cancel|Create|That name is already in use.|Unable to save this config.|Grade colors|Tint entire row|Grade only|Off",
   "es": "Seguimiento de Arbitrajes|Planifica Arbitrajes, sigue tus nodos favoritos y comparte filtros y planes con amigos.|Pronóstico|Actualizado|Pronóstico guardado|Actualizar|Hora actual|Próximos|Favoritos|Añadir favorito|Sonido|Silencio|Probar|Pulsa Probar para activar el sonido. Las alertas funcionan en todas las herramientas mientras el sitio esté abierto.|Calendario|Buscar por tipo de misión, nodo, planeta, facción o escenario|días|Todas las misiones|Planificadas|Filtros y rangos|Todo|Nada|Nombre del perfil|Guardar|Eliminar|Excluir horas|Ocultar nodo|Comparar zona horaria|Restablecer filtros|Planificar visibles|Enviar a un amigo|Borrar plan|Copiado|Mostrar más|Sin resultados|Sin clasificar|Predeterminado|Clasificación comunitaria|Inspirado en Arbitration Schedule v2.1 de la comunidad. Autor original desconocido.|Inicio|Fin|Solo local|Sin pronóstico disponible|Rango|Nodo|Sugeridos|Sonido de alerta|Misiones planificadas|Próximas 5|Quitar favorito|Grineer o Corpus|Sin casillas marcadas se muestran todos los rangos.|Configuración básica recomendada|Crear configuración personalizada|¿Nombre de la configuración?|¿Crear otra configuración?|Cancelar|Crear|Ese nombre ya está en uso.|No se pudo guardar la configuración.|Colores de rango|Colorear toda la fila|Solo el rango|Desactivado",
   "pt": "Rastreador de Arbitragens|Planeje Arbitragens, acompanhe nós favoritos e compartilhe filtros e planos com amigos.|Previsão|Atualizado|Previsão salva|Atualizar|Hora atual|A seguir|Favoritos|Adicionar favorito|Som|Silencioso|Testar|Toque em Testar para ativar o som. Os alertas funcionam em todas as ferramentas com o site aberto.|Calendário|Buscar por tipo de missão, nó, planeta, facção ou cenário|dias|Todas as missões|Planejadas|Filtros e categorias|Tudo|Nenhum|Nome do perfil|Salvar|Excluir|Excluir horários|Ocultar nó|Comparar fuso horário|Redefinir filtros|Planejar visíveis|Enviar a um amigo|Limpar plano|Copiado|Mostrar mais|Sem resultados|Sem classificação|Padrão|Classificação da comunidade|Inspirado no Arbitration Schedule v2.1 da comunidade. Autor original desconhecido.|Início|Fim|Somente local|Sem previsão disponível|Categoria|Nó|Sugestões|Som de alerta|Missões planejadas|Próximas 5|Remover favorito|Grineer ou Corpus|Sem caixas marcadas, todas as categorias aparecem.|Básico recomendado|Criar configuração personalizada|Nome da configuração?|Criar nova configuração?|Cancelar|Criar|Esse nome já está em uso.|Não foi possível salvar a configuração.|Cores das categorias|Colorir a linha inteira|Só a categoria|Desativado",
@@ -16,17 +22,35 @@ for(const [lang,line] of Object.entries(window.arbitrationWords)){
   if(pack)for(const i of [0,1])pack[window.arbitrationWords.en.split('|')[i]]=line.split('|')[i];
 }
 window.arbitrationPlanTitle={
+  "ko": "계획한 중재",
+  "tr": "Planlanan Arbitrasyonlar",
+  "uk": "Заплановані арбітражі",
+  "th": "Arbitration ที่วางแผนไว้",
+  "zh-Hant": "已計畫的仲裁",
+
   en:'Planned Arbitrations',es:'Arbitrajes planificados',pt:'Arbitragens planejadas',fr:'Arbitrages planifiés',
   de:'Geplante Schiedsgerichte',it:'Arbitrati pianificati',pl:'Zaplanowane Arbitraże',ru:'Запланированные арбитражи',
   zh:'已计划的仲裁',ja:'予定している仲裁',ar:'مهام التحكيم المخطط لها'
 };
 window.arbitrationCountdown={
+  "ko": ["% 후","일","시간","분","초"],
+  "tr": ["% sonra","g","sa","dk","sn"],
+  "uk": ["за %","д","год","хв","с"],
+  "th": ["อีก %","วัน","ชม.","น.","วิ."],
+  "zh-Hant": ["%後","天","小時","分","秒"],
+
   en:['in %','d','h','m','s'],es:['en %','d','h','min','s'],pt:['em %','d','h','min','s'],
   fr:['dans %','j','h','min','s'],de:['in %','T','Std.','Min.','Sek.'],it:['tra %','g','h','min','s'],
   pl:['za %','d','godz.','min','s'],ru:['через %','д','ч','мин','с'],zh:['%后','天','小时','分','秒'],
   ja:['%後','日','時間','分','秒'],ar:['بعد %','ي','س','د','ث']
 };
 window.arbitrationPlanLimit={
+  "ko": "다음 미션 10개만",
+  "tr": "Yalnızca sonraki 10 görev",
+  "uk": "Лише наступні 10 завдань",
+  "th": "เฉพาะ 10 ภารกิจถัดไป",
+  "zh-Hant": "限接下來的 10 場任務",
+
   en:"Next 10 missions only",
   es:"Solo las próximas 10 misiones",
   pt:"Apenas as próximas 10 missões",
@@ -40,6 +64,12 @@ window.arbitrationPlanLimit={
   ar:"المهام العشر القادمة فقط"
 };
 window.arbitrationDelete={
+  "ko": ["삭제","이 설정을 삭제할까요?","이 계획을 삭제할까요?","항목이 변경되었습니다. 다시 선택하세요.","항목을 삭제하지 못했습니다. 다시 시도하세요.","설정을 보내지 못했습니다. 이름을 확인하세요."],
+  "tr": ["Sil","Bu ayar silinsin mi?","Bu plan silinsin mi?","Bu öğe değişti. Tekrar seçin.","Bu öğe silinemedi. Tekrar deneyin.","Bu ayar gönderilemedi. Adını kontrol edin."],
+  "uk": ["Видалити","Видалити цю конфігурацію?","Видалити цей план?","Цей елемент змінився. Виберіть його знову.","Не вдалося видалити елемент. Повторіть спробу.","Не вдалося надіслати конфігурацію. Перевірте назву."],
+  "th": ["ลบ","ลบชุดตั้งค่านี้หรือไม่?","ลบแผนนี้หรือไม่?","รายการนี้มีการเปลี่ยนแปลง โปรดเลือกอีกครั้ง","ลบรายการนี้ไม่ได้ ลองอีกครั้ง","ส่งชุดตั้งค่านี้ไม่ได้ โปรดตรวจสอบชื่อ"],
+  "zh-Hant": ["刪除","刪除此配置？","刪除此計畫？","此項已變更，請重新選擇。","刪除失敗，請重試。","無法傳送此配置，請檢查名稱。"],
+
   en:['Delete','Delete this config?','Delete this plan?','This item changed. Select it again.','Couldn’t delete this item. Try again.','Couldn’t send this config. Check its name.'],
   es:['Eliminar','¿Eliminar esta configuración?','¿Eliminar este plan?','El elemento cambió. Vuelve a seleccionarlo.','No se pudo eliminar. Inténtalo de nuevo.','No se pudo enviar la configuración. Revisa el nombre.'],
   pt:['Excluir','Excluir esta configuração?','Excluir este plano?','O item mudou. Selecione-o novamente.','Não foi possível excluir. Tente novamente.','Não foi possível enviar a configuração. Verifique o nome.'],
@@ -53,6 +83,12 @@ window.arbitrationDelete={
   ar:['حذف','هل تريد حذف هذا الإعداد؟','هل تريد حذف هذه الخطة؟','تغيّر هذا العنصر. اختره مجددًا.','تعذّر الحذف. حاول مجددًا.','تعذّر إرسال الإعداد. تحقق من اسمه.']
 };
 window.arbitrationShare={
+  "ko": ["공유한 사람","기본","사용자 지정","숨김","원래 등급","수락한 항목은 별도로 저장됩니다. 기존 필터와 계획은 그대로 유지됩니다.","친구의 계획"],
+  "tr": ["Paylaşan","Temel","Özel","Gizli","İlk notlar","Kabul ettiğiniz öğeler ayrı kaydedilir. Mevcut filtreleriniz ve planlarınız korunur.","Arkadaşların planları"],
+  "uk": ["Надіслано гравцем","Базова","Власна","Приховано","Початкові оцінки","Прийняті елементи зберігаються окремо. Ваші поточні фільтри й плани не зміняться.","Плани друзів"],
+  "th": ["แชร์โดย","พื้นฐาน","กำหนดเอง","ซ่อนอยู่","เกรดเดิม","รายการที่ยอมรับจะบันทึกแยกต่างหาก ตัวกรองและแผนปัจจุบันจะคงเดิม","แผนของเพื่อน"],
+  "zh-Hant": ["分享者","基礎評級","自訂評級","已隱藏","原始評級","接受的項目會另行儲存，保留目前的篩選條件和計畫。","好友計畫"],
+
   en:["Shared by","Base","Custom","Hidden","Original grades","Accepted items are saved separately. Your current filters and plans stay in place.","Friends’ plans"],
   es:["Compartido por","Base","Personalizado","Oculto","Rangos originales","Se guarda por separado. Tus filtros y planes actuales se mantienen.","Planes de amigos"],
   pt:["Compartilhado por","Base","Personalizada","Oculto","Categorias originais","Será salvo separadamente. Seus filtros e planos atuais serão mantidos.","Planos de amigos"],

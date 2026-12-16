@@ -1,6 +1,12 @@
 // Only the calculator renders controls. The same channel works in the isolated account frame.
 (()=>{
   const labels={
+  "ko": "사이트를 닫아도 알림 받기|Unified Tools를 닫아도 이 기기로 즐겨찾기 알림을 보냅니다. 알림 필터와 비공개 푸시 구독 정보가 알림 서비스에 공유됩니다.|이 기기에서 켜기|이 추적기에서 끄기|모든 푸시 알림 끄기|테스트를 전송했습니다. 알림을 확인하세요.|전송이 제한되었습니다. 나중에 다시 시도하세요.|iPhone 또는 iPad에서는 홈 화면에서 여세요. 이 브라우저는 푸시를 지원하지 않을 수 있습니다.|이 기기의 다른 프로필에서 푸시를 사용 중입니다. 전환하기 전에 기존 푸시를 중단하세요.|푸시 알림 해제를 완료하려면 다시 연결하세요.|알림을 받으려면 즐겨찾기를 추가하세요.|켜짐",
+  "tr": "Site kapalıyken uyarılar|Unified Tools kapalıyken bile favorilerinizle ilgili uyarıları bu cihaza gönderin. Uyarı filtreleriniz ve size özel anlık bildirim aboneliğiniz uyarı hizmetiyle paylaşılır.|Bu cihazda etkinleştir|Bu takip aracı için kapat|Tüm anlık bildirimleri durdur|Test gönderildi. Bildirimlerinizi kontrol edin.|Bildirim gönderimi sınırlı. Daha sonra tekrar deneyin.|iPhone veya iPad’de ana ekrandan açın. Bu tarayıcı anlık bildirimleri desteklemeyebilir.|Bu cihazda başka bir profil anlık bildirim alıyor. Profil değiştirmeden önce bildirimleri durdurun.|Anlık bildirimleri kapatmayı tamamlamak için yeniden bağlanın.|Uyarı almak için bir favori ekleyin.|Açık",
+  "uk": "Сповіщення після закриття|Отримуйте сповіщення про обране на цьому пристрої, навіть коли Unified Tools закрито. Служба сповіщень отримає фільтри й дані приватної підписки на пуш-сповіщення.|Увімкнути на цьому пристрої|Вимкнути для цього розкладу|Вимкнути всі пуш-сповіщення|Тест надіслано. Перевірте сповіщення.|Доставку обмежено. Спробуйте пізніше.|На iPhone або iPad відкрийте з початкового екрана. Цей браузер може не підтримувати пуш-сповіщення.|Інший профіль використовує пуш-сповіщення на цьому пристрої. Вимкніть їх перед переходом.|Відновіть з’єднання, щоб завершити вимкнення пуш-сповіщень.|Додайте щось до обраного, щоб отримувати сповіщення.|Увімкнено",
+  "th": "แจ้งเตือนเมื่อปิดเว็บ|ส่งการแจ้งเตือนรายการโปรดมายังอุปกรณ์นี้แม้ปิด Unified Tools การเปิดใช้จะแชร์ตัวกรองการแจ้งเตือนและข้อมูลการสมัครรับพุชส่วนตัวกับบริการแจ้งเตือน|เปิดใช้บนอุปกรณ์นี้|ปิดสำหรับตัวติดตามนี้|หยุดการแจ้งเตือนแบบพุชทั้งหมด|ส่งการทดสอบแล้ว ตรวจสอบการแจ้งเตือนของคุณ|มีข้อจำกัดในการส่ง ลองใหม่ภายหลัง|หากใช้ iPhone หรือ iPad ให้เปิดจากหน้าจอโฮม เบราว์เซอร์นี้อาจไม่รองรับพุช|โปรไฟล์อื่นใช้พุชบนอุปกรณ์นี้อยู่ โปรดหยุดก่อนสลับโปรไฟล์|เชื่อมต่ออีกครั้งเพื่อปิดพุชให้เสร็จ|เพิ่มรายการโปรดเพื่อรับการแจ้งเตือน|เปิด",
+  "zh-Hant": "關閉網站後仍接收提醒|即使關閉 Unified Tools，這部裝置仍可收到收藏提醒。提醒服務會收到篩選條件及私人推播訂閱資訊。|在這部裝置上啟用|停用此追蹤工具的提醒|停止全部推播|測試已傳送，請查看通知。|傳送受到限制，請稍後重試。|在 iPhone 或 iPad 上請從主畫面開啟。此瀏覽器可能不支援推播。|這部裝置上有其他設定檔正在使用推播。請先停用再切換。|重新連網以完成停用。|加入收藏即可收到提醒。|已啟用",
+
     en:'Alerts while closed|Send alerts for your favorites to this device even when Unified Tools is closed. This shares alert filters and a private push subscription with the alert service.|Enable on this device|Disable for this tracker|Stop all push alerts|Test sent. Check your notifications.|Delivery is limited. Try again later.|Open from the Home Screen on iPhone or iPad. This browser may not support push.|Another profile uses push on this device. Stop it before switching.|Reconnect to finish turning off push.|Add a favorite to receive alerts.|On',
     es:'Alertas con la web cerrada|Recibe avisos de tus favoritos aunque cierres Unified Tools. Se comparten filtros y una suscripción privada con el servicio.|Activar en este dispositivo|Desactivar para este rastreador|Detener todas las alertas push|Prueba enviada. Revisa tus notificaciones.|La entrega está limitada. Inténtalo más tarde.|En iPhone o iPad abre desde la pantalla de inicio. Este navegador podría no admitir push.|Otro perfil usa push. Desactívalo para cambiar.|Reconéctate para desactivar push.|Añade algo a favoritos para recibir avisos.|Activo',
     pt:'Alertas com o site fechado|Receba avisos dos favoritos mesmo com o site fechado. Os filtros e uma assinatura privada são enviados ao serviço.|Ativar neste dispositivo|Desativar neste rastreador|Parar todos os alertas push|Teste enviado. Confira as notificações.|O envio está limitado. Tente novamente mais tarde.|No iPhone ou iPad, abra pela tela inicial. O navegador pode não aceitar push.|Outro perfil usa push. Desative antes de trocar.|Reconecte para terminar de desativar.|Adicione um favorito para receber alertas.|Ativo',
@@ -14,6 +20,12 @@
     ar:'تنبيهات بعد إغلاق الموقع|تلقّ تنبيهات المفضلة حتى بعد إغلاق الموقع. ستتلقى الخدمة عوامل التصفية واشتراكًا خاصًا بالإشعارات.|تفعيل على هذا الجهاز|إيقاف لهذا المتتبع|إيقاف كل الإشعارات الفورية|تم إرسال الاختبار. تحقق من الإشعارات.|الإرسال محدود. أعد المحاولة لاحقًا.|على iPhone وiPad افتح من الشاشة الرئيسية. قد لا يدعم المتصفح الإشعارات الفورية.|ملف آخر يستخدم الإشعارات. أوقفها قبل التبديل.|أعد الاتصال لإكمال الإيقاف.|أضف إلى المفضلة لتلقي التنبيهات.|مفعّل'
   };
   const accountSyncHint={
+  "ko": "다른 기기에서 즐겨찾기를 변경했다면 이 기기에서 Unified Tools를 다시 열어 알림을 갱신하세요.",
+  "tr": "Favorilerinizi başka bir cihazda değiştirirseniz bu cihazın uyarılarını güncellemek için Unified Tools’u burada yeniden açın.",
+  "uk": "Якщо зміните обране на іншому пристрої, знову відкрийте Unified Tools на цьому, щоб оновити сповіщення.",
+  "th": "หากเปลี่ยนรายการโปรดบนอุปกรณ์อื่น ให้เปิด Unified Tools อีกครั้งบนอุปกรณ์นี้เพื่ออัปเดตการแจ้งเตือน",
+  "zh-Hant": "如果在其他裝置上變更了收藏，請在這部裝置上重新開啟 Unified Tools 以更新提醒。",
+
     en:'If you change favorites on another device, reopen Unified Tools on this device to update its alerts.',
     es:'Si cambias tus favoritos en otro dispositivo, vuelve a abrir Unified Tools en este dispositivo para actualizar sus alertas.',
     pt:'Se alterar os favoritos em outro dispositivo, abra o Unified Tools novamente neste dispositivo para atualizar os alertas.',
@@ -27,6 +39,12 @@
     ar:'إذا غيّرت المفضلة على جهاز آخر، فأعِد فتح Unified Tools على هذا الجهاز لتحديث تنبيهاته.'
   };
   const mobileLabels={
+  "ko": "모바일 알림 설정|iPhone 또는 iPad에서는 공유 → 홈 화면에 추가 → 웹 앱으로 열기(표시되는 경우)를 선택하세요. 해당 아이콘으로 Unified Tools를 실행하세요.|Android에서는 브라우저 메뉴에서 앱을 설치하거나 홈 화면에 추가한 다음 여세요.|알림을 켜고 권한을 허용하세요. 휴대전화 설정에서 잠금 화면 알림과 사운드를 사용할 수 있다면 허용하세요. 집중 모드, 무음 모드 및 음량을 확인하세요. 백그라운드 알림음은 휴대전화에서 결정합니다.|잠금 화면 테스트(15초)|테스트를 예약했습니다. 지금 휴대전화를 잠그세요. 15초 후 전송을 시도하며, 수신이 보장되지는 않습니다.",
+  "tr": "Mobil uyarı kurulumu|iPhone veya iPad’de Paylaş → Ana Ekrana Ekle → Web Uygulaması Olarak Aç (varsa) seçeneklerini kullanın. Unified Tools’u eklenen simgeden açın.|Android’de tarayıcı menüsünden uygulamayı yükleyin veya ana ekrana ekleyin. Ardından uygulamayı açın.|Uyarıları açın ve bildirimlere izin verin. Telefon ayarlarından kilit ekranı bildirimlerini ve varsa sesleri etkinleştirin. Odak, sessiz mod ve ses düzeyini kontrol edin. Arka plandaki bildirim sesini telefon seçer.|Kilit ekranı testi (15 sn)|Test sıraya alındı. Telefonunuzu şimdi kilitleyin. 15 saniye sonra gönderim denenecek, ancak teslimat garanti edilmez.",
+  "uk": "Налаштування сповіщень на телефоні|На iPhone або iPad виберіть «Поширити» → «На початковий екран» → «Відкривати як вебпрограму» (за наявності). Запустіть Unified Tools із цієї піктограми.|На Android установіть застосунок або додайте його на головний екран через меню браузера, а потім відкрийте.|Увімкніть і дозвольте сповіщення. У налаштуваннях телефона дозвольте сповіщення на замкненому екрані та звуки, якщо доступно. Перевірте зосередження, беззвучний режим і гучність. Фоновий звук вибирає телефон.|Тест на замкненому екрані (15 с)|Тест у черзі. Зараз заблокуйте телефон. Спроба доставки відбудеться через 15 секунд, але доставка не гарантована.",
+  "th": "ตั้งค่าการแจ้งเตือนบนมือถือ|บน iPhone หรือ iPad ให้เลือกแชร์ → เพิ่มไปยังหน้าจอโฮม → เปิดเป็นเว็บแอป (ถ้ามีให้เลือก) แล้วเปิด Unified Tools จากไอคอนนั้น|บน Android ให้ติดตั้งแอปหรือเพิ่มลงในหน้าจอหลักจากเมนูเบราว์เซอร์ แล้วเปิดแอป|เปิดใช้และอนุญาตการแจ้งเตือน ในการตั้งค่าโทรศัพท์ให้เปิดการแจ้งเตือนบนหน้าจอล็อกและเสียงหากทำได้ ตรวจสอบโหมดโฟกัส โหมดปิดเสียง และระดับเสียง โทรศัพท์เป็นผู้เลือกเสียงเมื่อแอปทำงานเบื้องหลัง|ทดสอบหน้าจอล็อก (15 วินาที)|เข้าคิวทดสอบแล้ว ล็อกโทรศัพท์ได้เลย ระบบจะพยายามส่งหลังผ่านไป 15 วินาที",
+  "zh-Hant": "行動裝置提醒設定|iPhone 或 iPad：選擇「分享」→「加入主畫面」→「以網頁 App 打開」（如有此選項）。從主畫面圖示開啟 Unified Tools。|Android：從瀏覽器選單選擇「安裝應用程式」或「加到主畫面」，再開啟網站。|啟用提醒並允許通知。在手機設定中允許鎖定畫面通知和音效（如有此選項）。檢查專注模式、靜音和音量。背景通知音效由手機決定。|鎖定畫面測試（15 秒）|測試已排入佇列。請鎖定螢幕，系統會在 15 秒後嘗試傳送通知。",
+
     en:'Mobile alert setup|iPhone or iPad: use Share → Add to Home Screen → Open as Web App (if offered). Launch Unified Tools from that icon.|Android: use the browser menu to install the app or add it to your Home Screen, then open it.|Enable alerts and allow notifications. In phone settings, allow lock-screen alerts and Sounds if available. Check Focus, silent mode and volume. The phone chooses the background sound.|Lock-screen test (15 s)|Test queued. Lock your phone now; delivery is best effort after 15 seconds.',
     es:'Configurar alertas móviles|iPhone o iPad: Compartir → Añadir a pantalla de inicio → Abrir como app web (si aparece). Abre Unified Tools desde el icono.|Android: instala la app o añádela a la pantalla de inicio desde el menú del navegador y ábrela.|Activa las alertas y permite las notificaciones. En Ajustes, permite avisos en pantalla bloqueada y sonidos si están disponibles. Comprueba Concentración, silencio y volumen. El teléfono elige el sonido.|Prueba con pantalla bloqueada (15 s)|Prueba programada. Bloquea el teléfono; se intentará entregar después de 15 segundos.',
     pt:'Configurar alertas móveis|iPhone ou iPad: Compartilhar → Adicionar à Tela de Início → Abrir como app web (se disponível). Abra Unified Tools pelo ícone.|Android: instale o app ou adicione à tela inicial pelo menu do navegador e abra-o.|Ative os alertas e permita notificações. Nos ajustes, permita alertas na tela bloqueada e sons se disponíveis. Verifique Foco, modo silencioso e volume. O telefone escolhe o som.|Teste com tela bloqueada (15 s)|Teste agendado. Bloqueie o telefone; a entrega será tentada após 15 segundos.',
@@ -40,6 +58,12 @@
     ar:'إعداد تنبيهات الهاتف|على iPhone أو iPad: مشاركة ← إضافة إلى الشاشة الرئيسية ← فتح كتطبيق ويب (إن توفر). افتح Unified Tools من الأيقونة.|على Android: ثبّت التطبيق أو أضفه إلى الشاشة الرئيسية من قائمة المتصفح ثم افتحه.|فعّل التنبيهات واسمح بالإشعارات. اسمح بإشعارات شاشة القفل والأصوات إن توفرت. تحقق من التركيز والصامت ومستوى الصوت. يختار الهاتف صوت الخلفية.|اختبار شاشة القفل (15 ث)|تم جدولة الاختبار. اقفل الهاتف؛ ستتم محاولة الإرسال بعد 15 ثانية.'
   };
   const failureLabels={
+  "ko": "푸시 등록이 더 이상 유효하지 않습니다. 이 기기에서 알림을 다시 켜세요.|알림 서비스에서 요청을 완료하지 못했습니다. 나중에 다시 시도하세요.|기기 또는 브라우저 설정에서 알림을 허용한 다음 알림을 다시 켜세요.",
+  "tr": "Bu anlık bildirim kaydı artık geçerli değil. Bu cihazda uyarıları yeniden etkinleştirin.|Uyarı hizmeti isteği tamamlayamadı. Daha sonra tekrar deneyin.|Cihaz veya tarayıcı ayarlarından bildirimlere izin verin, ardından uyarıları yeniden etkinleştirin.",
+  "uk": "Ця реєстрація пуш-сповіщень більше не дійсна. Увімкніть сповіщення на цьому пристрої знову.|Службі сповіщень не вдалося виконати запит. Спробуйте пізніше.|Дозвольте сповіщення в налаштуваннях пристрою або браузера, а потім увімкніть їх знову.",
+  "th": "การลงทะเบียนพุชนี้ใช้ไม่ได้แล้ว เปิดการแจ้งเตือนบนอุปกรณ์นี้อีกครั้ง|บริการแจ้งเตือนดำเนินการไม่สำเร็จ ลองใหม่ภายหลัง|อนุญาตการแจ้งเตือนในการตั้งค่าอุปกรณ์หรือเบราว์เซอร์ แล้วเปิดการแจ้งเตือนอีกครั้ง",
+  "zh-Hant": "此推播訂閱已失效。請在此裝置上重新啟用提醒。|提醒服務未能完成請求。請稍後重試。|請在裝置或瀏覽器設定中允許通知，然後重新啟用提醒。",
+
     en:'This push registration is no longer valid. Enable alerts again on this device.|The alert service could not complete the request. Try again later.|Allow notifications in your device or browser settings, then enable alerts again.',
     es:'Esta suscripción push ya no es válida. Activa las alertas de nuevo en este dispositivo.|El servicio de alertas no pudo completar la solicitud. Inténtalo más tarde.|Permite las notificaciones en los ajustes del dispositivo o navegador y vuelve a activar las alertas.',
     pt:'Esta assinatura push não é mais válida. Ative os alertas novamente neste dispositivo.|O serviço de alertas não conseguiu concluir a solicitação. Tente novamente mais tarde.|Permita notificações nas configurações do dispositivo ou navegador e ative os alertas novamente.',
@@ -53,6 +77,12 @@
     ar:'لم يعد اشتراك الإشعارات هذا صالحًا. فعّل التنبيهات مجددًا على هذا الجهاز.|تعذّر على خدمة التنبيهات إكمال الطلب. حاول مرة أخرى لاحقًا.|اسمح بالإشعارات في إعدادات الجهاز أو المتصفح، ثم فعّل التنبيهات مجددًا.'
   };
   const testLabels={
+  "ko": "테스트를 보냈습니다. 푸시 서비스에서 접수했으며 이 기기의 수신을 기다리고 있습니다.|이 기기에 테스트가 도착했습니다. 배너가 표시되지 않았다면 알림 설정을 확인하세요.|이 기기에 테스트가 도착했지만 알림을 표시할 수 없었습니다. 알림 권한을 확인하세요.|전송 확인 전에 테스트 시간이 초과되었습니다. 다시 시도하세요.|이 기기의 수신을 확인할 수 없습니다. 잠금 화면 알림과 집중 모드 또는 방해금지 모드를 확인한 뒤 다시 시도하세요.",
+  "tr": "Test gönderildi. Anlık bildirim hizmeti kabul etti. Cihazın yanıtı bekleniyor.|Test bu cihaza ulaştı. Bildirim başlığı görünmediyse bildirim ayarlarınızı kontrol edin.|Test bu cihaza ulaştı ancak bildirim gösterilemedi. Bildirim iznini kontrol edin.|Gönderim doğrulanamadan test zaman aşımına uğradı. Tekrar deneyin.|Bu cihazın bildirimi aldığı doğrulanamadı. Kilit ekranı bildirimlerini, Odak veya Rahatsız Etmeyin ayarlarını kontrol edip tekrar deneyin.",
+  "uk": "Тест надіслано. Служба пуш-сповіщень прийняла його. Очікуємо на цей пристрій.|Тест надійшов на цей пристрій. Якщо банер не з’явився, перевірте налаштування сповіщень.|Тест надійшов на пристрій, але сповіщення не вдалося показати. Перевірте дозвіл на сповіщення.|Час очікування тесту минув без підтвердження надсилання. Повторіть спробу.|Отримання на цьому пристрої не підтверджено. Перевірте сповіщення на замкненому екрані й режим зосередження чи «Не турбувати», а потім повторіть спробу.",
+  "th": "ส่งการทดสอบแล้ว บริการพุชรับคำขอแล้ว กำลังรออุปกรณ์นี้|อุปกรณ์นี้ได้รับการทดสอบแล้ว ถ้าไม่เห็นแบนเนอร์ ให้ตรวจสอบการตั้งค่าการแจ้งเตือน|อุปกรณ์นี้ได้รับการทดสอบแล้วแต่แสดงการแจ้งเตือนไม่ได้ ตรวจสอบสิทธิ์การแจ้งเตือน|หมดเวลาทดสอบโดยยังยืนยันการส่งไม่ได้ ลองอีกครั้ง|ยังไม่ได้รับการยืนยันจากอุปกรณ์นี้ ตรวจสอบการแจ้งเตือนบนหน้าจอล็อกและโหมดโฟกัสหรือห้ามรบกวน แล้วลองอีกครั้ง",
+  "zh-Hant": "推播服務已接受測試通知，正在等候這部裝置接收。|測試已到達此裝置。如果未顯示橫幅，請檢查通知設定。|測試已到達此裝置，但無法顯示通知。請檢查通知權限。|測試逾時，未能確認傳送。請重試。|無法確認這部裝置是否已收到通知。請檢查鎖定畫面通知、專注或勿擾模式，再試一次。",
+
     en:'Test sent. Accepted by the push service; waiting for this device.|Test reached this device. If no banner appeared, check your notification settings.|Test reached this device, but its notification could not be displayed. Check notification permission.|Test timed out without a confirmed send. Try again.|No receipt confirmed on this device. Check lock-screen notifications and Focus or Do not disturb, then try again.',
     es:'Prueba enviada. El servicio push la aceptó; esperando a este dispositivo.|La prueba llegó a este dispositivo. Si no apareció un aviso, revisa los ajustes de notificaciones.|La prueba llegó, pero no se pudo mostrar. Revisa el permiso de notificaciones.|La prueba agotó el tiempo sin confirmar el envío. Inténtalo de nuevo.|No se confirmó la recepción en este dispositivo. Revisa las notificaciones de pantalla bloqueada y el modo Concentración o No molestar.',
     pt:'Teste enviado. O serviço push aceitou; aguardando este dispositivo.|O teste chegou a este dispositivo. Se nenhum aviso apareceu, verifique as configurações de notificações.|O teste chegou, mas a notificação não pôde ser exibida. Verifique a permissão de notificações.|O teste expirou sem envio confirmado. Tente novamente.|O recebimento não foi confirmado neste dispositivo. Verifique as notificações da tela bloqueada e o modo Foco ou Não perturbe.',
@@ -66,6 +96,12 @@
     ar:'أُرسل الاختبار. قبلته خدمة الإشعارات، ويُنتظر وصوله إلى هذا الجهاز.|وصل الاختبار إلى هذا الجهاز. إذا لم يظهر تنبيه، فتحقق من إعدادات الإشعارات.|وصل الاختبار، لكن تعذّر عرض الإشعار. تحقق من إذن الإشعارات.|انتهت مهلة الاختبار دون تأكيد الإرسال. حاول مجددًا.|لم يُؤكد الاستلام على هذا الجهاز. تحقق من إشعارات شاشة القفل ووضع التركيز أو عدم الإزعاج، ثم حاول مجددًا.'
   };
   const syncLabels={
+  "ko": "즐겨찾기 저장 중…|즐겨찾기 확인 안 됨|즐겨찾기 변경 사항이 알림에 반영됐는지 확인되지 않았습니다. 이 패널을 열거나 다른 변경을 적용해 다시 시도하세요.",
+  "tr": "Favoriler kaydediliyor…|Favoriler doğrulanmadı|Favori değişikliklerinin uyarılara yansıdığı doğrulanamadı. Tekrar denemek için bu paneli açın veya bir değişiklik yapın.",
+  "uk": "Збереження обраного…|Обране не підтверджено|Зміни в обраному для сповіщень не підтверджено. Відкрийте цю панель або внесіть зміну, щоб повторити спробу.",
+  "th": "กำลังบันทึกรายการโปรด…|ยังไม่ยืนยันรายการโปรด|ยังไม่ยืนยันการเปลี่ยนแปลงรายการโปรดสำหรับการแจ้งเตือน เปิดแผงนี้หรือแก้ไขรายการเพื่อลองอีกครั้ง",
+  "zh-Hant": "正在儲存收藏…|收藏尚未確認|提醒服務尚未確認收藏變更。開啟此面板或進行變更以重試。",
+
     en:'Saving favorites…|Favorites not confirmed|Favorite changes have not been confirmed for alerts. Open this panel or make a change to retry.',
     es:'Guardando favoritos…|Favoritos sin confirmar|No se han confirmado los cambios de favoritos para las alertas. Abre este panel o realiza un cambio para reintentar.',
     pt:'Salvando favoritos…|Favoritos não confirmados|As alterações dos favoritos para alertas não foram confirmadas. Abra este painel ou faça uma alteração para tentar novamente.',
@@ -79,6 +115,12 @@
     ar:'جارٍ حفظ المفضلة…|المفضلة غير مؤكدة|لم تُؤكد تغييرات المفضلة للتنبيهات. افتح هذه اللوحة أو أجرِ تغييرًا لإعادة المحاولة.'
   };
   const enrollmentLabels={
+  "ko": "켜는 중…|기기 등록 중…|알림을 켜지 못했습니다. ‘이 기기에서 켜기’를 다시 선택하세요.",
+  "tr": "Etkinleştiriliyor…|Bu cihaz kaydediliyor…|Uyarılar etkinleştirilemedi. Bu cihazda etkinleştir seçeneğini yeniden seçin.",
+  "uk": "Увімкнення…|Реєстрація пристрою…|Сповіщення не ввімкнено. Знову виберіть «Увімкнути на цьому пристрої».",
+  "th": "กำลังเปิดใช้…|กำลังลงทะเบียนอุปกรณ์นี้…|เปิดการแจ้งเตือนไม่สำเร็จ เลือกเปิดใช้บนอุปกรณ์นี้อีกครั้ง",
+  "zh-Hant": "正在啟用…|正在註冊此裝置…|無法啟用提醒。請再選一次「在這部裝置上啟用」。",
+
     en:"Enabling…|Registering this device…|Alerts weren’t enabled. Select Enable on this device again.",
     es:"Activando…|Registrando este dispositivo…|No se activaron las alertas. Vuelve a pulsar Activar en este dispositivo.",
     pt:"Ativando…|Registrando este dispositivo…|Os alertas não foram ativados. Selecione Ativar neste dispositivo novamente.",

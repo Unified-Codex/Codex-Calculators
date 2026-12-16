@@ -1,3 +1,4 @@
+import {languages} from './locales.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -273,7 +274,7 @@ test('denied permission points phones to settings and desktop browsers to their 
       if(ios)messages.add(status.textContent);
     }
   }
-  assert.equal(messages.size,11);
+  assert.equal(messages.size,languages.length+1);
   h.host.stop();
 });
 test('dismissing the permission prompt keeps the enable button available',async()=>{
@@ -663,7 +664,7 @@ test('a keepalive transport rejection preserves pending favorites without resend
 test('favorite-save status is localized and clears only for the acknowledged revision',async()=>{
   const h=harness();await h.idle();h.store({...h.initial,enabled:['arbitrations']});
   const key='codex-arbitrations-v1',ui=connectedControls(h,new Map([[key,{favorites:[]}]])),arb=ui.tracker('arbitrations');
-  const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'],saving=new Set(),failed=new Set();
+  const locales=['en',...languages],saving=new Set(),failed=new Set();
   for(const locale of locales){arb.render(locale,controlWords);saving.add(arb.summary.textContent.split(' · ')[1])}
   assert.equal(saving.size,locales.length);await h.advance(801);await ui.settle();
   h.state.respond=()=>Response.json({code:'unavailable',reason:'private-fixture'},{status:503});
@@ -827,7 +828,7 @@ test('synchronization acknowledges only bounded request IDs and keeps explicit t
 
 test('fixed rate limits render distinct localized messages with bounded private-safe retry details',async()=>{
   const h=harness();await h.idle();const ui=controlsHarness(h);
-  const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'],english=new Set();
+  const locales=['en',...languages],english=new Set();
   for(const reason of ['api','cooldown','delivery','edits','devices']){
     h.state.respond=()=>Response.json({code:'limit',reason,retryAfter:60,endpoint,token:h.initial.token},{status:429});
     await h.host.handle({scope:'bounties',op:'test'});
@@ -1198,7 +1199,7 @@ test('unsubscribe false clears absent/replaced subscriptions but keeps a matchin
 test('all supported languages render recovery and device-receipt messages and sanitize diagnostics',async()=>{
   const h=harness();await h.idle();
   const {receive,status,summary}=controlsHarness(h);
-  const locales=['en','es','pt','fr','ru','de','it','pl','zh','ja','ar'];
+  const locales=['en',...languages];
   const seen=new Map();
   for(const notice of ['expired','service','permission','sent','received','displayFailed','testExpired','unconfirmed'])for(const locale of locales){
     receive({supported:true,enabled:notice==='service'?['bounties']:[],
@@ -1217,7 +1218,7 @@ test('all supported languages render recovery and device-receipt messages and sa
 test('all locales explain cross-device alert refresh only for account profiles',async()=>{
   const h=harness();await h.idle();
   const ui=controlsHarness(h),translated=new Set();
-  for(const locale of ['en','es','pt','fr','ru','de','it','pl','zh','ja','ar']){
+  for(const locale of ['en',...languages]){
     delete h.win.codexMemory;ui.receive(h.snapshot(),locale);
     const guest=ui.panel.children[1].textContent;
     h.win.codexMemory={};ui.receive(h.snapshot(),locale);
@@ -1227,7 +1228,7 @@ test('all locales explain cross-device alert refresh only for account profiles',
     assert(note.includes('Unified Tools'));
     translated.add(note);
   }
-  assert.equal(translated.size,11);
+  assert.equal(translated.size,languages.length+1);
 });
 
 test('guest and account devices clear legacy schedules on normal sync without sharing timezone or re-enrolling',async()=>{

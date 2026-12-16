@@ -1556,6 +1556,16 @@ for(const feed of ['world','fissures'])test('legacy device hours cannot mute '+f
   assert.deepEqual(JSON.parse(h.engine.one('SELECT prefs FROM devices').prefs).quiet,[0,0]);
 });
 
+test('push settings keep only canonical language IDs, including the Chinese script',()=>{
+  const {record}=fixture(1);
+  for(const lang of ['zh','zh-Hant','ko','tr','uk','th']){
+    assert.equal(preferences({...record,lang}).prefs.lang,lang);
+  }
+  for(const lang of ['auto','zh-TW','zh-hant','xx',null,['zh-Hant']]){
+    assert.throws(()=>preferences({...record,lang}),/settings/);
+  }
+});
+
 test('matches tracker keys, exact objectives, hidden boards and localized alerts',()=>{
   const {record}=fixture(1);
   const board={board:'z',mission:'SolNode231',tier:'1',task:'ZarimanExterminateFastCompleteChallenge'};

@@ -46,6 +46,12 @@ const VERIFIED_IPS_EXCLUSIONS={
   'verglas prime':['Impact Damage','Puncture Damage','Slash Damage']
 };
 const IPS_RESTRICTION_NOTE={
+  "ko": "확인된 제한 사항입니다. 베르글라스에는 충격, 관통, 베기 특성이 붙지 않습니다. 다른 무기에는 일반적인 물리 피해 25% 규칙의 예외가 있을 수 있으므로, 확인되지 않은 특성은 계산기에서 자동으로 제외하지 않습니다.",
+  "tr": "Kısıtlama doğrulandı. Verglas’ta Darbe, Delme veya Kesme çıkamaz. Diğer silahlarda olağan %25 fiziksel hasar kuralının istisnaları olabilir. Hesaplayıcı, kısıtlaması doğrulanmamış özellikleri otomatik olarak hariç tutmaz.",
+  "uk": "Підтверджене обмеження для Verglas — не можуть випасти удар, пробиття чи розріз. Для іншої зброї можливі винятки зі звичайного правила 25% фізичної шкоди. Калькулятор не виключає непідтверджені риси автоматично.",
+  "th": "ยืนยันแล้วว่า Verglas สุ่มความเสียหายกระแทก เจาะเกราะ หรือฟันไม่ได้ อาวุธอื่นอาจมีข้อยกเว้นจากกฎความเสียหายกายภาพ 25% ตามปกติ เครื่องคำนวณนี้จะไม่ตัดค่าสถานะที่ยังไม่ยืนยันออกโดยอัตโนมัติ",
+  "zh-Hant": "已確認 Verglas 無法取得衝擊、穿刺或切割特性。其他武器可能不適用一般的 25% 物理傷害規則，尚未確認的特性不會自動排除。",
+
   en:'Verified restriction: Verglas cannot roll Impact, Puncture, or Slash. Other weapons may have exceptions to the usual 25% physical-damage rule; this calculator does not automatically exclude unverified stats.',
   es:'Restricción verificada: Verglas no puede obtener Impacto, Perforación ni Corte. Otras armas pueden tener excepciones a la regla habitual del 25 % de daño físico; no se excluyen estadísticas sin verificar.',
   pt:'Restrição verificada: Verglas não pode obter Impacto, Perfuração nem Corte. Outras armas podem ter exceções à regra usual de 25% de dano físico; atributos não verificados não são excluídos.',
@@ -66,7 +72,7 @@ function updateIPSNotice(){
   if(!note){note=document.createElement('p');note.id='verifiedIpsNotice';note.style.cssText='font-size:.8rem;line-height:1.45;color:var(--muted);margin:6px 0 10px;';$('wc').insertAdjacentElement('afterend',note);}
   const weapon=getMatchedWeapon($('wn').value);
   note.hidden=!(weapon&&VERIFIED_IPS_EXCLUSIONS[weapon[0].toLowerCase()]);
-  if(!note.hidden){const lang=(document.documentElement.lang||'en').toLowerCase().split('-')[0];note.textContent=IPS_RESTRICTION_NOTE[lang]||IPS_RESTRICTION_NOTE.en;}
+  if(!note.hidden){const lang=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';note.textContent=IPS_RESTRICTION_NOTE[lang]||IPS_RESTRICTION_NOTE.en;}
 }
 function countSelectedSpliced(sel,ignoreIndex=-1){return sel.reduce((count,v,i)=>count+((i!==ignoreIndex)&&v>=0&&SPLD.has(S[v][0])?1:0),0)}
 // One source of truth for dropdown picks, URL imports and automatic state repairs.

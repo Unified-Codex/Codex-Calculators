@@ -2,6 +2,12 @@
 // Decode only the chosen clip, synchronously, so the first tap can play on iOS.
 window.warframeCues=(()=>{
   const rows={
+  "ko": "자리움 획득|희귀 저장고|두비리 조각|클렘|오디스|월리|중재자",
+  "tr": "Zarium toplama|Nadir zula|Duviri parçası|Clem|Ordis|Wally|Arbiter",
+  "uk": "Підбір заріуму|Рідкісний сховок|Фрагмент Дувірі|Клем|Ордіс|Воллі|Арбітр",
+  "th": "เก็บ Zarium|กล่องหายาก|ชิ้นส่วน Duviri|Clem|Ordis|Wally|Arbiter",
+  "zh-Hant": "拾取 Zarium|稀有儲藏箱|渡域碎片|Clem|Ordis|Wally|仲裁者",
+
     en:"Zarium pickup|Rare cache|Duviri fragment|Clem|Ordis|Wally|Arbiter",
     es:"Recogida de Zarium|Alijo raro|Fragmento de Duviri|Clem|Ordis|Wally|Árbitro",
     pt:"Coleta de Zarium|Caixa rara|Fragmento de Duviri|Clem|Ordis|Wally|Árbitro",

@@ -156,6 +156,12 @@ self.addEventListener('message',event=>{
 });
 
 const latePushWords={
+  "ko": "알림이 늦게 도착했습니다. 추적기를 열어 지금 가능한 임무를 확인하세요.",
+  "tr": "Bir bildirim gecikti. Şu anda nelerin mevcut olduğunu görmek için takip ekranını açın.",
+  "uk": "Сповіщення надійшло із запізненням. Відкрийте відстежувач, щоб переглянути, що доступно зараз.",
+  "th": "การแจ้งเตือนมาถึงล่าช้า เปิดตัวติดตามเพื่อดูว่าตอนนี้มีอะไรบ้าง",
+  "zh-Hant": "通知延遲送達。請開啟追蹤器查看目前可用的內容。",
+
   en:'An alert arrived late. Open the tracker to see what’s available now.',
   es:'Un aviso llegó tarde. Abre el rastreador para ver qué hay disponible ahora.',
   pt:'Um alerta chegou atrasado. Abra o rastreador para ver o que está disponível agora.',
@@ -204,7 +210,8 @@ self.addEventListener('push',event=>{
     let display='submitted';
     try{
       await self.registration.showNotification(title,{
-        body,tag,data:{tool,guest},silent:false,icon:new URL('icon-192.png',self.registration.scope).href
+        body,tag,data:{tool,guest},lang:lang==='zh'?'zh-Hans':lang,dir:lang==='ar'?'rtl':'ltr',
+        silent:false,icon:new URL('icon-192.png',self.registration.scope).href
       });
     }catch{display='failed'}
     await reportPush({type:'CODEX_PUSH_RECEIPT',tool,guest,tag,end,receivedAt,display,late,title,body});

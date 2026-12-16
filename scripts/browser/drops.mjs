@@ -157,7 +157,7 @@ async function odds({$,page}){
   await $('#ddSort').selectOption('relevance');
   // Check the actual translated dialog, including the RTL layout, while
   // keeping a precise percentage and the same four comparison rows.
-  for(const lang of ['es','fr','de','it','pl','zh','ru','ja','ar','pt','auto']){
+  for(const lang of ['es','fr','de','it','pl','zh','zh-Hant','ru','ja','ar','pt','ko','tr','uk','th','auto']){
     await page.selectOption('#rivenLanguage',lang,{force:true});
     const code=lang==='auto'?'en':lang;
     await page.waitForFunction(code=>document.documentElement.lang===code&&

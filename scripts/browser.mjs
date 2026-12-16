@@ -369,9 +369,9 @@ try {
         if(!pixels.some((v,i)=>i%4===3&&v>0)||!pixels.some((v,i)=>i%4===3&&v===0))throw Error('Blank or solid mask for '+id);
       }
     });
-    for(const lang of ['es','fr','de','it','pl','zh','ru','ja','ar','pt','en','auto']){
+    for(const lang of ['es','fr','de','it','pl','zh','zh-Hant','ru','ja','ar','pt','ko','tr','uk','th','en','auto']){
       await $('#rivenLanguage').selectOption(lang);
-      await page.waitForFunction(l=>document.documentElement.lang.split('-')[0]===l,lang==='auto'?'en':lang);
+      await page.waitForFunction(l=>document.documentElement.lang===l,lang==='auto'?'en':lang);
       const issues=await page.evaluate(registry=>{
         const {lang,dir}=document.documentElement;
         const failed=[];
@@ -379,7 +379,7 @@ try {
         const picker=document.getElementById('rivenLanguage');
         const names=new Intl.DisplayNames(lang,{type:'language'});
         for(const option of picker.options){
-          const name=option.value==='auto'?window.rivenLongTranslate('Auto (Browser)'):names.of(option.value);
+          const name=option.value==='auto'?window.rivenLongTranslate('Auto (Browser)'):names.of(option.value==='zh'?'zh-Hans':option.value);
           const expected=name[0].toLocaleUpperCase(lang)+name.slice(1);
           if(option.textContent!==expected)failed.push('language name '+option.value);
         }

@@ -7,6 +7,12 @@ window.codexOffline=async function(prepare){
   const message=document.getElementById('pwaUpdateMessage');
   const later=document.getElementById('pwaUpdateLater'),now=document.getElementById('pwaUpdateNow');
   const labels={
+  "ko": "v{v} 준비 완료. 새로고침하면 최신 버전이 적용됩니다.|나중에|지금 업데이트|변경 사항을 모두 동기화한 뒤 다시 시도하세요.",
+  "tr": "v{v} hazır. Son sürümü kullanmak için sayfayı yenileyin.|Daha sonra|Şimdi güncelle|Değişikliklerinizi eşitlemeyi bitirip tekrar deneyin.",
+  "uk": "Версія v{v} готова. Оновіть сторінку, щоб скористатися останньою версією.|Пізніше|Оновити зараз|Завершіть синхронізацію змін і повторіть спробу.",
+  "th": "เวอร์ชัน v{v} พร้อมแล้ว รีเฟรชเพื่อใช้เวอร์ชันล่าสุด|ไว้ภายหลัง|อัปเดตตอนนี้|รอให้ซิงค์การเปลี่ยนแปลงเสร็จแล้วลองอีกครั้ง",
+  "zh-Hant": "版本 {v} 已準備就緒。請重新整理頁面以使用新版本。|稍後|立即更新|請完成同步後重試。",
+
     "en": "v{v} is ready. Refresh to use the latest version.|Later|Update now|Finish syncing your changes, then try again.",
     "es": "La versión {v} está disponible. Recarga la página para usarla.|Más tarde|Actualizar ahora|Termina de sincronizar los cambios y vuelve a intentarlo.",
     "pt": "A versão {v} está disponível. Recarregue a página para usá-la.|Mais tarde|Atualizar agora|Conclua a sincronização das alterações e tente novamente.",

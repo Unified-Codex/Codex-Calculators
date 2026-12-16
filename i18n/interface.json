@@ -9,7 +9,12 @@
     "pl": "Ukryj",
     "zh": "隐藏工具",
     "ja": "ツールを隠す",
-    "ar": "إخفاء الأداة"
+    "ar": "إخفاء الأداة",
+    "ko": "도구 숨기기",
+    "tr": "Aracı gizle",
+    "uk": "Сховати інструмент",
+    "th": "ซ่อนเครื่องมือ",
+    "zh-Hant": "隱藏工具"
   },
   "Show Tool": {
     "es": "Mostrar",
@@ -21,7 +26,12 @@
     "pl": "Pokaż",
     "zh": "显示工具",
     "ja": "ツールを表示",
-    "ar": "إظهار الأداة"
+    "ar": "إظهار الأداة",
+    "ko": "도구 표시",
+    "tr": "Aracı göster",
+    "uk": "Показати інструмент",
+    "th": "แสดงเครื่องมือ",
+    "zh-Hant": "顯示工具"
   },
   "Hidden Tools (": {
     "es": "Herramientas ocultas (",
@@ -33,7 +43,12 @@
     "pl": "Ukryte narzędzia (",
     "zh": "已隐藏的工具 (",
     "ja": "非表示のツール (",
-    "ar": "الأدوات المخفية ("
+    "ar": "الأدوات المخفية (",
+    "ko": "숨긴 도구 (",
+    "tr": "Gizli araçlar (",
+    "uk": "Приховані інструменти (",
+    "th": "เครื่องมือที่ซ่อน (",
+    "zh-Hant": "已隱藏的工具 ("
   },
   "Show All Tools": {
     "es": "Mostrar todas las herramientas",
@@ -45,7 +60,12 @@
     "pl": "Pokaż wszystkie narzędzia",
     "zh": "显示所有工具",
     "ja": "すべてのツールを表示",
-    "ar": "إظهار كل الأدوات"
+    "ar": "إظهار كل الأدوات",
+    "ko": "모든 도구 표시",
+    "tr": "Tüm araçları göster",
+    "uk": "Показати всі інструменти",
+    "th": "แสดงเครื่องมือทั้งหมด",
+    "zh-Hant": "顯示所有工具"
   },
   "Drag to reorder; use arrow keys to move": {
     "es": "Arrastra o usa las flechas para cambiar el orden",
@@ -57,7 +77,12 @@
     "pl": "Przeciągnij lub użyj strzałek, aby zmienić kolejność",
     "zh": "拖动或使用方向键调整顺序",
     "ja": "ドラッグまたは矢印キーで並べ替え",
-    "ar": "اسحب أو استخدم مفاتيح الأسهم لتغيير الترتيب"
+    "ar": "اسحب أو استخدم مفاتيح الأسهم لتغيير الترتيب",
+    "ko": "드래그하거나 방향키로 순서 변경",
+    "tr": "Sıralamayı değiştirmek için sürükleyin veya yön tuşlarını kullanın",
+    "uk": "Щоб змінити порядок, перетягніть або скористайтеся клавішами зі стрілками",
+    "th": "ลากเพื่อจัดลำดับใหม่ หรือใช้ปุ่มลูกศรเพื่อย้าย",
+    "zh-Hant": "拖曳或使用方向鍵調整順序"
   },
   "Time format": {
     "es": "Formato de hora",
@@ -69,7 +94,12 @@
     "pl": "Format czasu",
     "zh": "时间格式",
     "ja": "時刻表示",
-    "ar": "تنسيق الوقت"
+    "ar": "تنسيق الوقت",
+    "ko": "시간 형식",
+    "tr": "Saat biçimi",
+    "uk": "Формат часу",
+    "th": "รูปแบบเวลา",
+    "zh-Hant": "時間格式"
   },
   "Auto": {
     "es": "Auto",
@@ -81,7 +111,12 @@
     "pl": "Auto",
     "zh": "自动",
     "ja": "自動",
-    "ar": "تلقائي"
+    "ar": "تلقائي",
+    "ko": "자동",
+    "tr": "Otomatik",
+    "uk": "Авто",
+    "th": "อัตโนมัติ",
+    "zh-Hant": "自動"
   },
   "12h": {
     "es": "12 h",
@@ -93,7 +128,12 @@
     "pl": "12 h",
     "zh": "12小时",
     "ja": "12時間",
-    "ar": "12 س"
+    "ar": "12 س",
+    "ko": "12시간제",
+    "tr": "12 saat",
+    "uk": "12 год",
+    "th": "12 ชม.",
+    "zh-Hant": "12 小時制"
   },
   "24h": {
     "es": "24 h",
@@ -105,7 +145,12 @@
     "pl": "24 h",
     "zh": "24小时",
     "ja": "24時間",
-    "ar": "24 س"
+    "ar": "24 س",
+    "ko": "24시간제",
+    "tr": "24 saat",
+    "uk": "24 год",
+    "th": "24 ชม.",
+    "zh-Hant": "24 小時制"
   },
   "Search and select timezone": {
     "es": "Buscar y seleccionar zona horaria",
@@ -117,7 +162,12 @@
     "pl": "Wyszukaj i wybierz strefę czasową",
     "zh": "搜索并选择时区",
     "ja": "タイムゾーンを検索して選択",
-    "ar": "ابحث عن منطقة زمنية واخترها"
+    "ar": "ابحث عن منطقة زمنية واخترها",
+    "ko": "시간대 검색 및 선택",
+    "tr": "Saat dilimi ara ve seç",
+    "uk": "Знайти й вибрати часовий пояс",
+    "th": "ค้นหาและเลือกเขตเวลา",
+    "zh-Hant": "搜尋並選擇時區"
   },
   "Search city or timezone": {
     "es": "Buscar ciudad o zona horaria",
@@ -129,7 +179,12 @@
     "pl": "Szukaj miasta lub strefy czasowej",
     "zh": "搜索城市或时区",
     "ja": "都市またはタイムゾーンを検索",
-    "ar": "ابحث عن مدينة أو منطقة زمنية"
+    "ar": "ابحث عن مدينة أو منطقة زمنية",
+    "ko": "도시 또는 시간대 검색",
+    "tr": "Şehir veya saat dilimi ara",
+    "uk": "Пошук міста або часового поясу",
+    "th": "ค้นหาเมืองหรือเขตเวลา",
+    "zh-Hant": "搜尋城市或時區"
   },
   "Show timezones": {
     "es": "Mostrar zonas horarias",
@@ -141,7 +196,12 @@
     "pl": "Pokaż strefy czasowe",
     "zh": "显示时区",
     "ja": "タイムゾーンを表示",
-    "ar": "عرض المناطق الزمنية"
+    "ar": "عرض المناطق الزمنية",
+    "ko": "시간대 표시",
+    "tr": "Saat dilimlerini göster",
+    "uk": "Показати часові пояси",
+    "th": "แสดงเขตเวลา",
+    "zh-Hant": "顯示時區"
   },
   "Timezones": {
     "es": "Zonas horarias",
@@ -153,7 +213,12 @@
     "pl": "Strefy czasowe",
     "zh": "时区",
     "ja": "タイムゾーン",
-    "ar": "المناطق الزمنية"
+    "ar": "المناطق الزمنية",
+    "ko": "시간대 목록",
+    "tr": "Saat dilimleri",
+    "uk": "Часові пояси",
+    "th": "เขตเวลา",
+    "zh-Hant": "時區"
   },
   "Selected": {
     "es": "Seleccionada",
@@ -165,7 +230,12 @@
     "pl": "Wybrano",
     "zh": "已选择",
     "ja": "選択中",
-    "ar": "محددة"
+    "ar": "محددة",
+    "ko": "선택됨",
+    "tr": "Seçili",
+    "uk": "Вибрано",
+    "th": "เลือกแล้ว",
+    "zh-Hant": "已選取"
   },
   "No matching timezone. Try searching by city or region.": {
     "es": "No hay coincidencias. Busca por ciudad o región.",
@@ -177,7 +247,12 @@
     "pl": "Nie znaleziono strefy czasowej. Wyszukaj miasto lub region.",
     "zh": "没有匹配的时区。请按城市或地区搜索。",
     "ja": "一致するタイムゾーンがありません。都市名または地域名で検索してください。",
-    "ar": "لا توجد منطقة زمنية مطابقة. جرّب البحث باسم المدينة أو المنطقة."
+    "ar": "لا توجد منطقة زمنية مطابقة. جرّب البحث باسم المدينة أو المنطقة.",
+    "ko": "일치하는 시간대가 없습니다. 도시나 지역으로 검색해 보세요.",
+    "tr": "Eşleşen saat dilimi yok. Şehir veya bölge adıyla aramayı deneyin.",
+    "uk": "Часового поясу не знайдено. Спробуйте пошук за містом або регіоном.",
+    "th": "ไม่พบเขตเวลาที่ตรงกัน ลองค้นหาตามเมืองหรือภูมิภาค",
+    "zh-Hant": "找不到符合的時區。請試著搜尋城市或地區。"
   },
   "Total Ammo Efficiency is capped at 75% across all sources.": {
     "es": "La eficiencia de munición total tiene un límite del 75% entre todas las fuentes.",
@@ -189,7 +264,12 @@
     "pl": "Łączna wydajność amunicji ze wszystkich źródeł jest ograniczona do 75%.",
     "zh": "所有来源的弹药效率总和上限为 75%。",
     "ja": "すべての効果を合計した弾薬効率の上限は75%です。",
-    "ar": "الحد الأقصى لكفاءة الذخيرة من جميع المصادر مجتمعة هو 75٪."
+    "ar": "الحد الأقصى لكفاءة الذخيرة من جميع المصادر مجتمعة هو 75٪.",
+    "ko": "모든 효과를 합산한 탄약 효율의 상한은 75%입니다.",
+    "tr": "Tüm kaynaklardan gelen toplam mühimmat verimliliği %75 ile sınırlıdır.",
+    "uk": "Загальну дієвість набоїв з усіх джерел обмежено до 75%.",
+    "th": "ประสิทธิภาพการใช้กระสุนจากทุกแหล่งรวมกันสูงสุด 75%",
+    "zh-Hant": "所有來源的彈藥效率合計上限為 75%。"
   },
   "Find Your Critical Chance": {
     "es": "Calcula tu probabilidad crítica",
@@ -201,7 +281,12 @@
     "pl": "Oblicz szansę na trafienie krytyczne",
     "zh": "计算暴击几率",
     "ja": "クリティカル率を計算",
-    "ar": "احسب فرصة الضربة الحرجة"
+    "ar": "احسب فرصة الضربة الحرجة",
+    "ko": "치명타 확률 계산하기",
+    "tr": "Kritik şansınızı hesaplayın",
+    "uk": "Обчисліть імовірність критичної шкоди",
+    "th": "คำนวณโอกาสคริติคอลของคุณ",
+    "zh-Hant": "計算你的暴擊機率"
   },
   "Weapon base Critical Chance (%)": {
     "es": "Probabilidad crítica base del arma (%)",
@@ -213,7 +298,12 @@
     "pl": "Bazowa szansa broni na trafienie krytyczne (%)",
     "zh": "武器基础暴击几率 (%)",
     "ja": "武器の基礎クリティカル率 (%)",
-    "ar": "فرصة الضربة الحرجة الأساسية للسلاح (%)"
+    "ar": "فرصة الضربة الحرجة الأساسية للسلاح (%)",
+    "ko": "무기 기본 치명타 확률(%)",
+    "tr": "Silahın temel kritik şansı (%)",
+    "uk": "Базова ймовірність критичної шкоди зброї (%)",
+    "th": "โอกาสคริติคอลพื้นฐานของอาวุธ (%)",
+    "zh-Hant": "武器基礎暴擊機率 (%)"
   },
   "Riven Critical Chance (%)": {
     "es": "Probabilidad crítica del agrietado (%)",
@@ -225,7 +315,12 @@
     "pl": "Szansa Rivena na trafienie krytyczne (%)",
     "zh": "裂罅暴击几率 (%)",
     "ja": "Rivenのクリティカル率 (%)",
-    "ar": "فرصة الضربة الحرجة من ريفن (%)"
+    "ar": "فرصة الضربة الحرجة من ريفن (%)",
+    "ko": "리벤 치명타 확률(%)",
+    "tr": "Riven kritik şansı (%)",
+    "uk": "Імовірність критичної шкоди від розколу (%)",
+    "th": "โอกาสคริติคอลจาก Riven (%)",
+    "zh-Hant": "裂罅暴擊機率 (%)"
   },
   "Combo multiplier": {
     "es": "Multiplicador de combo",
@@ -237,7 +332,12 @@
     "pl": "Mnożnik kombinacji",
     "zh": "连击倍率",
     "ja": "コンボ倍率",
-    "ar": "مضاعف التتابع"
+    "ar": "مضاعف التتابع",
+    "ko": "연속기 배수",
+    "tr": "Kombo çarpanı",
+    "uk": "Множник комбо",
+    "th": "ตัวคูณคอมโบ",
+    "zh-Hant": "連擊倍率"
   },
   "What mods will your build use?": {
     "es": "¿Qué mods vas a usar?",
@@ -249,7 +349,12 @@
     "pl": "Których modów użyjesz?",
     "zh": "要使用哪些振幅晶体？",
     "ja": "使用するMODは？",
-    "ar": "ما التعديلات التي ستستخدمها؟"
+    "ar": "ما التعديلات التي ستستخدمها؟",
+    "ko": "어떤 모드를 사용할 예정인가요?",
+    "tr": "Diziliminizde hangi modları kullanacaksınız?",
+    "uk": "Які модифікатори будуть у збірці?",
+    "th": "บิลด์นี้จะใช้ม็อดใดบ้าง?",
+    "zh-Hant": "配裝會使用哪些 MOD？"
   },
   "What arcanes will your build use?": {
     "es": "¿Qué arcanos vas a usar?",
@@ -261,7 +366,12 @@
     "pl": "Których arkanów użyjesz?",
     "zh": "要使用哪些赋能？",
     "ja": "使用するアルケインは？",
-    "ar": "ما الأركينات التي ستستخدمها؟"
+    "ar": "ما الأركينات التي ستستخدمها؟",
+    "ko": "어떤 아케인을 사용할 예정인가요?",
+    "tr": "Diziliminizde hangi Arcane’leri kullanacaksınız?",
+    "uk": "Які містифікатори будуть у збірці?",
+    "th": "บิลด์นี้จะใช้อาร์เคนใดบ้าง?",
+    "zh-Hant": "配裝會使用哪些賦能？"
   },
   "Sacrificial set bonus": {
     "es": "Bonificación del conjunto sacrificial",
@@ -273,7 +383,12 @@
     "pl": "Premia zestawu Ofiary",
     "zh": "牺牲套装加成",
     "ja": "サクリファイスセットボーナス",
-    "ar": "مكافأة مجموعة التضحية"
+    "ar": "مكافأة مجموعة التضحية",
+    "ko": "새크리피셜 세트 보너스",
+    "tr": "Sacrificial set bonusu",
+    "uk": "Бонус жертовного набору",
+    "th": "โบนัสเซ็ต Sacrificial",
+    "zh-Hant": "犧牲套裝加成"
   },
   "Closest critical chance for normal & heavy attacks": {
     "es": "Probabilidad crítica más cercana en ataques normales y pesados",
@@ -285,7 +400,12 @@
     "pl": "Najbliższa szansa krytyczna dla zwykłych i ciężkich ataków",
     "zh": "普通攻击和重击最接近目标的暴击几率",
     "ja": "通常攻撃とヘビー攻撃で目標に最も近いクリティカル率",
-    "ar": "أقرب فرصة ضربة حرجة للهجمات العادية والثقيلة"
+    "ar": "أقرب فرصة ضربة حرجة للهجمات العادية والثقيلة",
+    "ko": "일반 공격과 강 공격에서 목표에 가장 가까운 치명타 확률",
+    "tr": "Normal ve ağır saldırılar için hedefe en yakın kritik şansı",
+    "uk": "Найближча до оптимальної ймовірність критичної шкоди для звичайних і важких атак",
+    "th": "โอกาสคริติคอลที่ใกล้เคียงที่สุดสำหรับการโจมตีปกติและหนัก",
+    "zh-Hant": "普通攻擊與重擊最接近目標的暴擊機率"
   },
   "Arcane Avenger (+45% flat)": {
     "es": "Vengador arcano (+45 puntos porcentuales)",
@@ -297,7 +417,12 @@
     "pl": "Arkanum Mściciela (+45 pkt proc.)",
     "zh": "复仇者赋能（固定 +45%）",
     "ja": "アルケイン アベンジャー（固定 +45%）",
-    "ar": "Arcane Avenger (إضافة 45 نقطة مئوية)"
+    "ar": "Arcane Avenger (إضافة 45 نقطة مئوية)",
+    "ko": "아케인 어벤저(고정 +45%p)",
+    "tr": "Arcane Avenger (+45 yüzde puan)",
+    "uk": "Arcane Avenger (+45 відсоткових пунктів)",
+    "th": "Arcane Avenger (+45% แบบบวกตรง)",
+    "zh-Hant": "復仇者賦能（固定 +45%）"
   },
   "Arcane Hot Shot (+300% at maximum stacks)": {
     "es": "Arcane Hot Shot (+300 % al máximo)",
@@ -309,7 +434,12 @@
     "pl": "Arcane Hot Shot (+300% przy pełnym kumulowaniu)",
     "zh": "Arcane Hot Shot（满层 +300%）",
     "ja": "Arcane Hot Shot（最大スタックで +300%）",
-    "ar": "Arcane Hot Shot (زيادة 300% عند بلوغ الحد الأقصى للتراكمات)"
+    "ar": "Arcane Hot Shot (زيادة 300% عند بلوغ الحد الأقصى للتراكمات)",
+    "ko": "아케인 핫 샷(최대 중첩 시 +300%)",
+    "tr": "Arcane Hot Shot (tam yükte +%300)",
+    "uk": "Arcane Hot Shot (+300% за повного накопичення)",
+    "th": "Arcane Hot Shot (+300% เมื่อสะสมเต็ม)",
+    "zh-Hant": "Arcane Hot Shot（疊滿時 +300%）"
   },
   "Decrease": {
     "es": "Reducir",
@@ -321,7 +451,12 @@
     "pl": "Zmniejsz",
     "zh": "减少",
     "ja": "減らす",
-    "ar": "تقليل"
+    "ar": "تقليل",
+    "ko": "감소",
+    "tr": "Azalt",
+    "uk": "Зменшити",
+    "th": "ลด",
+    "zh-Hant": "減少"
   },
   "Increase": {
     "es": "Aumentar",
@@ -333,7 +468,12 @@
     "pl": "Zwiększ",
     "zh": "增加",
     "ja": "増やす",
-    "ar": "زيادة"
+    "ar": "زيادة",
+    "ko": "증가",
+    "tr": "Artır",
+    "uk": "Збільшити",
+    "th": "เพิ่ม",
+    "zh-Hant": "增加"
   },
   "Complete spam verification before submitting.": {
     "es": "Completa la verificación antes de enviar.",
@@ -345,7 +485,12 @@
     "pl": "Przed wysłaniem ukończ weryfikację.",
     "zh": "请先完成验证再提交。",
     "ja": "送信前に認証を完了してください。",
-    "ar": "أكمل التحقق قبل الإرسال."
+    "ar": "أكمل التحقق قبل الإرسال.",
+    "ko": "제출하기 전에 스팸 방지 인증을 완료하세요.",
+    "tr": "Göndermeden önce spam doğrulamasını tamamlayın.",
+    "uk": "Перед надсиланням пройдіть перевірку на спам.",
+    "th": "ยืนยันว่าไม่ใช่สแปมก่อนส่ง",
+    "zh-Hant": "請先完成防垃圾訊息驗證再送出。"
   },
   "Built-in Incarnon": {
     "es": "Incarnon integrado",
@@ -357,7 +502,12 @@
     "pl": "Wbudowany Incarnon",
     "zh": "内置灵化",
     "ja": "内蔵インカーノン",
-    "ar": "إنكارنون مدمج"
+    "ar": "إنكارنون مدمج",
+    "ko": "인카논 내장",
+    "tr": "Dâhilî Incarnon",
+    "uk": "Вбудований інкарнон",
+    "th": "มี Incarnon ในตัว",
+    "zh-Hant": "內建應感模式"
   },
   "Verified weapon-specific restriction": {
     "es": "Restricción del arma verificada",
@@ -369,7 +519,12 @@
     "pl": "Potwierdzone ograniczenie broni",
     "zh": "已确认的武器限制",
     "ja": "確認済みの武器制限",
-    "ar": "قيد مؤكد خاص بالسلاح"
+    "ar": "قيد مؤكد خاص بالسلاح",
+    "ko": "확인된 무기별 제한",
+    "tr": "Silaha özgü kısıtlama doğrulandı",
+    "uk": "Підтверджене обмеження для цієї зброї",
+    "th": "ยืนยันข้อจำกัดเฉพาะอาวุธแล้ว",
+    "zh-Hant": "已確認的武器專屬限制"
   },
   "Clear equipment exclusions?": {
     "es": "¿Borrar las exclusiones de equipo?",
@@ -381,7 +536,12 @@
     "pl": "Wyczyścić wykluczenia wyposażenia?",
     "zh": "清空装备排除列表？",
     "ja": "装備の除外リストを消去しますか？",
-    "ar": "هل تريد مسح استبعادات المعدات؟"
+    "ar": "هل تريد مسح استبعادات المعدات؟",
+    "ko": "장비 제외 목록을 비울까요?",
+    "tr": "Hariç tutulan ekipman listesi temizlensin mi?",
+    "uk": "Очистити винятки спорядження?",
+    "th": "ล้างรายการอุปกรณ์ที่ยกเว้นหรือไม่?",
+    "zh-Hant": "要清空裝備排除清單嗎？"
   },
   "2 pulses": {
     "es": "2 pulsos",
@@ -393,7 +553,12 @@
     "pl": "2 impulsy",
     "zh": "2 次脉冲",
     "ja": "パルス2個",
-    "ar": "نبضتان"
+    "ar": "نبضتان",
+    "ko": "펄스 2개",
+    "tr": "2 Arama Sinyali",
+    "uk": "2 імпульси",
+    "th": "2 พัลส์",
+    "zh-Hant": "2 次脈衝"
   },
   "1 pulse / run": {
     "es": "1 pulso por misión",
@@ -405,7 +570,12 @@
     "pl": "1 impuls na misję",
     "zh": "每次消耗 1 次脉冲",
     "ja": "1回につきパルス1個",
-    "ar": "نبضة واحدة لكل مهمة"
+    "ar": "نبضة واحدة لكل مهمة",
+    "ko": "판당 펄스 1개",
+    "tr": "Görev başına 1 Arama Sinyali",
+    "uk": "1 імпульс за проходження",
+    "th": "1 พัลส์ต่อรอบ",
+    "zh-Hant": "每場消耗 1 次脈衝"
   },
   "2 adapters": {
     "es": "2 adaptadores",
@@ -417,7 +587,12 @@
     "pl": "2 adaptery",
     "zh": "2 个适配器",
     "ja": "アダプター2個",
-    "ar": "محوّلان"
+    "ar": "محوّلان",
+    "ko": "어댑터 2개",
+    "tr": "2 adaptör",
+    "uk": "2 адаптери",
+    "th": "อะแดปเตอร์ 2 ชิ้น",
+    "zh-Hant": "2 個連接器"
   },
   "25 packs": {
     "es": "25 paquetes",
@@ -429,7 +604,12 @@
     "pl": "25 paczek",
     "zh": "25 包",
     "ja": "25パック",
-    "ar": "25 حزمة"
+    "ar": "25 حزمة",
+    "ko": "25팩",
+    "tr": "25 paket",
+    "uk": "25 наборів",
+    "th": "25 แพ็ก",
+    "zh-Hant": "25 包"
   },
   "3 purchases": {
     "es": "3 compras",
@@ -441,7 +621,12 @@
     "pl": "3 zakupy",
     "zh": "购买 3 次",
     "ja": "購入3回",
-    "ar": "3 مشتريات"
+    "ar": "3 مشتريات",
+    "ko": "3회 구매",
+    "tr": "3 satın alım",
+    "uk": "3 покупки",
+    "th": "ซื้อ 3 ครั้ง",
+    "zh-Hant": "購買 3 次"
   },
   "7 purchases": {
     "es": "7 compras",
@@ -453,7 +638,12 @@
     "pl": "7 zakupów",
     "zh": "购买 7 次",
     "ja": "購入7回",
-    "ar": "7 مشتريات"
+    "ar": "7 مشتريات",
+    "ko": "7회 구매",
+    "tr": "7 satın alım",
+    "uk": "7 покупок",
+    "th": "ซื้อ 7 ครั้ง",
+    "zh-Hant": "購買 7 次"
   },
   "4 purchases": {
     "es": "4 compras",
@@ -465,7 +655,12 @@
     "pl": "4 zakupy",
     "zh": "购买 4 次",
     "ja": "購入4回",
-    "ar": "4 مشتريات"
+    "ar": "4 مشتريات",
+    "ko": "4회 구매",
+    "tr": "4 satın alım",
+    "uk": "4 покупки",
+    "th": "ซื้อ 4 ครั้ง",
+    "zh-Hant": "購買 4 次"
   },
   "3 runs": {
     "es": "3 misiones",
@@ -477,7 +672,12 @@
     "pl": "3 misje",
     "zh": "完成 3 次",
     "ja": "3回",
-    "ar": "3 جولات"
+    "ar": "3 جولات",
+    "ko": "3회 플레이",
+    "tr": "3 görev",
+    "uk": "3 проходження",
+    "th": "3 รอบ",
+    "zh-Hant": "完成 3 場"
   },
   "Riven from {name}": {
     "es": "Riven de {name}",
@@ -489,7 +689,12 @@
     "pl": "Riven od {name}",
     "zh": "来自 {name} 的裂罅",
     "ja": "{name} からの Riven",
-    "ar": "ريفن من {name}"
+    "ar": "ريفن من {name}",
+    "ko": "{name} 님이 보낸 리벤",
+    "tr": "{name} tarafından gönderilen Riven",
+    "uk": "Розкол від {name}",
+    "th": "Riven จาก {name}",
+    "zh-Hant": "來自 {name} 的裂罅"
   },
   "Accept to save a new setup. Your current selections will stay the same.": {
     "es": "Acepta para guardar una nueva configuración. Tu selección actual se mantendrá.",
@@ -501,7 +706,12 @@
     "pl": "Zaakceptuj, aby zapisać nową konfigurację. Bieżące ustawienia pozostaną bez zmian.",
     "zh": "接受后将保存为新配置，当前选择保持不变。",
     "ja": "承認すると新しい構成として保存され、現在の設定は変わりません。",
-    "ar": "اقبل لحفظ إعداد جديد. ستبقى اختياراتك الحالية كما هي."
+    "ar": "اقبل لحفظ إعداد جديد. ستبقى اختياراتك الحالية كما هي.",
+    "ko": "수락하면 새 설정으로 저장됩니다. 현재 선택 항목은 그대로 유지됩니다.",
+    "tr": "Yeni bir dizilim olarak kaydetmek için kabul edin. Mevcut seçimleriniz değişmez.",
+    "uk": "Прийміть, щоб зберегти нову конфігурацію. Ваш поточний вибір не зміниться.",
+    "th": "กดยอมรับเพื่อบันทึกเป็นชุดค่าใหม่ โดยตัวเลือกปัจจุบันจะคงเดิม",
+    "zh-Hant": "接受後會另存為新配置，保留你目前的選擇。"
   },
   "Search official Warframe item, mission, relic, bounty and enemy drop rates.": {
     "es": "Consulta las probabilidades oficiales de obtener objetos en Warframe por misión, reliquia, contrato o enemigo.",
@@ -513,7 +723,12 @@
     "pl": "Sprawdź oficjalne szanse na zdobycie łupów w Warframe według przedmiotu, misji, reliktu, zlecenia lub przeciwnika.",
     "zh": "按物品、任务、遗物、赏金任务或敌人查询 Warframe 官方掉落概率。",
     "ja": "アイテム、ミッション、レリック、依頼、敵ごとにWarframe公式のドロップ率を検索できます。",
-    "ar": "ابحث في نسب السقوط الرسمية للعبة Warframe حسب العنصر أو المهمة أو الريليك أو المكافأة أو العدو."
+    "ar": "ابحث في نسب السقوط الرسمية للعبة Warframe حسب العنصر أو المهمة أو الريليك أو المكافأة أو العدو.",
+    "ko": "워프레임 공식 아이템, 미션, 성유물, 의뢰, 적 드롭 확률을 검색하세요.",
+    "tr": "Warframe’in resmî eşya, görev, relik, ödül görevi ve düşman ganimet oranlarında arama yapın.",
+    "uk": "Шукайте офіційні дані Warframe про шанси здобичі за предметом, завданням, реліквією, контрактом або ворогом.",
+    "th": "ค้นหาอัตราดรอปทางการของ Warframe ตามไอเทม ภารกิจ รีลิก ภารกิจค่าหัว และศัตรู",
+    "zh-Hant": "依物品、任務、遺物、賞金任務或敵人查詢 Warframe 官方掉落機率。"
   },
   "Roll random Warframes, weapons, companions and Archguns with equipment exclusions and optional challenges.": {
     "es": "Elige al azar Warframes, armas, compañeros y armas Archwing. Puedes excluir equipo y añadir desafíos opcionales.",
@@ -525,7 +740,12 @@
     "pl": "Wylosuj Warframe’y, broń, towarzyszy i Archguny. Możesz wykluczyć część wyposażenia i dodać opcjonalne wyzwania.",
     "zh": "随机选择战甲、武器、同伴和 Archwing 枪械。可排除指定装备，也可添加挑战限制。",
     "ja": "Warframe、武器、コンパニオン、アークガンをランダムに選びます。装備の除外やチャレンジの追加もできます。",
-    "ar": "اختر عشوائيًا شخصيات Warframe والأسلحة والمرافقين وأسلحة آركوينغ. يمكنك استبعاد بعض المعدات وإضافة تحديات اختيارية."
+    "ar": "اختر عشوائيًا شخصيات Warframe والأسلحة والمرافقين وأسلحة آركوينغ. يمكنك استبعاد بعض المعدات وإضافة تحديات اختيارية.",
+    "ko": "제외 목록과 선택 도전 조건을 적용해 워프레임, 무기, 동반자, 아크윙 총기를 무작위로 뽑으세요.",
+    "tr": "Warframe, silah, yoldaş ve Archgun’ları rastgele seçin. İsterseniz ekipmanları hariç tutun ve mücadeleler ekleyin.",
+    "uk": "Вибирайте навмання ворфреймів, зброю, супутників та аркґармати. Додавайте винятки й необов’язкові випробування.",
+    "th": "สุ่มวอร์เฟรม อาวุธ คู่หู และปืน Archgun พร้อมตัวเลือกยกเว้นอุปกรณ์และเพิ่มความท้าทาย",
+    "zh-Hant": "隨機抽取 Warframe、武器、同伴與 Archwing 槍械。可排除指定裝備，並加入自選挑戰。"
   },
   "Version {version} — open patch notes": {
     "es": "Versión {version} — abrir notas de actualización",
@@ -537,7 +757,12 @@
     "pl": "Wersja {version} — otwórz listę zmian",
     "zh": "版本 {version} — 打开更新日志",
     "ja": "バージョン {version} — 更新履歴を開く",
-    "ar": "الإصدار {version} — فتح ملاحظات التحديث"
+    "ar": "الإصدار {version} — فتح ملاحظات التحديث",
+    "ko": "버전 {version} · 패치 노트 열기",
+    "tr": "Sürüm {version} – Yama notlarını aç",
+    "uk": "Версія {version} — відкрити перелік змін",
+    "th": "เวอร์ชัน {version} — เปิดบันทึกการอัปเดต",
+    "zh-Hant": "版本 {version}－開啟更新日誌"
   },
   "How Does Weakpoint Damage Work?": {
     "es": "¿Cómo funciona el daño a puntos débiles?",
@@ -549,7 +774,12 @@
     "pl": "Jak działają obrażenia w słabym punkcie?",
     "zh": "弱点伤害如何计算？",
     "ja": "弱点ダメージの仕組み",
-    "ar": "كيف يعمل ضرر نقطة الضعف؟"
+    "ar": "كيف يعمل ضرر نقطة الضعف؟",
+    "ko": "약점 피해는 어떻게 계산되나요?",
+    "tr": "Zayıf nokta hasarı nasıl çalışır?",
+    "uk": "Як діє шкода по вразливих місцях?",
+    "th": "ความเสียหายต่อจุดอ่อนทำงานอย่างไร?",
+    "zh-Hant": "弱點傷害如何計算？"
   },
   "Headshots on weakpoints apply 1.5× the listed bonus. Other weakpoint hits apply 1.0×.": {
     "es": "Los disparos a puntos débiles que cuentan como tiros a la cabeza aplican 1,5 veces el bono indicado. Los demás aplican el bono normal (×1).",
@@ -561,7 +791,12 @@
     "pl": "Trafienie w słaby punkt zaliczone jako trafienie w głowę daje 1,5-krotność podanej premii. Pozostałe trafienia w słabe punkty dają zwykłą premię (×1).",
     "zh": "命中弱点且判定为爆头时，加成为标示值的 1.5 倍。其他弱点命中按标示值计算（1 倍）。",
     "ja": "弱点への命中がヘッドショット扱いになる場合、表示ボーナスの1.5倍が適用されます。それ以外の弱点には表示どおりの値（1倍）が適用されます。",
-    "ar": "إذا احتُسبت إصابة نقطة الضعف إصابةً في الرأس، تُضرب المكافأة المعروضة في 1.5. وفي سائر نقاط الضعف تُطبَّق كما هي (×1)."
+    "ar": "إذا احتُسبت إصابة نقطة الضعف إصابةً في الرأس، تُضرب المكافأة المعروضة في 1.5. وفي سائر نقاط الضعف تُطبَّق كما هي (×1).",
+    "ko": "약점 적중이 헤드샷으로 판정되면 표시된 보너스의 1.5배가 적용됩니다. 그 밖의 약점 적중에는 1.0배가 적용됩니다.",
+    "tr": "Kafadan vuruş sayılan zayıf nokta isabetlerinde belirtilen bonus 1,5×, diğer zayıf nokta isabetlerinde 1,0× uygulanır.",
+    "uk": "Влучання у вразливе місце, що зараховується як влучання в голову, дає 1,5× указаного бонусу. Інші влучання у вразливі місця дають 1,0×.",
+    "th": "การโจมตีจุดอ่อนที่นับเป็นเฮดช็อตจะได้โบนัส 1.5× ของค่าที่ระบุ ส่วนจุดอ่อนอื่นจะได้ 1.0×",
+    "zh-Hant": "命中弱點且判定為爆頭時，套用標示加成的 1.5 倍。其他弱點命中則套用 1.0 倍。"
   },
   "Headshot weakpoints (1.5× bonus)": {
     "es": "Puntos débiles que cuentan como tiros a la cabeza (bono ×1,5)",
@@ -573,7 +808,12 @@
     "pl": "Słabe punkty liczone jako trafienia w głowę (premia ×1,5)",
     "zh": "判定为爆头的弱点（加成 ×1.5）",
     "ja": "ヘッドショット扱いの弱点（ボーナス1.5倍）",
-    "ar": "نقاط الضعف التي تُحتسب إصابتها إصابةً في الرأس (المكافأة ×1.5)"
+    "ar": "نقاط الضعف التي تُحتسب إصابتها إصابةً في الرأس (المكافأة ×1.5)",
+    "ko": "헤드샷 판정 약점(보너스 1.5배)",
+    "tr": "Kafadan vuruş sayılan zayıf noktalar (1,5× bonus)",
+    "uk": "Вразливі місця, влучання в які зараховуються як влучання в голову (бонус 1,5×)",
+    "th": "จุดอ่อนที่นับเป็นเฮดช็อต (โบนัส 1.5×)",
+    "zh-Hant": "判定為爆頭的弱點（加成 ×1.5）"
   },
   "Weakpoint Damage increases the weakpoint multiplier.": {
     "es": "El daño a puntos débiles aumenta el multiplicador de los puntos débiles.",
@@ -585,7 +825,12 @@
     "pl": "Statystyka „Obrażenia w słabym punkcie” zwiększa mnożnik obrażeń przy trafieniu w słaby punkt.",
     "zh": "“弱点伤害”会提高弱点伤害倍率。",
     "ja": "「弱点ダメージ」は弱点に命中したときのダメージ倍率を高めます。",
-    "ar": "تزيد خاصية «ضرر نقطة الضعف» من مضاعف الضرر عند إصابة نقطة ضعف."
+    "ar": "تزيد خاصية «ضرر نقطة الضعف» من مضاعف الضرر عند إصابة نقطة ضعف.",
+    "ko": "약점 피해는 약점 배율을 높입니다.",
+    "tr": "Zayıf nokta hasarı, zayıf nokta çarpanını artırır.",
+    "uk": "Шкода по вразливих місцях підвищує множник шкоди для таких влучань.",
+    "th": "ความเสียหายต่อจุดอ่อนช่วยเพิ่มตัวคูณความเสียหายของจุดอ่อน",
+    "zh-Hant": "「弱點傷害」會提高弱點倍率。"
   },
   "Base Damage is a separate stat. Many weakpoints start at 3×.": {
     "es": "El daño base es un atributo independiente. Muchos puntos débiles tienen un multiplicador inicial de 3×.",
@@ -597,7 +842,12 @@
     "pl": "Obrażenia bazowe to osobna statystyka. Wiele słabych punktów ma początkowy mnożnik 3×.",
     "zh": "基础伤害是另一项独立属性。许多弱点的初始倍率为 3 倍。",
     "ja": "基礎ダメージは別のステータスです。多くの弱点の初期倍率は3倍です。",
-    "ar": "الضرر الأساسي خاصية منفصلة. يبدأ مضاعف كثير من نقاط الضعف عند 3 أضعاف."
+    "ar": "الضرر الأساسي خاصية منفصلة. يبدأ مضاعف كثير من نقاط الضعف عند 3 أضعاف.",
+    "ko": "기본 피해는 별개의 특성입니다. 많은 약점의 기본 배율은 3배입니다.",
+    "tr": "Temel hasar ayrı bir özelliktir. Birçok zayıf noktanın başlangıç çarpanı 3× olur.",
+    "uk": "Базова шкода — окрема риса. Початковий множник багатьох вразливих місць становить 3×.",
+    "th": "ความเสียหายพื้นฐานเป็นค่าสถานะแยกต่างหาก จุดอ่อนหลายแห่งมีตัวคูณเริ่มต้นที่ 3×",
+    "zh-Hant": "基礎傷害是獨立的特性。許多弱點的初始倍率為 3 倍。"
   },
   "Acuity, the Pain Points augment for Athodai and Riven mods list bonuses as percentages, such as +237% Weakpoint Damage. Acuity’s +350% adds 3.5 to the multiplier. Starting at 3×, the result is 6.5×. Multiplying 4.5 by 3 would incorrectly give 13.5×.": {
     "es": "Acuity, el aumento Pain Points de Athodai y los mods Riven muestran los bonos en porcentajes, por ejemplo, +237 % de daño a puntos débiles. El +350 % de Acuity suma 3,5 al multiplicador. Si partes de 3×, obtienes 6,5×. Multiplicar 4,5 por 3 daría un resultado erróneo de 13,5×.",
@@ -609,7 +859,12 @@
     "pl": "Acuity, ulepszenie Pain Points do Athodai i mody Riven podają premie w procentach, np. +237% do obrażeń w słabym punkcie. Premia +350% z Acuity zwiększa mnożnik o 3,5. Początkowe 3× wzrasta więc do 6,5×. Pomnożenie 4,5 przez 3 dałoby błędny wynik 13,5×.",
     "zh": "Acuity、Athodai 的强化模组 Pain Points 和裂罅模组都以百分比标示加成，例如“+237% 弱点伤害”。Acuity 的 +350% 会让倍率增加 3.5。初始倍率为 3 倍时，结果是 6.5 倍。将 4.5 乘以 3 会得出 13.5 倍的错误结果。",
     "ja": "Acuity、Athodai用の増強MOD「Pain Points」、Riven MODでは「弱点ダメージ +237%」のようにボーナスが百分率で表示されます。Acuityの+350%は倍率に3.5を加算するため、初期倍率が3倍なら6.5倍になります。4.5に3を掛けて13.5倍とする計算は誤りです。",
-    "ar": "تعرض تعديلات Acuity وPain Points الخاص بسلاح Athodai وتعديلات ريفن المكافآت بنسب مئوية، مثل زيادة ضرر نقطة الضعف بنسبة 237%. تضيف زيادة Acuity البالغة 350% مقدار 3.5 إلى المضاعف، فيرتفع من 3 إلى 6.5 أضعاف. ضرب 4.5 في 3 يعطي نتيجة خاطئة قدرها 13.5 ضعفًا."
+    "ar": "تعرض تعديلات Acuity وPain Points الخاص بسلاح Athodai وتعديلات ريفن المكافآت بنسب مئوية، مثل زيادة ضرر نقطة الضعف بنسبة 237%. تضيف زيادة Acuity البالغة 350% مقدار 3.5 إلى المضاعف، فيرتفع من 3 إلى 6.5 أضعاف. ضرب 4.5 في 3 يعطي نتيجة خاطئة قدرها 13.5 ضعفًا.",
+    "ko": "Acuity, Athodai 개조 모드 Pain Points, 리벤 모드는 약점 피해 +237%처럼 보너스를 백분율로 표시합니다. Acuity의 +350%는 배율에 3.5를 더합니다. 기본 배율이 3배라면 결과는 6.5배입니다. 4.5에 3을 곱해 13.5배로 계산하면 틀립니다.",
+    "tr": "Acuity, Athodai’nin Pain Points Augment modu ve Riven modları bonusları yüzde olarak gösterir (ör. +%237 Zayıf Nokta Hasarı). Acuity’nin +%350 bonusu çarpana 3,5 ekler. 3× ile başlarsanız sonuç 6,5× olur. 4,5 ile 3’ü çarpmak 13,5× gibi hatalı bir sonuç verir.",
+    "uk": "Бонуси Acuity, підсилення Pain Points для Athodai та модифікаторів розколу вказано у відсотках, наприклад +237% шкоди по вразливих місцях. Бонус +350% від Acuity додає до множника 3,5. Якщо початкове значення 3×, результат становить 6,5×. Множити 4,5 на 3 й отримувати 13,5× було б помилкою.",
+    "th": "ม็อด Acuity ม็อดเสริม Pain Points ของ Athodai และม็อด Riven แสดงโบนัสเป็นเปอร์เซ็นต์ เช่น ความเสียหายต่อจุดอ่อน +237% โบนัส +350% ของ Acuity จะบวก 3.5 เข้ากับตัวคูณ หากเริ่มที่ 3× ผลคือ 6.5× การนำ 4.5 ไปคูณ 3 จะได้ 13.5× ซึ่งไม่ถูกต้อง",
+    "zh-Hant": "Acuity、Athodai 的強化 MOD「Pain Points」和裂罅 MOD 都以百分比標示加成，例如「+237% 弱點傷害」。Acuity 的 +350% 會使倍率增加 3.5。若初始倍率為 3 倍，結果為 6.5 倍。把 4.5 乘以 3 會得到錯誤的 13.5 倍。"
   },
   "A weakpoint hit that also counts as a headshot applies 1.5× the listed bonus.": {
     "es": "Si el impacto en el punto débil también cuenta como tiro a la cabeza, se aplica 1,5 veces el bono indicado.",
@@ -621,7 +876,12 @@
     "pl": "Jeśli trafienie w słaby punkt liczy się też jako trafienie w głowę, podana premia jest mnożona przez 1,5.",
     "zh": "命中弱点且判定为爆头时，加成为标示值的 1.5 倍。",
     "ja": "弱点への命中がヘッドショット扱いにもなる場合、表示ボーナスの1.5倍が適用されます。",
-    "ar": "إذا احتُسبت إصابة نقطة الضعف أيضًا إصابةً في الرأس، تُضرب المكافأة المعروضة في 1.5."
+    "ar": "إذا احتُسبت إصابة نقطة الضعف أيضًا إصابةً في الرأس، تُضرب المكافأة المعروضة في 1.5.",
+    "ko": "약점을 맞힌 공격이 헤드샷으로도 판정되면 표시된 보너스의 1.5배가 적용됩니다.",
+    "tr": "Kafadan vuruş da sayılan bir zayıf nokta isabetinde belirtilen bonus 1,5× uygulanır.",
+    "uk": "Влучання у вразливе місце, яке також зараховується як влучання в голову, дає 1,5× указаного бонусу.",
+    "th": "หากการโจมตีจุดอ่อนนับเป็นเฮดช็อตด้วย จะได้โบนัส 1.5× ของค่าที่ระบุ",
+    "zh-Hant": "命中弱點且判定為爆頭時，套用標示加成的 1.5 倍。"
   },
   "In this case, Acuity’s +350% adds 5.25 to the multiplier, raising it from 3× to 8.25×.": {
     "es": "En ese caso, el +350 % de Acuity suma 5,25 al multiplicador, que pasa de 3× a 8,25×.",
@@ -633,7 +893,12 @@
     "pl": "W tym przypadku premia +350% z Acuity zwiększa mnożnik o 5,25, czyli z 3× do 8,25×.",
     "zh": "此时，Acuity 的 +350% 会让倍率增加 5.25，从 3 倍提高到 8.25 倍。",
     "ja": "この場合、Acuityの+350%で倍率に5.25が加算され、3倍から8.25倍になります。",
-    "ar": "عندئذ تضيف زيادة Acuity البالغة 350% مقدار 5.25 إلى المضاعف، فيرتفع من 3 إلى 8.25 أضعاف."
+    "ar": "عندئذ تضيف زيادة Acuity البالغة 350% مقدار 5.25 إلى المضاعف، فيرتفع من 3 إلى 8.25 أضعاف.",
+    "ko": "이 경우 Acuity의 +350%는 배율에 5.25를 더하므로 3배가 8.25배로 증가합니다.",
+    "tr": "Bu durumda Acuity’nin +%350 bonusu çarpana 5,25 ekler ve çarpanı 3× değerinden 8,25× değerine yükseltir.",
+    "uk": "У такому разі бонус +350% від Acuity додає до множника 5,25, збільшуючи його з 3× до 8,25×.",
+    "th": "ในกรณีนี้ โบนัส +350% ของ Acuity จะเพิ่มตัวคูณอีก 5.25 จาก 3× เป็น 8.25×",
+    "zh-Hant": "此時 Acuity 的 +350% 會讓倍率增加 5.25，從 3 倍提高至 8.25 倍。"
   },
   "On the same type of hit, +600% from Pain Points adds 9 to the multiplier, raising it from 3× to 12×.": {
     "es": "En ese mismo tipo de impacto, el +600 % de Pain Points suma 9 al multiplicador, que pasa de 3× a 12×.",
@@ -645,7 +910,12 @@
     "pl": "Przy takim samym trafieniu premia +600% z Pain Points zwiększa mnożnik o 9, czyli z 3× do 12×.",
     "zh": "同样命中弱点并爆头时，Pain Points 的 +600% 会让倍率增加 9，从 3 倍提高到 12 倍。",
     "ja": "同じ条件では、Pain Pointsの+600%で倍率に9が加算され、3倍から12倍になります。",
-    "ar": "في إصابة مماثلة، تضيف زيادة Pain Points البالغة 600% مقدار 9 إلى المضاعف، فيرتفع من 3 إلى 12 ضعفًا."
+    "ar": "في إصابة مماثلة، تضيف زيادة Pain Points البالغة 600% مقدار 9 إلى المضاعف، فيرتفع من 3 إلى 12 ضعفًا.",
+    "ko": "같은 조건에서 Pain Points의 +600%는 배율에 9를 더하므로 3배가 12배로 증가합니다.",
+    "tr": "Aynı tür isabette Pain Points’in +%600 bonusu çarpana 9 ekler ve çarpanı 3× değerinden 12× değerine yükseltir.",
+    "uk": "За такого самого влучання бонус +600% від Pain Points додає до множника 9, збільшуючи його з 3× до 12×.",
+    "th": "การโจมตีแบบเดียวกันที่ได้โบนัส +600% จาก Pain Points จะเพิ่มตัวคูณอีก 9 จาก 3× เป็น 12×",
+    "zh-Hant": "同樣命中弱點並爆頭時，Pain Points 的 +600% 會讓倍率增加 9，從 3 倍提高至 12 倍。"
   },
   "A +320% Riven bonus on such a hit adds 3.2 × 1.5 = 4.8 to the multiplier, raising it from 3× to 7.8×. Rivens also let you keep Multishot, which Acuity restricts.": {
     "es": "En ese tipo de impacto, un Riven con +320 % suma 3,2 × 1,5 = 4,8 al multiplicador, que pasa de 3× a 7,8×. Los Rivens también permiten conservar el multidisparo que Acuity restringe.",
@@ -657,7 +927,12 @@
     "pl": "Przy takim trafieniu mod Riven z premią +320% zwiększa mnożnik o 3,2 × 1,5 = 4,8, czyli z 3× do 7,8×. Mody Riven pozwalają też zachować wielostrzał, który ogranicza Acuity.",
     "zh": "同样条件下，裂罅模组的 +320% 会让倍率增加 3.2 × 1.5 = 4.8，从 3 倍提高到 7.8 倍。使用裂罅模组还可以保留多重射击，不受 Acuity 的多重射击限制。",
     "ja": "同じ条件では、Riven MODの+320%で倍率に3.2 × 1.5 = 4.8が加算され、3倍から7.8倍になります。Riven MODなら、Acuityで制限されるマルチショットも維持できます。",
-    "ar": "في إصابة مماثلة، تمنح مكافأة ريفن البالغة 320% زيادة قدرها 3.2 مضروبة في 1.5، أي 4.8، فيرتفع المضاعف من 3 إلى 7.8 أضعاف. وتتيح لك تعديلات ريفن أيضًا الاحتفاظ بتعدد الطلقات الذي يقيّده Acuity."
+    "ar": "في إصابة مماثلة، تمنح مكافأة ريفن البالغة 320% زيادة قدرها 3.2 مضروبة في 1.5، أي 4.8، فيرتفع المضاعف من 3 إلى 7.8 أضعاف. وتتيح لك تعديلات ريفن أيضًا الاحتفاظ بتعدد الطلقات الذي يقيّده Acuity.",
+    "ko": "같은 조건에서 리벤의 +320% 보너스는 배율에 3.2 × 1.5 = 4.8을 더하므로 3배가 7.8배로 증가합니다. 리벤을 사용하면 Acuity가 제한하는 멀티샷도 유지할 수 있습니다.",
+    "tr": "Böyle bir isabette +%320 Riven bonusu çarpana 3,2 × 1,5 = 4,8 ekler ve çarpanı 3× değerinden 7,8× değerine yükseltir. Riven kullanırsanız Acuity’nin kısıtladığı Çoklu Atış özelliğini de koruyabilirsiniz.",
+    "uk": "За такого влучання бонус розколу +320% додає до множника 3,2 × 1,5 = 4,8, збільшуючи його з 3× до 7,8×. Розколи також дають змогу зберегти багатопостріл, який обмежує Acuity.",
+    "th": "โบนัส +320% จาก Riven สำหรับการโจมตีแบบนี้จะเพิ่มตัวคูณอีก 3.2 × 1.5 = 4.8 จาก 3× เป็น 7.8× การใช้ Riven ยังทำให้คุณคง Multishot ไว้ได้ ซึ่ง Acuity มีข้อจำกัดในส่วนนี้",
+    "zh-Hant": "同樣條件下，裂罅的 +320% 加成會讓倍率增加 3.2 × 1.5 = 4.8，從 3 倍提高至 7.8 倍。使用裂罅還能保留多重射擊，不受 Acuity 的限制。"
   },
   "Many humanoid enemies have weakpoints that count as headshots. If a weakpoint hit does not count as a headshot, the listed bonus applies at 1.0×. Starting multipliers vary by enemy.": {
     "es": "Muchos enemigos humanoides tienen puntos débiles que cuentan como tiros a la cabeza. Si el impacto no cuenta como tiro a la cabeza, se aplica el bono indicado (×1). El multiplicador inicial depende del enemigo.",
@@ -669,7 +944,12 @@
     "pl": "U wielu humanoidalnych przeciwników trafienie w słaby punkt liczy się jako trafienie w głowę. Jeśli tak nie jest, obowiązuje podana premia bez zmian (×1). Początkowy mnożnik zależy od przeciwnika.",
     "zh": "许多人形敌人都有命中后会判定为爆头的弱点。命中弱点但未判定为爆头时，加成按标示值计算（1 倍）。不同敌人的初始弱点倍率可能不同。",
     "ja": "多くの人型の敵には、命中するとヘッドショット扱いになる弱点があります。ヘッドショット扱いにならない弱点には、表示どおりのボーナス（1倍）が適用されます。初期倍率は敵によって異なります。",
-    "ar": "لدى كثير من الأعداء الشبيهين بالبشر نقاط ضعف تُحتسب إصابتها إصابةً في الرأس. إذا لم تُحتسب الإصابة كذلك، تُطبَّق المكافأة المعروضة كما هي (×1). ويختلف المضاعف الأولي باختلاف العدو."
+    "ar": "لدى كثير من الأعداء الشبيهين بالبشر نقاط ضعف تُحتسب إصابتها إصابةً في الرأس. إذا لم تُحتسب الإصابة كذلك، تُطبَّق المكافأة المعروضة كما هي (×1). ويختلف المضاعف الأولي باختلاف العدو.",
+    "ko": "인간형 적 중에는 맞히면 헤드샷으로 판정되는 약점이 있는 경우가 많습니다. 헤드샷으로 판정되지 않는 약점에는 표시된 보너스의 1.0배가 적용됩니다. 기본 배율은 적마다 다릅니다.",
+    "tr": "İnsansı düşmanların çoğunda, vurulduğunda kafadan vuruş sayılan zayıf noktalar bulunur. İsabet kafadan vuruş sayılmazsa belirtilen bonus 1,0× uygulanır. Başlangıç çarpanları düşmana göre değişir.",
+    "uk": "У багатьох людиноподібних ворогів є вразливі місця, влучання в які зараховуються як влучання в голову. Якщо влучання не зараховується як влучання в голову, діє 1,0× указаного бонусу. Початкові множники залежать від ворога.",
+    "th": "ศัตรูรูปร่างคล้ายมนุษย์หลายชนิดมีจุดอ่อนที่นับเป็นเฮดช็อต หากโจมตีจุดอ่อนแล้วไม่นับเป็นเฮดช็อต จะได้โบนัส 1.0× ของค่าที่ระบุ ตัวคูณเริ่มต้นจะแตกต่างกันไปตามศัตรู",
+    "zh-Hant": "許多人形敵人都有命中後會判定為爆頭的弱點。若命中弱點但未判定為爆頭，則套用標示加成的 1.0 倍。不同敵人的初始倍率可能不同。"
   },
   "Have questions about other Warframe calculations? Ask us here.": {
     "es": "¿Tienes dudas sobre otros cálculos de Warframe? Pregúntanos aquí.",
@@ -681,7 +961,12 @@
     "pl": "Masz pytania o inne obliczenia w Warframe? Zadaj je tutaj.",
     "zh": "对 Warframe 的其他计算方式有疑问？欢迎到以下平台提问。",
     "ja": "Warframeのほかの計算についても、こちらで気軽にご質問ください。",
-    "ar": "هل لديك أسئلة عن حسابات أخرى في Warframe؟ اسألنا هنا."
+    "ar": "هل لديك أسئلة عن حسابات أخرى في Warframe؟ اسألنا هنا.",
+    "ko": "워프레임의 다른 계산 방식이 궁금하다면 여기에서 질문해 주세요.",
+    "tr": "Başka Warframe hesaplamalarıyla ilgili sorularınız mı var? Buradan bize sorun.",
+    "uk": "Маєте запитання про інші обчислення у Warframe? Поставте їх тут.",
+    "th": "มีคำถามเกี่ยวกับการคำนวณอื่นใน Warframe ไหม? ถามเราได้ที่นี่",
+    "zh-Hant": "對 Warframe 的其他計算方式有疑問嗎？歡迎來這裡提問。"
   },
   "Livestreams": {
     "es": "Transmisiones en directo",
@@ -693,7 +978,12 @@
     "pl": "Transmisje na żywo",
     "zh": "直播",
     "ja": "ライブ配信",
-    "ar": "البث المباشر"
+    "ar": "البث المباشر",
+    "ko": "라이브 방송",
+    "tr": "Canlı yayınlar",
+    "uk": "Прямі трансляції",
+    "th": "ไลฟ์สตรีม",
+    "zh-Hant": "直播"
   },
   "Website and community links": {
     "es": "Enlaces del sitio y de la comunidad",
@@ -705,7 +995,12 @@
     "ru": "Ссылки на сайт и ресурсы сообщества",
     "zh": "网站与社区链接",
     "ja": "サイトとコミュニティのリンク",
-    "ar": "روابط الموقع والمجتمع"
+    "ar": "روابط الموقع والمجتمع",
+    "ko": "웹사이트 및 커뮤니티 링크",
+    "tr": "Site ve topluluk bağlantıları",
+    "uk": "Посилання на сайт і спільноту",
+    "th": "ลิงก์เว็บไซต์และชุมชน",
+    "zh-Hant": "網站與社群連結"
   },
   "Filter weapon class": {
     "es": "Filtrar por clase de arma",
@@ -717,7 +1012,12 @@
     "ru": "Фильтр по классу оружия",
     "zh": "按武器类别筛选",
     "ja": "武器クラスで絞り込む",
-    "ar": "تصفية حسب فئة السلاح"
+    "ar": "تصفية حسب فئة السلاح",
+    "ko": "무기 종류 필터",
+    "tr": "Silah sınıfına göre filtrele",
+    "uk": "Фільтр за класом зброї",
+    "th": "กรองตามประเภทอาวุธ",
+    "zh-Hant": "依武器類別篩選"
   },
   "Time until next weekly reset": {
     "es": "Tiempo hasta el próximo reinicio semanal",
@@ -729,7 +1029,12 @@
     "ru": "До следующего еженедельного сброса",
     "zh": "距离下次每周重置的时间",
     "ja": "次の週間リセットまでの時間",
-    "ar": "الوقت المتبقي حتى إعادة الضبط الأسبوعية التالية"
+    "ar": "الوقت المتبقي حتى إعادة الضبط الأسبوعية التالية",
+    "ko": "다음 주간 초기화까지 남은 시간",
+    "tr": "Haftalık sıfırlamaya kalan süre",
+    "uk": "Час до наступного щотижневого оновлення",
+    "th": "เวลาที่เหลือจนถึงการรีเซ็ตรายสัปดาห์ครั้งถัดไป",
+    "zh-Hant": "距離下次每週重置的時間"
   },
   "Roll one eligible random challenge": {
     "es": "Sortear un desafío entre los disponibles",
@@ -741,7 +1046,12 @@
     "ru": "Выбрать случайное испытание из доступных",
     "zh": "随机抽取一项符合条件的挑战",
     "ja": "条件を満たすチャレンジからランダムに1つ選ぶ",
-    "ar": "اختيار تحدٍّ عشوائي واحد من التحديات المتاحة"
+    "ar": "اختيار تحدٍّ عشوائي واحد من التحديات المتاحة",
+    "ko": "적용 가능한 도전 조건 하나를 무작위로 뽑기",
+    "tr": "Uygun mücadelelerden birini rastgele seç",
+    "uk": "Вибрати випадкове доступне випробування",
+    "th": "สุ่มความท้าทายที่เข้าเงื่อนไขหนึ่งข้อ",
+    "zh-Hant": "隨機抽取一項符合條件的挑戰"
   },
   "Install Unified Tools": {
     "es": "Instalar Unified Tools",
@@ -753,7 +1063,12 @@
     "ru": "Установить Unified Tools",
     "zh": "安装 Unified Tools",
     "ja": "Unified Tools をインストール",
-    "ar": "تثبيت Unified Tools"
+    "ar": "تثبيت Unified Tools",
+    "ko": "Unified Tools 설치",
+    "tr": "Unified Tools’u yükle",
+    "uk": "Установити Unified Tools",
+    "th": "ติดตั้ง Unified Tools",
+    "zh-Hant": "安裝 Unified Tools"
   },
   "Add Unified Tools to your home screen. Open it online first to make calculators available offline.": {
     "es": "Añade Unified Tools a la pantalla de inicio. Abre el sitio por primera vez con conexión a internet para poder usar las calculadoras sin conexión.",
@@ -765,7 +1080,12 @@
     "ru": "Добавьте Unified Tools на главный экран. В первый раз откройте сайт с подключением к интернету, чтобы затем пользоваться калькуляторами офлайн.",
     "zh": "将 Unified Tools 添加到主屏幕。首次请联网打开网站，以便日后离线使用计算器。",
     "ja": "Unified Tools をホーム画面に追加します。初回はオンラインでサイトを開いてください。次回から計算機をオフラインで使えます。",
-    "ar": "أضف Unified Tools إلى شاشتك الرئيسية. افتح الموقع أول مرة وأنت متصل بالإنترنت لتتمكن من استخدام الحاسبات لاحقًا دون اتصال."
+    "ar": "أضف Unified Tools إلى شاشتك الرئيسية. افتح الموقع أول مرة وأنت متصل بالإنترنت لتتمكن من استخدام الحاسبات لاحقًا دون اتصال.",
+    "ko": "홈 화면에 Unified Tools를 추가하세요. 처음 한 번 온라인으로 열면 계산기를 오프라인에서도 사용할 수 있습니다.",
+    "tr": "Unified Tools’u ana ekranınıza ekleyin. Hesaplayıcıları çevrimdışı kullanabilmek için ilk açılışta internete bağlanın.",
+    "uk": "Додайте Unified Tools на головний екран. Першого разу відкрийте сайт з інтернетом, щоб калькулятори працювали й без мережі.",
+    "th": "เพิ่ม Unified Tools ลงในหน้าจอหลัก เปิดออนไลน์ครั้งแรกเพื่อให้ใช้เครื่องคำนวณแบบออฟไลน์ได้",
+    "zh-Hant": "將 Unified Tools 加入主畫面。第一次請連網開啟網站，之後就能離線使用計算機。"
   },
   "Open Unified Tools in a browser that supports Add to Home Screen (Safari is a reliable choice).": {
     "es": "Abre Unified Tools en un navegador que permita añadir sitios a la pantalla de inicio, como Safari.",
@@ -777,7 +1097,12 @@
     "ru": "Откройте Unified Tools в браузере, который позволяет добавлять сайты на экран «Домой», например в Safari.",
     "zh": "在 Safari 等支持将网站添加到主屏幕的浏览器中打开 Unified Tools。",
     "ja": "Safari など、ホーム画面への追加に対応したブラウザーで Unified Tools を開きます。",
-    "ar": "افتح Unified Tools في متصفح يتيح إضافة المواقع إلى الشاشة الرئيسية، مثل Safari."
+    "ar": "افتح Unified Tools في متصفح يتيح إضافة المواقع إلى الشاشة الرئيسية، مثل Safari.",
+    "ko": "홈 화면에 추가 기능을 지원하는 브라우저에서 Unified Tools를 여세요. Safari를 권장합니다.",
+    "tr": "Unified Tools’u Ana Ekrana Ekle seçeneğini destekleyen bir tarayıcıda açın. Safari’yi kullanabilirsiniz.",
+    "uk": "Відкрийте Unified Tools у браузері, що підтримує додавання на початковий екран. Радимо Safari.",
+    "th": "เปิด Unified Tools ในเบราว์เซอร์ที่รองรับการเพิ่มไปยังหน้าจอโฮม เช่น Safari",
+    "zh-Hant": "請使用 Safari 等支援「加入主畫面」的瀏覽器開啟 Unified Tools。"
   },
   "Launch Unified Tools from your Home Screen.": {
     "es": "Abre Unified Tools desde la pantalla de inicio.",
@@ -789,7 +1114,12 @@
     "ru": "Запустите Unified Tools с экрана «Домой».",
     "zh": "从主屏幕启动 Unified Tools。",
     "ja": "ホーム画面から Unified Tools を起動します。",
-    "ar": "شغّل Unified Tools من الشاشة الرئيسية."
+    "ar": "شغّل Unified Tools من الشاشة الرئيسية.",
+    "ko": "홈 화면에서 Unified Tools를 실행하세요.",
+    "tr": "Unified Tools’u ana ekranınızdan açın.",
+    "uk": "Запустіть Unified Tools із початкового екрана.",
+    "th": "เปิด Unified Tools จากหน้าจอโฮม",
+    "zh-Hant": "從主畫面開啟 Unified Tools。"
   },
   "Open Unified Tools in Chrome or another browser that supports installing web apps.": {
     "es": "Abre Unified Tools en Chrome o en otro navegador que permita instalar aplicaciones web.",
@@ -801,7 +1131,12 @@
     "ru": "Откройте Unified Tools в Chrome или другом браузере, который поддерживает установку веб-приложений.",
     "zh": "在 Chrome 或其他支持安装网络应用的浏览器中打开 Unified Tools。",
     "ja": "Chrome など、ウェブアプリのインストールに対応したブラウザーで Unified Tools を開きます。",
-    "ar": "افتح Unified Tools في Chrome أو أي متصفح آخر يدعم تثبيت تطبيقات الويب."
+    "ar": "افتح Unified Tools في Chrome أو أي متصفح آخر يدعم تثبيت تطبيقات الويب.",
+    "ko": "Chrome 또는 웹 앱 설치를 지원하는 다른 브라우저에서 Unified Tools를 여세요.",
+    "tr": "Unified Tools’u Chrome’da veya web uygulaması yüklemeyi destekleyen başka bir tarayıcıda açın.",
+    "uk": "Відкрийте Unified Tools у Chrome або іншому браузері, що підтримує встановлення вебзастосунків.",
+    "th": "เปิด Unified Tools ใน Chrome หรือเบราว์เซอร์อื่นที่รองรับการติดตั้งเว็บแอป",
+    "zh-Hant": "在 Chrome 或其他支援安裝網頁應用程式的瀏覽器中開啟 Unified Tools。"
   },
   "Welcome, Tenno!": {
     "es": "¡Te doy la bienvenida, tenno!",
@@ -813,7 +1148,12 @@
     "ru": "Добро пожаловать, Тэнно!",
     "zh": "欢迎你，Tenno！",
     "ja": "ようこそ、テンノ！",
-    "ar": "مرحبًا أيها التينو!"
+    "ar": "مرحبًا أيها التينو!",
+    "ko": "환영합니다, 텐노!",
+    "tr": "Hoş geldin Tenno!",
+    "uk": "Вітаю, тенно!",
+    "th": "ยินดีต้อนรับ Tenno!",
+    "zh-Hant": "歡迎，Tenno！"
   },
   "I hope this collection of tools helps you out in your Warframe journey, be sure to send this website link to other Tenno so they can use it as well! Have any feedback on the site? Let me know by submitting it directly with the": {
     "es": "¡Espero que estas herramientas te ayuden en tu aventura en Warframe! Comparte el enlace con otros tenno para que también puedan usarlas. ¿Tienes alguna sugerencia sobre el sitio? Pulsa",
@@ -825,7 +1165,12 @@
     "ru": "Надеюсь, эти инструменты помогут вам в путешествии по миру Warframe! Поделитесь ссылкой с другими Тэнно, чтобы они тоже могли ими воспользоваться. Есть замечания по поводу сайта? Нажмите",
     "zh": "希望这些工具能助你畅游 Warframe！请把网站链接分享给其他 Tenno，让他们也能使用这些工具。对网站有任何意见或建议？请点击",
     "ja": "このツール集が皆さんの Warframe での旅に役立てば幸いです。他のテンノにもぜひこのサイトのリンクを共有してください。サイトへのご意見やご要望は",
-    "ar": "آمل أن تساعدك هذه الأدوات في رحلتك في Warframe! شارك رابط الموقع مع بقية التينو ليستفيدوا منها أيضًا. هل لديك ملاحظات حول الموقع؟ اضغط على"
+    "ar": "آمل أن تساعدك هذه الأدوات في رحلتك في Warframe! شارك رابط الموقع مع بقية التينو ليستفيدوا منها أيضًا. هل لديك ملاحظات حول الموقع؟ اضغط على",
+    "ko": "이 도구들이 여러분의 워프레임 여정에 도움이 되길 바랍니다. 다른 텐노도 사용할 수 있도록 사이트 링크를 공유해 주세요! 의견이 있으시면",
+    "tr": "Umarım bu araçlar Warframe yolculuğunda sana yardımcı olur. Diğer Tenno’ların da yararlanması için sitenin bağlantısını onlarla paylaşmayı unutma! Siteyle ilgili görüşlerini bana doğrudan iletmek için",
+    "uk": "Сподіваюся, ці інструменти стануть вам у пригоді у Warframe. Надішліть посилання іншим тенно, щоб і вони могли ними скористатися! Маєте відгук про сайт? Щоб надіслати його мені, натисніть",
+    "th": "หวังว่าเครื่องมือเหล่านี้จะช่วยให้คุณเล่น Warframe ได้สะดวกขึ้น อย่าลืมส่งลิงก์เว็บนี้ให้ Tenno คนอื่นได้ใช้ด้วยนะ! หากมีข้อเสนอแนะเกี่ยวกับเว็บไซต์ ส่งถึงเราได้โดยตรงด้วยปุ่ม",
+    "zh-Hant": "希望這些工具能幫助你探索 Warframe 的世界！也請把網站連結分享給其他 Tenno，讓大家都能使用。有任何意見或建議嗎？請按一下"
   },
   "Submit Feedback": {
     "es": "Enviar comentarios",
@@ -837,7 +1182,12 @@
     "ru": "Отправить отзыв",
     "zh": "提交反馈",
     "ja": "フィードバックを送信",
-    "ar": "إرسال ملاحظات"
+    "ar": "إرسال ملاحظات",
+    "ko": "의견 보내기",
+    "tr": "Geri bildirim gönder",
+    "uk": "Надіслати відгук",
+    "th": "ส่งข้อเสนอแนะ",
+    "zh-Hant": "送出意見回饋"
   },
   "button.": {
     "es": "para hacérmela llegar.",
@@ -849,7 +1199,12 @@
     "ru": "и напишите мне напрямую.",
     "zh": "直接告诉我。",
     "ja": "から直接お寄せください。",
-    "ar": "لتخبرني بها مباشرةً."
+    "ar": "لتخبرني بها مباشرةً.",
+    "ko": "버튼으로 직접 전해 주세요.",
+    "tr": "düğmesini kullan.",
+    "uk": "нижче.",
+    "th": "นี้",
+    "zh-Hant": "按鈕直接告訴我。"
   },
   "Copy website link": {
     "es": "Copiar enlace del sitio",
@@ -861,7 +1216,12 @@
     "ru": "Скопировать ссылку на сайт",
     "zh": "复制网站链接",
     "ja": "サイトのリンクをコピー",
-    "ar": "نسخ رابط الموقع"
+    "ar": "نسخ رابط الموقع",
+    "ko": "웹사이트 링크 복사",
+    "tr": "Site bağlantısını kopyala",
+    "uk": "Копіювати посилання на сайт",
+    "th": "คัดลอกลิงก์เว็บไซต์",
+    "zh-Hant": "複製網站連結"
   },
   "Continue to homepage": {
     "es": "Ir a la página de inicio",
@@ -873,7 +1233,12 @@
     "ru": "На главную страницу",
     "zh": "前往首页",
     "ja": "ホームへ進む",
-    "ar": "الانتقال إلى الصفحة الرئيسية"
+    "ar": "الانتقال إلى الصفحة الرئيسية",
+    "ko": "홈으로 이동",
+    "tr": "Ana sayfaya geç",
+    "uk": "На головну",
+    "th": "ไปที่หน้าแรก",
+    "zh-Hant": "前往首頁"
   },
   "Become a Patreon Supporter": {
     "es": "Apóyame en Patreon",
@@ -885,7 +1250,12 @@
     "ru": "Поддержать меня на Patreon",
     "zh": "在 Patreon 上支持我",
     "ja": "Patreon で支援する",
-    "ar": "ادعمني على Patreon"
+    "ar": "ادعمني على Patreon",
+    "ko": "Patreon 후원하기",
+    "tr": "Patreon’da destek ol",
+    "uk": "Підтримати на Patreon",
+    "th": "สนับสนุนผ่าน Patreon",
+    "zh-Hant": "在 Patreon 上支持我"
   },
   "Configuration tools": {
     "es": "Herramientas de configuración",
@@ -897,7 +1267,12 @@
     "ru": "Управление конфигурацией",
     "zh": "配置工具",
     "ja": "設定ツール",
-    "ar": "أدوات الإعداد"
+    "ar": "أدوات الإعداد",
+    "ko": "설정 도구",
+    "tr": "Dizilim araçları",
+    "uk": "Інструменти конфігурації",
+    "th": "เครื่องมือตั้งค่า",
+    "zh-Hant": "配置工具"
   },
   "Optional": {
     "es": "Opcional",
@@ -909,7 +1284,12 @@
     "ru": "Необязательно",
     "zh": "选填",
     "ja": "任意",
-    "ar": "اختياري"
+    "ar": "اختياري",
+    "ko": "선택 사항",
+    "tr": "İsteğe bağlı",
+    "uk": "Необов’язково",
+    "th": "ไม่บังคับ",
+    "zh-Hant": "選填"
   },
   "Filter weekly tasks": {
     "es": "Filtrar tareas semanales",
@@ -921,7 +1301,12 @@
     "ru": "Фильтр еженедельных заданий",
     "zh": "筛选每周任务",
     "ja": "週間タスクを絞り込む",
-    "ar": "تصفية المهام الأسبوعية"
+    "ar": "تصفية المهام الأسبوعية",
+    "ko": "주간 활동 필터",
+    "tr": "Haftalık görevleri filtrele",
+    "uk": "Фільтр щотижневих завдань",
+    "th": "กรองกิจกรรมรายสัปดาห์",
+    "zh-Hant": "篩選每週任務"
   },
   "Type a name…": {
     "es": "Escribe un nombre…",
@@ -933,7 +1318,12 @@
     "ru": "Введите название…",
     "zh": "输入名称…",
     "ja": "名前を入力…",
-    "ar": "أدخل اسمًا…"
+    "ar": "أدخل اسمًا…",
+    "ko": "이름 입력…",
+    "tr": "Bir ad yazın…",
+    "uk": "Уведіть назву…",
+    "th": "พิมพ์ชื่อ…",
+    "zh-Hant": "輸入名稱…"
   },
   "e.g. Intensify, Hydron, Axi, Gauss…": {
     "es": "Por ejemplo, Intensify, Hydron, Axi, Gauss…",
@@ -945,7 +1335,12 @@
     "ru": "Например, Intensify, Hydron, Axi, Gauss…",
     "zh": "例如 Intensify、Hydron、Axi、Gauss…",
     "ja": "例：Intensify、Hydron、Axi、Gauss…",
-    "ar": "مثل Intensify وHydron وAxi وGauss…"
+    "ar": "مثل Intensify وHydron وAxi وGauss…",
+    "ko": "예시 · Intensify, Hydron, Axi, Gauss…",
+    "tr": "Ör. Intensify, Hydron, Axi, Gauss…",
+    "uk": "Наприклад, Intensify, Hydron, Axi, Gauss…",
+    "th": "เช่น Intensify, Hydron, Axi, Gauss…",
+    "zh-Hant": "例如 Intensify、Hydron、Axi、Gauss…"
   },
   "2 pos, 0 neg": {
     "es": "2 positivos / 0 negativos",
@@ -957,7 +1352,12 @@
     "ru": "2 положит. / 0 отриц.",
     "zh": "2 正面 / 0 负面",
     "ja": "プラス2 / マイナス0",
-    "ar": "٢ موجب، ٠ سالب"
+    "ar": "٢ موجب، ٠ سالب",
+    "ko": "플러스 2, 마이너스 0",
+    "tr": "2 olumlu, 0 olumsuz",
+    "uk": "2 дод., 0 від’єм.",
+    "th": "บวก 2 ลบ 0",
+    "zh-Hant": "2 正面、0 負面"
   },
   "2 pos, 1 neg": {
     "es": "2 positivos / 1 negativo",
@@ -969,7 +1369,12 @@
     "ru": "2 положит. / 1 отриц.",
     "zh": "2 正面 / 1 负面",
     "ja": "プラス2 / マイナス1",
-    "ar": "٢ موجب، ١ سالب"
+    "ar": "٢ موجب، ١ سالب",
+    "ko": "플러스 2, 마이너스 1",
+    "tr": "2 olumlu, 1 olumsuz",
+    "uk": "2 дод., 1 від’єм.",
+    "th": "บวก 2 ลบ 1",
+    "zh-Hant": "2 正面、1 負面"
   },
   "3 pos, 0 neg": {
     "es": "3 positivos / 0 negativos",
@@ -981,7 +1386,12 @@
     "ru": "3 положит. / 0 отриц.",
     "zh": "3 正面 / 0 负面",
     "ja": "プラス3 / マイナス0",
-    "ar": "٣ موجب، ٠ سالب"
+    "ar": "٣ موجب، ٠ سالب",
+    "ko": "플러스 3, 마이너스 0",
+    "tr": "3 olumlu, 0 olumsuz",
+    "uk": "3 дод., 0 від’єм.",
+    "th": "บวก 3 ลบ 0",
+    "zh-Hant": "3 正面、0 負面"
   },
   "3 pos, 1 neg": {
     "es": "3 positivos / 1 negativo",
@@ -993,6 +1403,45 @@
     "ru": "3 положит. / 1 отриц.",
     "zh": "3 正面 / 1 负面",
     "ja": "プラス3 / マイナス1",
-    "ar": "٣ موجب، ١ سالب"
+    "ar": "٣ موجب، ١ سالب",
+    "ko": "플러스 3, 마이너스 1",
+    "tr": "3 olumlu, 1 olumsuz",
+    "uk": "3 дод., 1 від’єм.",
+    "th": "บวก 3 ลบ 1",
+    "zh-Hant": "3 正面、1 負面"
+  },
+  "Delete \"{name}\" from this browser?": {
+    "ar": "هل تريد حذف «{name}» من هذا المتصفح؟",
+    "es": "¿Quieres eliminar «{name}» de este navegador?",
+    "pt": "Excluir “{name}” deste navegador?",
+    "fr": "Supprimer « {name} » de ce navigateur ?",
+    "de": "„{name}“ aus diesem Browser löschen?",
+    "it": "Eliminare «{name}» da questo browser?",
+    "pl": "Usunąć „{name}” z tej przeglądarki?",
+    "ru": "Удалить «{name}» из этого браузера?",
+    "ja": "このブラウザから「{name}」を削除しますか？",
+    "zh": "要从此浏览器中删除“{name}”吗？",
+    "zh-Hant": "要從此瀏覽器中刪除「{name}」嗎？",
+    "ko": "이 브라우저에서 “{name}” 설정을 삭제할까요?",
+    "tr": "“{name}” adlı dizilim bu tarayıcıdan silinsin mi?",
+    "uk": "Видалити «{name}» із цього браузера?",
+    "th": "ลบ “{name}” ออกจากเบราว์เซอร์นี้หรือไม่?"
+  },
+  "A setup named \"{name}\" already exists. Replace it?": {
+    "ar": "يوجد تكوين باسم «{name}» بالفعل. هل تريد استبداله؟",
+    "es": "Ya existe una configuración llamada «{name}». ¿Quieres sustituirla?",
+    "pt": "Já existe uma configuração chamada “{name}”. Deseja substituí-la?",
+    "fr": "Une configuration nommée « {name} » existe déjà. La remplacer ?",
+    "de": "Eine Konfiguration mit dem Namen „{name}“ ist bereits vorhanden. Ersetzen?",
+    "it": "Esiste già una configurazione chiamata «{name}». Sostituirla?",
+    "pl": "Konfiguracja o nazwie „{name}” już istnieje. Zastąpić ją?",
+    "ru": "Конфигурация с именем «{name}» уже существует. Заменить её?",
+    "ja": "「{name}」という名前の構成がすでにあります。置き換えますか？",
+    "zh": "名为“{name}”的配置已存在。是否替换？",
+    "zh-Hant": "已有名為「{name}」的配置。要取代它嗎？",
+    "ko": "“{name}” 설정이 이미 있습니다. 덮어쓸까요?",
+    "tr": "“{name}” adlı bir dizilim zaten var. Üzerine yazılsın mı?",
+    "uk": "Конфігурація з назвою «{name}» уже існує. Замінити її?",
+    "th": "มีชุดค่าชื่อ “{name}” อยู่แล้ว ต้องการแทนที่หรือไม่?"
   }
 }

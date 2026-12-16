@@ -23,7 +23,7 @@ const { MESSAGES, HIDE_TRANSLATIONS, FOOTER_TRANSLATIONS } = window.codex_weekly
     ? Math.max(0,5 - TASKS.reduce((sum,other)=>other.id==='netracells'?sum:sum+(other.cost||0)*value(other),0))
     : (task.max||1);
   const complete = task => allowance(task)>0 && value(task)>=allowance(task);
-  const locale = () => (document.documentElement.lang||'en').toLowerCase().split('-')[0];
+  const locale = () => window.codexResolvedLanguage?.()||document.documentElement.lang||'en';
   function tr(v){return HIDE_TRANSLATIONS[locale()]?.[v] || MESSAGES[locale()]?.[v] || window.rivenLongTranslate?.(v) || v}
 const { DESCRIPTIONS, OCT_2026_DESCRIPTIONS, WEEKLY_TITLE_TRANSLATIONS_521 } = window.codex_weekly_strings;
 
@@ -196,7 +196,13 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
       (step||row?.querySelector('.weekly-check,.weekly-step:enabled')||wrap.querySelector('[data-weekly-filter][aria-pressed="true"]'))?.focus({preventScroll:true});
     }
   }
-const CODEX_TIME_NOTE={"en":"Warframe resets Monday 00:00 UTC. The countdown above shows your selected timezone; no account connection is required.","es":"Warframe se reinicia los lunes a las 00:00 UTC. El contador muestra tu zona horaria seleccionada; no requiere conectar tu cuenta.","pt":"O reinício semanal de Warframe é na segunda às 00:00 UTC. A contagem acima usa o fuso horário selecionado; não exige conectar a conta.","fr":"La réinitialisation hebdomadaire de Warframe a lieu le lundi à 00 h UTC. Le compteur utilise votre fuseau choisi, sans connexion au compte.","de":"Warframe setzt montags um 00:00 UTC zurück. Der Countdown zeigt deine gewählte Zeitzone; keine Kontoverbindung nötig.","it":"Warframe si azzera il lunedì alle 00:00 UTC. Il conto alla rovescia mostra il fuso orario scelto; non serve collegare l’account.","ru":"Еженедельный сброс Warframe — в понедельник в 00:00 UTC. Таймер показывает выбранный часовой пояс; вход в аккаунт не требуется.","pl":"Reset tygodniowy Warframe odbywa się w poniedziałek o 00:00 UTC. Odliczanie używa wybranej strefy czasowej; konto nie jest wymagane.","zh":"Warframe 每周一 00:00 UTC 重置。上方倒计时按所选时区显示，无需连接游戏账号。","ja":"Warframeの週次リセットは月曜00:00 UTCです。上の表示は選択したタイムゾーンに対応し、アカウント連携は不要です。","ar":"تُعاد أنشطة Warframe أسبوعياً يوم الاثنين الساعة 00:00 بالتوقيت العالمي. يظهر العد التنازلي حسب المنطقة الزمنية المختارة دون ربط الحساب."};
+const CODEX_TIME_NOTE={
+  "ko": "워프레임은 월요일 00:00 UTC에 초기화됩니다. 위의 카운트다운은 선택한 시간대를 사용하며 계정 연결은 필요하지 않습니다.",
+  "tr": "Warframe’de haftalık sıfırlama pazartesi 00:00 UTC’de gerçekleşir. Yukarıdaki sayaç seçtiğiniz saat dilimini kullanır. Hesap bağlantısı gerekmez.",
+  "uk": "Тиждень у Warframe починається в понеділок о 00:00 UTC. Відлік угорі враховує вибраний часовий пояс. Підключати обліковий запис не потрібно.",
+  "th": "Warframe รีเซ็ตวันจันทร์เวลา 00:00 UTC ตัวนับถอยหลังด้านบนแสดงตามเขตเวลาที่เลือก ไม่ต้องเชื่อมบัญชี",
+  "zh-Hant": "Warframe 每週一 00:00 UTC 重置。上方倒數計時按所選時區顯示，無需連線遊戲帳號。",
+"en":"Warframe resets Monday 00:00 UTC. The countdown above shows your selected timezone; no account connection is required.","es":"Warframe se reinicia los lunes a las 00:00 UTC. El contador muestra tu zona horaria seleccionada; no requiere conectar tu cuenta.","pt":"O reinício semanal de Warframe é na segunda às 00:00 UTC. A contagem acima usa o fuso horário selecionado; não exige conectar a conta.","fr":"La réinitialisation hebdomadaire de Warframe a lieu le lundi à 00 h UTC. Le compteur utilise votre fuseau choisi, sans connexion au compte.","de":"Warframe setzt montags um 00:00 UTC zurück. Der Countdown zeigt deine gewählte Zeitzone; keine Kontoverbindung nötig.","it":"Warframe si azzera il lunedì alle 00:00 UTC. Il conto alla rovescia mostra il fuso orario scelto; non serve collegare l’account.","ru":"Еженедельный сброс Warframe — в понедельник в 00:00 UTC. Таймер показывает выбранный часовой пояс; вход в аккаунт не требуется.","pl":"Reset tygodniowy Warframe odbywa się w poniedziałek o 00:00 UTC. Odliczanie używa wybranej strefy czasowej; konto nie jest wymagane.","zh":"Warframe 每周一 00:00 UTC 重置。上方倒计时按所选时区显示，无需连接游戏账号。","ja":"Warframeの週次リセットは月曜00:00 UTCです。上の表示は選択したタイムゾーンに対応し、アカウント連携は不要です。","ar":"تُعاد أنشطة Warframe أسبوعياً يوم الاثنين الساعة 00:00 بالتوقيت العالمي. يظهر العد التنازلي حسب المنطقة الزمنية المختارة دون ربط الحساب."};
   let resetLabelKey='';
   function tickClock(){
     const now=Date.now(), next=periodStart(now,'weekly')+7*24*60*60*1000;

@@ -1,4 +1,10 @@
 const CODEX_GAME_TERMS = {
+  "ko": {"Umbra Forma Blueprint":"움브라 포르마 설계도","50,000 Kuva":"쿠바 50,000개","Kitgun Riven Mod":"키트건 리벤 모드","3× Forma":"포르마 ×3","Zaw Riven Mod":"조우 리벤 모드","30,000 Endo":"엔도 30,000개","Rifle Riven Mod":"소총 리벤 모드","Shotgun Riven Mod":"샷건 리벤 모드"},
+  "tr": {"Umbra Forma Blueprint":"Umbra Forma Kalıbı","50,000 Kuva":"50.000 Kuva","Kitgun Riven Mod":"Kitgun Riven Modu","3× Forma":"3× Forma","Zaw Riven Mod":"Zaw Riven Modu","30,000 Endo":"30.000 Endo","Rifle Riven Mod":"Tüfek Riven Modu","Shotgun Riven Mod":"Pompalı Tüfek Riven Modu"},
+  "uk": {"Umbra Forma Blueprint":"Кресленик форми умбра","50,000 Kuva":"50 000 куви","Kitgun Riven Mod":"Модифікатор розколу для комплектної зброї","3× Forma":"3× форма","Zaw Riven Mod":"Модифікатор розколу для зава","30,000 Endo":"30 000 ендо","Rifle Riven Mod":"Модифікатор розколу для гвинтівки","Shotgun Riven Mod":"Модифікатор розколу для дробовика"},
+  "th": {"Umbra Forma Blueprint":"พิมพ์เขียว Umbra Forma","50,000 Kuva":"Kuva 50,000 หน่วย","Kitgun Riven Mod":"ม็อด Riven สำหรับ Kitgun","3× Forma":"Forma 3 ชิ้น","Zaw Riven Mod":"ม็อด Riven สำหรับ Zaw","30,000 Endo":"Endo 30,000 หน่วย","Rifle Riven Mod":"ม็อด Riven สำหรับปืนไรเฟิล","Shotgun Riven Mod":"ม็อด Riven สำหรับปืนลูกซอง"},
+  "zh-Hant": {"Umbra Forma Blueprint":"Umbra Forma 藍圖","50,000 Kuva":"50,000 赤毒","Kitgun Riven Mod":"組合槍裂罅 MOD","3× Forma":"3× Forma","Zaw Riven Mod":"Zaw 裂罅 MOD","30,000 Endo":"30,000 內融核心","Rifle Riven Mod":"步槍裂罅 MOD","Shotgun Riven Mod":"霰彈槍裂罅 MOD"},
+
  "en": {
   "Heavy Attack Wind Up Speed": "Heavy Attack Windup Speed",
   "Melee Damage On Heavy Attack": "Heavy Attack Damage",

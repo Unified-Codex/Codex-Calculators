@@ -10,6 +10,12 @@ function codexFeedbackDialog(onClose,verification){
   const count=document.getElementById('feedbackCount'),website=document.getElementById('feedbackWebsite');
   if(!dialog||(!open&&!onClose))return;
   const labels={
+  "ko": ["의견 보내기","건의 사항, 버그 또는 일반 의견을 보내 주세요.","분류","내용","여기에 의견을 입력하세요…","의견 보내기","전송 중…","감사합니다! 의견을 보냈습니다.","의견을 보내지 못했습니다. 다시 시도하세요.","5~1500자를 입력하세요.","다음 의견을 보내기 전에 잠시 기다려 주세요.","일반 의견","버그 신고","기능 제안","닫기","스팸 방지 인증"],
+  "tr": ["Geri bildirim gönder","Öneriler, hata bildirimleri veya genel görüşler.","Kategori","Mesaj","Görüşlerinizi buraya yazın…","Geri bildirim gönder","Gönderiliyor…","Teşekkürler! Geri bildiriminiz gönderildi.","Geri bildirim gönderilemedi. Tekrar deneyin.","Lütfen 5–1500 karakter girin.","Yeni bir mesaj göndermeden önce lütfen bekleyin.","Genel geri bildirim","Hata bildirimi","Özellik önerisi","Kapat","Spam doğrulaması"],
+  "uk": ["Надіслати відгук","Пропозиції, помилки й загальні відгуки.","Категорія","Повідомлення","Напишіть відгук тут…","Надіслати відгук","Надсилання…","Дякуємо! Відгук надіслано.","Не вдалося надіслати відгук. Повторіть спробу.","Уведіть від 5 до 1500 символів.","Зачекайте, перш ніж надсилати наступне повідомлення.","Загальний відгук","Повідомлення про помилку","Пропозиція нової функції","Закрити","Перевірка на спам"],
+  "th": ["ส่งข้อเสนอแนะ","ข้อเสนอแนะ ปัญหาที่พบ หรือความคิดเห็นทั่วไป","หมวดหมู่","ข้อความ","เขียนความคิดเห็นของคุณที่นี่…","ส่งความคิดเห็น","กำลังส่ง…","ขอบคุณ! ส่งความคิดเห็นแล้ว","ส่งความคิดเห็นไม่ได้ ลองอีกครั้ง","กรอกข้อความ 5–1500 ตัวอักษร","โปรดรอสักครู่ก่อนส่งข้อความถัดไป","ความคิดเห็นทั่วไป","รายงานปัญหา","เสนอฟีเจอร์","ปิด","การตรวจสอบสแปม"],
+  "zh-Hant": ["送出意見回饋","提供建議、回報錯誤或分享其他意見。","類別","訊息","在這裡輸入意見…","送出意見回饋","傳送中…","謝謝！已送出意見回饋。","無法送出意見回饋，請再試一次。","請輸入 5–1500 個字元。","請稍候再傳送下一則訊息。","一般意見","回報錯誤","功能建議","關閉","防垃圾訊息驗證"],
+
     en:['Submit Feedback','Suggestions, bugs, or general feedback.','Category','Message','Write your feedback here...','Send Feedback','Sending...','Thank you! Feedback sent.','Could not send feedback. Try again.','Please enter 5–1500 characters.','Please wait before sending another message.','General Feedback','Bug Report','Feature Suggestion','Close','Spam verification'],
     es:['Enviar comentarios','Sugerencias, errores o comentarios.','Categoría','Mensaje','Escribe tus comentarios aquí...','Enviar','Enviando...','¡Gracias! Enviado.','No se pudo enviar. Inténtalo de nuevo.','Escribe entre 5 y 1500 caracteres.','Espera antes de enviar otro mensaje.','Comentarios generales','Informar de un error','Sugerir función','Cerrar','Verificación antispam'],
     pt:['Enviar feedback','Sugestões, erros ou comentários.','Categoria','Mensagem','Escreva seu feedback aqui...','Enviar feedback','Enviando...','Obrigado! Enviado.','Não foi possível enviar. Tente novamente.','Escreva entre 5 e 1500 caracteres.','Aguarde antes de enviar outra mensagem.','Feedback geral','Relatar erro','Sugerir recurso','Fechar','Verificação antispam'],
@@ -30,7 +36,7 @@ function codexFeedbackDialog(onClose,verification){
   let activeRequest=null,sending=false,lastFocus=null,widgetId=null,challengeToken='',expiry=0;
   try{expiry=Number(localStorage.getItem(STORAGE_KEY))||0;}catch{}
   const verifySlot=document.getElementById('feedbackTurnstile');
-  const language=()=>{const select=document.getElementById('rivenLanguage');let code=select?.value||'auto';if(code==='auto')code=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';code=code.toLowerCase().split('-')[0];return labels[code]||labels.en;};
+  const language=()=>labels[window.codexResolvedLanguage?.()||document.documentElement.lang]||labels.en;
   const configured=()=>TURNSTILE_SITE_KEY!=='REPLACE_WITH_TURNSTILE_SITE_KEY';
   function timeLeft(){return Math.max(0,Math.ceil((expiry-Date.now())/1000));}
   function fmt(sec){return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
@@ -62,6 +68,12 @@ function codexFeedbackDialog(onClose,verification){
     status.textContent=text;status.className=key===7?'feedback-success':'feedback-error';
   }
   const retryText={
+  "ko": ["스팸 방지 인증을 불러오지 못했습니다.","다시 시도"],
+  "tr": ["Spam doğrulaması yüklenemedi.","Tekrar dene"],
+  "uk": ["Не вдалося завантажити перевірку на спам.","Повторити"],
+  "th": ["โหลดการตรวจสอบสแปมไม่ได้","ลองอีกครั้ง"],
+  "zh-Hant": ["無法載入驗證。","重試"],
+
     en:['Could not load spam verification.','Retry'],es:['No se pudo cargar la verificación.','Reintentar'],
     pt:['Não foi possível carregar a verificação.','Tentar novamente'],fr:['Vérification indisponible.','Réessayer'],
     de:['Überprüfung konnte nicht geladen werden.','Erneut versuchen'],it:['Verifica non disponibile.','Riprova'],

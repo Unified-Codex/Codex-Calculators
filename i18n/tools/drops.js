@@ -1,5 +1,11 @@
 // Dynamic text only. Item and enemy names come directly from DE's tables.
 window.codexDropLabels = {
+  "ko": "결과 {total}개 중 {n}개 표시|일치하는 항목 없음|드롭 데이터 불러오는 중…|불러오지 못했습니다. 인터넷 연결 후 다시 시도하세요.|DE 공식 드롭 표|원본 갱신일|획득처|표 선택 확률|표 내 확률|적 한 명당 전체 확률|보상 추첨당|전체 확률 미상|희귀도|저장된 데이터 사용 중",
+  "tr": "{total} sonuçtan {n} tanesi gösteriliyor|Eşleşme yok|Ganimet verileri yükleniyor…|Yüklenemedi. İnternete bağlanıp tekrar deneyin.|Resmî DE kataloğu|Kaynak güncellemesi|Kaynak|Tablonun seçilme olasılığı|Tablo içi|Düşman başına toplam|Ödül çekilişi başına|Genel olasılık bilinmiyor|Nadirlik|Kayıtlı veriler kullanılıyor",
+  "uk": "Показано {n} із {total} результатів|Немає збігів|Завантаження даних про здобич…|Не вдалося завантажити. Повторіть спробу з інтернетом.|Офіційний каталог DE|Оновлення джерела|Джерело|Імовірність вибору таблиці|У таблиці|Загалом на одного ворога|За одне отримання нагороди|Загальна ймовірність невідома|Рідкісність|Збережені дані",
+  "th": "แสดง {n} จาก {total} ผลลัพธ์|ไม่พบรายการที่ตรงกัน|กำลังโหลดข้อมูลดรอป…|โหลดไม่ได้ ลองอีกครั้งเมื่อออนไลน์|รายการทางการจาก DE|อัปเดตข้อมูลต้นทาง|แหล่งที่มา|โอกาสสุ่มตาราง|ภายในตาราง|โอกาสรวมต่อศัตรูหนึ่งตัว|ต่อการสุ่มรางวัลหนึ่งครั้ง|ไม่ทราบโอกาสรวม|ความหายาก|ใช้ข้อมูลที่บันทึกไว้",
+  "zh-Hant": "已顯示 {n} 筆，共 {total} 筆|沒有符合的項目|正在載入掉落資料…|載入失敗，請連網重試。|DE 官方掉落表|來源更新|來源|抽中此表的機率|表內機率|每名敵人的總掉落機率|每次抽取獎勵|總機率未知|稀有度|使用已儲存的資料",
+
  en:'Showing {n} of {total} results|No matches|Loading drop data…|Unable to load. Try again online.|Official DE catalog|Source update|Source|Table chance|Within table|Overall per enemy|Per reward roll|Overall odds unknown|Rarity|Using saved data',
  es:'Mostrando {n} de {total} resultados|Sin resultados|Cargando datos…|No se pudo cargar. Inténtalo en línea.|Catálogo oficial de DE|Actualización de la fuente|Fuente|Probabilidad de la tabla|Dentro de la tabla|Total por enemigo|Por recompensa|Probabilidad total desconocida|Rareza|Usando datos guardados',
  pt:'Exibindo {n} de {total} resultados|Sem resultados|Carregando dados…|Falha ao carregar. Tente online.|Catálogo oficial da DE|Atualização da fonte|Fonte|Chance da tabela|Na tabela|Total por inimigo|Por recompensa|Chance total desconhecida|Raridade|Usando dados salvos',
@@ -16,6 +22,12 @@ window.codexDropLabels = {
 // Dialog controls, comparison rows, per-attempt units, caveats and accessible hints.
 // Keep {n} on the three reciprocal labels. The caller formats the number.
 window.codexDropChanceLabels = {
+  "ko": "드롭 확률|닫기|기본|강철의 길|모드 드롭 확률 부스터|둘 다 적용|평균 {n}회 처치당 1회|평균 {n}회 드롭당 1회|평균 보상 추첨 {n}회당 1회|획득 불가|이 표가 선택될 확률은 알 수 없습니다. 표시된 확률은 이 표에서 드롭되는 경우에만 적용됩니다.|드롭 확률 보기|1회 중 1회|백분율을 선택해 드롭 확률을 비교하세요.|레일잭에서는 강철의 길의 모드 드롭 보너스가 적용되지 않습니다.|표의 한 칸을 기준으로 한 확률입니다. 이 보상은 동일한 칸 {n}개에 등장합니다.",
+  "tr": "Düşme olasılığı|Kapat|Temel|Çelik Yol|Mod Düşürme Şansı Artırıcı|İkisi birlikte|Her {n} öldürmede 1|Her {n} ganimette 1|Her {n} ödül çekilişinde 1|Olasılık yok|Tablonun seçilme olasılığı bilinmiyor. Bu oranlar yalnızca bu tablodan gelen ganimetler için geçerlidir.|Düşme olasılığını göster|1’de 1|Düşme olasılıklarını karşılaştırmak için bir yüzde seçin.|Çelik Yol, Railjack’te mod düşürme şansını artırmaz.|Olasılık listedeki her yuva için ayrı ayrı gösterilir. Bu ödül {n} özdeş yuvada yer alır.",
+  "uk": "Імовірність здобичі|Закрити|Базова|Шлях сталі|Підсилювач імовірності здобуття модифікаторів|Разом|1 із {n} за вбивство ворога|1 із {n} за випадіння предмета|1 із {n} за розіграш нагороди|Без шансів|Імовірність вибору таблиці невідома. Ці шанси стосуються лише предметів з цієї таблиці.|Переглянути ймовірність здобичі|1 із 1|Натисніть на відсоток, щоб порівняти шанси на здобич.|На рейкоджеці «Шлях сталі» не дає бонусу до здобуття модифікаторів.|Шанс указано для окремого рядка. Кількість однакових рядків із цією нагородою — {n}.",
+  "th": "โอกาสดรอป|ปิด|พื้นฐาน|Steel Path|บูสเตอร์เพิ่มโอกาสดรอปม็อด|ทั้งสองอย่าง|1 ใน {n} ครั้งที่กำจัดศัตรู|1 ใน {n} ครั้งที่ดรอป|1 ใน {n} ครั้งที่สุ่มรางวัล|ไม่มีโอกาสดรอป|ไม่ทราบโอกาสสุ่มได้ตารางนี้ อัตราที่แสดงใช้ได้เฉพาะกับของที่ดรอปจากตารางนี้|ดูโอกาสดรอป|1 ใน 1|เลือกเปอร์เซ็นต์เพื่อเปรียบเทียบโอกาสดรอป|Steel Path ไม่มีโบนัสการดรอปม็อดใน Railjack|โอกาสที่แสดงคิดต่อช่องในตาราง รางวัลนี้ปรากฏในช่องที่เหมือนกัน {n} ช่อง",
+  "zh-Hant": "掉落機率|關閉|基礎|鋼韌之道|MOD 掉落機率加成器|兩者疊加|平均每擊殺 {n} 名敵人掉落 1 次|平均每 {n} 次掉落中有 1 次|平均每抽取 {n} 次獎勵中有 1 次|不會掉落|抽取該表的機率未知。以下機率僅適用於已抽中該表的情況。|查看掉落機率|每 1 次中有 1 次|選擇百分比以比較掉落機率。|銳捷號任務不套用鋼韌之道的 MOD 掉落加成。|機率依單一項目計算。這項獎勵在表中有 {n} 個相同項目。",
+
  en:"Drop chance|Close|Base|Steel Path|Mod Drop Chance Booster|Both|1 in {n} kills|1 in {n} drops|1 in {n} reward rolls|No chance|The table chance is unknown. These odds apply only to drops from this table.|View drop chance|1 in 1|Select a percentage to compare drop chances.|Steel Path gives no mod bonus in Railjack.|Odds are per listed slot. This reward appears in {n} identical slots.",
  es:"Probabilidad de obtención|Cerrar|Base|Senda de Acero|Potenciador de probabilidad de obtención de mods|Ambos|1 de cada {n} bajas|1 de cada {n} objetos obtenidos|1 de cada {n} tiradas de recompensa|Sin posibilidad|Se desconoce la probabilidad de la tabla. Estas cifras solo se aplican a los objetos de esa tabla.|Ver probabilidad de obtención|1 de cada 1|Selecciona un porcentaje para comparar las probabilidades de obtención.|La Senda de Acero no aumenta la probabilidad de obtener mods en Railjack.|La probabilidad se indica por entrada. Esta recompensa aparece en {n} entradas idénticas.",
  pt:"Chance de obtenção|Fechar|Base|Percurso de Aço|Amplificador de Chance de Obtenção de Mods|Ambos|1 a cada {n} abates|1 a cada {n} itens obtidos|1 a cada {n} sorteios de recompensa|Sem chance|A chance da tabela é desconhecida. Estes valores só se aplicam aos itens dessa tabela.|Ver chance de obtenção|1 em 1|Selecione uma porcentagem para comparar as chances de obtenção.|O Percurso de Aço não aumenta a chance de obter Mods no Railjack.|A chance vale para cada entrada da tabela. Esta recompensa aparece em {n} entradas idênticas.",
@@ -30,6 +42,12 @@ window.codexDropChanceLabels = {
 };
 
 window.codexDropHotfixLabels = {
+  "ko": "DE 드롭 표는 핫픽스 45.0.2 이전 자료입니다. 수정 사항을 반영하고 확인되지 않은 확률은 숨겼습니다.|보유한 성유물만|확률 확인 중",
+  "tr": "DE’nin ganimet tabloları 45.0.2 düzeltmesinden daha eski. Düzeltmeler uygulandı. Doğrulanmamış oranlar gizlendi.|Yalnızca sahip olunan relikler|Oran bekleniyor",
+  "uk": "Таблиці DE передують виправленню 45.0.2. Дані скориговано, непідтверджені шанси приховано.|Лише наявні реліквії|Очікуємо підтвердження",
+  "th": "ตารางดรอปของ DE เป็นข้อมูลก่อนฮอตฟิกซ์ 45.0.2 ระบบใช้ข้อมูลแก้ไขแล้วและซ่อนอัตราที่ยังไม่ยืนยัน|เฉพาะรีลิกที่มี|รอยืนยันอัตรา",
+  "zh-Hant": "DE 的掉落表早於熱修 45.0.2。已應用修正，未確認的機率已隱藏。|僅限已擁有的遺物|機率待確認",
+
   "en": "DE’s drop tables predate Hotfix 45.0.2. Corrections applied. Unconfirmed rates are hidden.|Owned relics only|Rate pending",
   "es": "Las tablas de DE son anteriores al parche 45.0.2. Se aplicaron las correcciones y se ocultaron las probabilidades sin confirmar.|Solo reliquias en posesión|Por confirmar",
   "pt": "As tabelas da DE são anteriores à correção 45.0.2. Correções aplicadas. Chances não confirmadas estão ocultas.|Somente relíquias já obtidas|A confirmar",

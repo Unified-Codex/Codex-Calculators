@@ -17,3 +17,10 @@ for(const [lang,terms] of Object.entries({
   de:'Ernte|Konvoi',it:'Raccolta|Convoglio',pl:'Żniwa|Konwój',ru:'Жатва|Конвой',
   ja:'収穫|輸送隊',zh:'收获|护送',ar:'الحصاد|القافلة'
 }))window.codexMissionTerms[lang]+='|'+terms;
+Object.assign(window.codexMissionTerms,{
+  "ko": "생포|방어|이동 방어|섬멸|발굴|감청|구출|파괴공작|첩보활동|생존|교란|탈취|암살|접전|변동성|오르픽스|연금술|보이드 범람|보이드 홍수|보이드 대격전|거울상 방어|인페스티드|커럽티드|속삭임|수확|호송",
+  "tr": "Yakalama|Savunma|Mobil Savunma|İmha|Kazı|Önleme|Kurtarma|Sabotaj|Casusluk|Hayatta Kalma|Aksatma|Ele Geçirme|Suikast|Çatışma|Uçucu|Orphix|Simya|Void Kaskadı|Void Taşkını|Void Kıyameti|Ayna Savunması|Infested|Corrupted|Murmur|Hasat|Konvoy",
+  "uk": "Захоплення|Оборона|Мобільна оборона|Знищення|Розкопки|Перехоплення|Порятунок|Диверсія|Шпигунство|Виживання|Зрив|Викрадення|Убивство|Сутичка|Нестабільність|Орфікс|Алхімія|Каскад Порожнечі|Повінь Порожнечі|Армагеддон Порожнечі|Дзеркальна оборона|Заражені|Зіпсовані|Шепіт|Жнива|Конвой",
+  "th": "จับกุม|ป้องกัน|ป้องกันเคลื่อนที่|กวาดล้าง|ขุดค้น|สกัดกั้น|ช่วยชีวิต|ก่อวินาศกรรม|จารกรรม|เอาชีวิตรอด|ขัดขวาง|จี้ชิง|ลอบสังหาร|ปะทะ|ภารกิจ Volatile|ภารกิจ Orphix|เล่นแร่แปรธาตุ|วอยด์ถล่ม|วอยด์ท่วม|มหันตภัยวอยด์|ป้องกันกระจก|Infested|Corrupted|The Murmur|เก็บเกี่ยว|ขบวนคุ้มกัน",
+  "zh-Hant": "捕獲|防禦|移動防禦|殲滅|挖掘|攔截|救援|破壞|間諜|生存|中斷|劫持|刺殺|遭遇戰|爆發|奧影母艇|煉金術|虛空洪流|虛空覆湧|虛空決戰|鏡像防禦|Infested|墮落者|低語者|收穫|護送"
+});

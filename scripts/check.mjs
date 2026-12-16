@@ -44,6 +44,7 @@ const effectSource=context.window.codexArchimedeaEffects;
 // Compare amounts independently of translated word order, spacing and percent signs.
 const quantities=text=>(text.normalize('NFKC').replace(/[\u2066-\u2069\s]/g,'')
   .replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replaceAll('٪','%').replaceAll('−','-')
+  .replace(/%([+-]?\d+)/g,'$1%') // Turkish places the percent sign first.
   .match(/[+-]?\d+%?/g)||[]).sort();
 for(const lang of localeIds){
   run('i18n/locales/'+lang+'.js');run(localeFile(lang));
@@ -65,7 +66,7 @@ for(const lang of localeIds){
   }
 }
 const packs=context.window.codexPacks;
-const languages='ar de es fr it ja pl pt ru zh'.split(' ');
+const languages=[...localeIds].sort();
 assert.deepEqual(Object.keys(packs).sort(),languages);
 for(const group of ['CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS']){
   const keys=Object.keys(packs.es[group]).sort();assert(keys.length);

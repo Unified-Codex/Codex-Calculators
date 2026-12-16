@@ -4,9 +4,16 @@
   'use strict';
   const scopes=window.codexPush.names,tools=window.codexAlertTools;
   const labels=window.codexAlertWords;
-  const words=lang=>(Object.hasOwn(labels,lang)?labels[lang]:labels.en).split('|');
+  const languageKey=code=>typeof code==='string'&&Object.hasOwn(labels,code)?code:'en';
+  const words=lang=>labels[languageKey(lang)].split('|');
   const lang=()=>window.codexResolvedLanguage?.()||document.documentElement.lang;
   const popupWords={
+  "ko": "추적기 열기|알림 닫기",
+  "tr": "Takip aracını aç|Bildirimi kapat",
+  "uk": "Відкрити розклад|Закрити сповіщення",
+  "th": "เปิดตัวติดตาม|ปิดการแจ้งเตือนนี้",
+  "zh-Hant": "開啟追蹤工具|關閉通知",
+
     en:'Open tracker|Dismiss notification',es:'Abrir rastreador|Cerrar notificación',
     pt:'Abrir rastreador|Dispensar notificação',fr:'Ouvrir le suivi|Fermer la notification',
     ru:'Открыть трекер|Закрыть уведомление',de:'Tracker öffnen|Mitteilung schließen',
@@ -262,7 +269,8 @@
       const w=words(lang);
       const title='Unified Tools · '+w[test?1:tools[scope].title];
       const data={tool:scope,guest:!login};
-      const options={tag,data,silent:true,...(test?{renotify:true}:{}),icon:new URL('./icon-192.png',location.href).href,
+      const locale=languageKey(lang);
+      const options={tag,data,lang:locale==='zh'?'zh-Hans':locale,dir:locale==='ar'?'rtl':'ltr',silent:true,...(test?{renotify:true}:{}),icon:new URL('./icon-192.png',location.href).href,
         body:test?w[7]:clean(body,200)};
       if(stopped||!alive()||!snapshot()[scope]||!current())return false;
       if(foreground())update({popup:{scope,title,body:options.body,tag:test?tag+'-'+Date.now()+'-'+(++testCount):tag}});

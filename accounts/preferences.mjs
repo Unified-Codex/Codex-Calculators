@@ -1,7 +1,7 @@
 const options = {
   'rc-pal': /^(|gold|red|corpus|grineer|infested|sentient|lotus|wally)$/,
   'rc-pal-manual': /^1$/,
-  'riven-language-preference': /^(auto|en|fr|es|pt|it|de|zh|ru|ja|ar|pl)$/,
+  'riven-language-preference': /^(auto|en|fr|es|pt|it|de|zh|zh-Hant|ru|ja|ar|pl|ko|tr|uk|th)$/,
   'codex-timezone-preference-v1': /^[\w+/.-]{1,80}$/,
   'codex-tools-default-page-v1': /^[a-z][\w-]{0,45}$/,
   'codex-dashboard-intro-v1': /^seen$/,

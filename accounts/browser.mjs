@@ -244,17 +244,24 @@ async function checkStartup(context,width){
         assert(await page.locator('#desk').isHidden());
         if(status===401){
           // Auto must pick the first supported browser language in both shells.
-          const result=await page.evaluate(()=>{
+          const regions=[
+            ['ar-EG','ar'],['zh-TW','zh-Hant'],['zh-hk','zh-Hant'],['zh-MO','zh-Hant'],
+            ['zh-Hant-CN','zh-Hant'],['zh-Hans-TW','zh'],['zh-CN','zh'],['zh-SG','zh'],
+            ['ko-KR','ko'],['tr-TR','tr'],['uk-UA','uk'],['th-TH','th']
+          ];
+          const result=await page.evaluate(regions=>{
             try{
-              Object.defineProperty(navigator,'languages',{configurable:true,value:['xx-XX','ar-EG']});
-              window.dispatchEvent(new Event('languagechange'));
-              return [document.documentElement.lang,document.documentElement.dir];
+              return regions.map(([region])=>{
+                Object.defineProperty(navigator,'languages',{configurable:true,value:['xx-XX',region,'en']});
+                window.dispatchEvent(new Event('languagechange'));
+                return [document.documentElement.lang,document.documentElement.dir];
+              });
             }finally{
               delete navigator.languages;
               window.dispatchEvent(new Event('languagechange'));
             }
-          });
-          assert.deepEqual(result,['ar','rtl']);
+          },regions);
+          assert.deepEqual(result,regions.map(([,code])=>[code,code==='ar'?'rtl':'ltr']));
           await page.locator('#google').waitFor();
           assert(await page.locator('#discord').isVisible());
           assert.equal(await page.evaluate(()=>localStorage.getItem('codex-account-enabled-v1')),null);
@@ -1467,12 +1474,23 @@ async function checkSignedFeedback(size){
       if(lang==='es')await frame.locator('#rivenLanguage').selectOption(lang);
       await policies.first().filter({hasText:labels[0]}).waitFor();
       assert.deepEqual(await policies.allTextContents(),labels);
-      assert.equal(await frame.locator('#rivenLanguage option[value="zh"]').textContent(),lang==='es'?'Chino':'Chinese');
+      assert.equal(await frame.locator('#rivenLanguage option[value="zh"]').textContent(),lang==='es'?'Chino simplificado':'Simplified Chinese');
+      assert.equal(await frame.locator('#rivenLanguage option[value="zh-Hant"]').textContent(),lang==='es'?'Chino tradicional':'Traditional Chinese');
       assert.deepEqual(await policies.evaluateAll(links=>links.map(a=>a.href)),[pages+'privacy.html',pages+'terms.html']);
       assert(await policies.evaluateAll(links=>links.every(a=>a.getClientRects().length&&a.target==='_blank'&&
         a.relList.contains('noopener')&&a.relList.contains('noreferrer'))));
     }
-    console.log('Signed-in feedback stayed in the shell, verified locally and retained the calculator and policy links',size);
+    // Verify the script survives frame validation, saving and account restoration.
+    const stored=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+      r.request().postDataJSON()?.prefs?.['riven-language-preference']==='zh-Hant');
+    await Promise.all([stored,frame.locator('#rivenLanguage').selectOption('zh-Hant')]);
+    await page.locator('html[lang="zh-Hant"]').waitFor({state:'attached'});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('html[lang="zh-Hant"]').waitFor({state:'attached'});
+    const restoredPicker=frame.locator('html[lang="zh-Hant"] #rivenLanguage');
+    await restoredPicker.waitFor({state:'attached'});
+    assert.equal(await restoredPicker.inputValue(),'zh-Hant');
+    console.log('Signed-in feedback, policies and language preference restoration passed',size);
   }finally{await ctx.close()}
 }
 async function checkSignedRewards(size){

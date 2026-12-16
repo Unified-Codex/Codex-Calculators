@@ -1,6 +1,12 @@
 // Read a single public number only when the user opens Patch Notes.
 (()=>{
   const labels={
+  "ko": "생성된 총 계정 수",
+  "tr": "Açılan toplam hesap",
+  "uk": "Усього створено облікових записів",
+  "th": "จำนวนบัญชีที่สร้างทั้งหมด",
+  "zh-Hant": "累計建立帳號數",
+
     "en": "Total Accounts Created",
     "es": "Total de cuentas creadas",
     "pt": "Total de contas criadas",

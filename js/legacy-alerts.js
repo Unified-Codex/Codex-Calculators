@@ -15,6 +15,12 @@
     return enabled;
   }
   const page={
+  "ko": "이전 사이트 알림|이 브라우저에 활성화된 이전 사이트 알림이 없습니다.|이전 사이트 알림을 확인하려면 이 브라우저에서 사이트 저장 공간을 허용하세요.",
+  "tr": "Eski site uyarıları|Bu tarayıcıda etkin eski uyarı yok.|Eski uyarıları kontrol etmek için bu tarayıcıda site verilerinin depolanmasına izin verin.",
+  "uk": "Сповіщення старого сайту|У цьому браузері старі сповіщення не ввімкнено.|Дозвольте зберігання даних сайту в цьому браузері, щоб перевірити старі сповіщення.",
+  "th": "การแจ้งเตือนจากเว็บเดิม|เบราว์เซอร์นี้ไม่ได้เปิดการแจ้งเตือนจากเว็บเดิมไว้|อนุญาตให้เว็บไซต์จัดเก็บข้อมูลในเบราว์เซอร์นี้เพื่อตรวจสอบการแจ้งเตือนจากเว็บเดิม",
+  "zh-Hant": "舊站通知|此瀏覽器未啟用舊站通知。|請允許這個瀏覽器儲存網站資料，才能檢查舊網站的通知。",
+
     en:'Old site alerts|No old alerts are enabled in this browser.|Allow site storage in this browser to check for old alerts.',
     es:'Alertas del sitio anterior|No hay alertas del sitio anterior activadas en este navegador.|Permite el almacenamiento del sitio en este navegador para comprobar las alertas anteriores.',
     pt:'Alertas do site antigo|Nenhum alerta do site antigo está ativo neste navegador.|Permita o armazenamento de dados do site neste navegador para verificar os alertas antigos.',
@@ -30,7 +36,10 @@
   let preference;
   try{preference=localStorage.getItem('riven-language-preference')}catch{}
   root.lang=[preference,...(navigator.languages||[]),navigator.language,'en'].filter(Boolean)
-    .map(value=>value.toLowerCase().split('-')[0]).find(code=>Object.hasOwn(page,code));
+    .map(value=>{
+      const [base,variant]=String(value).toLowerCase().split(/[-_]/);
+      return base==='zh'&&['hant','tw','hk','mo'].includes(variant)?'zh-Hant':base;
+    }).find(code=>Object.hasOwn(page,code));
   root.dir=root.lang==='ar'?'rtl':'ltr';
   const [title,none,blocked]=page[root.lang].split('|');
   document.title=document.querySelector('h1').textContent=title;
@@ -41,6 +50,12 @@
     }
   }catch{status.dataset.state='blocked';status.textContent=blocked;return}
   const labels={
+  "ko": "이 브라우저에서 이전 사이트의 모든 프로필에 대한 데스크톱 및 푸시 알림을 끕니다. 저장 데이터와 Unified Tools 알림은 그대로 유지됩니다.|이전 알림 끄기|이전 알림 끄는 중…|이 기기에서 이전 알림을 껐습니다.|해제 여부를 확인하지 못했습니다. 이전 사이트의 다른 탭을 닫고 다시 연결한 뒤 시도하세요.",
+  "tr": "Bu işlem, bu tarayıcıda eski siteye ait tüm profillerin masaüstü ve anlık bildirimlerini kapatır. Kayıtlarınız ve Unified Tools uyarılarınız değişmez.|Eski uyarıları durdur|Eski uyarılar durduruluyor…|Eski uyarılar bu cihazda kapalı.|Kaldırma doğrulanamadı. Eski sitenin diğer sekmelerini kapatın, yeniden bağlanıp tekrar deneyin.",
+  "uk": "Це вимкне сповіщення на робочому столі та пуш-сповіщення всіх профілів старого сайту в цьому браузері. Ваші збережені дані та сповіщення Unified Tools не зміняться.|Вимкнути старі сповіщення|Вимкнення старих сповіщень…|Старі сповіщення на цьому пристрої вимкнено.|Не вдалося підтвердити видалення. Закрийте інші вкладки старого сайту, відновіть з’єднання й повторіть спробу.",
+  "th": "ปิดการแจ้งเตือนทั้งบนเดสก์ท็อปและแบบพุชของทุกโปรไฟล์บนเว็บเดิมในเบราว์เซอร์นี้ ข้อมูลบันทึกและการแจ้งเตือนของ Unified Tools จะคงเดิม|หยุดการแจ้งเตือนเก่า|กำลังหยุดการแจ้งเตือนเก่า…|ปิดการแจ้งเตือนเก่าบนอุปกรณ์นี้แล้ว|ยืนยันการนำออกไม่ได้ ปิดแท็บอื่นของเว็บเดิม เชื่อมต่อใหม่แล้วลองอีกครั้ง",
+  "zh-Hant": "關閉這個瀏覽器中舊網站所有設定檔的桌面通知和推播通知。你的存檔與 Unified Tools 的通知不受影響。|關閉舊站通知|正在關閉舊站通知…|此裝置已關閉舊站通知。|無法確認是否已關閉。請關閉舊站的其他分頁，重新連網後再試。",
+
     en:'This turns off desktop and push notifications for all profiles on the old site in this browser. Your saves and Unified Tools alerts stay unchanged.|Stop old alerts|Stopping old alerts…|Old alerts are off on this device.|Could not confirm removal. Close other tabs of the old site, reconnect and try again.',
     es:'Esto desactiva las notificaciones de escritorio y push de todos los perfiles del sitio anterior en este navegador. Tus datos y alertas de Unified Tools no cambian.|Desactivar alertas anteriores|Desactivando alertas…|Las alertas del sitio anterior están desactivadas en este dispositivo.|No se pudo confirmar la desactivación. Cierra las demás pestañas del sitio anterior, vuelve a conectarte e inténtalo de nuevo.',
     pt:'Isso desativa as notificações na área de trabalho e push de todos os perfis do site antigo neste navegador. Seus dados e alertas do Unified Tools não mudam.|Desativar alertas antigos|Desativando alertas…|Os alertas do site antigo estão desativados neste dispositivo.|Não foi possível confirmar a desativação. Feche as outras abas do site antigo, reconecte-se e tente novamente.',

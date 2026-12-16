@@ -31,6 +31,12 @@ window.codexShareTypes=Object.create(null);
 window.codexLtrText=text=>document.documentElement.dir==='rtl'?'\u2066'+text+'\u2069':text;
 (()=>{
   const labels={
+  "ko": {"send":"친구에게 보내기","accept":"수락","close":"닫기","signin":"친구와 공유하려면 로그인하세요"},
+  "tr": {"send":"Arkadaşa gönder","accept":"Kabul et","close":"Kapat","signin":"Arkadaşlarınızla paylaşmak için giriş yapın"},
+  "uk": {"send":"Надіслати другу","accept":"Прийняти","close":"Закрити","signin":"Увійдіть, щоб ділитися з друзями"},
+  "th": {"send":"ส่งให้เพื่อน","accept":"ยอมรับ","close":"ปิด","signin":"ลงชื่อเข้าใช้เพื่อแชร์กับเพื่อน"},
+  "zh-Hant": {"send":"傳送給好友","accept":"接受","close":"關閉","signin":"登入後與好友分享"},
+
     en:{send:"Send to friend",accept:"Accept",close:"Close",signin:"Sign in to share with friends"},
     es:{send:"Enviar a un amigo",accept:"Aceptar",close:"Cerrar",signin:"Inicia sesión para compartir con amigos"},
     fr:{send:"Envoyer à un ami",accept:"Accepter",close:"Fermer",signin:"Connectez-vous pour partager avec vos amis"},
