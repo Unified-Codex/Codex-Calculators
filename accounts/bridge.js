@@ -48,10 +48,15 @@ import {keys,valid} from './preferences.mjs';
     }
     async function reviewShare(share,reply){
       let shown=false;
+      const previous=reviewing;
+      let item;
       try{
-        if(!portauSocialEnabled||!validShareReview(share)||reviewing?.saving)return;
+        if(!portauSocialEnabled||!validShareReview(share)||previous?.saving||previous?.loading)return;
+        // The account bar lives outside the calculator. Opening it must
+        // never replace another tool's pending confirmation or unsaved input.
+        if(document.querySelector('#setupOverlay:not([hidden]),#lrReview[open],#arbShareDialog[open]'))return;
         const {kind,payload,from,id}=share,tool=kind==='plan'?'arbitrations':kind;
-        const item=reviewing={id,saving:false};
+        item=reviewing={id,saving:false,loading:true};
         const view=document.getElementById(tool+'App');
         const deadline=performance.now()+18000;
         // A prior navigation may already be loading the same lazy scripts.
@@ -73,6 +78,10 @@ import {keys,valid} from './preferences.mjs';
       }catch{
         // A malformed share or unavailable tool leaves the item in the inbox.
       }finally{
+        if(item&&reviewing===item){
+          item.loading=false;
+          if(!shown)reviewing=previous;
+        }
         reply.postMessage(shown);reply.close();
       }
     }

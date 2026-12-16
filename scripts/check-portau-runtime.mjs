@@ -9,7 +9,7 @@ const config=JSON.parse(readFileSync(source('portau-server/wrangler.jsonc'),'utf
 const dir=mkdtempSync(join(tmpdir(),'portau-runtime-'));
 try{
   const modules=['portau-server/runtime-test.mjs','portau-server/worker.mjs','portau-server/social.mjs',
-    'portau-server/game.mjs','tools/portau-model.js'].map(path=>{
+    'portau-server/share-formats.mjs','portau-server/game.mjs','tools/portau-model.js'].map(path=>{
     const file=path.split('/').pop();
     copyFileSync(source(path),join(dir,file));
     return '(name = "'+path+'", esModule = embed "'+file+'")';

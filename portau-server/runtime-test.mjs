@@ -4,9 +4,9 @@ export {PortauRoom} from './worker.mjs';
 
 const check=(condition,message)=>{if(!condition)throw Error(message)};
 export default {async test(_controller,env){
-  const send=async(letter,action,name)=>{
+  const send=async(letter,action,name,fields={})=>{
     const response=await env.ROOMS.getByName('social:v1').fetch(new Request('https://private/social',{
-      method:'POST',body:JSON.stringify({id:letter.repeat(43),action,name})
+      method:'POST',body:JSON.stringify({id:letter.repeat(43),action,name,...fields})
     }));
     const data=await response.json();
     check(response.ok&&!data.problem,action+' failed');
@@ -44,6 +44,19 @@ export default {async test(_controller,env){
   await send('b','accept','Nova_14');await waitFor(a,3);
   const {seat:host}=await send('a','invite','Ember_07');
   await waitFor(b,4);
+  const payload='RV1-OCyCnlNvbWEgUHJpbWU1PQ';
+  await send('a','sendShare','Ember_07',{kind:'riven',payload});
+  await waitFor(b,5);
+  const {inbox}=await send('b','inbox');
+  check(inbox.length===1&&inbox[0].from==='Nova_14'&&!('payload' in inbox[0]),'unexpected inbox');
+  const ref={shareId:inbox[0].id};
+  const {share}=await send('b','reviewShare',undefined,ref);
+  check(share.payload===payload&&share.from==='Nova_14','private share preview failed');
+  check((await send('c','inbox')).inbox.length===0,'unrelated profile received a share');
+  await send('b','finishShare',undefined,ref);
+  await waitFor(b,6);
+  check((await send('b','inbox')).inbox.length===0,'accepted share stayed pending');
+  console.log('Friend inbox delivery, preview and acknowledgement passed.');
   await waitFor(c,1);
   for(const sub of [a,b,c])sub.socket.close(1000,'done');
   console.log('Live request, acceptance and invite signals passed. Single-use tickets and unrelated account isolation passed.');

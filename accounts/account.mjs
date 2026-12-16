@@ -341,7 +341,9 @@ function currentReview(item){
   return active&&onNew&&!signingOut&&activeReview===item&&item.source===port&&item.session===binding;
 }
 async function sendReview(share){
-  if(!active||!onNew||signingOut||!port||activeReview?.finishing||!validShareReview(share))return false;
+  if(!active||!onNew||signingOut||!port||!validShareReview(share))return false;
+  const previous=activeReview;
+  if(previous&&(!previous.opened||previous.finishing))return false;
   const {id,kind,from,payload,created}=share;
   const item=activeReview={id,source:port,session:binding,opened:false,finishing:false};
   const channel=new MessageChannel();
@@ -352,7 +354,8 @@ async function sendReview(share){
     item.source.postMessage({shareReview:{id,kind,from,payload,created}},[channel.port2]);
   });
   if(!currentReview(item))return false;
-  if(!shown){activeReview=null;return false}
+  // The previous preview can still be open under the inbox.
+  if(!shown){activeReview=previous;return false}
   item.opened=true;
   return true;
 }
