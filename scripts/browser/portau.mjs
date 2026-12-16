@@ -96,8 +96,9 @@ async function checkDrag(page){
     await page.locator('#ptHome[aria-current=true] button:enabled').first().waitFor();
     await page.emulateMedia({reducedMotion:'no-preference'});
     await mouseDrag(page,card(52),slot(3));
-    await page.locator('#ptEffects .pt-gain.pt-perfect').waitFor();
     assert.equal(await page.locator('#ptMyScore').textContent(),'9');
+    // The bot can take its turn 320 ms after impact, between locator polls.
+    await page.waitForFunction(()=>document.querySelector('#ptEffects .pt-gain.pt-perfect')?.textContent.includes('+7'));
     assert.equal(await floats.count(),0);
   }finally{
     await page.mouse.up();
