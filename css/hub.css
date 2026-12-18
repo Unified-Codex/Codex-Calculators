@@ -269,6 +269,10 @@ html:has(#supportDialog[open]){overflow:hidden}
  background:linear-gradient(135deg,transparent 42%,currentColor 43% 57%,transparent 58%)
 }
 [dir=rtl] .support-links a::after{transform:scaleX(-1)}
+@media(forced-colors:active){
+ /* Preserve the gradient stroke of the arrow in the system link color. */
+ .support-links a::after{forced-color-adjust:none;color:LinkText}
+}
 #supportClose:hover{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .support-links a:hover{border-color:currentColor}
 #supportOpen:focus-visible,#supportDialog :focus-visible{outline:3px solid var(--acc);outline-offset:3px}
