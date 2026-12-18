@@ -15,7 +15,12 @@ export async function checkDisclaimers(page,container){
     await detail.waitFor();
     assert(await detail.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.querySelectorAll('p').length>=3));
     if(id==='terms'){
-      await detail.locator('a[href="./privacy.html"]').click();
+      const policy=detail.locator('a[href="./privacy.html"]');
+      assert(await policy.evaluate(link=>{
+        const style=getComputedStyle(link);
+        return style.display==='inline'&&style.padding==='0px'&&style.fontSize===getComputedStyle(link.parentElement).fontSize;
+      }),'The Privacy Policy link should flow with the surrounding Terms text');
+      await policy.click();
       await $('#privacyDialog[open]').waitFor();
       await $('#privacyDialog .legal-close').click();
       assert(await detail.isVisible());

@@ -23,7 +23,8 @@ button{cursor:pointer;font-weight:600}
 button:hover{border-color:var(--accent)}
 button:disabled{opacity:.55;cursor:wait}
 :focus-visible{outline:3px solid #e6bc6d;outline-offset:2px}
-a{display:block;text-align:center;font-size:.93rem;color:var(--accent);padding:.4rem}
+a{color:var(--accent)}
+:where(#entry,#editDialog) a{display:block;text-align:center;font-size:.93rem;padding:.4rem}
 #notice:empty{display:none}
 #notice,#status[data-risk]{color:#ffcf85}
 #moveHelp{color:var(--accent)}
