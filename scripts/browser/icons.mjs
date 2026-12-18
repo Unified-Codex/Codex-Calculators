@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const toolIds=Object.keys(JSON.parse(readFileSync(new URL('../../tools.json',import.meta.url),'utf8')));
 
 // CSS can have the correct URL and a valid source image but still paint an
 // empty mask in an opaque frame. Check the actual pixels inside each border.
 export async function checkToolIcons(page,root=page){
   const cards=root.locator('[data-open-calculator]');
   await cards.first().waitFor();
-  assert.equal(await cards.count(),17);
+  assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(el=>el.dataset.openCalculator))).sort(),[...toolIds].sort());
   const blank=[];
   for(const card of await cards.all()){
     const badge=card.locator('.choice-icon');

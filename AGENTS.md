@@ -13,7 +13,7 @@
 
 Run `node scripts/context.mjs --sync-agents` at the start of a coding task and before committing changes to tools, languages, project structure or workflows. It refreshes only the three marked lists below from `tools.json`, `scripts/owners.mjs` and `scripts/locales.mjs`. Keep hand-written guidance outside those lines. The normal `--check` warns about stale lists without editing files or blocking work.
 
-- **Tools (17)** `dashboard`, `riven`, `weekly`, `fissures`, `arbitrations`, `bounties`, `drops`, `teshin`, `circuit`, `gunco`, `nightwave`, `loadout`, `relic`, `coin`, `duplicate`, `invigorations`, `portau` <!-- context:Tools -->
+- **Tools (18)** `dashboard`, `riven`, `weekly`, `fissures`, `arbitrations`, `bounties`, `drops`, `teshin`, `circuit`, `gunco`, `nightwave`, `loadout`, `relic`, `coin`, `duplicate`, `ehp`, `invigorations`, `portau` <!-- context:Tools -->
 - **Shared topics (10)** `widescreen`, `themes`, `timezone`, `preferences`, `translations`, `development`, `release`, `offline`, `hub`, `feedback` <!-- context:Shared topics -->
 - **Locales (16)** `en`, `ar`, `es`, `pt`, `fr`, `ru`, `de`, `it`, `pl`, `zh`, `ja`, `ko`, `tr`, `uk`, `th`, `zh-Hant` <!-- context:Locales -->
 
@@ -38,6 +38,7 @@ Start with `node scripts/context.mjs <topic> [section]`. Use a tool ID from `too
 | Riven stats, grades, results, choices and tables | `tools/riven/{stats,grades,render,options,tables}.js`, `data/riven-stats-and-weapons.js` |
 | Riven picker, saves, sharing, import and copy | `tools/riven.js`, `tools/riven/{picker,saved,dialog,codes,restore,export}.js` |
 | Kuva costs, Melee Duplicate and Helminth forecasts | `tools/{kuva-model,roll-cost,duplicate-crit,invigoration-model,invigorations}.js`, `data/invigorations.js` |
+| EHP Calculator and unmodded rank 30 presets | `templates/ehp.html`, `data/ehp-frames.js`, `tools/{ehp-model,ehp}.js`, `css/ehp.css`, `i18n/tools/ehp.js`, `scripts/{check-ehp,browser/ehp}.mjs` |
 | Weekly tasks, Circuit and Steel Path Honors | `data/{weekly,incarnon}.js`, `tools/{weekly,weekly-rotations,circuit,teshin}.js` |
 | Drops, equipment and bounty tables | `scripts/catalog.mjs`, `js/{catalog-validation,drop-codec,drop-hotfix}.js`, `tools/{drops,drop-odds,loadout,loadout-families,bounty-rewards}.js` |
 | Account shell, authentication, sync and conflict handling | `accounts/{account,identity,routes,preferences,worker}.mjs`, `accounts/bridge.js`, `js/accountLink.js` |
@@ -70,6 +71,8 @@ Skip generated files, embedded artwork, `data/drops.json` and `data/loadouts.jso
 - Preserve the aggregate GoatCounter counter. Do not add tracking or credentials. Use fixtures and disposable accounts. Keep feedback tests local with `feedback/test.mjs`, `scripts/browser.mjs` and `accounts/browser.mjs --shard profiles`. In `js/feedbackScript.js`, use only the public handle for a signed-in signature. Omit the signature when anonymous, unnamed or signed out. Never submit real feedback.
 
 ## Preserve tool behavior
+
+- For EHP, use the player armor formula and separate damage layers. Check rank 30 presets against the individual Warframe profiles, including variant and rank bonuses. Keep comparison builds in memory. Run `node scripts/check-ehp.mjs` and, after building, `node scripts/browser.mjs --tool ehp`.
 
 - Keep non-guaranteed probabilities below 100%. Test formula changes against known values. Preserve Riven category restrictions, mutually exclusive stats, rank scaling and the frozen RV1 dictionary. R8 uses RV1, R0 uses RV2 and ranks 1–7 use RV3 with an explicit rank byte. Missing rank means R8. Run `node scripts/check-riven.mjs`.
 - Live Dashboard polls only while visible. Use `tools/dashboard-{data,panels,details,layout}.js` and `tools/dashboard.js`. Reuse tracker models and local preferences. For public recovery see `js/rotations.js`, `accounts/{rotations,rotation-recovery}.mjs` and `push/missions.mjs`. Preserve each section's source time and expiry. Test partial feeds, delayed responses, outages and both loading orders with `scripts/browser/{feeds,recovery}.mjs`.

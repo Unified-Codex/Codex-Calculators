@@ -479,6 +479,10 @@ async function checkTools(){
     await $('#relicApp:not([aria-busy])').waitFor({state:'visible'});
     await $('#relicRuns').fill('2');await wait(()=>document.querySelector('#relicTotal').textContent.includes('56.95'));
     await $('#relicApp [data-calc-back]').click();
+    await enter('ehp');
+    await $('#ehpPreset').selectOption('Nidus Prime');
+    assert.equal(await $('#ehpTotal').textContent(),'2,543.75','Offline EHP presets and player armor');
+    await $('#ehpApp [data-calc-back]').click();
     await enter('drops');
     await $('#ddSearch').fill('Calda Toroid');
     await wait(()=>document.querySelector('#ddResults').textContent.includes('Calda Toroid'));

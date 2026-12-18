@@ -1,7 +1,7 @@
 // Files that cannot be inferred from the tool registry. Avoid indexing catalog contents.
 export const styles={
   riven:'riven rivenControlStyles dialogs hub',weekly:'hub',duplicate:'hub dupeCritCompactStyles v6FixedToolLayouts',
-  relic:'hub',circuit:'dialogs',coin:'coinTossStyle',gunco:'codexGuncoStyles',nightwave:'nightwaveStyles',
+  relic:'hub',ehp:'ehp',circuit:'dialogs',coin:'coinTossStyle',gunco:'codexGuncoStyles',nightwave:'nightwaveStyles',
   loadout:'loadoutRandomizerStyle',teshin:'teshinToolStyles',drops:'loadoutRandomizerStyle hub',
   portau:'portau',invigorations:'invigorations',dashboard:'dashboard',fissures:'fissures fissure-favorites',arbitrations:'arbitrations',bounties:'bounties'
 };
@@ -18,6 +18,7 @@ export const shared={
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css','accounts/account.mjs','accounts/privacy.html','feedback/worker.mjs','feedback/test.mjs','accounts/browser.mjs']
 };
 export const additional={
+  ehp:['scripts/check-ehp.mjs'],
   portau:['accounts/portau-connection.js','portau-link.html','tools/portau-link.js','portau-server/worker.mjs','portau-server/wrangler.jsonc','portau-server/social.mjs','scripts/check-portau.mjs','scripts/check-portau-social.mjs','scripts/portau-fixture.mjs','scripts/check-portau-runtime.mjs','portau-server/runtime-test.mjs'],
   riven:['tools/riven.js',...['stats','grades','render','options','picker','saved','dialog','codes','restore','export','tables'].map(k=>'tools/riven/'+k+'.js'),'scripts/check-riven.mjs','scripts/check-kuva.mjs'],
   nightwave:['tools/nightwave.js'],loadout:['scripts/build_loadout_catalog.py'],drops:['scripts/build_drop_database.py','scripts/catalog.mjs'],
@@ -63,6 +64,7 @@ export const focus={
     alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
+  ehp:{math:['tools/ehp-model.js#function calculate','data/ehp-frames.js','scripts/check-ehp.mjs','scripts/browser/ehp.mjs']},
   relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},
   gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
   teshin:{alerts:['tools/teshin.js#function observeWeek(','js/alert-tools.js','js/alerts.js','js/push-controls.js','push/missions.mjs','scripts/browser/teshin.mjs'],rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},

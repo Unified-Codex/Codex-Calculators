@@ -5,7 +5,7 @@ import {checkDisplay} from './widescreen.mjs';
 export default async function startup(browser,url,width){
   const viewport={width,height:width===3840?2160:850};
   const ctx=await browser.newContext({viewport,screen:viewport,serviceWorkers:'block',reducedMotion:'reduce',locale:'en-US'});
-  const order=['dashboard','riven','weekly','fissures','arbitrations','bounties','drops','teshin','circuit','gunco','nightwave','loadout','relic','coin','duplicate','invigorations','portau'];
+  const order=['dashboard','riven','weekly','fissures','arbitrations','bounties','drops','teshin','circuit','gunco','nightwave','loadout','relic','coin','duplicate','ehp','invigorations','portau'];
   try{
     await ctx.route('https://**',r=>r.abort());
     await installFeeds(ctx);
@@ -67,7 +67,8 @@ export default async function startup(browser,url,width){
         }
         return [...counts.values()];
       });
-      assert.deepEqual(rows,w>=2176?[6,6,5]:w>=1100?[5,5,5,2]:Array(order.length).fill(1));
+      const columns=w>=2176?6:w>=1100?5:1;
+      assert.deepEqual(rows,Array.from({length:Math.ceil(order.length/columns)},(_,i)=>Math.min(columns,order.length-i*columns)));
     }
     await page.setViewportSize(viewport);
     await page.reload();await ready();
@@ -211,6 +212,13 @@ export default async function startup(browser,url,width){
     await enter('weekly');await hub('weekly');
     assert.deepEqual(await omens(),['relic','relic'],'A return visit rolls again. The hub and reduced motion do not.');
     console.log('Wally tool entry, cold-load deduplication, chance boundary and reduced motion passed.',width);
+    // A personalized pre-EHP order should be preserved with the new tool appended.
+    const previous=order.filter(id=>id!=='ehp').reverse();
+    await page.evaluate(ids=>localStorage.setItem('codex-tool-order-v2',JSON.stringify(ids)),previous);
+    await page.goto(url+'?tool=home');
+    await $('#calculatorHome').waitFor();
+    assert.deepEqual(await cards(),[...previous,'ehp']);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tool-order-v2')),JSON.stringify(previous));
     assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 }

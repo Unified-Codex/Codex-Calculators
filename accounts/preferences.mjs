@@ -21,7 +21,7 @@ const objects = [
 ];
 export const audioKey='codex-bounties-v1-audio';
 export const keys = [...Object.keys(options),...lists,...objects,audioKey];
-export const tools=new Set('home dashboard riven weekly fissures arbitrations bounties drops teshin circuit gunco nightwave loadout relic coin duplicate invigorations portau'.split(' '));
+export const tools=new Set('home dashboard riven weekly fissures arbitrations bounties drops teshin circuit gunco nightwave loadout relic coin duplicate ehp invigorations portau'.split(' '));
 const bytes = s => new TextEncoder().encode(s).length;
 function safe(item,scope,depth=0,field='') {
   if(depth>10) return false;

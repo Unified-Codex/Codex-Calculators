@@ -102,6 +102,9 @@ run('i18n/tools/portau-social.js');
 checkMessages(context.window.portauSocialWords);
 assert.equal(registry.portau.description,context.window.portauWords.en.about);
 checkMessages(context.window.invigorationsWords);
+checkMessages(context.window.ehpWords);
+assert.equal(registry.ehp.title,context.window.ehpWords.en.title);
+assert.equal(registry.ehp.description,context.window.ehpWords.en.about);
 assert.equal(registry.invigorations.description,context.window.invigorationsWords.en.about);
 assert.equal(registry.invigorations.title,context.window.invigorationsWords.en.title);
 checkMessages(context.window.dashboardWords);
@@ -570,7 +573,7 @@ assert.equal(value("buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).r
 assert.equal(value("st.rank=0;buildResultEntry(STAT_INDEX.get('Critical Chance'),1,C[3]).rangeText"),'16.9% to 20.6%');
 import {validateDrops,validateLoadouts,packDrops} from './catalog.mjs';
 execFileSync(process.execPath,['--test','push/test.mjs'],{stdio:'inherit'});
-for(const suite of ['kuva','riven','offline','dashboard','recovery','portau','push','desktop'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
+for(const suite of ['kuva','riven','ehp','offline','dashboard','recovery','portau','push','desktop'])execFileSync(process.execPath,['scripts/check-'+suite+'.mjs'],{stdio:'inherit'});
 const notesNode={};
 vm.runInNewContext(read('data/patchNotesData.js'),{document:{getElementById:()=>notesNode}});
 const notes=JSON.parse(notesNode.textContent);

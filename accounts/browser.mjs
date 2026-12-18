@@ -363,6 +363,18 @@ async function checkActions(context,width){
   assert.equal(await at('#invTag').innerText(),'Nintendo Switch · #867');
   assert(await at('#invAccuracy').isVisible());
   await at('#invigorationsApp [data-calc-back]').click();
+  await at('[data-open-calculator="ehp"]').click();
+  await at('#ehpApp:not([aria-busy])').waitFor();
+  await page.waitForURL(u=>u.searchParams.get('tool')==='ehp');
+  assert.equal(await at('#ehpTotal').textContent(),'1,406');
+  await at('#ehpPin').click();
+  await at('#ehpSources input').fill('50');
+  assert.equal(await at('#ehpDelta').textContent(),'+1,406 EHP (+100%)');
+  await at('#ehpBypass').check();
+  assert.equal(await at('#ehpTotal').textContent(),'1,332');
+  await at('#ehpRestore').click();
+  assert.equal(await at('#ehpTotal').textContent(),'666');
+  await at('#ehpApp [data-calc-back]').click();
   await at('#codexClockFormat').selectOption('h23');
   await at('[data-open-calculator="arbitrations"]').click();
   await at('#arbitrationsApp:not([aria-busy])').waitFor();

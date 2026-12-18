@@ -242,6 +242,20 @@
       "tools/duplicate-crit.js"
     ]
   },
+  "ehp": {
+    "title": "EHP Calculator",
+    "description": "Compare Warframe builds and see how health, armor, shields and Overguard affect effective health.",
+    "pageTitle": "EHP Calculator | Unified Tools",
+    "scripts": [
+      "data/ehp-frames.js",
+      "i18n/tools/ehp.js",
+      "tools/ehp-model.js",
+      "tools/ehp.js"
+    ],
+    "styles": [
+      "css/ehp.css"
+    ]
+  },
   "invigorations": {
     "title": "Helminth Invigorations (Beta)",
     "description": "Predict this week’s and next week’s Warframes and buffs.",

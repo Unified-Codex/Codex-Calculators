@@ -1,0 +1,194 @@
+#ehpApp {
+  max-width: 64rem;
+  padding: 1.4rem clamp(.8rem, 3vw, 1.6rem) 3rem;
+  overflow-wrap: anywhere;
+  --ehp-muted: color-mix(in srgb, var(--mute) 82%, var(--text));
+  --ehp-pad: clamp(1rem, 2.2vw, 1.55rem);
+  --ehp-accent: color-mix(in srgb, var(--acc) 88%, var(--text));
+}
+#ehpApp [hidden], #ehpError:empty { display: none !important }
+#ehpApp :is(h1,h2,p) { margin: 0; padding: 0; line-height: 1.4 }
+#ehpApp h1 { font-size: clamp(1.8rem, 4vw, 2.25rem); line-height: 1.2 }
+#ehpApp h2, #ehpPresetLabel { font-size: 1rem; font-weight: 700 }
+#ehpApp p { font-size: .92rem; color: var(--ehp-muted); line-height: 1.55 }
+.ehp-heading { display: grid; gap: .45rem; margin: 1.4rem 0 1.25rem }
+.ehp-layout { display: grid; grid-template-columns: 1.06fr 1fr; gap: 1rem }
+.ehp-layout > section, .ehp-info {
+  min-width: 0;
+  padding: var(--ehp-pad);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+}
+.ehp-hp { --ehp-color: light-dark(#c22c52, #ff7d8e) }
+.ehp-armor { --ehp-color: var(--gold) }
+.ehp-shield { --ehp-color: light-dark(#2765c7, #73b6ff) }
+.ehp-guard { --ehp-color: light-dark(#057b75, #67e2cf) }
+.ehp-layout :where(button, input:not([type="checkbox"]), select) {
+  min-width: 0;
+  min-height: 2.85rem;
+  max-width: 100%;
+  padding: .6rem .8rem;
+  border: 1px solid color-mix(in srgb, var(--line) 76%, var(--mute));
+  border-radius: .65rem;
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.ehp-layout :is(select, button, input[type="checkbox"]), .ehp-bypass, .ehp-info summary { cursor: pointer }
+.ehp-layout input[type="number"] { width: 100%; font-size: 1.12rem; font-weight: 600 }
+.ehp-layout button, .ehp-stats label > span, .ehp-bypass, .ehp-top, .ehp-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.ehp-layout button {
+  justify-content: center;
+  color: var(--ehp-accent);
+  font-size: .93rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ehp-layout button:disabled { opacity: .58; cursor: default }
+.ehp-layout :is(button:enabled, input, select):hover { border-color: var(--acc) }
+#ehpApp :is(input, select, summary, button):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px }
+.ehp-top { justify-content: space-between; gap: .6rem; margin-bottom: .55rem }
+.ehp-top > :first-child { min-width: 0 }
+.ehp-top button {
+  padding: .25rem .55rem;
+  margin-block: -.3rem;
+  margin-inline-end: -.45rem;
+  min-height: 2.75rem;
+  border-color: transparent;
+  background: transparent;
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.ehp-layout svg:not(.ehp-chart) {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 1.85;
+  fill: none;
+}
+#ehpPreset { font-weight: 600 }
+.ehp-stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; margin: 1.15rem 0 1.3rem }
+.ehp-stats label { min-width: 0; display: grid; gap: .45rem; grid-template-rows: auto 2.9rem }
+.ehp-stats label > span { align-self: end; flex-wrap: wrap; gap: .2rem .4rem; font-size: .94rem; font-weight: 600 }
+.ehp-stats svg { color: var(--ehp-color) }
+#ehpArmorDR { color: var(--ehp-muted); font-size: .81rem; font-weight: 500; margin-inline-start: auto }
+.ehp-extra { padding-top: 1.1rem; border-top: 1px solid var(--line); container: ehp-extra / inline-size }
+#ehpApp .ehp-extra p { margin-top: .65rem; font-size: .84rem }
+#ehpSources { display: grid; gap: .55rem }
+.ehp-source { display: flex; align-items: stretch; gap: .5rem }
+.ehp-source label { position: relative; flex: 0 0 max(5.75rem, 31%); min-width: 0 }
+.ehp-source label span { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--ehp-muted); pointer-events: none }
+.ehp-source input[type="number"] { padding: .6rem 1.8rem .6rem .6rem; appearance: textfield }
+.ehp-source input::-webkit-inner-spin-button { appearance: none }
+.ehp-source select { flex: 1; padding-inline: .6rem }
+.ehp-source button { flex: 0 0 2.75rem; padding: 0; color: var(--ehp-muted) }
+.ehp-source button:hover { color: var(--neg) }
+#ehpApp [aria-invalid="true"] { border-color: var(--neg) }
+#ehpApp #ehpError { margin-top: .7rem; font-weight: 600; color: var(--neg) }
+
+#ehpApp .ehp-results {
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+  border-color: color-mix(in srgb, var(--acc) 30%, var(--line));
+  background: linear-gradient(148deg, color-mix(in srgb, var(--acc) 9%, var(--panel)), var(--panel) 62%);
+}
+.ehp-summary { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: 1rem }
+.ehp-number { min-width: 0; display: grid; gap: .3rem }
+#ehpTotal { color: var(--ehp-accent); font-weight: 700; font-size: clamp(2.2rem, 4.8vw, 3.3rem); letter-spacing: -.035em; line-height: 1.12 }
+#ehpTotal.ehp-long { font-size: clamp(1.4rem, 2.6vw, 2rem) }
+#ehpDelta { font-weight: 600; font-size: .97rem }
+#ehpDelta[data-direction="1"] { color: var(--pos) }
+#ehpDelta[data-direction="-1"] { color: var(--neg) }
+.ehp-chart { width: min(33%, 8.4rem); flex: none; fill: none; stroke: var(--mute) }
+.ehp-chart [data-layer] { stroke: var(--ehp-color) }
+.ehp-crest { stroke: var(--ehp-accent); fill: color-mix(in srgb, var(--acc) 8%, transparent) }
+.ehp-detail { min-width: 0; display: flex; flex: 1; flex-direction: column }
+.ehp-breakdown { border-collapse: collapse; width: 100%; font-size: .96rem }
+.ehp-breakdown :is(td, th) { padding: .73rem 0 .73rem .4rem; text-align: end; vertical-align: middle }
+.ehp-breakdown tr > :first-child { text-align: start; padding-inline: 0 }
+.ehp-breakdown thead th { text-transform: uppercase; letter-spacing: .055em; color: var(--ehp-muted); font-size: .76rem }
+.ehp-breakdown tbody tr { border-block-start: 1px solid var(--line) }
+.ehp-breakdown tbody th { font-weight: 500 }
+.ehp-breakdown tbody th::before { content: ""; display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-inline-end: .53rem; background: var(--ehp-color) }
+.ehp-breakdown td { direction: ltr; text-align: right }
+[dir="rtl"] .ehp-breakdown td { text-align: left }
+.ehp-breakdown td:last-child { font-weight: 700; font-size: 1.05rem }
+.ehp-bypass { border-top: 1px solid var(--line); margin-bottom: .9rem; min-height: 3.15rem; color: var(--ehp-muted); font-size: .92rem }
+.ehp-bypass input { accent-color: var(--acc); width: 1.15rem; height: 1.15rem; flex: none; margin: 0 }
+#ehpPin, #ehpComparison { margin-top: auto }
+#ehpPin { background: var(--acc); border-color: var(--acc); color: var(--accfg); font-size: 1rem; padding-block: .8rem }
+#ehpPin:hover:enabled { filter: brightness(1.08) }
+#ehpComparison { display: grid; gap: .6rem; font-size: .93rem; color: var(--ehp-muted) }
+#ehpBaseline { display: inline-block; color: var(--text); direction: ltr; unicode-bidi: isolate }
+.ehp-actions button { flex: 1 }
+#ehpClear { color: var(--text) }
+.ehp-info { margin-top: 1rem; padding-block: 0 }
+.ehp-info summary { color: var(--ehp-accent); font-weight: 600; padding-block: 1rem }
+#ehpApp .ehp-info p { padding-bottom: .7rem }
+#ehpApp .ehp-info p:last-child { padding-bottom: 1.1rem }
+@media (min-width: 49.01rem) and (min-height: 42rem) {
+  .ehp-layout:has(.ehp-source:nth-child(3)) .ehp-results {
+    align-self: start;
+    position: sticky;
+    top: calc(var(--codex-safe-top) + 1rem);
+  }
+}
+@media (max-width: 49rem) {
+  #ehpApp { max-width: 36rem; padding-top: 1rem }
+  .ehp-heading { margin: 1rem 0 }
+  .ehp-layout { grid-template-columns: minmax(0,1fr) }
+  #ehpApp .ehp-results { display: contents }
+  .ehp-summary, .ehp-detail {
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--panel);
+    padding: var(--ehp-pad);
+  }
+  .ehp-summary {
+    order: -1;
+    margin-bottom: 0;
+    padding-block: .65rem;
+    border-color: color-mix(in srgb, var(--acc) 30%, var(--line));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--acc) 9%, var(--panel)), var(--panel));
+  }
+  .ehp-chart { width: min(28%, 5.2rem) }
+  #ehpApp .ehp-detail { padding-top: .4rem }
+  #ehpDelta { font-size: .86rem }
+  @media (min-height: 34rem) {
+    .ehp-summary { position: sticky; top: calc(var(--codex-safe-top) + .25rem); z-index: 1; box-shadow: 0 .25rem .6rem #0002 }
+    #ehpApp :is(input,select,button) { scroll-margin-top: 9rem }
+  }
+  .ehp-breakdown :is(td,th) { padding-block: .45rem }
+  .ehp-bypass { margin-bottom: .4rem }
+}
+@media (max-width: 26rem) {
+  #ehpApp { --ehp-pad: .85rem }
+  .ehp-stats { gap: .8rem .65rem }
+  .ehp-stats label > span { font-size: .88rem }
+  #ehpArmorDR { font-size: .75rem }
+  .ehp-breakdown { font-size: .86rem }
+  .ehp-breakdown td:last-child { font-size: .94rem }
+  .ehp-breakdown thead th { font-size: .7rem }
+}
+@container ehp-extra (max-width: 20.5rem) {
+  .ehp-source:has(button:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem }
+  .ehp-source:has(button:not([hidden])) select { grid-row: 2; grid-column: 1 / -1 }
+  .ehp-source + .ehp-source { padding-top: .6rem; border-top: 1px solid var(--line) }
+}
+@container ehp-extra (max-width: 17rem) {
+  .ehp-source:has(button[hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) }
+}
+@media (forced-colors:active) {
+  .ehp-chart { display: none }
+  .ehp-breakdown tbody th::before { display: none }
+}
