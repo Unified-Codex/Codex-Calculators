@@ -46,6 +46,38 @@ close(calc(stats, true).total, 40400);
 close(calc({...stats, sources:[both, both]}).total, 12400);
 close(calc({...stats, sources:[shield, healthOnly, both]}).total, result.total);
 close(calc({health:90, sources:[{target:'both', percent:62.5}]}).total, 240);
+// Ordinary mitigation never scales Overguard. Redirection is applied upstream.
+const guarded = {overguard:1000, armor:2700, sources:[both, shield, healthOnly]};
+close(calc(guarded).overguard, 1000);
+close(calc(guarded).guardTaken, 1);
+const halo = {...guarded, redirection:90};
+close(calc(halo).overguard, 10000);
+close(calc(halo).guardTaken, 0.1);
+close(calc({...halo, capacity:2000}).overguard, 3000);
+close(calc({...halo, capacity:0}).overguard, 1000);
+close(calc({...halo, capacity:100000}).redirected, 9000);
+close(calc({overguard:90, redirection:62.5}).total, 240);
+const layered = {health:1000, armor:300, shields:500, overguard:1000, sources:[both], redirection:90};
+for (const [capacity, guard, shields, health] of [
+  [null, 10000, 20000, 40000], [0, 1000, 2000, 4000], [2000, 3000, 2000, 4000],
+  [9000, 10000, 2000, 4000], [9500, 10000, 2500, 4000], [28000, 10000, 20000, 5000]
+]) {
+  const r = calc({...layered, capacity});
+  close(r.overguard, guard);
+  close(r.shields, shields);
+  close(r.health, health);
+  close(r.redirected, capacity ?? 63000);
+  close(r.total, 7000 + r.redirected);
+  close(r.guardTaken, 1000 / guard);
+  close(r.shieldTaken, 500 / shields);
+  close(r.healthTaken, 1000 / health);
+}
+const bypassed = calc({...layered, capacity:9500}, true);
+close(bypassed.shields, 0);
+close(bypassed.health, 4500);
+close(bypassed.total, 14500);
+close(calc({...layered, redirection:0, capacity:5000}).total, 7000);
+close(calc({redirection:90, capacity:5000}).total, 0);
 const extreme = calc({...stats, sources:Array(model.maxSources).fill({...both, percent:99.999})});
 assert(Number.isFinite(extreme.total) && extreme.healthTaken > 0);
 for (const bad of [-1, undefined, NaN, Infinity, null, '100', model.maxStat + 1]) {
@@ -53,8 +85,12 @@ for (const bad of [-1, undefined, NaN, Infinity, null, '100', model.maxStat + 1]
 }
 for (const bad of [-0.1, 100, 110, Infinity, NaN, '', null]) {
   assert.equal(calc({sources:[{...both, percent:bad}]}), null);
+  assert.equal(calc({redirection:bad}), null);
+}
+for (const bad of [-1, Infinity, NaN, '', '5000', model.maxStat + 1]) {
+  assert.equal(calc({...halo, capacity:bad}), null);
 }
 for (const sources of [null, [null], [{...both, target:'overguard'}], Array(model.maxSources + 1).fill(both)]) {
   assert.equal(calc({sources}), null);
 }
-console.log('Player armor, shields, Overguard, reduction stacking, validation and ' + Object.keys(frames).length + ' EHP presets passed.');
+console.log('Player armor, shields, Overguard, reduction stacking, redirection, absorption limits, validation and ' + Object.keys(frames).length + ' EHP presets passed.');

@@ -84,14 +84,24 @@
 .ehp-extra { padding-top: 1.1rem; border-top: 1px solid var(--line); container: ehp-extra / inline-size }
 #ehpApp .ehp-extra p { margin-top: .65rem; font-size: .84rem }
 #ehpSources { display: grid; gap: .55rem }
-.ehp-source { display: flex; align-items: stretch; gap: .5rem }
-.ehp-source label { position: relative; flex: 0 0 max(5.75rem, 31%); min-width: 0 }
-.ehp-source label span { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--ehp-muted); pointer-events: none }
-.ehp-source input[type="number"] { padding: .6rem 1.8rem .6rem .6rem; appearance: textfield }
-.ehp-source input::-webkit-inner-spin-button { appearance: none }
+.ehp-source, .ehp-redirect-controls { display: flex; align-items: stretch; gap: .5rem }
+.ehp-percent { position: relative; flex: 0 0 max(5.75rem, 31%); min-width: 0 }
+.ehp-percent span { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--ehp-muted); pointer-events: none }
+.ehp-percent input[type="number"] { height: 100%; padding: .6rem 1.8rem .6rem .6rem; appearance: textfield }
+.ehp-percent input::-webkit-inner-spin-button { appearance: none }
 .ehp-source select { flex: 1; padding-inline: .6rem }
 .ehp-source button { flex: 0 0 2.75rem; padding: 0; color: var(--ehp-muted) }
 .ehp-source button:hover { color: var(--neg) }
+.ehp-redirection { margin-top: 1rem }
+.ehp-redirect-controls { margin-top: .7rem }
+#ehpHalo { flex: 1; padding-inline: .5rem }
+#ehpHalo bdi { white-space: nowrap }
+#ehpHalo[aria-pressed="true"] { background: color-mix(in srgb, var(--acc) 14%, var(--panel)); border-color: var(--acc) }
+#ehpCapacityRow, #ehpRedirectSummary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .9rem }
+#ehpCapacityRow { margin-top: .75rem }
+#ehpCapacity { width: max(45%, 10rem); flex: none; font-size: 1rem }
+#ehpCapacity::placeholder { color: var(--ehp-muted); font-weight: 400; opacity: 1 }
+#ehpRedirectSummary { border-top: 1px solid var(--line); padding-block: .8rem; color: var(--ehp-accent) }
 #ehpApp [aria-invalid="true"] { border-color: var(--neg) }
 #ehpApp #ehpError { margin-top: .7rem; font-weight: 600; color: var(--neg) }
 
@@ -181,6 +191,8 @@
   .ehp-breakdown thead th { font-size: .7rem }
 }
 @container ehp-extra (max-width: 20.5rem) {
+  .ehp-redirect-controls, #ehpCapacityRow { display: grid; grid-template-columns: minmax(0,1fr) }
+  #ehpCapacity { width: 100% }
   .ehp-source:has(button:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem }
   .ehp-source:has(button:not([hidden])) select { grid-row: 2; grid-column: 1 / -1 }
   .ehp-source + .ehp-source { padding-top: .6rem; border-top: 1px solid var(--line) }

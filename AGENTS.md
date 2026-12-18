@@ -72,7 +72,7 @@ Skip generated files, embedded artwork, `data/drops.json` and `data/loadouts.jso
 
 ## Preserve tool behavior
 
-- For EHP, use the player armor formula and separate damage layers. Check rank 30 presets against the individual Warframe profiles, including variant and rank bonuses. Keep comparison builds in memory. Run `node scripts/check-ehp.mjs` and, after building, `node scripts/browser.mjs --tool ehp`.
+- For EHP, use the player armor formula and separate damage layers. Overguard benefits from damage redirection and ignores armor and ordinary reduction. Spend a limited redirection pool only once across Overguard, active shields and health in that order. Check rank 30 presets against the individual Warframe profiles, including variant and rank bonuses. Keep comparison builds in memory. Run `node scripts/check-ehp.mjs` and, after building, `node scripts/browser.mjs --tool ehp`.
 
 - Keep non-guaranteed probabilities below 100%. Test formula changes against known values. Preserve Riven category restrictions, mutually exclusive stats, rank scaling and the frozen RV1 dictionary. R8 uses RV1, R0 uses RV2 and ranks 1–7 use RV3 with an explicit rank byte. Missing rank means R8. Run `node scripts/check-riven.mjs`.
 - Live Dashboard polls only while visible. Use `tools/dashboard-{data,panels,details,layout}.js` and `tools/dashboard.js`. Reuse tracker models and local preferences. For public recovery see `js/rotations.js`, `accounts/{rotations,rotation-recovery}.mjs` and `push/missions.mjs`. Preserve each section's source time and expiry. Test partial feeds, delayed responses, outages and both loading orders with `scripts/browser/{feeds,recovery}.mjs`.

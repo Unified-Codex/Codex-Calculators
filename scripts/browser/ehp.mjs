@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 export default async function ehp({$,page,overflow,width}) {
   const preset = $('#ehpPreset'), total = $('#ehpTotal'), pin = $('#ehpPin');
   const inputs = $('#ehpSources input'), targets = $('#ehpSources select');
+  const redirect = $('#ehpRedirection'), halo = $('#ehpHalo'), capacity = $('#ehpCapacity');
   const count = async expected => assert.equal(await total.textContent(), expected);
   const apply = async values => {
     for (const [id, value] of Object.entries(values)) await $('#ehp' + id).fill(String(value));
@@ -53,7 +54,7 @@ export default async function ehp({$,page,overflow,width}) {
   assert.equal(await preset.inputValue(), 'Hildryn Prime');
   assert.equal(await $('#ehpDelta').textContent(), '0 EHP (0%)');
   await $('#ehpClear').click();
-  for (const [field, value] of [[$('#ehpHealth'), ''], [$('#ehpArmor'), '-1'], [inputs, '100']]) {
+  for (const [field, value] of [[$('#ehpHealth'), ''], [$('#ehpArmor'), '-1'], [inputs, '100'], [redirect,'100'], [redirect,'-1']]) {
     const previous = await field.inputValue();
     await field.fill(value);
     await count('—');
@@ -62,6 +63,56 @@ export default async function ehp({$,page,overflow,width}) {
     await field.fill(previous);
     await count('3,400');
   }
+  assert(await capacity.isHidden() && await $('#ehpRedirectSummary').isHidden());
+  await apply({Overguard:1000});
+  await inputs.fill('50');
+  await count('7,000');
+  assert.equal(await $('#ehpGuardPart').innerText(), '1,000');
+  await halo.press('Enter');
+  await count('70,000');
+  assert.equal(await redirect.inputValue(), '90');
+  assert.equal(await halo.getAttribute('aria-pressed'), 'true');
+  assert.equal(await $('#ehpRedirected').innerText(), '63,000');
+  assert.equal(await $('#ehpGuardPart').innerText(), '10,000');
+  assert.equal(await $('#ehpGuardDR').innerText(), '90%');
+  assert.equal(await $('#ehpHealthDR').innerText(), '97.5%');
+  assert.equal(await $('#ehpShieldDR').innerText(), '97.5%');
+  await capacity.fill('-1');
+  await count('—');
+  assert(await pin.isDisabled() && await $('#ehpError').isVisible());
+  await capacity.fill('0');
+  await count('7,000');
+  await capacity.fill('2000');
+  await count('9,000');
+  assert.equal(await $('#ehpGuardPart').innerText(), '3,000');
+  assert.equal(await $('#ehpGuardDR').innerText(), '66.67%');
+  assert.equal(await $('#ehpHealthDR').innerText(), '75%');
+  await capacity.fill('9500');
+  await count('16,500');
+  assert.equal(await $('#ehpShieldPart').innerText(), '2,500');
+  await pin.click();
+  await $('#ehpBypass').check();
+  await count('14,500');
+  assert.equal(await $('#ehpHealthPart').innerText(), '4,500');
+  assert.equal(await $('#ehpDelta').innerText(), '0 EHP (0%)');
+  await halo.click();
+  await count('5,000');
+  assert(await capacity.isHidden());
+  await redirect.fill('50');
+  await count('10,000');
+  assert.equal(await $('#ehpGuardPart').innerText(), '2,000');
+  await $('#ehpReset').click();
+  assert.equal(await redirect.inputValue(), '0');
+  assert.equal(await capacity.inputValue(), '');
+  await $('#ehpRestore').click();
+  await count('14,500');
+  assert.equal(await capacity.inputValue(), '9500');
+  assert.equal(await redirect.inputValue(), '90');
+  await $('#ehpBypass').uncheck();
+  await capacity.fill('');
+  await count('70,000');
+  await $('#ehpClear').click();
+  await $('#ehpReset').click();
   await apply({Health:0, Armor:0, Shields:0, Overguard:0});
   await count('0');
   await apply({Health:1000});
@@ -88,6 +139,7 @@ export default async function ehp({$,page,overflow,width}) {
   }
   assert(await overflow() <= 2);
   if (width === 1440 || width === 393) {
+    await apply({Overguard:1000, Redirection:90, Capacity:2000});
     const failures = await page.evaluate(async () => {
       const language = document.getElementById('rivenLanguage'), saved = language.value;
       const missing = [];
@@ -106,6 +158,9 @@ export default async function ehp({$,page,overflow,width}) {
         if (dr.getAttribute('aria-label') !== words.source.replace('{n}', new Intl.NumberFormat(lang).format(1)))
           missing.push(lang + ' DR label');
         if (app.querySelector('#ehpPreset').value !== 'Hildryn Prime') missing.push(lang + ' preset');
+        if (app.querySelector('#ehpCapacity').placeholder !== words.unlimited ||
+            app.querySelector('#ehpGuardPart').textContent !== new Intl.NumberFormat(lang).format(3000))
+          missing.push(lang + ' redirection');
         if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)
           missing.push(lang + ' overflow');
       }

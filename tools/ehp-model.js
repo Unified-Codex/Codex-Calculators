@@ -8,8 +8,9 @@ window.ehpModel = (() => {
   const validStat = value => Number.isFinite(value) && value >= 0 && value <= maxStat;
   const validPercent = value => Number.isFinite(value) && value >= 0 && value < 100;
 
-  function calculate({health, armor, shields, overguard, sources = []}, bypass = false) {
+  function calculate({health, armor, shields, overguard, sources = [], redirection = 0, capacity = null}, bypass = false) {
     if (![health, armor, shields, overguard].every(validStat) ||
+        !validPercent(redirection) || (capacity !== null && !validStat(capacity)) ||
         !Array.isArray(sources) || sources.length > maxSources) return null;
 
     let healthTaken = 300 / (300 + armor);
@@ -21,13 +22,27 @@ window.ehpModel = (() => {
       if (source.target !== 'health') shieldTaken *= remaining;
     }
 
-    const healthEhp = health / healthTaken;
-    const shieldEhp = bypass ? 0 : shields / shieldTaken;
-    // Overguard is a separate pool. No armor or conventional DR applies to it.
+    // Redirection happens before layer-specific mitigation. For each point that
+    // gets through a 90% Halo, nine are spent from the same Halo across layers.
+    const divertedPerPoint = redirection / (100 - redirection);
+    let remaining = capacity ?? Infinity, redirected = 0;
+    function protect(base) {
+      const diverted = Math.min(remaining, base * divertedPerPoint);
+      remaining -= diverted;
+      redirected += diverted;
+      return base + diverted;
+    }
+    // Overguard ignores armor and ordinary reduction. A bypassed layer spends nothing.
+    const guardEhp = protect(overguard);
+    const shieldEhp = bypass ? 0 : protect(shields / shieldTaken);
+    const healthEhp = protect(health / healthTaken);
     return {
-      health: healthEhp, shields: shieldEhp, overguard,
-      total: healthEhp + shieldEhp + overguard,
-      healthTaken, shieldTaken, armorReduction: armor / (armor + 300)
+      health: healthEhp, shields: shieldEhp, overguard: guardEhp, redirected,
+      total: healthEhp + shieldEhp + guardEhp,
+      healthTaken: healthEhp ? health / healthEhp : healthTaken,
+      shieldTaken: shieldEhp ? shields / shieldEhp : shieldTaken,
+      guardTaken: guardEhp ? overguard / guardEhp : 1,
+      armorReduction: armor / (armor + 300)
     };
   }
 

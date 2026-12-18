@@ -7,6 +7,8 @@
 
   const model = window.ehpModel, frames = window.ehpFrames;
   const preset = el('Preset'), sources = el('Sources'), bypass = el('Bypass');
+  const redirection = el('Redirection'), capacity = el('Capacity'), halo = el('Halo');
+  const haloPercent = 90;
   const fields = {health:el('Health'), shields:el('Shields'), armor:el('Armor'), overguard:el('Overguard')};
   const rings = app.querySelectorAll('[data-layer]');
   // Both drafts stay in this view. Nothing is sent to a profile or written to storage.
@@ -51,6 +53,8 @@
   function load(build) {
     preset.value = build.name;
     for (const [key, field] of Object.entries(fields)) field.value = build[key];
+    redirection.value = build.redirection;
+    capacity.value = build.capacity ?? '';
     sources.replaceChildren();
     for (const source of build.sources) addSource(source);
     localizeRows();
@@ -60,12 +64,12 @@
   function reset() {
     const name = preset.value;
     const [health, shields, armor] = frames[name];
-    load({name, health, shields, armor, overguard:0, sources:[{percent:0, target:'both'}]});
+    load({name, health, shields, armor, overguard:0, redirection:0, sources:[{percent:0, target:'both'}]});
   }
 
   function readBuild() {
     let message = '';
-    function read(field, valid, error) {
+    function read(field, valid, error, hint) {
       const value = field.valueAsNumber;
       if (!valid(value)) {
         field.setAttribute('aria-invalid', 'true');
@@ -73,18 +77,31 @@
         message ||= error;
       } else {
         field.removeAttribute('aria-invalid');
-        field.removeAttribute('aria-describedby');
+        if (hint) field.setAttribute('aria-describedby', hint);
+        else field.removeAttribute('aria-describedby');
       }
       return value;
     }
     const build = {name:preset.value};
+    const statError = words.statError.replace('{max}', number.format(model.maxStat));
     for (const [key, field] of Object.entries(fields)) {
-      build[key] = read(field, model.validStat, words.statError.replace('{max}', number.format(model.maxStat)));
+      build[key] = read(field, model.validStat, statError);
     }
     build.sources = [...sources.children].map(row => ({
       percent:read(row.querySelector('input'), model.validPercent, words.drError),
       target:row.querySelector('select').value
     }));
+    build.redirection = read(redirection, model.validPercent, words.drError, 'ehpRedirectHint');
+    const active = build.redirection > 0 && model.validPercent(build.redirection);
+    halo.setAttribute('aria-pressed', String(build.redirection === haloPercent));
+    el('CapacityRow').hidden = !active;
+    if (active && (capacity.value || capacity.validity.badInput)) {
+      build.capacity = read(capacity, model.validStat, statError);
+    } else {
+      capacity.removeAttribute('aria-invalid');
+      capacity.removeAttribute('aria-describedby');
+      build.capacity = null;
+    }
     el('Error').textContent = message;
     return message ? null : build;
   }
@@ -117,7 +134,9 @@
     el('ArmorDR').textContent = result ? reduction(1 - result.armorReduction) : '';
     el('HealthDR').textContent = result && build.health ? reduction(result.healthTaken) : '—';
     el('ShieldDR').textContent = result?.shields ? reduction(result.shieldTaken) : '—';
-    el('GuardDR').textContent = result?.overguard ? percent.format(0) : '—';
+    el('GuardDR').textContent = result?.overguard ? reduction(result.guardTaken) : '—';
+    el('RedirectSummary').hidden = !result || !build.redirection;
+    el('Redirected').textContent = amount(result?.redirected);
     el('HealthPart').textContent = amount(result?.health);
     el('ShieldPart').textContent = amount(result?.shields);
     el('GuardPart').textContent = amount(result?.overguard);
@@ -137,6 +156,8 @@
     number = new Intl.NumberFormat(lang, {maximumFractionDigits:2});
     percent = new Intl.NumberFormat(lang, {style:'percent', maximumFractionDigits:2});
     scientific = new Intl.NumberFormat(lang, {notation:'scientific', maximumFractionDigits:3});
+    capacity.placeholder = words.unlimited;
+    el('HaloValue').textContent = percent.format(haloPercent / 100);
     for (const node of app.querySelectorAll('[data-ehp]')) node.textContent = words[node.dataset.ehp];
     localizeRows();
   }
@@ -150,6 +171,13 @@
   preset.addEventListener('change', reset);
   el('Reset').addEventListener('click', reset);
   sources.addEventListener('input', draw);
+  capacity.max = model.maxStat;
+  capacity.addEventListener('input', draw);
+  redirection.addEventListener('input', draw);
+  halo.addEventListener('click', () => {
+    redirection.value = redirection.valueAsNumber === haloPercent ? 0 : haloPercent;
+    draw();
+  });
   bypass.addEventListener('change', draw);
   el('Add').addEventListener('click', () => {
     const input = addSource();

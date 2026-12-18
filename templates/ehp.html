@@ -44,12 +44,30 @@
           <div id="ehpSources"></div>
           <template id="ehpSource">
             <div class="ehp-source">
-              <label dir="ltr"><input type="number" min="0" step="any" inputmode="decimal" required><span aria-hidden="true">%</span></label>
+              <div class="ehp-percent" dir="ltr"><input type="number" min="0" step="any" inputmode="decimal" required><span aria-hidden="true">%</span></div>
               <select></select>
               <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
             </div>
           </template>
           <p data-ehp="stack"></p>
+        </div>
+        <div class="ehp-extra ehp-redirection">
+          <h2><label for="ehpRedirection" data-ehp="redirection"></label></h2>
+          <div class="ehp-redirect-controls">
+            <div class="ehp-percent" dir="ltr">
+              <input id="ehpRedirection" type="number" min="0" step="any" inputmode="decimal" required aria-describedby="ehpRedirectHint">
+              <span aria-hidden="true">%</span>
+            </div>
+            <button id="ehpHalo" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h3c5 0 5-14 10-14h3m-4-4 4 4-4 4M4 5h3c1 0 2 .7 3 2m4 10c1 1.3 2 2 3 2h3m-4-4 4 4-4 4"/></svg>
+              <span data-ehp="halo"></span><bdi id="ehpHaloValue"></bdi>
+            </button>
+          </div>
+          <p id="ehpRedirectHint" data-ehp="redirectHint"></p>
+          <label id="ehpCapacityRow" hidden>
+            <span data-ehp="capacity"></span>
+            <input id="ehpCapacity" type="number" min="0" step="any" inputmode="decimal" dir="ltr">
+          </label>
         </div>
         <p id="ehpError" role="alert"></p>
       </section>
@@ -77,13 +95,17 @@
         </div>
         <div class="ehp-detail">
           <table class="ehp-breakdown">
-            <thead><tr><th scope="col" data-ehp="layer"></th><th scope="col" data-ehp="reduction"></th><th scope="col">EHP</th></tr></thead>
+            <thead><tr><th scope="col" data-ehp="layer"></th><th scope="col" data-ehp="mitigation"></th><th scope="col">EHP</th></tr></thead>
             <tbody>
               <tr class="ehp-hp"><th scope="row" data-ehp="health"></th><td id="ehpHealthDR"></td><td id="ehpHealthPart"></td></tr>
               <tr class="ehp-shield"><th scope="row" data-ehp="shields"></th><td id="ehpShieldDR"></td><td id="ehpShieldPart"></td></tr>
               <tr class="ehp-guard"><th scope="row" data-ehp="overguard"></th><td id="ehpGuardDR"></td><td id="ehpGuardPart"></td></tr>
             </tbody>
           </table>
+          <div id="ehpRedirectSummary" hidden>
+            <span data-ehp="redirected"></span>
+            <strong id="ehpRedirected" dir="ltr"></strong>
+          </div>
           <label class="ehp-bypass"><input type="checkbox" id="ehpBypass"><span data-ehp="bypass"></span></label>
           <button type="button" id="ehpPin">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 6 6M16 4l-6 6-4 1-2 2 7 7 2-2 1-4 6-6M7.5 16.5 2 22"/></svg>
@@ -104,6 +126,7 @@
       <p data-ehp="healthInfo"></p>
       <p data-ehp="shieldInfo"></p>
       <p data-ehp="guardInfo"></p>
+      <p data-ehp="redirectInfo"></p>
       <p data-ehp="limits"></p>
     </details>
   </div>
