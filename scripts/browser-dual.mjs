@@ -114,7 +114,11 @@ async function update(page,site,dir){
   await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
   await waitForCheck(page,'Installer did not finish',async()=>!!(await navigator.serviceWorker.ready).waiting,{timeout:25000});
   await page.locator('#pwaUpdateMessage').filter({hasText:'v'+expected+' '}).waitFor();
-  await page.locator('#pwaUpdateNow').click();
+  // The app removes the update marker during boot. Observe the replacement
+  // document before clicking so the version check never probes the old page.
+  const committed=page.waitForURL(url=>url.origin===site.origin&&url.searchParams.get('_codex_update')===expected,
+    {waitUntil:'commit',timeout:20000});
+  await Promise.all([committed,page.locator('#pwaUpdateNow').click()]);
   await page.locator('meta[name="riven-version"][content="'+expected+'"]').waitFor({state:'attached'});
   await waitForCatalogs(page);
   await waitForCheck(page,'Waiting for the new worker to take control',async release=>{
