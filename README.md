@@ -56,7 +56,7 @@ Install through your browser's app menu or Add to Home Screen. Let the first onl
 
 ## Data and privacy
 
-Settings, saved builds and weekly progress use browser storage. The site uses Google Fonts and GoatCounter for the typeface and aggregate visits. Feedback uses Cloudflare Turnstile and a feedback endpoint. These services receive normal network requests. Do not include sensitive information in feedback.
+Settings, saved builds and weekly progress use browser storage. The site uses Google Fonts and GoatCounter for the typeface and aggregate visits. Feedback uses Cloudflare Turnstile and a feedback endpoint. Signed-in feedback includes your public username if you have one. Check **Submit anonymously** to omit it. These services receive normal network requests. Do not include sensitive information in feedback.
 
 Every four hours GitHub Actions checks [DE drop tables](https://www.warframe.com/droptables), [WFCD equipment](https://github.com/WFCD/warframe-items) and DE Public Export. The equipment job runs at minute 17 and drops at minute 43 UTC. New Riven entries must match the two equipment feeds by name, internal ID and category. Existing stat bases and manual exceptions are preserved. The frame catalog can fill a gap in the randomizer when all three frame component blueprints are in the drop tables. Changed catalogs are staged on a temporary branch. The release workflow verifies the exact commit, fast-forwards main, deploys and verifies Unified Tools on Cloudflare, then publishes and verifies the Pages redirect. The scheduled release retries a failed deployment. Data updates are independent of site versions.
 

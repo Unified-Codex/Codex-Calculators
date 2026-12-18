@@ -1,3 +1,4 @@
+import {checkDisclaimers} from './browser/disclaimers.mjs';
 import sitewide from './browser/sitewide.mjs';
 import {checkToolIcons} from './browser/icons.mjs';
 import widescreen,{checkDisplay,layoutDisplays} from './browser/widescreen.mjs';
@@ -99,10 +100,16 @@ async function checkTools(){
       try{await page.waitForFunction(fn)}
       catch(error){throw new Error(String(fn)+' · '+error.message,{cause:error})}
     };
-    async function welcome(){if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click();if(await $('#accountTipClose').isVisible())await $('#accountTipClose').click()}
+    async function welcome(){
+      if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click();
+      if(await $('#accountTipClose').isVisible()){
+        await $('#accountTipClose').click();
+        await $('#supportTipClose').click();
+      }
+    }
     await welcome();
     if(targets.includes('dashboard')){
-      stage='v8 first run and order migration';
+      stage='first-visit tips and order migration';
       await startup(browser,url,width);
     }
     if(targets.includes('teshin')){
@@ -217,6 +224,7 @@ async function checkTools(){
       return route.fulfill({contentType:'application/javascript',body:"window.turnstile={render(node,opts){window.failWidget=opts['error-callback'];window.verifyWidget=opts.callback;node.dataset.mounted='yes';return 1},remove(){delete document.querySelector('#feedbackTurnstile').dataset.mounted},reset(){}}"});
     });
     await $('#feedbackOpen').click();
+    assert(await $('#feedbackIdentity').isHidden()&&await $('#feedbackAnonymous').isHidden());
     await wait(()=>document.querySelector('#feedbackDialog').textContent.includes('Could not load spam verification.'));
     await $('#feedbackClose').click();
     await $('#feedbackOpen').click();
@@ -288,9 +296,9 @@ async function checkTools(){
     await checkToolIcons(page);
     const account=$('#calculatorHome .tm + #accountLink');
     assert(await account.isVisible());
-    assert.equal(await account.innerText(),'Account');
+    assert.equal(await account.innerText(),'Account & Friends');
     assert.equal(await account.getAttribute('href'),'?account=1');
-    assert.deepEqual(await $('.codex-policies a').evaluateAll(links=>links.map(a=>a.href)),[url+'privacy.html',url+'terms.html']);
+    assert.equal(await $('#calculatorHome .codex-policies,#calculatorHome .ai-disclaimer-footer,#calculatorHome #disclaimersOpen').count(),0);
     assert(await account.evaluate(a=>{
       const r=a.getBoundingClientRect(),icon=a.querySelector('svg').getBoundingClientRect();
       return r.width>=44 && r.height>=44 && icon.width>=16 && r.right<=innerWidth &&
@@ -303,6 +311,7 @@ async function checkTools(){
     assert.equal(await $('#ac').getAttribute('title'),'Total Accounts Created');
     assert.equal(await $('#ac b').innerText(),'42');
     assert.equal(accountRequests,1);
+    await checkDisclaimers(page,'#versionPopup');
     const publicVersion=await page.evaluate(()=>self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION);
     assert.equal(await $('#patchCurrentVersion').innerText(),'v'+publicVersion);
     const newestNote=await page.evaluate(()=>JSON.parse(document.querySelector('#patchNotesData').textContent)[0].version);

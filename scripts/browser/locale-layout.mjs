@@ -72,7 +72,12 @@ export async function auditLayout({browser,setup,open,destination}){
       }
       await app.locator('#calculatorHome').waitFor();
       const body=app.locator('body');
-      await body.evaluate(()=>{for(const id of ['shareWelcomeClose','accountTipClose'])document.getElementById(id)?.click()});
+      const tour=app.locator('#supportTip p,#supportTipClose');
+      const original=await tour.allTextContents();
+      assert.equal(original.length,4);
+      if(!signed){
+        for(const id of ['shareWelcomeClose','accountTipClose','supportTipClose'])await app.locator('#'+id).click();
+      }
       for(const lang of ['en',...languages]){
         const label=[mode,width,lang].join(' ');
         await app.locator('#rivenLanguage').selectOption(lang,{force:true});
@@ -81,6 +86,11 @@ export async function auditLayout({browser,setup,open,destination}){
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),label+' shell');
         await app.locator('#versionBtn').evaluate(button=>button.click());
         await app.locator('#versionPopup').waitFor();
+        const texts=await body.evaluate((_,keys)=>keys.map(key=>window.rivenLongTranslate(key)),
+          ['Account & Friends','Disclaimers',...original]);
+        assert.equal(await page.locator(signed?'#accountFriendsLabel':'#accountLink').textContent(),texts[0],label+' account');
+        assert.equal(await page.locator('#disclaimersOpen').textContent(),texts[1],label+' disclaimers');
+        assert.deepEqual(await tour.allTextContents(),texts.slice(2),label+' support tip');
         assert(await body.evaluate((_,lang)=>{
           const note=JSON.parse(document.getElementById('patchNotesData').textContent)[0];
           const text=lang==='en'?note.content:note.translations?.[lang];

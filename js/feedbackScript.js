@@ -1,5 +1,5 @@
 
-function codexFeedbackDialog(onClose,verification){
+function codexFeedbackDialog(onClose,translations,getPublicName){
   'use strict';
   const lifetime=new AbortController();
   const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
@@ -9,6 +9,22 @@ function codexFeedbackDialog(onClose,verification){
   const send=document.getElementById('feedbackSend'),status=document.getElementById('feedbackStatus');
   const count=document.getElementById('feedbackCount'),website=document.getElementById('feedbackWebsite');
   if(!dialog||(!open&&!onClose))return;
+  const identity=document.getElementById('feedbackIdentity'),anonymous=document.getElementById('feedbackAnonymous');
+  const author=document.getElementById('feedbackAuthor');
+  const translate=key=>translations?.[key]?.[document.documentElement.lang]||window.rivenLongTranslate?.(key)||key;
+  // No sign-in credentials are sent to the feedback service. An optional
+  // public signature is part of the message, never proof of identity.
+  let username='';
+  const signature=()=>username&&!anonymous.checked?'\n\n— `'+username+'`':'';
+  function updateIdentity(){
+    const limit=1500-signature().length;
+    count.textContent=message.value.length+' / '+limit;
+    count.classList.toggle('feedback-over',message.value.trim().length>limit);
+    if(!getPublicName)return;
+    document.getElementById('feedbackAnonymousLabel').textContent=translate('Submit anonymously');
+    author.hidden=!signature();
+    author.textContent=author.hidden?'':translate('Send as {name}').replace('{name}','\u2066'+username+'\u2069');
+  }
   const labels={
   "ko": ["의견 보내기","건의 사항, 버그 또는 일반 의견을 보내 주세요.","분류","내용","여기에 의견을 입력하세요…","의견 보내기","전송 중…","감사합니다! 의견을 보냈습니다.","의견을 보내지 못했습니다. 다시 시도하세요.","5~1500자를 입력하세요.","다음 의견을 보내기 전에 잠시 기다려 주세요.","일반 의견","버그 신고","기능 제안","닫기","스팸 방지 인증"],
   "tr": ["Geri bildirim gönder","Öneriler, hata bildirimleri veya genel görüşler.","Kategori","Mesaj","Görüşlerinizi buraya yazın…","Geri bildirim gönder","Gönderiliyor…","Teşekkürler! Geri bildiriminiz gönderildi.","Geri bildirim gönderilemedi. Tekrar deneyin.","Lütfen 5–1500 karakter girin.","Yeni bir mesaj göndermeden önce lütfen bekleyin.","Genel geri bildirim","Hata bildirimi","Özellik önerisi","Kapat","Spam doğrulaması"],
@@ -42,12 +58,14 @@ function codexFeedbackDialog(onClose,verification){
   function fmt(sec){return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;}
   function updateButton(){
     const sec=timeLeft();send.disabled=sending||sec>0||!configured();
+    anonymous.disabled=sending||!username;
     if(sending){send.textContent=language()[6];return;}
     if(sec>0){send.textContent=`${language()[10]} (${fmt(sec)})`;return;}
     send.textContent=configured()?language()[5]:'Verification setup required';
   }
   function localize(){
     const L=language();
+    updateIdentity();
     close.setAttribute('aria-label',L[14]);verifySlot.setAttribute('aria-label',L[15]);
     if(open)open.textContent=L[0];document.getElementById('feedbackTitle').textContent=L[0];document.getElementById('feedbackIntro').textContent=L[1];document.getElementById('feedbackCategoryLabel').textContent=L[2];document.getElementById('feedbackMessageLabel').textContent=L[3];message.placeholder=L[4];[...category.options].forEach((o,i)=>o.textContent=L[11+i]);updateButton();
     const retry=document.getElementById('feedbackRetry');
@@ -59,11 +77,12 @@ function codexFeedbackDialog(onClose,verification){
   function feedback(key){
     statusKey=key;
     let text=language()[key]||'';
+    if(key===9)text=text.replace('1500',String(1500-signature().length));
     if(key===10)text=timeLeft()?text+' ('+fmt(timeLeft())+')':'';
     if(key==='retry')text=retryWords()[0];
     if(key==='verify'){
       const prompt='Complete spam verification before submitting.';
-      text=window.rivenLongTranslate?.(prompt)||verification?.[document.documentElement.lang]||prompt;
+      text=translate(prompt);
     }
     status.textContent=text;status.className=key===7?'feedback-success':'feedback-error';
   }
@@ -134,6 +153,15 @@ function codexFeedbackDialog(onClose,verification){
   }
   let countdown;
   function show(){
+    if(getPublicName){
+      const publicName=getPublicName();
+      const next=typeof publicName==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(publicName)?publicName:'';
+      // Preserve anonymity when returning to a draft, including after a slow profile read.
+      if(!next)anonymous.checked=true;
+      else if(next!==username)anonymous.checked=!!message.value;
+      username=next;
+      identity.hidden=false;
+    }
     lastFocus=document.activeElement;localize();dialog.hidden=false;feedback('');mountChallenge();updateButton();message.focus();
     clearInterval(countdown);
     countdown=setInterval(()=>{if(expiry)updateButton()},1000);
@@ -144,21 +172,28 @@ function codexFeedbackDialog(onClose,verification){
   }
   open?.addEventListener('click',show);close.addEventListener('click',hide);
   dialog.addEventListener('click',event=>{if(event.target===dialog)hide();});
-  document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}},{signal:lifetime.signal});
-  message.addEventListener('input',()=>{count.textContent=`${message.value.length} / 1500`;feedback('');});
+  document.addEventListener('keydown',event=>{if(dialog.hidden)return;if(event.key==='Escape'){hide();return;}if(event.key==='Tab'){const nodes=[...dialog.querySelectorAll('button,select,textarea,input[type=checkbox]')].filter(el=>!el.disabled);const first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}},{signal:lifetime.signal});
+  message.addEventListener('input',()=>{updateIdentity();feedback('')});
+  anonymous.addEventListener('change',()=>{updateIdentity();feedback('')});
   document.addEventListener('codex-language-changed',localize,{signal:lifetime.signal});
+  // Never substitute a new name into an existing draft or keep a removed one.
+  if(getPublicName)document.addEventListener('codex-profile-changed',()=>{
+    if(!username||username===getPublicName())return;
+    username='';anonymous.checked=true;updateIdentity();updateButton();
+  },{signal:lifetime.signal});
   window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}},{signal:lifetime.signal});
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(sending)return;
     const draft=message.value,selected=category.value,body=draft.trim();
-    if(body.length<5||body.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(9);return;}
+    const signedBody=body+signature();
+    if(body.length<5||signedBody.length>1500||!/[\p{L}\p{N}]/u.test(body)||/^(.)\1{4,}$/su.test(body)){feedback(9);return;}
     if(timeLeft()>0){feedback(10);updateButton();return;}
     if(!challengeToken){feedback('verify');return;}
     sending=true;updateButton();feedback('');
     const ctrl=activeRequest=new AbortController();
     const timeout=setTimeout(()=>ctrl.abort(),15000);
     try{
-      const result=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:selected,message:body,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
+      const result=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:selected,message:signedBody,website:website.value,turnstileToken:challengeToken}),signal:ctrl.signal});
       const answer=await result.json().catch(()=>({}));
       if(lifetime.signal.aborted)return;
       if(result.status===429){const retry=Number(result.headers.get('Retry-After'))||600;expiry=Date.now()+retry*1000;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{};feedback(10);return;}
@@ -166,7 +201,7 @@ function codexFeedbackDialog(onClose,verification){
       expiry=Date.now()+COOLDOWN_MS;try{localStorage.setItem(STORAGE_KEY,String(expiry));}catch{}
       // The user may already be drafting a second message while awaiting the first.
       if(message.value===draft&&category.value===selected){
-        form.reset();count.textContent='0 / 1500';
+        form.reset();anonymous.checked=!username;updateIdentity();
       }
       feedback(7);
     }catch{feedback(8);}

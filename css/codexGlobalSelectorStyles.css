@@ -22,12 +22,9 @@
 }
 
 #calculatorHome .calc-topline>.tm:has(+.codex-sign-in){margin-inline-end:0}
-#calculatorHome .codex-sign-in{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-weight:600;text-decoration:none;margin-inline-end:auto}
+#calculatorHome .codex-sign-in{display:inline-flex;min-width:0;overflow-wrap:anywhere;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-weight:600;text-decoration:none;margin-inline-end:auto}
 #calculatorHome .codex-sign-in svg{color:var(--acc);flex:none}
 #calculatorHome .codex-sign-in:is(:hover,:focus-visible),#accountTipClose:hover{border-color:var(--acc);color:var(--acc)}
-#calculatorHome .codex-policies{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:.88rem;margin-block:8px}
-#calculatorHome .codex-policies a{color:var(--mute)}
-#calculatorHome .codex-policies a:hover{color:var(--acc)}
 /* The callout takes its own row so the tip never covers a tool or selector. */
 #accountTip{position:relative;order:1;flex-basis:100%;grid-column:1/-1;max-width:min(29rem,100%);box-sizing:border-box;padding:16px 18px;margin-block:4px 10px;border:1px solid var(--acc);border-radius:14px;box-shadow:0 12px 26px #0002;background:var(--panel);color:var(--text);text-align:start;line-height:1.45;overflow-wrap:anywhere}
 #accountTip::before{content:'';position:absolute;top:-7px;left:clamp(20px,var(--pointer),calc(100% - 20px));width:12px;height:12px;background:var(--panel);border-left:1px solid var(--acc);border-top:1px solid var(--acc);transform:translateX(-50%) rotate(45deg)}

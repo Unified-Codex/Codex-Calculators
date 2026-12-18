@@ -1,6 +1,6 @@
 <button id="openInbox" type="button" aria-haspopup="dialog" hidden>
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7.5" r="3.8"/><path d="M2 20v-1.3A4.7 4.7 0 0 1 6.7 14h4.6a4.7 4.7 0 0 1 4.7 4.7V20M16 4a3.8 3.8 0 0 1 0 7.1M18.3 14.3a4.7 4.7 0 0 1 3.7 4.6V20"/></svg>
-  <span data-inbox="friends"></span><b id="inboxBadge" hidden></b>
+  <span id="accountFriendsLabel"></span><b id="inboxBadge" hidden></b>
 </button>
 <dialog class="panel" id="shareDialog" aria-labelledby="inboxTitle">
   <div class="inbox-bar">
@@ -13,6 +13,7 @@
   <div id="shareTabs" class="inbox-bar">
     <button id="friendsTab" type="button" aria-controls="friendPane" aria-pressed="true"></button>
     <button id="inboxTab" type="button" aria-controls="inboxPane" aria-pressed="false"></button>
+    <button id="accountTab" type="button" aria-controls="accountPane" aria-pressed="false" data-t="19"></button>
     <button id="inboxRefresh" type="button" data-inbox="refresh"></button>
   </div>
   <p id="inboxStatus" role="status"></p>
@@ -28,6 +29,23 @@
   <div id="inboxPane" hidden>
     <div id="inboxList"></div>
     <small data-inbox="expires"></small>
+  </div>
+  <div id="accountPane" hidden>
+    <div id="publicProfile" hidden>
+      <p><span data-handle="label"></span> <bdi id="profileValue" dir="ltr"></bdi></p>
+      <button id="chooseHandle" aria-haspopup="dialog" data-handle="title"></button>
+      <p id="profileHint" data-handle="hint"></p>
+    </div>
+    <div id="accountPolicies"></div>
+    <h2 data-t="22"></h2>
+    <p id="deleteDescription" data-t="23"></p>
+    <label for="confirmDelete" data-t="24"></label>
+    <input id="confirmDelete" aria-describedby="deleteDescription" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6">
+    <p id="deleteError" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="cancelDelete" data-t="25"></button>
+      <button type="button" id="remove" data-t="22" disabled></button>
+    </div>
   </div>
   <div id="shareCompose" hidden>
     <p id="shareAuthor"></p>

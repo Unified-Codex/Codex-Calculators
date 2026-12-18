@@ -14,11 +14,9 @@
     const id=saved==='home'||known(saved)?saved:'dashboard';
     return isHidden(id)?'home':id;
   }
-  let pending=true;
-  try{pending=localStorage.getItem(tour)!=='seen'}catch{
-    // A disabled store must not override an explicit route or block access.
-    try{pending=sessionStorage.getItem(tour)!=='seen'}catch{}
-  }
+  // A guest tour belongs to the first document only. Account preferences
+  // remain in the verified frame and have their own Dashboard introduction.
+  let pending=window.codexMemory?.firstVisit??!!window.codexFirstVisit;
   function seen(){
     pending=false;
     try{localStorage.setItem(tour,'seen')}catch{try{sessionStorage.setItem(tour,'seen')}catch{}}
@@ -27,6 +25,7 @@
   const link=new URL(location.href).searchParams.get('tool');
   const view=known(link)?link:/(?:^|[#&])setup=/.test(location.hash)?'riven':
     link!==null?'home':pending?'dashboard':preferred();
+  if(view!=='dashboard')pending=false;
   // A forced first visit must agree with the default shown on both screens.
   // Direct links and choices made after the walkthrough keep their own defaults.
   if(link===null&&view==='dashboard'&&!isHidden('dashboard')){

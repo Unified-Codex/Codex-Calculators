@@ -207,7 +207,8 @@
     const feedback=document.createElement('template');
     feedback.id='accountFeedback';
     feedback.content.append(document.getElementById('feedbackDialog'));
-    document.body.replaceChildren(controls.content,feedback,document.getElementById('pwaUpdateNotice'));
+    controls.content.getElementById('accountPolicies').append(document.getElementById('disclaimersOpen'));
+    document.body.replaceChildren(controls.content,feedback,document.getElementById('legalDialogs'),document.getElementById('pwaUpdateNotice'));
     visible();
     void load(account.querySelector('script[src*="profile"]')).catch(()=>{
       window.codexOpening?.cancel();

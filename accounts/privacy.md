@@ -1,6 +1,6 @@
 # Unified Tools · Privacy Policy
 
-Last updated December 16, 2026
+Last updated December 18, 2026
 
 Unified Tools is a free collection of Warframe tools maintained by Unified Codex.
 
@@ -38,7 +38,7 @@ The account service uses a short-lived sign-in cookie and a secure, HTTP-only se
 
 ## 7. Feedback, public usernames and multiplayer
 
-Feedback you submit, including its category and message, is forwarded through Discord separately from your account. Cloudflare Turnstile helps prevent spam. Leave private information and login details out of feedback. Portau temporarily handles multiplayer lobbies and game state so players can connect and play. Solo games and rooms joined by code do not require a profile or affect your friend match record.
+Feedback is forwarded through Discord with its category and message. If you are signed in and have a public Unified Tools username, it is included in the message by default. Select “Submit anonymously” to leave it out. Guest feedback and feedback from accounts without a public username have no automatic signature. Cloudflare Turnstile helps prevent spam. Leave private information and login details out of feedback. Portau temporarily handles multiplayer lobbies and game state so players can connect and play. Solo games and rooms joined by code do not require a profile or affect your friend match record.
 
 Your optional Unified Tools username is public. Existing Portau usernames now apply across the site. Cloudflare stores your username with a separate identifier linked to your account. Only friends can send each other setups, filters and plans through Unified Tools. Cloudflare stores the sender, recipient, content and creation time for pending shares for up to 30 days. The recipient sees your username before accepting. Accepted copies can remain in the recipient’s account after you erase your profile. Other players can find you by exact username and send a friend request. Use a name you are comfortable sharing. Your email and Google or Discord details stay private.
 
@@ -52,6 +52,6 @@ The site uses HTTPS for account requests. The account server handles authenticat
 
 ## 9. Managing and deleting your data
 
-Your account and synced settings are retained until you delete the account. You can change synced preferences in the tools and update profile information with Google or Discord. To delete your Unified Tools account, sign in, open **Account**, type **DELETE** and choose **Delete account**. If prompted, sign out and sign back in first. Confirm within ten minutes of signing in.
+Your account and synced settings are retained until you delete the account. You can change synced preferences in the tools and update profile information with Google or Discord. To delete your Unified Tools account, sign in, open **Account &amp; Friends**, select **Account**, type **DELETE** and choose **Delete account**. If prompted, sign out and sign back in first. Confirm within ten minutes of signing in.
 
 Deletion removes your account record and synced settings and invalidates its sessions. Your Google or Discord account, local browser settings and previously submitted feedback remain unchanged. To remove local settings, clear this site’s data in your browser. The lifetime signup count retains only a number. Operational logs, expired session records and backup copies may remain until their respective retention periods end. Signing in again creates a new account.

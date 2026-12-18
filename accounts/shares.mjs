@@ -11,7 +11,7 @@ function inboxLabelsUpdate(){
   const w=inboxText();
   for(const el of document.querySelectorAll('[data-inbox]'))el.textContent=w[el.dataset.inbox];
   const draft=inboxPage==='compose'?shareDraft:null;
-  const type=draft?w[draft.kind]:inboxPage==='inbox'?w.inbox:w.friends;
+  const type=draft?w[draft.kind]:inboxPage==='account'?words[19]:inboxPage==='inbox'?w.inbox:w.friends;
   $('inboxTitle').textContent=draft?.title||type;
   $('shareKind').hidden=!draft?.title||draft.title===type;
   $('shareKind').textContent=$('shareKind').hidden?'':type;
@@ -21,7 +21,9 @@ function inboxLabelsUpdate(){
   $('friendsTab').textContent=w.friends+(incomingCount?' ('+incomingCount+')':'');
   $('inboxTab').textContent=w.inbox+(inboxCount?' ('+inboxCount+')':'');
   shareTrigger.toggleAttribute('data-waiting',total>0);
-  shareTrigger.title=[w.friends,incomingCount&&w.incoming+' ('+incomingCount+')',
+  const label=accountFriends[document.documentElement.lang]||'Account & Friends';
+  $('accountFriendsLabel').textContent=label;
+  shareTrigger.title=[label,incomingCount&&w.incoming+' ('+incomingCount+')',
     inboxCount&&w.inbox+' ('+inboxCount+')'].filter(Boolean).join(' · ');
   shareTrigger.setAttribute('aria-label',shareTrigger.title);
 }
@@ -42,10 +44,18 @@ function shareSaveResult(ok){
   inboxToast(inboxText()[ok?'saved':'failed']);
   if(ok)void readProfile();
 }
-function closeShares(){
-  ++shareSerial;shareDraft=null;shareBusy=false;shareRefresh=false;
+function cancelShareTask(){
+  ++shareSerial;shareBusy=false;shareRefresh=false;
   for(const el of shareBox.querySelectorAll('[inert]'))el.inert=false;
   shareBox.removeAttribute('aria-busy');
+}
+function closeShares(){
+  cancelShareTask();
+  shareDraft=null;
+  for(const dialog of [...$('legalDialogs').querySelectorAll('dialog[open]')].reverse())dialog.close();
+  resetDelete();
+  $('accountPane').hidden=true;
+  $('closeInbox').disabled=$('disclaimersOpen').disabled=false;
   $('friendField').value='';$('shareRecipient').replaceChildren();
   $('friendList').replaceChildren();$('inboxList').replaceChildren();
   $('inboxTitle').textContent='';$('shareKind').textContent='';
@@ -156,12 +166,13 @@ function showRecipients(profile){
   $('shareSend').disabled=!list.value;
   if(!names.length)inboxMessage(inboxText().none);
 }
-async function shareTask(work){
+async function shareTask(work,{reading=false}={}){
   if(!sharingReady()||!shareBox.open||shareBusy)return;
   const id=++shareSerial,session=binding;
   const current=()=>shareSerial===id&&shareBox.open&&session===binding&&sharingReady();
   shareBusy=true;inboxMessage('');
-  const panels=[$('inboxList'),$('friendPane'),$('shareCompose'),$('shareTabs'),$('backToShare')];
+  const panels=[$('inboxList'),$('friendPane'),$('shareCompose'),$('friendsTab'),$('inboxTab'),$('inboxRefresh'),$('backToShare')];
+  if(!reading)panels.push($('accountTab'));
   const disable=value=>{for(const el of panels)el.inert=value};
   disable(true);shareBox.setAttribute('aria-busy','true');
   const call=async(action,fields={})=>{
@@ -186,13 +197,19 @@ async function shareTask(work){
 function selectSharePage(next){
   inboxPage=next;
   inboxLabelsUpdate();
-  $('shareTabs').hidden=next==='compose';
+  $('shareTabs').hidden=next==='compose'||!onNew;
+  $('inboxRefresh').hidden=next==='account';
+  $('accountTab').setAttribute('aria-pressed',String(next==='account'));
   $('backToShare').hidden=next==='compose'||!shareDraft;
   $('inboxTab').setAttribute('aria-pressed',String(next==='inbox'));
   $('friendsTab').setAttribute('aria-pressed',String(next==='friends'));
 }
 function loadShares(next){
-  if(shareBusy)return;
+  if(!active||signingOut||!shareBox.open)return;
+  if(shareBusy&&next!=='account')return;
+  // The account pane remains available even if the friends directory is slow or offline.
+  if(shareBusy)cancelShareTask();
+  if(inboxPage==='account'&&next!=='account')resetDelete();
   // Use the last known count immediately, then check the latest profile on
   // this click. A request alone belongs in Friends. Never switch a manual tab.
   const automatic=next==='auto';
@@ -200,6 +217,13 @@ function loadShares(next){
   selectSharePage(choose());
   $('nameNeeded').hidden=true;
   for(const id of ['inboxPane','friendPane','shareCompose'])$(id).hidden=true;
+  $('accountPane').hidden=next!=='account';
+  if(next==='account'){
+    inboxMessage('');
+    renderHandle();
+    if(publicName===null)void readProfile();
+    return;
+  }
   return shareTask(async(run,call)=>{
     const data=await call('list');
     if(!data||!acceptProfile(data))return;
@@ -219,20 +243,21 @@ function loadShares(next){
       displayInbox(result.inbox);$('inboxPane').hidden=false;
       inboxCount=result.inbox.length;inboxLabelsUpdate();
     }
-  });
+  },{reading:true});
 }
 function showShares(draft=null){
-  if(!sharingReady()||shareBox.open||document.querySelector('dialog[open]'))return;
+  if(!active||signingOut||(draft&&!onNew)||shareBox.open||document.querySelector('dialog[open]'))return;
   shareDraft=draft;
   shareBox.showModal();
-  void loadShares(draft?'compose':'auto');
+  void loadShares(!onNew?'account':draft?'compose':'auto');
 }
 function openSend(kind,payload,title){
   if(validShareBody(kind,payload,title))showShares({kind,payload,title});
 }
 shareTrigger.onclick=()=>showShares();
-$('closeInbox').onclick=closeShares;
-shareBox.oncancel=event=>{event.preventDefault();closeShares()};
+$('closeInbox').onclick=()=>{if(!signingOut)closeShares()};
+shareBox.oncancel=event=>{event.preventDefault();if(!signingOut)closeShares()};
+$('accountTab').onclick=()=>loadShares('account');
 $('inboxTab').onclick=()=>loadShares('inbox');
 $('friendsTab').onclick=$('shareContacts').onclick=()=>loadShares('friends');
 $('backToShare').onclick=()=>loadShares('compose');
@@ -251,7 +276,7 @@ $('shareSend').onclick=()=>{
     else if(run()&&result)inboxMessage(inboxText().unavailable);
   });
 };
-$('manage').before(shareTrigger);shareTrigger.hidden=!onNew;
+$('logout').before(shareTrigger);shareTrigger.hidden=false;
 inboxLabelsUpdate();
 document.addEventListener('codex-language-changed',inboxLabelsUpdate);
 

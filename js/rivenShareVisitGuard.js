@@ -1,28 +1,21 @@
-
-/* This is a local UI preference, not an analytics visitor identifier.
-   Record the first eligible visit BEFORE opening the modal so reloads and
-   interrupted sessions cannot cause an automatic repeat. */
-(function(){
-  'use strict';
+// Guest-only, before route selection. Claim the whole tour for this document
+// so reloading or leaving midway cannot move a later tip to another visit.
+(()=>{
   const key='riven-calculator-share-prompt-seen-v1';
-  window.rivenShowSharePromptOnce=false;
-  try {
-    const storage=window.localStorage;
-    const state=storage.getItem(key);
-    if(state==='allow-repeat' || state==='pending') {
-      // A pending first-time visitor may enter Melee Duplicate before Rivens.
-      window.rivenShowSharePromptOnce=true;
-    } else if(state===null) {
-      // Existing users of older releases never see an unexpected share dialog.
-      const returning=['rc-pal','riven-language-preference',
-        'riven-calculator-saved-setups-v1','riven-calculator-public-views-v1']
-        .some(k=>storage.getItem(k)!==null);
-      // Keep eligibility if they explore Melee Duplicate first; mark as seen
-      // BEFORE actually displaying the request inside the Riven calculator.
-      storage.setItem(key,returning?'seen':'pending');
-      window.rivenShowSharePromptOnce=!returning&&storage.getItem(key)==='pending';
+  window.codexFirstVisit=false;
+  try{
+    const state=localStorage.getItem(key);
+    if(state!==null){
+      // Older versions could defer the welcome or let it repeat.
+      if(state!=='seen')localStorage.setItem(key,'seen');
+      return;
     }
-  } catch(e) {
-    // No persistent storage => do not display a modal we cannot suppress later.
-  }
+    const returning=['codex-dashboard-intro-v1','codex-account-tip-v1',
+      'codex-tools-default-page-v1','codex-tool-order-v2','codex-hidden-tools-v1',
+      'rc-pal','riven-language-preference','riven-calculator-saved-setups-v1',
+      'riven-calculator-public-views-v1'].some(k=>localStorage.getItem(k)!==null);
+    localStorage.setItem(key,'seen');
+    window.codexFirstVisit=!returning&&localStorage.getItem(key)==='seen';
+    if(window.codexFirstVisit)window.addEventListener('pagehide',()=>{window.codexFirstVisit=false},{once:true});
+  }catch{/* Without persistence an automatic tour could repeat on every load. */}
 })();

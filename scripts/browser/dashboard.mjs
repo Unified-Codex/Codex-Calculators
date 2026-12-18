@@ -19,7 +19,7 @@ export default async function({$,page,wait,overflow,width}){
       await page.evaluate(()=>{window.releaseDashboardEdit();delete window.releaseDashboardEdit});
     }
   }
-  await $('#dashGotIt').click();
+  assert.equal(await $('#dashIntro[open]').count(),0,'An explicit hub launch does not defer the tour to a later view');
   await card('fissures').locator('.dash-row').first().waitFor();
   await wait(()=>!document.getElementById('dashRefresh').disabled);
   assert.equal(await $('#dashGrid .dash-card').count(),20);

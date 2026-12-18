@@ -1,6 +1,8 @@
 // Run from any directory with Node 22+. No packages needed for GitHub Pages.
 import '../js/drop-hotfix.js';
-import {home,notes,icons} from './bundles.mjs';
+import {home,notes,icons,legal} from './bundles.mjs';
+import {languages as accountWords} from '../accounts/words.mjs';
+import {inboxWords} from '../accounts/share-words.mjs';
 import {buildLocales,languages,localeFile} from './locales.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,7 +55,13 @@ const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTit
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
 bundle('launch',['js/updates.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/desktop.js','js/launch.js']);
 bundle('home',home);
-bundle('notes',notes);
+const ui=JSON.parse(read('i18n/interface.json'));
+const labels=Object.fromEntries(['en',...languages].map(lang=>[lang,[
+  ui.Disclaimers[lang]||'Disclaimers',...accountWords[lang].slice(20,22),inboxWords(lang).close
+]]));
+// Use the same localized dialogs in the guest patch notes and the account shell.
+const legalCode='(()=>{\nconst legalLabels='+JSON.stringify(labels)+';\n'+legal.map(read).join('\n;\n')+'\n})();\n';
+output('js/generated-notes.js',notes.map(read).join('\n;\n')+'\n;\n'+legalCode);
 // Ship the scheduled Public Export update with the tool, including for offline users.
 const frames=JSON.parse(read('data/loadouts.json')).invigorationFrames||{};
 for(const [name,id] of Object.entries(frames)){
@@ -106,15 +114,22 @@ function controller(name,files,shared='') {
     read('accounts/'+p).replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n;\n');
   output('js/generated-'+name+'.js',"(()=>{\n'use strict';\n"+shared+"\n;\n"+code+"\n})();\n");
 }
-const verification=JSON.parse(read('i18n/interface.json'))['Complete spam verification before submitting.'];
-controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],read('js/feedbackScript.js')+
-  '\nconst feedbackVerification='+JSON.stringify(verification)+';');
+const feedbackLabels=Object.fromEntries(['Complete spam verification before submitting.','Submit anonymously','Send as {name}']
+  .map(key=>[key,ui[key]]));
+controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],legalCode+read('js/feedbackScript.js')+
+  '\nconst feedbackLabels='+JSON.stringify(feedbackLabels)+';\nconst accountFriends='+JSON.stringify(ui['Account & Friends'])+';');
 controller('bridge',['share-protocol.js','portau-connection.js','bridge.js']);
-output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('accounts/shares.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css'));
+output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('accounts/shares.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css')+'\n'+read('css/aiDisclaimerStyles.css'));
 for(const name of ['privacy.html','terms.html']){
   output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
 }
-let html = fill(template('shell'),{version,social,account:read('accounts/account.html')+'\n'+read('accounts/shares.html'),'view:home':fill(template('home'),{cards}),views});
+// Embed the canonical policy body so a modal works offline and never navigates away from a signed-in session.
+function policy(name){
+  const body=read('accounts/'+name+'.html').match(/<\/h1>([\s\S]+?)<nav class="legal">/)?.[1];
+  assert(body,'Missing policy body for '+name);
+  return body.trim();
+}
+let html = fill(template('shell'),{version,social,privacy:policy('privacy'),terms:policy('terms'),account:read('accounts/account.html')+'\n'+read('accounts/shares.html'),'view:home':fill(template('home'),{cards}),views});
 // Preserve cascade order and relative image paths. All local styles live in css/.
 const styles=[];
 html=html.replace(/<link rel="stylesheet"[^>]*href="(\.\/css\/[^"]+)"[^>]*>/g,(_,file)=>{

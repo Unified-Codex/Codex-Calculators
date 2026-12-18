@@ -1,20 +1,39 @@
-
+// Shared by guest patch notes and the signed-in account panel.
 (() => {
-  const dialog = document.getElementById('aiDisclaimerDialog');
-  const open = document.getElementById('aiDisclaimerOpen');
-  const close = document.getElementById('aiDisclaimerClose');
-  if (!dialog || !open || !close) return;
-  const hide = () => { dialog.hidden = true; open.focus(); };
-  open.addEventListener('click', () => { dialog.hidden = false; close.focus(); });
-  close.addEventListener('click', hide);
-  dialog.addEventListener('click', e => { if (e.target === dialog) hide(); });
-  dialog.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { e.preventDefault(); hide(); }
-    if (e.key !== 'Tab') return;
-    const focusable = [...dialog.querySelectorAll('button:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(el => !el.hidden);
-    if (!focusable.length) { e.preventDefault(); return; }
-    const first = focusable[0], last = focusable[focusable.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  const byId = id => document.getElementById(id);
+  const dialogs = byId('legalDialogs');
+  if (!dialogs || !byId('disclaimersOpen')) return;
+
+  function localize() {
+    const lang = window.codexResolvedLanguage?.() || document.documentElement.lang;
+    const [title, privacy, terms, close] = legalLabels[lang] || legalLabels.en;
+    for (const [key, label] of Object.entries({disclaimers:title, privacy, terms})) {
+      byId(key+'Title').textContent = byId(key+'Open').textContent = label;
+    }
+    for (const button of dialogs.querySelectorAll('.legal-close')) button.setAttribute('aria-label', close);
+  }
+  function show(dialog) {
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  for (const dialog of dialogs.querySelectorAll('dialog')) {
+    byId(dialog.id.replace(/Dialog$/, 'Open')).addEventListener('click', () => show(dialog));
+    dialog.querySelector('.legal-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const {left, right, top, bottom} = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+    });
+    // Native dialogs handle focus and Escape. Leave the underlying popup in place.
+    dialog.addEventListener('keydown', e => {
+      if (e.key === 'Escape' || e.key === 'Tab') e.stopPropagation();
+    });
+  }
+  // The Terms page links to the privacy policy. Keep that link inside the same flow.
+  byId('termsDialog').querySelector('a[href="./privacy.html"]')?.addEventListener('click', e => {
+    e.preventDefault();
+    show(byId('privacyDialog'));
   });
+  localize();
+  document.addEventListener('codex-language-changed', localize);
 })();

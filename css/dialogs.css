@@ -204,8 +204,6 @@ html[lang="ar"] .range,html[lang="ar"] .math,html[lang="ar"] .val,html[lang="ar"
 #shareWelcomeOverlay .share-heading svg{height:25px;width:25px;fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #shareWelcomeOverlay .share-heading h2{margin:0}
 #shareWelcomeOverlay .share-message p{margin:0 0 12px;line-height:1.55}
-#shareWelcomeOverlay .share-check{display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer;color:var(--mute);font-size:.89rem}
-#shareWelcomeOverlay .share-check input{width:19px;height:19px;margin:0;accent-color:var(--acc);cursor:pointer;flex:none}
 #shareWelcomeOverlay .share-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:8px}
 #shareWelcomeOverlay .share-actions button{border:1px solid var(--line);border-radius:9px;min-height:42px;padding:9px 13px;font:inherit;font-weight:600;cursor:pointer;background:var(--panel2);color:var(--text)}
 #shareWelcomeOverlay .share-actions button.primary{background:var(--acc);border-color:var(--acc);color:#14102a}

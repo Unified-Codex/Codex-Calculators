@@ -29,9 +29,12 @@ export default async function startup(browser,url,width){
     assert(await $('#dashIntro [data-calc-back]').isVisible());
     assert((await $('#dashIntroMessage').innerText()).includes('Back to Tools'));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
-    await back.click();
+    if(width===1440)await $('#dashGotIt').click();
+    else await back.click();
+    await $('#shareWelcomeOverlay').waitFor();
+    assert(await $('#accountTip').isHidden()&&await $('#supportTip').isHidden());
+    await $('#shareWelcomeClose').click();
     await $('#calculatorHome').waitFor();
-    assert(!await $('#shareWelcomeOverlay').isVisible());
     await $('#accountTip').waitFor();
     const tip=await $('#accountTip').innerText();
     for(const phrase of ['Accounts are optional','sync settings, favorites and saved builds across devices'])assert(tip.includes(phrase));
@@ -39,7 +42,17 @@ export default async function startup(browser,url,width){
     const link=await $('#accountLink').boundingBox(),box=await $('#accountTip').boundingBox();
     assert(box.y>=link.y+link.height && box.x>=0 && box.x+box.width<=width+1);
     assert(Math.abs((await $('#accountTip').evaluate(el=>parseFloat(getComputedStyle(el,'::before').left)))+box.x-link.x-link.width/2)<4);
+    assert(await $('#supportTip').isHidden());
     await $('#accountTipClose').click();
+    await $('#supportTip').waitFor();
+    assert(await $('#accountTip').isHidden()&&await $('#shareWelcomeOverlay').isHidden());
+    const support=await $('#supportOpen').boundingBox(),finalTip=await $('#supportTip').boundingBox();
+    assert(finalTip.y>=support.y+support.height&&finalTip.x>=0&&finalTip.x+finalTip.width<=width+1);
+    const pointer=await $('#supportTip').evaluate(el=>parseFloat(getComputedStyle(el,'::before').left));
+    assert(Math.abs(pointer+finalTip.x-support.x-support.width/2)<4);
+    assert.match(await $('#supportTip').innerText(),/ALL features.*ALWAYS be free.*ZERO ads/);
+    await $('#supportTipClose').click();
+    assert(await $('#supportOpen').evaluate(el=>el===document.activeElement));
     assert.deepEqual(await cards(),order);
     const sizes=width===3840?[3840]:width===1440?[1100,1280,1440,1920]:[360,393];
     for(const w of sizes){
@@ -72,9 +85,21 @@ export default async function startup(browser,url,width){
     });
     await $('#dashDefault').uncheck();
     await page.reload();await $('#calculatorHome').waitFor();
-    if(await $('#shareWelcomeClose').isVisible())await $('#shareWelcomeClose').click();
+    assert(await $('#shareWelcomeOverlay').isHidden()&&await $('#supportTip').isHidden());
     assert.equal(await $('#accountTip').count(),0);
 
+    // Reloading a new visit midway must not turn the unfinished tour into a second visit.
+    if(width===393){
+      await page.evaluate(()=>localStorage.clear());
+      await page.goto(url+'?tool=home');await $('#shareWelcomeClose').waitFor();
+      await page.reload();await $('#accountLink').waitFor();
+      assert(await $('#shareWelcomeOverlay').isHidden()&&await $('#accountTip').isHidden()&&await $('#supportTip').isHidden());
+      for(const old of ['pending','allow-repeat']){
+        await page.evaluate(state=>localStorage.setItem('riven-calculator-share-prompt-seen-v1',state),old);
+        await page.reload();await $('#accountLink').waitFor();
+        assert(await $('#shareWelcomeOverlay').isHidden()&&await $('#accountTip').isHidden()&&await $('#supportTip').isHidden());
+      }
+    }
     // Simulate a v7 player with a custom default, hidden card and reversed order.
     await page.evaluate(ids=>{
       localStorage.removeItem('codex-dashboard-intro-v1');
@@ -86,15 +111,13 @@ export default async function startup(browser,url,width){
     await page.goto(url+'?tool=relic');
     await $('#relicApp').waitFor();
     assert.equal(await tour.count(),0);
-    await page.goto(url);await tour.waitFor();
-    assert(await $('#dashDefault').isChecked());
-    assert(await $('[data-default-tool=dashboard]').isChecked());
-    assert(!await $('[data-default-tool=weekly]').isChecked());
-    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tools-default-page-v1')),'dashboard');
-    await page.keyboard.press('Escape');
-    await ready();
-    assert(await back.evaluate(b=>document.activeElement===b));
-    await back.click();await $('#calculatorHome').waitFor();
+    await page.goto(url);await $('#weeklyApp').waitFor();
+    assert.equal(await tour.count(),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tools-default-page-v1')),'weekly');
+    await $('#weeklyApp [data-calc-back]').click();await $('#calculatorHome').waitFor();
+    assert(await $('[data-default-tool=weekly]').isChecked());
+    assert(!await $('[data-default-tool=dashboard]').isChecked());
+    await $('[data-default-tool=dashboard]').check();
     assert.deepEqual(await cards(),order);
     assert(await $('[data-open-calculator=coin]').isHidden());
     await $('[data-drag-tool=dashboard]').press('ArrowRight');

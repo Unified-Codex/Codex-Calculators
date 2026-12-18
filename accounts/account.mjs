@@ -208,7 +208,6 @@ function expire(retire=false){
   // data before offering a separate sign-in, and never hand the draft to a new user.
   expired={base,prefs,owner,unconfirmed,collisions,manualRetry};
   reset();signingOut=false;
-  if($('accountDialog').open)$('accountDialog').close();
   $('desk').hidden=true;$('entry').hidden=false;$('oauth').hidden=true;
   $('notice').textContent=words[28];$('recovery').hidden=false;
 }
@@ -283,6 +282,7 @@ function acceptProfile(result,notify=false){
   if(typeof next!=='string'||(next!==''&&!/^[A-Za-z0-9_]{3,20}$/.test(next)))return false;
   if(publicName!==next){
     publicName=next;profileGeneration++;
+    document.dispatchEvent(new Event('codex-profile-changed'));
     port?.postMessage({publicName});
     if(notify)peers?.postMessage({type:'profile'});
     if(publicName&&handleDialog.open)handleDialog.close();
@@ -313,7 +313,7 @@ async function readProfile(prompt=false){
 }
 $('chooseHandle').onclick=async()=>{
   if(publicName===null)await readProfile();
-  if(dialog.open)showHandle();
+  if(shareBox.open&&inboxPage==='account')showHandle();
 };
 handleDialog.oncancel=e=>{if(claiming)e.preventDefault()};
 handleDialog.onclose=()=>{
@@ -511,7 +511,7 @@ function mount(route=target,retry=false,preparing=false) {
   frame.src='./'+route+release+refresh+preload+'#'+nonce;
   // Load only the public shell while sign-in is checked. Its bridge remains
   // paused: no settings or calculator scripts run before the verified reply.
-  let waiting,released=!preparing;
+  let waiting,released=!preparing,firstVisit=false;
   let feedback;
   discardFrame=()=>{
     activeReview=null;
@@ -554,7 +554,7 @@ function mount(route=target,retry=false,preparing=false) {
       }
       if(data.feedback===true){
         // Only an open request crosses the sandbox. The form, verification
-        // token and anonymous submission stay in the first-party document.
+        // token and optional public signature stay in the first-party document.
         const desk=$('desk');
         if(source!==port||desk.hidden||desk.inert||document.querySelector('dialog[open]')||
           navigator.userActivation?.isActive===false)return;
@@ -566,7 +566,7 @@ function mount(route=target,retry=false,preparing=false) {
               frame.focus({preventScroll:true});
               source.postMessage({feedbackClosed:true});
             }
-          },feedbackVerification);
+          },feedbackLabels,()=>publicName);
         }
         desk.inert=true;
         feedback.show();
@@ -626,12 +626,13 @@ function mount(route=target,retry=false,preparing=false) {
       schedule();
     };
     lastFrameInset=frameBottomInset();
-    port.postMessage({...prefs,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
+    port.postMessage({...prefs,firstVisit,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
     if(rewardBuild)port.postMessage({rewardBuild});
   }
   window.addEventListener('message',connected);
   $('surface').replaceChildren(frame);
-  return ()=>{
+  return (introduce=false)=>{
+    firstVisit=introduce;
     released=true;
     const event=waiting;waiting=null;
     if(event)connect(event);
@@ -645,7 +646,7 @@ function entryReady(){
   $('entry').removeAttribute('aria-busy');
   $('title').dataset.t='0';$('title').textContent=words[0];
 }
-function start(data,recovered,releaseFrame) {
+function start(data,recovered,releaseFrame,login=false) {
   entryReady();
   $('moveHelp').hidden=$('moveRetry').hidden=true;
   remember(true);
@@ -659,8 +660,11 @@ function start(data,recovered,releaseFrame) {
   status(3);void connectTabs(binding).finally(()=>{
     if(active&&binding===data.binding){
       renderHandle();
-      void readProfile(!incoming&&!restored&&!recovered);
-      if(releaseFrame)releaseFrame();else mount();
+      // A new login with no saved preferences can introduce the account. An ordinary
+      // return, remount or explicit tool launch needs no extra preference write.
+      const introduce=login&&!Object.keys(base).length;
+      void readProfile(introduce);
+      if(releaseFrame)releaseFrame(introduce);else mount();
     }
   });
   if(dirty()&&!conflict)schedule();
@@ -872,7 +876,7 @@ async function endSession(session,reason){
     if(reason==='deleted')peers?.postMessage({type:'deleted'});
     channel?.postMessage('logout');
   }
-  if(dialog.open)dialog.close();
+  closeShares();
   $('desk').hidden=true;discardFrame();desktop?.stop(true);
   await Promise.race([window.codexPush.logout(sessionName),new Promise(resolve=>setTimeout(resolve,1500))]);
   if(binding!==session)return;
@@ -896,25 +900,21 @@ $('logout').onclick=async()=>{
   }
   signingOut=false;$('logout').disabled=false;$('surface').inert=false;
 };
-const dialog=$('accountDialog'),confirmField=$('confirmDelete');
-$('manage').onclick=()=>{
-  if(!active||signingOut)return;
+const confirmField=$('confirmDelete');
+function resetDelete(){
   confirmField.value='';
   $('remove').disabled=true;
   $('deleteError').textContent='';
-  dialog.showModal();
-  void readProfile();
-};
-$('cancelDelete').onclick=()=>dialog.close();
-dialog.oncancel=e=>{if(signingOut)e.preventDefault()};
-dialog.onclose=()=>{confirmField.value=''};
+}
+$('cancelDelete').onclick=()=>{if(!signingOut)closeShares()};
 confirmField.oninput=()=>{$('remove').disabled=signingOut||confirmField.value!=='DELETE'};
 $('remove').onclick=async()=>{
-  if(!active||signingOut||!dialog.open||confirmField.value!=='DELETE')return;
+  if(!active||signingOut||!shareBox.open||inboxPage!=='account'||$('accountPane').hidden||confirmField.value!=='DELETE')return;
   const session=binding;
   signingOut=true;
   clearTimeout(timer);
   $('remove').disabled=confirmField.disabled=$('cancelDelete').disabled=true;
+  $('shareTabs').inert=$('closeInbox').disabled=$('disclaimersOpen').disabled=true;
   $('deleteError').textContent='';
   await pending;
   if(!active||binding!==session)return;
@@ -923,6 +923,7 @@ $('remove').onclick=async()=>{
   if(!result.error)return endSession(session,'deleted');
   if(result.error===401)return endSession(session,'expired');
   signingOut=confirmField.disabled=$('cancelDelete').disabled=false;
+  $('shareTabs').inert=$('closeInbox').disabled=$('disclaimersOpen').disabled=false;
   confirmField.value='';
   $('deleteError').textContent=words[result.error===412?26:27];
   if(dirty())schedule();
@@ -1129,7 +1130,7 @@ async function boot(){
       // Recovery on this tab must subsequently use its own fresh challenge.
       return verifyMove(data,serial).catch(()=>moveError(moveLabels.expired));
     }
-    start(data,undefined,releaseFrame);return;
+    start(data,undefined,releaseFrame,!!ticket);return;
   }
   if(sharedRiven&&!failed){
     // An expired login or an unavailable account service must not strand a shared link.

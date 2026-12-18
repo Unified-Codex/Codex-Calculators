@@ -18,7 +18,7 @@ import {keys,valid} from './preferences.mjs';
   }
   port1.onmessage=async event=>{
     port1.onmessage=null;
-    const {desktop,cachedAssets,frameBottom,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
+    const {desktop,cachedAssets,frameBottom,firstVisit,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
     const validName=value=>typeof value==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(value)?value:'';
     let handle=validName(publicName);
     window.codexShareUsername=()=>handle;
@@ -143,6 +143,7 @@ import {keys,valid} from './preferences.mjs';
     window.codexAccountText=()=>storageLabels(window.codexResolvedLanguage?.()||'en');
     window.codexRemount=id=>port1.postMessage({remount:id});
     window.codexMemory=Object.freeze({
+      firstVisit:firstVisit===true&&data.size===0,
       getItem:key=>data.get(key)??null,
       setItem:(key,value)=>write(key,String(value)),removeItem:key=>write(key,null)
     });

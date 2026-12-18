@@ -173,11 +173,10 @@
     if(intro.open)return;
     intro.prepend(back);
     intro.showModal();
-    // Do not put a second welcome overlay between the tour and the tools.
-    window.rivenShowSharePromptOnce=false;
     start.seen();
   }
   $('dashGotIt').onclick=()=>finishIntro(true);
+  window.addEventListener('pagehide',()=>finishIntro());
   intro.addEventListener('cancel',event=>{event.preventDefault();finishIntro(true)});
   window.codexPreferences.watch(window.codexStart.tour,value=>{
     if(value==='seen')window.codexStart.seen();

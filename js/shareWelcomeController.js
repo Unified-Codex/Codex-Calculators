@@ -1,20 +1,18 @@
 
 (function(){
-  if(window.codexMemory)return;
   'use strict';
   const overlay=document.getElementById('shareWelcomeOverlay');
-  if(!overlay || !window.rivenShowSharePromptOnce)return;
-  const check=document.getElementById('shareNeverAgain');
+  if(!overlay||!window.codexFirstVisit)return;
   const close=document.getElementById('shareWelcomeClose');
   const copy=document.getElementById('shareCopyLink');
   const status=document.getElementById('shareWelcomeStatus');
-  const key='riven-calculator-share-prompt-seen-v1';
+  let shown=false;
   function dismiss(){
-    // It has already been marked as seen at page startup; only explicitly
-    // unchecking restores future visibility. Default: permanently dismissed.
-    try{localStorage.setItem(key,check.checked?'seen':'allow-repeat')}catch(e){}
+    if(overlay.hidden)return;
+    // Keep the overlay up through navigation so the account tip waits its turn.
+    if(document.documentElement.dataset.calculatorView==='dashboard')
+      document.querySelector('#dashboardApp [data-calc-back]').click();
     overlay.hidden=true;
-    window.rivenShowSharePromptOnce=false;
     document.getElementById('feedbackOpen')?.focus({preventScroll:true});
   }
   const feedbackLink=document.getElementById('shareFeedbackLink');
@@ -41,16 +39,20 @@
       status.textContent=rivenUi('Link copied!');
     }catch(e){status.textContent=rivenUi('Unable to copy. Please copy the address from your browser.');}
   });
-  // Existing first-visit preference is preserved; this dialog opens on the homepage.
-  // Translation initialization has completed; opening after startup keeps
-  // the dialog stable on the user's very first visit.
-  function openOnHomepage(){
-    if(document.documentElement.getAttribute('data-calculator-view')!=='home'||!window.rivenShowSharePromptOnce||!overlay.hidden)return;
-    // Record before opening, so refreshing or quitting cannot repeat it.
-    try{localStorage.setItem(key,'seen')}catch(e){return;}
+  function show(){
+    if(shown||!window.codexFirstVisit)return;
+    shown=true;
     overlay.hidden=false;close.focus({preventScroll:true});
   }
+  function openOnHomepage(){
+    if(document.documentElement.dataset.calculatorView==='home')show();
+  }
+  // Both routes through the first Dashboard (Got it and Back to Tools)
+  // lead to the same sequence. Direct tool links wait for the hub.
+  document.getElementById('dashIntro').addEventListener('close',()=>{
+    if(document.documentElement.dataset.calculatorView==='dashboard'&&!new URL(location.href).searchParams.has('tool'))show();
+  },{once:true});
   document.addEventListener('calculator-view-change',openOnHomepage);
   openOnHomepage();
-  window.addEventListener('pageshow',event=>{if(event.persisted && !overlay.hidden)dismiss()});
+  window.addEventListener('pagehide',()=>{overlay.hidden=true},{once:true});
 })();

@@ -168,7 +168,8 @@ async function links(page,site,manifest){
   assert.equal(await page.locator('#moveToUnified, a[href$="move.html"]').count(),0);
   assert.equal(await page.locator('#accountLink').evaluate(a=>a.href),site.url+'?account=1');
   const policies=['privacy.html','terms.html'].map(file=>site.url+file);
-  assert.deepEqual(await page.locator('.codex-policies a').evaluateAll(links=>links.map(a=>a.href)),policies);
+  assert.equal(await page.locator('.codex-policies,.ai-disclaimer-footer').count(),0);
+  assert.equal(await page.locator('#versionPopup #disclaimersOpen').count(),1);
   const urls=await page.locator('[data-open-calculator]').evaluateAll(links=>links.map(a=>a.href));
   assert.deepEqual(urls.sort(),ids.map(id=>site.url+'?tool='+id).sort());
   for(const id of ids){

@@ -1,3 +1,4 @@
+import {checkDisclaimers} from '../scripts/browser/disclaimers.mjs';
 import {bindings,wireGame} from '../scripts/portau-fixture.mjs';
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {checkDisplay} from '../scripts/browser/widescreen.mjs';
@@ -203,7 +204,7 @@ async function open(context,id,provider='google',route='',base=pages){
     const field=page.locator('#handleDialog input#handleField[type=text]');
     assert(await field.isHidden()&&await field.isDisabled());
     assert.equal(await page.locator('#entry input').count(),0);
-    assert(await page.locator('#accountDialog input#confirmDelete[type=text]').isHidden());
+    assert(await page.locator('#accountPane input#confirmDelete[type=text]').isHidden());
     await page.locator('#'+provider).waitFor();
     nextUser={id,provider};
     await page.click('#'+provider);
@@ -226,6 +227,11 @@ async function open(context,id,provider='google',route='',base=pages){
   }),false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   return {page,frame};
+}
+async function openAccount(page) {
+  await page.click('#openInbox');
+  if(await page.locator('#accountTab').isVisible())await page.click('#accountTab');
+  await page.locator('#accountPane').waitFor();
 }
 async function home(frame) {
   await frame.locator('#dashGotIt').click();
@@ -500,7 +506,7 @@ async function checkActions(context,width){
   await page.evaluate(record=>localStorage.setItem('codex-mission-push-v1',JSON.stringify(record)),{
     owner,token:random(),endpoint:'https://web.push.apple.com/synthetic-only',enabled:['bounties']});
   await context.clearCookies();
-  await page.click('#manage');await page.fill('#confirmDelete','DELETE');
+  await openAccount(page);await page.fill('#confirmDelete','DELETE');
   await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/delete'&&r.status()===401),page.click('#remove')]);
   await page.locator('#google').waitFor();
   assert.deepEqual(pushActions.slice(before).map(a=>a.op),own?['off']:[]);
@@ -1196,7 +1202,7 @@ async function checkProfiles(size){
         return r.top>=top&&r.left>=left&&r.right<=innerWidth-right&&r.bottom<=innerHeight-bottom&&
           r.height>=38&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       };
-      return hit('manage')&&hit('logout')&&scrollY===0&&surface.height>0&&Math.abs(surface.bottom-innerHeight)<=1&&
+      return hit('openInbox')&&hit('logout')&&scrollY===0&&surface.height>0&&Math.abs(surface.bottom-innerHeight)<=1&&
         Math.abs(document.querySelector('#desk').getBoundingClientRect().height-innerHeight)<=1;
     },{top,right,bottom,left});
     assert(layout,'Account controls must stay in the safe viewport: '+width+'x'+height);
@@ -1211,13 +1217,14 @@ async function checkProfiles(size){
       root.style.removeProperty('--codex-device-top');root.style.removeProperty('--codex-device-bottom');
       return good;
     },{top,bottom,width,height}),'Safe area is applied only once and hub stays compact');
-    const rect=await b.page.locator('#manage').boundingBox();
+    const rect=await b.page.locator('#openInbox').boundingBox();
     await b.page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
-    await b.page.locator('#accountDialog').waitFor({state:'visible'});
-    assert(await b.page.locator('#accountDialog').evaluate((el,{top,right,bottom,left})=>{
+    await b.page.locator('#shareDialog').waitFor({state:'visible'});
+    assert(await b.page.locator('#shareDialog').evaluate((el,{top,right,bottom,left})=>{
       const r=el.getBoundingClientRect();
       return r.top>=top&&r.left>=left&&r.right<=innerWidth-right&&r.bottom<=innerHeight-bottom;
     },{top,right,bottom,left}));
+    if(await b.page.locator('#accountTab').isVisible())await b.page.click('#accountTab');
     await b.page.locator('#cancelDelete').click();
   }
   await b.page.evaluate(()=>{for(const edge of ['top','right','bottom','left'])document.documentElement.style.removeProperty('--safe-'+edge);window.dispatchEvent(new Event('resize'))});
@@ -1312,11 +1319,11 @@ async function checkProfiles(size){
     await fresh.frame.locator('#tb').waitFor({state:'visible'});
   }
   console.log('Signed-in tools initialized, including backup rotations.');
-  await fresh.page.click('#manage');
+  await openAccount(fresh.page);
   await fresh.page.fill('#confirmDelete','delete');
   assert(await fresh.page.isDisabled('#remove'));
   await fresh.page.click('#cancelDelete');
-  await fresh.page.click('#manage');
+  await openAccount(fresh.page);
   assert.equal(await fresh.page.inputValue('#confirmDelete'),'');
   await fresh.page.fill('#confirmDelete','DELETE');
   await fresh.page.click('#remove');
@@ -1525,10 +1532,12 @@ async function checkCached(viewport){
 }
 // A fresh context keeps the local feedback cooldown out of other login tests.
 // Only the account shell can host the challenge. No real feedback is sent.
-async function checkSignedFeedback(size){
+async function checkSignedFeedback(size,eraseName=false){
   ({env,rows,authorize}=fake());
-  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination});
-  const ctx=await setup(size);
+  const rooms=bindings();
+  Object.assign(env,{ORIGIN:origin,PAGES:pages,ROOT_SITE:destination,PORTAU:rooms});
+  const ctx=await setup(size,null,rooms);
+  const named=size.width!==3840,anon=size.width<600;
   const endpoint='https://codex-tools-feedback.unified-codex.workers.dev/';
   const posts=[],challenges=[];
   try{
@@ -1547,16 +1556,21 @@ async function checkSignedFeedback(size){
     await ctx.route(endpoint,async route=>{
       const req=route.request();
       if(req.method()==='POST')posts.push({frame:req.frame(),data:req.postDataJSON(),headers:await req.allHeaders()});
-      return route.fulfill({json:{success:true},headers:{'Access-Control-Allow-Origin':site,
+      return route.fulfill({json:{success:true},headers:{'Access-Control-Allow-Origin':newOrigin,
         'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'content-type'}});
     });
-    const {page,frame}=await open(ctx,random(),'google','/?tool=home');
+    const {page,frame}=await open(ctx,random(),'google','/?tool=home',destination);
+    if(named){
+      await page.fill('#handleField','Nebula_42');
+      await page.click('#handleSave');
+      await page.locator('#handleDialog').waitFor({state:'hidden'});
+    }else await page.click('#handleLater');
     await checkDisplay(page,size);
     const openButton=frame.locator('#feedbackOpen'),dialog=page.locator('#feedbackDialog');
     await openButton.waitFor();
     await page.waitForURL(u=>u.searchParams.get('tool')==='home');
     const before=page.url(),calculator=await openButton.evaluateHandle(el=>el.ownerDocument);
-    const session=(await ctx.cookies()).find(c=>c.name==='__Host-codex-pages');
+    const session=(await ctx.cookies()).find(c=>c.name==='__Host-codex-root');
     assert(session);
     const popups=[];
     ctx.on('page',tab=>popups.push(tab));
@@ -1578,14 +1592,46 @@ async function checkSignedFeedback(size){
     };
     await openButton.click();
     await assertOpen();
+    const checkbox=page.locator('#feedbackAnonymous');
+    assert(await checkbox.isVisible());
+    assert.equal(await checkbox.isChecked(),!named);
+    assert.equal(await checkbox.isDisabled(),!named);
+    if(named){
+      assert.match(await page.locator('#feedbackAuthor').textContent(),/Nebula_42/);
+      assert.equal(await page.locator('#feedbackCount').textContent(),'0 / 1485');
+      await page.locator('#feedbackMessage').fill('ab'.repeat(750));
+      await page.locator('#feedbackSend').click();
+      assert.match(await page.locator('#feedbackStatus').textContent(),/1485/);
+      assert.equal(posts.length,0);
+      await page.locator('#feedbackMessage').fill('');
+    }
+    if(anon){
+      await checkbox.check();
+      assert(await page.locator('#feedbackAuthor').isHidden());
+      await page.locator('#feedbackMessage').fill('Private draft');
+    }
     await page.keyboard.press('Escape');
     await dialog.waitFor({state:'hidden'});
     await frame.locator('#feedbackOpen:focus').waitFor();
     await openButton.press('Enter');
     await assertOpen();
+    assert.equal(await checkbox.isChecked(),anon||!named);
     assert(challenges.length>0&&challenges.every(frame=>frame===page.mainFrame()));
     await page.locator('#feedbackCategory').selectOption('bug');
     await page.locator('#feedbackMessage').fill('Disposable feedback fixture');
+    if(eraseName){
+      // The second tab belongs to the same disposable account. Erasure must
+      // also remove the signature from an already-open draft in this tab.
+      const other=await open(ctx,null,'google','?tool=portau',destination);
+      assert.equal(popups.shift(),other.page,'Only the explicit test tab should have opened');
+      await other.frame.locator('#ptSocialToggle').click();
+      await other.frame.locator('#ptSocial [data-action="erase"]').click();
+      await other.frame.locator('#ptSocialEraseConfirm').click();
+      await page.locator('#feedbackAnonymous:checked:disabled').waitFor();
+      assert(await page.locator('#feedbackAuthor').isHidden());
+      assert.equal(await page.locator('#feedbackCount').textContent(),'27 / 1500');
+      await other.page.close();
+    }
     await page.locator('#feedbackSend').click();
     await page.locator('#feedbackStatus.feedback-error').waitFor();
     assert.equal(posts.length,0,'No message before completing the challenge');
@@ -1596,26 +1642,30 @@ async function checkSignedFeedback(size){
     const [{frame:sender,data,headers}]=posts;
     assert(sender===page.mainFrame());
     assert.equal(await page.evaluate(()=>window.feedbackCredentials),'omit');
-    assert.equal(headers.origin,site);
+    assert.equal(headers.origin,newOrigin);
     for(const key of ['authorization','cookie','x-codex','referer'])assert(!headers[key],key);
-    assert.deepEqual(data,{category:'bug',message:'Disposable feedback fixture',website:'',turnstileToken:'fixture-token'});
+    assert.deepEqual(data,{category:'bug',message:'Disposable feedback fixture'+
+      (named&&!anon&&!eraseName?'\n\n— `Nebula_42`':''),website:'',turnstileToken:'fixture-token'});
     await page.locator('#feedbackClose').click();
     await dialog.waitFor({state:'hidden'});
     assert.equal(page.url(),before);assert.equal(popups.length,0);
     assert(await calculator.evaluate(doc=>doc===document&&self.origin==='null'&&!!window.codexMemory));
     assert((await ctx.cookies()).some(c=>c.name===session.name&&c.value===session.value));
     assert(await page.locator('#logout').isVisible());
-    const policies=frame.locator('#calculatorHome .codex-policies a');
-    for(const [lang,labels] of [['en',['Privacy Policy','Terms of Service']],['es',['Política de privacidad','Términos de servicio']]]){
-      if(lang==='es')await frame.locator('#rivenLanguage').selectOption(lang);
-      await policies.first().filter({hasText:labels[0]}).waitFor();
-      assert.deepEqual(await policies.allTextContents(),labels);
-      assert.equal(await frame.locator('#rivenLanguage option[value="zh"]').textContent(),lang==='es'?'Chino simplificado':'Simplified Chinese');
-      assert.equal(await frame.locator('#rivenLanguage option[value="zh-Hant"]').textContent(),lang==='es'?'Chino tradicional':'Traditional Chinese');
-      assert.deepEqual(await policies.evaluateAll(links=>links.map(a=>a.href)),[pages+'privacy.html',pages+'terms.html']);
-      assert(await policies.evaluateAll(links=>links.every(a=>a.getClientRects().length&&a.target==='_blank'&&
-        a.relList.contains('noopener')&&a.relList.contains('noreferrer'))));
-    }
+    assert.equal(await frame.locator('#disclaimersOpen,.codex-policies,.ai-disclaimer-footer').count(),0);
+    await openAccount(page);
+    await checkDisclaimers(page,'#accountPane');
+    await page.click('#closeInbox');
+    await frame.locator('#rivenLanguage').selectOption('es');
+    await page.locator('html[lang="es"]').waitFor({state:'attached'});
+    await openAccount(page);
+    assert.equal(await page.locator('#disclaimersOpen').textContent(),'Avisos legales');
+    await page.click('#disclaimersOpen');
+    assert.deepEqual(await page.locator('.legal-options button').allTextContents().then(labels=>labels.slice(0,2)),
+      ['Política de privacidad','Términos de servicio']);
+    await page.keyboard.press('Escape');await page.click('#closeInbox');
+    assert.equal(await frame.locator('#rivenLanguage option[value="zh"]').textContent(),'Chino simplificado');
+    assert.equal(await frame.locator('#rivenLanguage option[value="zh-Hant"]').textContent(),'Chino tradicional');
     // Verify the script survives frame validation, saving and account restoration.
     const stored=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
       r.request().postDataJSON()?.prefs?.['riven-language-preference']==='zh-Hant');
@@ -1626,7 +1676,8 @@ async function checkSignedFeedback(size){
     const restoredPicker=frame.locator('html[lang="zh-Hant"] #rivenLanguage');
     await restoredPicker.waitFor({state:'attached'});
     assert.equal(await restoredPicker.inputValue(),'zh-Hant');
-    console.log('Signed-in feedback, policies and language preference restoration passed',size);
+    assert(await page.locator('#handleDialog').isHidden(),'An existing player should not be prompted for a username again');
+    console.log('Signed-in feedback, policies and language preference restoration passed',size,eraseName?'after username removal':'');
   }finally{await ctx.close()}
 }
 async function checkSignedRewards(size){
@@ -1865,7 +1916,7 @@ async function checkFriends(){
       await frame.locator('#ptSocialToggle').click();
     }else{
       await page.click('#handleLater');
-      await page.click('#manage');await page.click('#chooseHandle');
+      await openAccount(page);await page.click('#chooseHandle');
       await field.fill('nova_ONE');await field.press('Enter');
       await page.locator('#handleError').filter({hasText:'taken'}).waitFor();
       await page.click('#handleLater');await page.click('#cancelDelete');
@@ -1888,15 +1939,23 @@ async function checkFriends(){
     };
     await waitListeners(2);
     const phonePage=mobile.pages()[0],trigger=phonePage.locator('#openInbox');
-    assert.equal(await trigger.getAttribute('title'),'Friends');
-    assert.equal(await trigger.locator('span').textContent(),'Friends');
+    assert.equal(await trigger.getAttribute('title'),'Account & Friends');
+    assert.equal(await trigger.locator('span').textContent(),'Account & Friends');
     assert.equal(await trigger.getAttribute('data-waiting'),null);
     await trigger.click();await phonePage.locator('#friendPane').waitFor();
     assert.equal(await phonePage.locator('#inboxTitle').textContent(),'Friends');
     assert.deepEqual(await phonePage.locator('#shareTabs button').evaluateAll(items=>items.map(b=>b.id)),
-      ['friendsTab','inboxTab','inboxRefresh']);
+      ['friendsTab','inboxTab','accountTab','inboxRefresh']);
     await phonePage.click('#inboxTab');await phonePage.locator('#inboxPane').waitFor();
     assert.equal(await phonePage.locator('#inboxTitle').textContent(),'Inbox');
+    await phonePage.click('#accountTab');
+    assert.equal(await phonePage.locator('#inboxTitle').textContent(),'Account');
+    assert.equal(await phonePage.locator('#profileValue').textContent(),'Moon_Two');
+    await phonePage.fill('#confirmDelete','DELETE');
+    assert(await phonePage.isEnabled('#remove'));
+    await phonePage.click('#friendsTab');await phonePage.click('#accountTab');
+    assert.equal(await phonePage.inputValue('#confirmDelete'),'');
+    assert(await phonePage.isDisabled('#remove'));
     await phonePage.click('#closeInbox');
     // A hub visit during a solo game pauses the relay. Leaving solo must
     // restore the live menu without requiring a second navigation.
@@ -1983,7 +2042,7 @@ async function checkFriends(){
     const shared=await open(mobile,null,'google','/?tool=riven#setup=RV2-eCyCnlNvbWEgUHJpbWUegg',destination);
     await waitName(shared.frame,'Moon_Two');
     assert(await shared.page.locator('#handleDialog').isHidden());
-    await shared.page.click('#manage');
+    await openAccount(shared.page);
     await shared.page.locator('#profileValue').filter({hasText:'Moon_Two'}).waitFor();
     assert(await shared.page.locator('#chooseHandle').isHidden());
     await shared.page.click('#cancelDelete');
@@ -2013,7 +2072,7 @@ async function checkFriends(){
       await guest.page.fill('#handleField','Sun_Three');await guest.page.click('#handleSave');
       await waitName(guest.frame,'Sun_Three');
       await guest.frame.locator('#rivenLanguage').selectOption('es');
-      await guest.page.locator('#openInbox[title="Amigos"]').waitFor();
+      await guest.page.locator('#openInbox[title="Cuenta y amigos"]').waitFor();
       await guest.page.click('#openInbox');await guest.page.locator('#friendPane').waitFor();
       assert.equal(await guest.page.locator('#inboxTitle').textContent(),'Amigos');
       assert.equal(await guest.page.locator('#inboxTab').textContent(),'Bandeja de entrada');
@@ -2213,7 +2272,12 @@ async function checkFriends(){
   }finally{await desktop.close();await mobile.close()}
 }
 const checks={
-  friends:checkFriends,feedback:checkSignedFeedback,rewards:checkSignedRewards,
+  friends:checkFriends,
+  async feedback(size){
+    await checkSignedFeedback(size);
+    if(size.width===desktopSize.width)await checkSignedFeedback(size,true);
+  },
+  rewards:checkSignedRewards,
   move:checkMove,profiles:checkProfiles,restart:checkRestart,cached:checkCached,
   async sync(size){
     await checkDeviceReturn(size);

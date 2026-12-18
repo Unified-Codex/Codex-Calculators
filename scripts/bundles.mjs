@@ -25,7 +25,9 @@ export const home=[
   "js/shareWelcomeController.js",
   "js/feedbackScript.js",
   "js/accountLink.js",
-  "js/weakpointExplanationLogic.js",
+  "js/weakpointExplanationLogic.js"
+];
+export const legal=[
   "js/aiDisclaimerLogic.js",
   "i18n/aiDisclaimerTranslations.js"
 ];

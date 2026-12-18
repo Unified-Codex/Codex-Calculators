@@ -29,7 +29,6 @@
     <button id="latest" data-t="8" hidden></button>
     <button id="reviewEdits" data-move="review" aria-haspopup="dialog" hidden></button>
     <button id="moveAccount" data-move="move" aria-haspopup="dialog" hidden></button>
-    <button id="manage" data-t="19" aria-haspopup="dialog"></button>
     <button id="logout" data-t="4"></button>
   </div>
   <div id="surface"></div>
@@ -63,23 +62,5 @@
   <div class="actions">
     <button id="handleLater" data-handle="later" autofocus></button>
     <button id="handleSave" data-handle="save"></button>
-  </div>
-</dialog>
-<dialog id="accountDialog" class="panel" aria-labelledby="accountTitle" aria-describedby="deleteDescription">
-  <h1 id="accountTitle" data-t="19"></h1>
-  <div id="publicProfile" hidden>
-    <p><span data-handle="label"></span> <bdi id="profileValue" dir="ltr"></bdi></p>
-    <button id="chooseHandle" aria-haspopup="dialog" data-handle="title"></button>
-    <p id="profileHint" data-handle="hint"></p>
-  </div>
-  <nav class="legal"><a href="./privacy.html" target="_blank" rel="noopener" data-t="20"></a><a href="./terms.html" target="_blank" rel="noopener" data-t="21"></a></nav>
-  <h2 data-t="22"></h2>
-  <p id="deleteDescription" data-t="23"></p>
-  <label for="confirmDelete" data-t="24"></label>
-  <input id="confirmDelete" type="text" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6">
-  <p id="deleteError" role="alert"></p>
-  <div class="actions">
-    <button type="button" id="cancelDelete" data-t="25" autofocus></button>
-    <button type="button" id="remove" data-t="22" disabled></button>
   </div>
 </dialog>
