@@ -1393,6 +1393,23 @@
     "th": "สนับสนุนช่อง",
     "zh-Hant": "支持頻道"
   },
+  "Visit Ko-fi": {
+    "es": "Visitar Ko-fi",
+    "pt": "Visitar o Ko-fi",
+    "fr": "Voir sur Ko-fi",
+    "de": "Ko-fi besuchen",
+    "it": "Visita Ko-fi",
+    "pl": "Odwiedź Ko-fi",
+    "ru": "Перейти на Ko-fi",
+    "zh": "访问 Ko-fi",
+    "ja": "Ko-fi を開く",
+    "ar": "زيارة Ko-fi",
+    "ko": "Ko-fi 방문하기",
+    "tr": "Ko-fi’yi ziyaret et",
+    "uk": "Відвідати Ko-fi",
+    "th": "ไปที่ Ko-fi",
+    "zh-Hant": "前往 Ko-fi"
+  },
   "One Time Donation": {
     "es": "Donación única",
     "pt": "Doação única",

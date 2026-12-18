@@ -184,6 +184,9 @@
   let resume=false;
   try{resume=parent===window&&localStorage.getItem('codex-account-enabled-v1')==='1'}catch{}
   if(sandbox){
+    // Tip forms run in the outer page. The calculator keeps its opaque sandbox.
+    document.getElementById('supportDialog').remove();
+    document.getElementById('supportOpen').removeAttribute('aria-controls');
     void load(account.querySelector('script[src*="bridge"]')).catch(()=>{
       // Use the parent's existing single retry for an unusable frame. No
       // version means the parent discards this port before sending settings.
@@ -208,7 +211,7 @@
     feedback.id='accountFeedback';
     feedback.content.append(document.getElementById('feedbackDialog'));
     controls.content.getElementById('accountPolicies').append(document.getElementById('disclaimersOpen'));
-    document.body.replaceChildren(controls.content,feedback,document.getElementById('legalDialogs'),document.getElementById('pwaUpdateNotice'));
+    document.body.replaceChildren(controls.content,feedback,document.getElementById('supportDialog'),document.getElementById('legalDialogs'),document.getElementById('pwaUpdateNotice'));
     visible();
     void load(account.querySelector('script[src*="profile"]')).catch(()=>{
       window.codexOpening?.cancel();

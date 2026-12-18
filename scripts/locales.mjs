@@ -47,4 +47,5 @@ export function buildLocales(read,output){
     output(localeFile(lang),'window.codexLocaleMaps['+JSON.stringify(lang)+'] = '+JSON.stringify(map)+';\n'+
       '(window.codexArchimedeaLocales??={})['+JSON.stringify(lang)+'] = '+JSON.stringify(localized)+';\n');
   }
+  return context.window.mergedMaps;
 }

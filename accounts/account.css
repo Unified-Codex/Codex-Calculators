@@ -2,6 +2,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0}
+#supportDialog{--line:var(--stroke);--acc:var(--accent);--panel:#19212c;--panel2:#242f3d;--text:#eef4ff;--codex-safe-top:var(--safe-top);--codex-safe-bottom:var(--safe-bottom)}
 #feedbackDialog{--line:var(--stroke);--mute:var(--muted);--acc:var(--accent);--bg:#10151c;--panel:#19212c;--panel2:#242f3d;--text:#eef4ff;padding:max(12px,var(--safe-top)) max(10px,var(--safe-right)) max(12px,var(--safe-bottom)) max(10px,var(--safe-left))}
 #feedbackDialog .feedback-panel{min-width:0;max-height:calc(100dvh - 28px - var(--safe-top) - var(--safe-bottom))}
 #feedbackDialog .feedback-close{padding:0;min-width:44px}

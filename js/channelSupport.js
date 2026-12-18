@@ -1,17 +1,14 @@
 (() => {
+  if (window.codexMemory) return;
   const open = document.getElementById('supportOpen');
   const dialog = document.getElementById('supportDialog');
+  const support = codexSupportDialog(window.rivenLongTranslate);
   open.addEventListener('click', () => {
-    dialog.showModal();
-    dialog.scrollTop = 0;
+    // WebKit doesn't focus clicked buttons. Give the native dialog a return target.
+    open.focus({preventScroll:true});
+    support.show();
   });
-  document.getElementById('supportClose').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog) dialog.close();
-  });
-  document.addEventListener('calculator-view-change', () => {
-    if (dialog.open) dialog.close();
-  });
+  document.addEventListener('calculator-view-change', support.close);
 
   // The real button stays operable while the final guest tip points to it.
   if (!window.codexFirstVisit) return;

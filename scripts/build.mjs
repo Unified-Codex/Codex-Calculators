@@ -105,7 +105,7 @@ registry.riven.scripts.splice(firstRiven,riven.length,'js/generated-riven.js');
 output('css/generated-riven.css',icons.map(read).join('\n'));
 const separate=new Set([...icons,...Object.values(registry).flatMap(tool=>tool.styles||[])]);
 output('js/registry.js','// Generated from tools.json\nwindow.codexTools = '+JSON.stringify(registry)+';\n');
-buildLocales(read,output);
+const localeMaps=buildLocales(read,output);
 const versioned = p => p+'?v='+version;
 // One application shell and one set of tools. These two small entry points
 // are inert until the user opens Account or the signed-in sandbox.
@@ -116,10 +116,19 @@ function controller(name,files,shared='') {
 }
 const feedbackLabels=Object.fromEntries(['Complete spam verification before submitting.','Submit anonymously','Send as {name}']
   .map(key=>[key,ui[key]]));
-controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],legalCode+read('js/feedbackScript.js')+
+// Keep the account shell independent of the calculator's selected language pack.
+const supportKeys=['Support the Channel','One Time Donation','Visit Ko-fi','Become a YouTube Member',
+  'Become a Patreon Supporter','Follow on Twitch!','Close'];
+const supportLabels=Object.fromEntries(languages.map(lang=>[lang,Object.fromEntries(supportKeys.map(key=>{
+  const label=localeMaps[lang][key];
+  assert(label?.trim(),'Missing '+lang+' support label '+key);
+  return [key,label];
+}))]));
+controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],legalCode+read('js/supportDialog.js')+
+  '\nconst supportLabels='+JSON.stringify(supportLabels)+';\n'+read('js/feedbackScript.js')+
   '\nconst feedbackLabels='+JSON.stringify(feedbackLabels)+';\nconst accountFriends='+JSON.stringify(ui['Account & Friends'])+';');
 controller('bridge',['share-protocol.js','portau-connection.js','bridge.js']);
-output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('accounts/shares.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css')+'\n'+read('css/aiDisclaimerStyles.css'));
+output('css/generated-profile.css',read('accounts/account.css')+'\n'+read('accounts/shares.css')+'\n'+read('css/updates.css')+'\n'+read('css/feedbackStyle.css')+'\n'+read('css/aiDisclaimerStyles.css')+'\n'+read('css/support.css'));
 for(const name of ['privacy.html','terms.html']){
   output(name,read('accounts/'+name).replace('./css/generated-profile.css',versioned('./css/generated-profile.css')));
 }

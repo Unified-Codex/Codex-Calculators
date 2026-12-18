@@ -50,6 +50,14 @@ let peers,sessionName='',reading=0,refreshAfterSave=false;
 const peerChecks=new Set();
 const challenge=opening?.challenge??crypto.randomUUID(),stale=new Set();
 let desktop,lastFrameInset,discardFrame=()=>{};
+let supportPort;
+const supportDialog=codexSupportDialog(key=>supportLabels[document.documentElement.lang]?.[key]||key,()=>{
+  if(supportPort&&supportPort===port&&active&&!signingOut){
+    $('surface').querySelector('iframe')?.focus({preventScroll:true});
+    supportPort.postMessage({supportClosed:true});
+  }
+  supportPort=null;
+});
 // An installing worker can publish verified rewards while the old controller
 // stays active. Relay just the build identifier, never a URL or script.
 let rewardBuild;
@@ -515,6 +523,7 @@ function mount(route=target,retry=false,preparing=false) {
   let feedback;
   discardFrame=()=>{
     activeReview=null;
+    supportPort=null;supportDialog.close();
     feedback?.dispose();feedback=null;
     $('desk').inert=false;
     window.removeEventListener('message',connected);
@@ -552,6 +561,15 @@ function mount(route=target,retry=false,preparing=false) {
           void openSend(data.kind,data.payload,data.title);
         return;
       }
+      if(data.support===true){
+        // Keep the calculator sandbox unchanged. Only an explicit click can
+        // open the fixed public tip panel, never a frame-supplied destination.
+        if(source!==port||ports.length||Object.keys(data).length!==1||$('desk').hidden||$('desk').inert||
+          document.querySelector('dialog[open]')||navigator.userActivation?.isActive===false)return;
+        supportPort=source;
+        supportDialog.show();
+        return;
+      }
       if(data.feedback===true){
         // Only an open request crosses the sandbox. The form, verification
         // token and optional public signature stay in the first-party document.
@@ -575,6 +593,7 @@ function mount(route=target,retry=false,preparing=false) {
       if(data.asset&&ports.length===1){void asset(data.asset,ports[0]);return}
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
       if(tools.has(data.view)){
+        if(data.view!=='home'&&supportPort===source)supportDialog.close();
         // Keep only an already validated parent fragment, never a URL from the frame.
         if(data.view!=='riven')sharedRiven='';
         history.replaceState(history.state,'','./?tool='+data.view+sharedRiven);

@@ -74,16 +74,29 @@ async function checkLobbyCopy(page,root){
   console.log('Portau copied only the join code, recovered from blocked writes and offered manual copy.');
 }
 
-async function checkChannelSupport(page,app){
-  const trigger=app.locator('#supportOpen'),dialog=app.locator('#supportDialog');
+async function checkChannelSupport(page,app,requests){
+  const trigger=app.locator('#supportOpen'),dialog=page.locator('#supportDialog');
+  const tip=dialog.locator('#kofiframe');
+  assert.deepEqual(requests,[],'Opening the site and its introduction must not contact Ko-fi');
+  assert.equal(await tip.count(),0);
+  if(app!==page)assert.equal(await app.locator('#supportDialog,#kofiframe').count(),0);
   assert.equal(await trigger.innerText(),'Support the Channel');
   await trigger.scrollIntoViewIfNeeded();
   await trigger.press('Enter');
   await dialog.waitFor();
   assert(await dialog.evaluate(el=>el.matches(':modal')&&el.scrollWidth<=el.clientWidth));
+  const fixture=page.frameLocator('#kofiframe').getByRole('button',{name:'Fixture'});
+  await fixture.waitFor();
+  assert.deepEqual(requests,[['https://ko-fi.com/unified_codex/?hidefeed=true&widget=true&embed=true&preview=true','document','']]);
+  assert(await tip.evaluate(el=>el.title==='Ko-fi · One Time Donation'&&new URL(el.src).origin!==location.origin&&
+    el.referrerPolicy==='no-referrer'&&el.sandbox.contains('allow-forms')&&!el.sandbox.contains('allow-top-navigation')));
   const links=dialog.locator('a');
+  assert(await links.first().evaluate(link=>{
+    const frame=document.getElementById('kofiframe').getBoundingClientRect(),direct=link.getBoundingClientRect();
+    return frame.bottom<=direct.top&&direct.bottom<=innerHeight&&frame.width>0;
+  }),'The direct link should be visible below the tip panel on opening');
   assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>[a.innerText,a.href])),[
-    ['One Time Donation','https://ko-fi.com/unified_codex'],
+    ['Visit Ko-fi','https://ko-fi.com/unified_codex'],
     ['Become a YouTube Member','https://www.youtube.com/@Unified_Codex/join'],
     ['Become a Patreon Supporter','https://www.patreon.com/c/UnifiedCodex/membership'],
     ['Follow on Twitch!','https://www.twitch.tv/unified_codex']
@@ -97,13 +110,24 @@ async function checkChannelSupport(page,app){
   assert.equal(await donationLogo.getAttribute('src'),await logo.getAttribute('src'));
   assert(await trigger.evaluate(el=>!matchMedia('(prefers-reduced-motion:reduce)').matches||
     [getComputedStyle(el,'::after'),getComputedStyle(el.querySelector('img'))].every(style=>style.animationName==='none')));
+  await page.keyboard.press('Tab');
+  assert(await fixture.evaluate(el=>el===document.activeElement));
   for(const link of await links.all()){
     await page.keyboard.press('Tab');
     assert(await link.evaluate(el=>el===document.activeElement));
   }
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
-  assert(await trigger.evaluate(el=>el===document.activeElement));
+  await tip.waitFor({state:'detached'});
+  await app.locator('#supportOpen:focus').waitFor();
+  // A blocked widget must never hide the direct link or disable Close.
+  const blocked=page.waitForEvent('requestfailed',req=>req.url()===requests[0][0]);
+  await trigger.click();
+  await blocked;
+  await links.first().waitFor();
+  await page.locator('#supportClose').click();
+  await tip.waitFor({state:'detached'});
+  await app.locator('#supportOpen:focus').waitFor();
 }
 
 // Shared coverage for the real guest shell and the opaque signed-in frame.
@@ -153,13 +177,19 @@ export default async function sitewide(ctx,url,account=false){
     id:expiry+'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{
       id:'CaptureBountyCapTwo'+expiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500]}]
   }]));
-  const home=await ctx.newPage();
+  const home=await ctx.newPage(),tipRequests=[];
+  await home.route('https://ko-fi.com/**',route=>{
+    const req=route.request();
+    tipRequests.push([req.url(),req.resourceType(),req.headers().referer||'']);
+    if(tipRequests.length>1)return route.abort();
+    return route.fulfill({contentType:'text/html',body:'<!doctype html><button>Fixture</button>'});
+  });
   await home.goto(url+'?tool=home');
   await checkDisplay(home,home.viewportSize());
   if(account)await home.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);
-  await checkChannelSupport(home,root(home));
+  await checkChannelSupport(home,root(home),tipRequests);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
     await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});

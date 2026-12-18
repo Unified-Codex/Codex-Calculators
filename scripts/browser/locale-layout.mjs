@@ -18,19 +18,6 @@ async function inspect(body,view){
   if(document.querySelector('#dashIntro[open]'))document.getElementById('dashGotIt').click();
   await frame();
   const problems=[];
-  if(view==='home'){
-    document.getElementById('supportOpen').click();
-    const dialog=document.getElementById('supportDialog');
-    const labels=['Support the Channel','One Time Donation','Become a YouTube Member',
-      'Become a Patreon Supporter','Follow on Twitch!'];
-    const controls=dialog.querySelectorAll('h2,a');
-    const translate=text=>document.documentElement.lang==='en'?text:window.codexLocaleMaps[document.documentElement.lang]?.[text];
-    if(!dialog.open||dialog.scrollWidth>dialog.clientWidth+1)problems.push('support dialog layout');
-    if(labels.some((label,i)=>controls[i]?.textContent.trim()!==translate(label))||
-       document.getElementById('supportOpen').textContent.trim()!==translate(labels[0])||
-       document.getElementById('supportClose').getAttribute('aria-label')!==translate('Close'))problems.push('support translation');
-    document.getElementById('supportClose').click();
-  }
   if(document.documentElement.dataset.calculatorView!==view||!main.offsetWidth||
      main.querySelector('[data-tool-retry]')||main.hasAttribute('aria-busy'))problems.push('view did not load');
   if(document.documentElement.scrollWidth>document.documentElement.clientWidth+2)problems.push('page overflow');
@@ -64,6 +51,7 @@ export async function auditLayout({browser,setup,open,destination}){
     const mode=signed?'account':'guest';
     try{
       await installFeeds(context);
+      await context.route('https://ko-fi.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html>'}));
       let page,app;
       if(signed)({page,frame:app}=await open(context,randomUUID(),'google','?tool=home',destination));
       else{
@@ -97,6 +85,20 @@ export async function auditLayout({browser,setup,open,destination}){
           document.getElementById('versionClose').click();
           return text&&document.getElementById('patchNotesList').textContent.includes(text);
         },lang),label+' latest patch translation');
+        // The signed-in shell hosts support outside the opaque calculator.
+        const trigger=app.locator('#supportOpen'),dialog=page.locator('#supportDialog');
+        const [close,donation,...links]=await body.evaluate((_,keys)=>keys.map(key=>window.rivenLongTranslate(key)),
+          ['Close','One Time Donation','Support the Channel','Visit Ko-fi','Become a YouTube Member',
+            'Become a Patreon Supporter','Follow on Twitch!']);
+        assert.equal((await trigger.textContent()).trim(),links[0],label+' support trigger');
+        await trigger.click();
+        await dialog.waitFor();
+        assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),label+' support width');
+        assert.deepEqual((await dialog.locator('h2,a').allTextContents()).map(s=>s.trim()),links,label+' support links');
+        assert.equal(await dialog.locator('#supportClose').getAttribute('aria-label'),close,label+' close');
+        assert.equal(await dialog.locator('#kofiframe').getAttribute('title'),'Ko-fi · '+donation,label+' tip panel');
+        await dialog.locator('#supportClose').click();
+        await app.locator('#supportOpen:focus').waitFor();
         for(const view of views){
           const found=await body.evaluate(inspect,view);
           if(found.length){

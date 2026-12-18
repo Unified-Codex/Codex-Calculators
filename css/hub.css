@@ -256,54 +256,7 @@ html[lang="ar"] #relicApp{text-align:right}
 #supportTipClose:hover{border-color:var(--acc)}
 #supportTipClose:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 @media(max-width:820px){#supportTip{justify-self:center}}
-html:has(#supportDialog[open]){overflow:hidden}
-#supportDialog{
- width:27.5rem;max-width:calc(100% - 24px);max-height:calc(100dvh - var(--codex-safe-top) - var(--codex-safe-bottom) - 24px);
- inset:var(--codex-safe-top) 0 var(--codex-safe-bottom);margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;
- color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 65px #0006;text-align:start
-}
-#supportDialog::backdrop{background:rgb(5 7 15 / 68%)}
-.support-panel{padding:clamp(16px,4vw,24px)}
-.support-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.support-header h2{font-size:1.25rem;line-height:1.25;margin:0;overflow-wrap:anywhere}
-#supportClose{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);cursor:pointer}
-#supportClose svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.support-links{display:grid;gap:10px}
-.support-links a{
- display:grid;grid-template-columns:1.5rem 1fr 14px;align-items:center;gap:12px;min-height:3.375rem;padding:10px 16px;
- border:1px solid transparent;border-radius:12px;color:#fff;text-decoration:none;
- font-size:1rem;font-weight:700;line-height:1.35;overflow-wrap:anywhere
-}
-.support-links .support-donation{
- background:#fff linear-gradient(112deg,#fff 14%,#e6f4ff 49%,#f5fbff 59%,#add9ff 100%);
- color:#12233b;border-color:#9acefa;box-shadow:0 0 14px #5cbaff30
-}
-.support-links .support-youtube{background:#ed0016}
-.support-links .support-patreon{
- background:#050505 radial-gradient(ellipse 120% 125% at 82% -25%,#505050,#242424 52%,#050505);
- border-color:#ffffff47
-}
-.support-links .support-twitch{background:#9146ff}
-.support-links img{width:2rem;height:2rem;justify-self:center;border-radius:50%}
-.support-links svg{width:1.5rem;height:1.5rem;fill:currentColor}
-.support-links a::after{
- content:"";width:12px;height:12px;opacity:.9;border-top:2px solid;border-right:2px solid;
- background:linear-gradient(135deg,transparent 42%,currentColor 43% 57%,transparent 58%)
-}
-[dir=rtl] .support-links a::after{transform:scaleX(-1)}
-@media(forced-colors:active){
- /* Preserve the gradient stroke of the arrow in the system link color. */
- .support-links a::after{forced-color-adjust:none;color:LinkText}
-}
-#supportClose:hover{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.support-links a:hover{border-color:currentColor}
-#supportOpen:focus-visible,#supportDialog :focus-visible{outline:3px solid var(--acc);outline-offset:3px}
-@media(max-height:400px){
- .support-panel{padding:12px 16px}
- .support-header{margin-bottom:8px}
- .support-links{gap:8px}
- .support-links a{min-height:44px;padding-block:5px}
-}
+#supportOpen:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 
 /* Riven roll cost modal */
 .roll-overlay:not([hidden]){position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:99999;display:flex;justify-content:center;align-items:center;padding:12px}

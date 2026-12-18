@@ -185,10 +185,10 @@ import {keys,valid} from './preferences.mjs';
         }
         return;
       }
-      if(message.feedbackClosed===true){
+      if(message.feedbackClosed===true||message.supportClosed===true){
         // Firefox can still be restoring focus to the frame after it was inert.
         // Don't override a new keyboard or pointer selection in the meantime.
-        const button=document.getElementById('feedbackOpen');
+        const button=document.getElementById(message.supportClosed===true?'supportOpen':'feedbackOpen');
         button?.focus({preventScroll:true});
         requestAnimationFrame(()=>{
           if(document.hasFocus()&&document.activeElement===document.body)button?.focus({preventScroll:true});
@@ -240,10 +240,12 @@ import {keys,valid} from './preferences.mjs';
     document.addEventListener('click',openTool,true);
     document.addEventListener('auxclick',openTool,true);
     document.addEventListener('click',e=>{
-      if(!e.target.closest('#feedbackOpen'))return;
+      const button=e.target.closest('#feedbackOpen,#supportOpen');
+      if(!button)return;
       e.stopImmediatePropagation();e.preventDefault();
-      // The outer document handles Turnstile. No draft or token enters this channel.
-      if(e.isTrusted||navigator.userActivation?.isActive)port1.postMessage({feedback:true});
+      // The outer document owns both forms. No URL or form data crosses the channel.
+      if(e.isTrusted||navigator.userActivation?.isActive)
+        port1.postMessage(button.id==='supportOpen'?{support:true}:{feedback:true});
     },true);
     // The tool gets a game-only channel, never the account port.
     window.codexPortauLink=()=>{
