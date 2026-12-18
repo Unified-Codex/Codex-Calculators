@@ -214,6 +214,7 @@ html[lang="ar"] #relicApp{text-align:right}
 
 /* Keep the glint on the hub, away from the payment choices. */
 #calculatorHome #supportOpen{position:relative;isolation:isolate;overflow:hidden;cursor:pointer;border:0;font:inherit;font-weight:700;line-height:1.35;padding-block:8px;-webkit-tap-highlight-color:transparent}
+:root[data-pal="red"] #supportOpen{background:color-mix(in srgb,var(--acc) 92%,black)}
 #supportOpen img{width:1.75rem;height:1.75rem;flex:none;border-radius:50%;animation:supporter-pulse 3.75s ease-in-out infinite}
 @keyframes supporter-pulse{0%,32%,100%{transform:scale(1)}16%{transform:scale(1.16)}}
 #supportOpen::after{
@@ -248,19 +249,28 @@ html:has(#supportDialog[open]){overflow:hidden}
 .support-links{display:grid;gap:10px}
 .support-links a{
  display:grid;grid-template-columns:1.5rem 1fr 14px;align-items:center;gap:12px;min-height:3.375rem;padding:10px 16px;
- border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);text-decoration:none;
+ border:1px solid transparent;border-radius:12px;color:#fff;text-decoration:none;
  font-size:1rem;font-weight:700;line-height:1.35;overflow-wrap:anywhere
 }
-.support-links a:first-child{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
-:root[data-pal="red"] :is(#supportOpen,.support-links a:first-child){background:color-mix(in srgb,var(--acc) 92%,black)}
+.support-links .support-donation{
+ background:#fff linear-gradient(112deg,#fff 14%,#e6f4ff 49%,#f5fbff 59%,#add9ff 100%);
+ color:#12233b;border-color:#9acefa;box-shadow:0 0 14px #5cbaff30
+}
+.support-links .support-youtube{background:#ed0016}
+.support-links .support-patreon{
+ background:#050505 radial-gradient(ellipse 120% 125% at 82% -25%,#505050,#242424 52%,#050505);
+ border-color:#ffffff47
+}
+.support-links .support-twitch{background:#9146ff}
 .support-links img{width:2rem;height:2rem;justify-self:center;border-radius:50%}
 .support-links svg{width:1.5rem;height:1.5rem;fill:currentColor}
 .support-links a::after{
- content:"";width:12px;height:12px;opacity:.7;border-top:2px solid;border-right:2px solid;
+ content:"";width:12px;height:12px;opacity:.9;border-top:2px solid;border-right:2px solid;
  background:linear-gradient(135deg,transparent 42%,currentColor 43% 57%,transparent 58%)
 }
 [dir=rtl] .support-links a::after{transform:scaleX(-1)}
-#supportClose:hover,.support-links a:hover{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+#supportClose:hover{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.support-links a:hover{border-color:currentColor}
 #supportOpen:focus-visible,#supportDialog :focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 @media(max-height:400px){
  .support-panel{padding:12px 16px}
