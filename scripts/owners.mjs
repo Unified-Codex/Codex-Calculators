@@ -14,7 +14,7 @@ export const shared={
   development:['scripts/dev.mjs','scripts/check-dev.mjs','scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','scripts/browser/plan.mjs','scripts/check-browser-plan.mjs','.github/workflows/verify-translations.yml'],
   release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','hosting/verify-live.mjs','hosting/check-live.mjs','.github/workflows/verify-translations.yml'],
   offline:['templates/sw.js','scripts/shell.mjs','js/updates.js','js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/account-hints.js','js/launch.js','js/offline.js','css/updates.css','js/catalog-validation.js','scripts/check-offline.mjs','scripts/audit-account-startup.mjs'],
-  hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/homeToolPersonalizationStyles.css'],
+  hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/channelSupport.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/hub.css','css/homeToolPersonalizationStyles.css','scripts/browser/sitewide.mjs','scripts/browser/locale-layout.mjs'],
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css']
 };
 export const additional={

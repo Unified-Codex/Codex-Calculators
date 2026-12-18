@@ -144,7 +144,7 @@ window.codexPacks["th"] = {
     "Riven Stat Range Calculator": "เครื่องคำนวณช่วงค่าสถานะ Riven",
     "Pick the weapon type, riven layout and stats to see the exact roll range for each stat.": "เลือกประเภทอาวุธ รูปแบบ Riven และค่าสถานะเพื่อดูช่วงค่าที่สุ่มได้อย่างละเอียดสำหรับแต่ละค่า",
     "Join The Discord!": "เข้าร่วม Discord!",
-    "Become a Youtube Member": "สมัครสมาชิกช่อง YouTube",
+    "Become a YouTube Member": "สมัครสมาชิกช่อง YouTube",
     "Weapon name (optional, fills in the weapon type)": "ชื่ออาวุธ (ไม่บังคับ ระบบจะเลือกประเภทอาวุธให้)",
     "Weapon type": "ประเภทอาวุธ",
     "Riven layout": "รูปแบบ Riven",

@@ -144,7 +144,7 @@ window.codexPacks["uk"] = {
     "Riven Stat Range Calculator": "Калькулятор діапазонів рис розколу",
     "Pick the weapon type, riven layout and stats to see the exact roll range for each stat.": "Виберіть тип зброї, схему розколу й риси, щоб побачити точний діапазон значень кожної риси.",
     "Join The Discord!": "Долучитися до Discord!",
-    "Become a Youtube Member": "Стати спонсором на YouTube",
+    "Become a YouTube Member": "Стати спонсором на YouTube",
     "Weapon name (optional, fills in the weapon type)": "Назва зброї (необов’язково, визначає тип зброї)",
     "Weapon type": "Тип зброї",
     "Riven layout": "Схема розколу",

@@ -144,7 +144,7 @@ window.codexPacks["zh-Hant"] = {
     "Riven Stat Range Calculator": "裂罅特性範圍計算機",
     "Pick the weapon type, riven layout and stats to see the exact roll range for each stat.": "選擇武器類型、裂罅組合與特性，查看每項特性可出現的精確數值範圍。",
     "Join The Discord!": "加入 Discord！",
-    "Become a Youtube Member": "加入 YouTube 頻道會員",
+    "Become a YouTube Member": "加入 YouTube 頻道會員",
     "Weapon name (optional, fills in the weapon type)": "武器名稱（選填，會自動帶入武器類型）",
     "Weapon type": "武器類型",
     "Riven layout": "裂罅特性組合",

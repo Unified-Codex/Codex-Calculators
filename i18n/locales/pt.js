@@ -8,7 +8,7 @@ window.codexPacks.pt = {
     "Calculadora de atributos Riven",
     "Selecione o tipo de arma, a configuração e os atributos para ver os intervalos exatos.",
     "Entrar no Discord!",
-    "Apoie o canal!",
+    "Seja membro no YouTube",
     "Nome da arma (opcional, identifica o tipo)",
     "Tipo de arma",
     "Configuração Riven",

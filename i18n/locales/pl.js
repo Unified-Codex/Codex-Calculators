@@ -8,7 +8,7 @@ window.codexPacks.pl = {
     "Kalkulator statystyk Riven",
     "Wybierz typ broni, układ i statystyki, aby zobaczyć dokładny zakres.",
     "Dołącz do Discorda!",
-    "Wesprzyj kanał!",
+    "Wesprzyj kanał na YouTube",
     "Nazwa broni (opcjonalnie, rozpoznaje typ)",
     "Typ broni",
     "Układ Riven",

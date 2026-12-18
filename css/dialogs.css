@@ -61,15 +61,13 @@
 @media(max-width:620px){.mobile-offline-install:not([hidden]){display:block}.tm{position:relative;top:auto;right:auto;display:flex;justify-content:flex-end;margin:0 0 10px}#bp{padding:6px 5px 12px}#bp .tw{overflow-x:hidden}#bt{min-width:0;table-layout:fixed;font-size:clamp(.58rem,2vw,.68rem);line-height:1.2}#bt th,#bt td{padding:4px 2px!important;font-size:inherit!important;overflow-wrap:anywhere;word-break:normal;line-height:1.2}#bt td.n{font-size:inherit!important;white-space:normal}#bt td.s{white-space:normal;overflow-wrap:anywhere}#bt th:first-child,#bt td:first-child{width:31%}#bt th:nth-child(2),#bt td:nth-child(2){width:10%}#bt th:not(:first-child):not(:nth-child(2)),#bt td:not(:first-child):not(:nth-child(2)){width:calc(59% / 5)}}
 
 /* Wallys Domain: even the promotional buttons and special controls belong to the same dark palette. */
-:root[data-pal="wally"] .lk .upd.dc,
-:root[data-pal="wally"] .lk .upd.yt{
+:root[data-pal="wally"] .lk .upd.dc{
   background:linear-gradient(135deg,#373d46,#282d35);
   border:1px solid #565f6b;
   color:#e5e8ec;
   box-shadow:0 0 12px rgba(157,169,182,.09);
 }
-:root[data-pal="wally"] .lk .upd.dc:hover,
-:root[data-pal="wally"] .lk .upd.yt:hover{
+:root[data-pal="wally"] .lk .upd.dc:hover{
   background:linear-gradient(135deg,#454c56,#303640);
   border-color:#9ca7b4;
   box-shadow:0 0 16px rgba(157,169,182,.18);

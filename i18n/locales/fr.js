@@ -8,7 +8,7 @@ window.codexPacks.fr = {
     "Calculateur de statistiques Riven",
     "Choisissez le type d’arme, la configuration et les statistiques pour voir les plages exactes.",
     "Rejoindre Discord !",
-    "Soutenir la chaîne !",
+    "Devenir membre sur YouTube",
     "Nom de l’arme (facultatif, détecte le type)",
     "Type d’arme",
     "Configuration Riven",

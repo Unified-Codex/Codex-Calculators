@@ -144,7 +144,7 @@ window.codexPacks["tr"] = {
     "Riven Stat Range Calculator": "Riven özellik aralığı hesaplayıcı",
     "Pick the weapon type, riven layout and stats to see the exact roll range for each stat.": "Her özelliğin alabileceği değer aralığını görmek için silah türünü, Riven dizilimini ve özellikleri seçin.",
     "Join The Discord!": "Discord’a katılın!",
-    "Become a Youtube Member": "YouTube kanalına üye olun!",
+    "Become a YouTube Member": "YouTube kanalına üye olun!",
     "Weapon name (optional, fills in the weapon type)": "Silah adı (isteğe bağlı, silah türünü otomatik seçer)",
     "Weapon type": "Silah türü",
     "Riven layout": "Riven dizilimi",

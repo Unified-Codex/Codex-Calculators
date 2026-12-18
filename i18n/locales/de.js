@@ -8,7 +8,7 @@ window.codexPacks.de = {
     "Riven-Statistikrechner",
     "Wähle Waffentyp, Riven-Konfiguration und Werte für die genauen Bereiche.",
     "Discord beitreten!",
-    "Kanal unterstützen!",
+    "YouTube-Mitglied werden",
     "Waffenname (optional, erkennt Typ)",
     "Waffentyp",
     "Riven-Konfiguration",

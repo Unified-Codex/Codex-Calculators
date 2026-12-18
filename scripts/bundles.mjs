@@ -21,6 +21,7 @@ export const home=[
   "tools/nightwave.js",
   "js/calculatorRouter.js",
   "js/homeToolPersonalizationScript.js",
+  "js/channelSupport.js",
   "js/shareWelcomeController.js",
   "js/feedbackScript.js",
   "js/accountLink.js",

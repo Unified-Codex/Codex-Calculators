@@ -29,6 +29,7 @@ Start with `node scripts/context.mjs <topic> [section]`. Use a tool ID from `too
 | --- | --- |
 | Tool IDs, hub order, English labels and dependencies in load order | `tools.json`, `templates/card.html`, `templates/icons/<id>.html`, `templates/home.html`, `templates/<id>.html` |
 | Shell, global dialogs, styles and bundles | `templates/shell.html`, `scripts/{build,bundles,shell}.mjs`, `css/` |
+| Channel support dialog and links | `templates/home.html`, `js/channelSupport.js`, `css/hub.css`, `scripts/browser/{sitewide,locale-layout}.mjs` |
 | Local development and artwork | `scripts/{dev,check-dev,prepare-icons}.mjs`, `assets/README.md`, `assets/source/`, `assets/icons/` |
 | Startup, routes, default page, lazy loading, hide and reorder | `js/{account-hints,launch,calculatorRouteBoot,calculatorRouter,tool-loader,homeToolPersonalizationScript}.js` |
 | Appearance, local preferences and time | `js/{preferences,theme-preference,themes,codexTimezoneController}.js`, `css/themes.css` |

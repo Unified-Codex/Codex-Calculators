@@ -144,7 +144,7 @@ window.codexPacks["ko"] = {
     "Riven Stat Range Calculator": "리벤 특성 범위 계산기",
     "Pick the weapon type, riven layout and stats to see the exact roll range for each stat.": "무기 종류, 리벤 구성 및 특성을 선택해 각 특성의 정확한 수치 범위를 확인하세요.",
     "Join The Discord!": "디스코드 참여",
-    "Become a Youtube Member": "YouTube 멤버십 가입",
+    "Become a YouTube Member": "YouTube 멤버십 가입",
     "Weapon name (optional, fills in the weapon type)": "무기 이름(선택 사항, 입력 시 무기 종류 자동 지정)",
     "Weapon type": "무기 종류",
     "Riven layout": "리벤 구성",

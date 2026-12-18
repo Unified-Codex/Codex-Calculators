@@ -8,7 +8,7 @@ window.codexPacks.it = {
     "Calcolatore statistiche Riven",
     "Scegli tipo di arma, configurazione e statistiche per vedere gli intervalli esatti.",
     "Unisciti a Discord!",
-    "Supporta il canale!",
+    "Abbonati al canale YouTube",
     "Nome arma (facoltativo, rileva il tipo)",
     "Tipo di arma",
     "Configurazione Riven",

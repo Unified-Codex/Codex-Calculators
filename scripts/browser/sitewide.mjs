@@ -74,6 +74,38 @@ async function checkLobbyCopy(page,root){
   console.log('Portau copied only the join code, recovered from blocked writes and offered manual copy.');
 }
 
+async function checkChannelSupport(page,app){
+  const trigger=app.locator('#supportOpen'),dialog=app.locator('#supportDialog');
+  assert.equal(await trigger.innerText(),'Support the Channel');
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.press('Enter');
+  await dialog.waitFor();
+  assert(await dialog.evaluate(el=>el.matches(':modal')&&el.scrollWidth<=el.clientWidth));
+  const links=dialog.locator('a');
+  assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>[a.innerText,a.href])),[
+    ['One Time Donation','https://ko-fi.com/unified_codex'],
+    ['Become a YouTube Member','https://www.youtube.com/@Unified_Codex/join'],
+    ['Become a Patreon Supporter','https://www.patreon.com/c/UnifiedCodex/membership'],
+    ['Follow on Twitch!','https://www.twitch.tv/unified_codex']
+  ]);
+  assert(await links.evaluateAll(nodes=>nodes.every(a=>a.target==='_blank'&&a.relList.contains('noopener')&&
+    a.relList.contains('noreferrer')&&a.referrerPolicy==='no-referrer'&&a.offsetHeight>=44)));
+  const logo=trigger.locator('img');
+  await logo.evaluate(el=>el.decode());
+  const donationLogo=links.first().locator('img');
+  await donationLogo.evaluate(el=>el.decode());
+  assert.equal(await donationLogo.getAttribute('src'),await logo.getAttribute('src'));
+  assert(await trigger.evaluate(el=>!matchMedia('(prefers-reduced-motion:reduce)').matches||
+    [getComputedStyle(el,'::after'),getComputedStyle(el.querySelector('img'))].every(style=>style.animationName==='none')));
+  for(const link of await links.all()){
+    await page.keyboard.press('Tab');
+    assert(await link.evaluate(el=>el===document.activeElement));
+  }
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert(await trigger.evaluate(el=>el===document.activeElement));
+}
+
 // Shared coverage for the real guest shell and the opaque signed-in frame.
 export default async function sitewide(ctx,url,account=false){
   const label=account?'account':'guest';
@@ -127,6 +159,7 @@ export default async function sitewide(ctx,url,account=false){
   if(account)await home.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);
+  await checkChannelSupport(home,root(home));
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
     await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});

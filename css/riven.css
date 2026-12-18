@@ -24,8 +24,6 @@
 .upd svg{width:1.2em;height:1.2em;margin-right:.55em;fill:currentColor;flex:none}
 .upd.dc{background:#5865f2;color:#fff;box-shadow:0 0 18px rgba(88,101,242,.4)}
 .upd.dc:hover{box-shadow:0 0 26px rgba(88,101,242,.65)}
-.upd.yt{background:#e62117;color:#fff;box-shadow:0 0 18px rgba(230,33,23,.35)}
-.upd.yt:hover{box-shadow:0 0 26px rgba(230,33,23,.6)}
 
 .spw{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
 .spb{background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 18%,transparent),transparent 120%),var(--panel2);color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-radius:9px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;transition:border-color .15s,box-shadow .15s}
