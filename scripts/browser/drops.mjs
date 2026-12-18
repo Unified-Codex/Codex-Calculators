@@ -85,6 +85,22 @@ async function odds({$,page}){
   assert.equal(await entries.count(),examples.length,'One source query must include all reward tables');
   await $('#ddScope').selectOption('all');
   for(const [,,item,,,,rate] of examples)assert.equal(await trigger(item).locator('strong').textContent(),rate,item);
+  // Moving to the next rate before the close event must not lose a Space press.
+  assert(await modal.evaluate(async dialog=>{
+    const [first,second]=document.querySelectorAll('#ddResults button.dd-rate');
+    first.focus();
+    first.click();
+    if(!dialog.open)return false;
+    const closed=new Promise(done=>dialog.addEventListener('close',done,{once:true}));
+    dialog.close();
+    second.focus();
+    await closed;
+    return document.activeElement===second;
+  }),'Closing the previous odds dialog stole focus from the next result');
+  // A locale refresh can replace the original trigger before the dialog closes.
+  await open('Focus Fire','Enter');
+  await page.evaluate(()=>document.dispatchEvent(new Event('codex-language-changed')));
+  await close('Focus Fire');
   // Close two different results before the browser delivers either close event.
   assert(await modal.evaluate(async dialog=>{
     const [first,second]=document.querySelectorAll('#ddResults button.dd-rate');

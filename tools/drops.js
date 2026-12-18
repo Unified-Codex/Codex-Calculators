@@ -101,10 +101,13 @@ dialog.addEventListener('click',event=>{
 dialog.addEventListener('close',()=>{
  // Rapid reopen and close can queue two events for the same dialog.
  if(dialog.open||!openRow)return;
- // A language change redraws the trigger while the browser's modal is open.
- const index=matches.indexOf(openRow);
+ const row=openRow;
  openRow=null;
- if(document.documentElement.dataset.calculatorView==='drops')($('ddRate'+index)||$('ddSearch')).focus({preventScroll:true});
+ // Native focus restoration precedes this event. The player may have moved on.
+ const active=document.activeElement;
+ if(document.documentElement.dataset.calculatorView!=='drops'||(active!==document.body&&!dialog.contains(active)))return;
+ // A language change can replace the original button while the dialog is open.
+ ($('ddRate'+matches.indexOf(row))||$('ddSearch')).focus({preventScroll:true});
 });
 function setStatus(msg){$('ddStatus').textContent=msg;}
 const overall=row=>row.odds;
