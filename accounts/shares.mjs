@@ -10,6 +10,8 @@ const sharingReady=()=>onNew&&active&&!signingOut;
 function inboxLabelsUpdate(){
   const w=inboxText();
   for(const el of document.querySelectorAll('[data-inbox]'))el.textContent=w[el.dataset.inbox];
+  $('friendSearch').placeholder=w.searchFriends;
+  $('friendSearch').setAttribute('aria-label',w.searchFriends);
   const draft=inboxPage==='compose'?shareDraft:null;
   const type=draft?w[draft.kind]:inboxPage==='account'?words[19]:inboxPage==='inbox'?w.inbox:w.friends;
   $('inboxTitle').textContent=draft?.title||type;
@@ -57,7 +59,10 @@ function closeShares(){
   $('accountPane').hidden=true;
   $('closeInbox').disabled=$('disclaimersOpen').disabled=false;
   $('friendField').value='';$('shareRecipient').replaceChildren();
-  $('friendList').replaceChildren();$('inboxList').replaceChildren();
+  $('friendSearch').value='';$('friendCount').textContent='';
+  $('friendContacts').hidden=$('friendNone').hidden=$('friendNoMatch').hidden=true;
+  $('friendResults').scrollTop=0;
+  for(const id of ['friendIncoming','friendRows','friendOther','inboxList'])$(id).replaceChildren();
   $('inboxTitle').textContent='';$('shareKind').textContent='';
   $('shareAuthor').textContent='';inboxMessage('');
   if(shareBox.open)shareBox.close();
@@ -125,27 +130,54 @@ function displayInbox(entries){
   }
   if(!list.children.length)list.append(shareElement('p',w.empty));
 }
+function filterFriends(){
+  const rows=$('friendRows').children,query=$('friendSearch').value.trim().toLowerCase();
+  let matches=0;
+  for(const row of rows){
+    row.hidden=!row.querySelector('bdi').textContent.toLowerCase().includes(query);
+    if(!row.hidden)matches++;
+  }
+  $('friendCount').textContent=query?matches+' / '+rows.length:String(rows.length);
+  $('friendNoMatch').hidden=!query||matches>0;
+}
 function displayFriends(profile){
-  const w=inboxText(),list=$('friendList');
-  list.replaceChildren();
-  const groups={incoming:['accept','decline','block'],friends:['remove','block'],outgoing:['cancel'],blocked:['unblock']};
-  for(const [key,buttons] of Object.entries(groups)){
+  const scroll=$('friendResults').scrollTop;
+  for(const id of ['friendIncoming','friendRows','friendOther'])$(id).replaceChildren();
+  const groups=[
+    ['incoming','friendIncoming',['accept','decline','block']],
+    ['friends','friendRows',['remove','block']],
+    ['outgoing','friendOther',['cancel']],
+    ['blocked','friendOther',['unblock']]
+  ];
+  let empty=true;
+  for(const [key,target,buttons] of groups){
     const names=contactsOf(profile,key);
     if(!names.length)continue;
-    const group=shareElement('h2',w[key]);group.dataset.inbox=key;list.append(group);
+    empty=false;
+    const list=$(target);
+    if(key!=='friends'){
+      const group=shareElement('h2',inboxText()[key]);group.dataset.inbox=key;list.append(group);
+    }
     for(const name of names){
-      const {row,actions}=inboxRow(name);
+      const {row,actions,main}=inboxRow(name);
+      main.id='contact-'+key+'-'+list.childElementCount;
       for(const action of buttons){
         const control=inboxButton(action,()=>{
+          const w=inboxText();
           if((action==='remove'||action==='block')&&!window.confirm(name+' · '+w[action]+'?\n'+w.removeHint))return;
           friendAction(action,name);
         },action==='accept');
+        control.setAttribute('aria-describedby',main.id);
         actions.append(control);
       }
       list.append(row);
     }
   }
-  if(!list.children.length)list.append(shareElement('p',w.none));
+  $('friendNone').hidden=!empty;
+  $('friendContacts').hidden=!$('friendRows').childElementCount;
+  if($('friendContacts').hidden)$('friendSearch').value='';
+  filterFriends();
+  $('friendResults').scrollTop=scroll;
 }
 function friendAction(action,name){
   if(!isHandle(name)){inboxMessage(inboxText().invalid);return}
@@ -266,6 +298,13 @@ $('shareClaim').onclick=()=>showHandle();
 handleDialog.addEventListener('close',()=>{if(shareBox.open&&publicName)void loadShares(inboxPage)});
 $('friendAdd').onclick=()=>friendAction('request',$('friendField').value.trim());
 $('friendField').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();$('friendAdd').click()}};
+$('friendSearch').oninput=()=>{filterFriends();$('friendResults').scrollTop=0};
+$('friendSearch').onkeydown=e=>{
+  if(e.key==='Escape'&&!e.isComposing&&e.currentTarget.value){
+    e.preventDefault();e.stopPropagation();
+    e.currentTarget.value='';filterFriends();$('friendResults').scrollTop=0;
+  }
+};
 $('shareRecipient').onchange=()=>{$('shareSend').disabled=!$('shareRecipient').value};
 $('shareSend').onclick=()=>{
   const name=$('shareRecipient').value;

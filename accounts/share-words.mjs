@@ -1,13 +1,15 @@
 const inboxLabels={
-  "ko": {"inbox":"받은 편지함","friends":"친구","add":"친구 추가","user":"사용자 이름","send":"보내기","share":"친구에게 보내기","accept":"수락","decline":"거절","close":"닫기","review":"검토","cancel":"취소","refresh":"새로고침","remove":"삭제","block":"차단","unblock":"차단 해제","incoming":"친구 요청","outgoing":"대기 중인 요청","blocked":"차단됨","empty":"아직 공유받은 항목이 없습니다.","none":"친구를 추가하면 항목을 공유할 수 있습니다.","unavailable":"갱신하지 못했습니다. 다시 시도하세요.","missing":"이 항목이나 친구를 더 이상 찾을 수 없습니다.","limit":"요청 또는 공유 한도에 도달했습니다.","invalid":"사용자 이름을 확인한 뒤 다시 시도하세요.","saved":"별도로 저장했습니다. 현재 설정은 그대로입니다.","failed":"저장 여부를 확인하지 못했습니다. 항목은 받은 편지함에 남아 있습니다.","sent":"{name} 님에게 보냈습니다","expires":"수락 대기 중인 공유 항목은 미리 보기를 했더라도 전송 후 30일이 지나면 만료됩니다.","name":"친구에게 공유하려면 사용자 이름을 선택하세요.","riven":"리벤 설정","arbitrations":"중재 필터","plan":"중재 계획","loadout":"장비 제외 목록","fissures":"균열 즐겨찾기","bounties":"의뢰 즐겨찾기","as":"{name} 이름으로 공유","confirm":"확인","removeHint":"친구를 삭제하거나 차단하면 서로 주고받은 수락 대기 중인 공유 항목도 모두 삭제됩니다.","choose":"친구 선택"},
-  "tr": {"inbox":"Gelen kutusu","friends":"Arkadaşlar","add":"Arkadaş ekle","user":"Kullanıcı adı","send":"Gönder","share":"Arkadaşa gönder","accept":"Kabul et","decline":"Reddet","close":"Kapat","review":"İncele","cancel":"İptal","refresh":"Yenile","remove":"Kaldır","block":"Engelle","unblock":"Engeli kaldır","incoming":"Arkadaşlık istekleri","outgoing":"Bekleyen istekler","blocked":"Engellenenler","empty":"Henüz paylaşım yok.","none":"Paylaşım yapmak için bir arkadaş ekleyin.","unavailable":"Güncellenemedi. Tekrar deneyin.","missing":"Bu öğeye veya arkadaşa artık erişilemiyor.","limit":"Yeni bir istek veya paylaşım için yer yok.","invalid":"Kullanıcı adını kontrol edip tekrar deneyin.","saved":"Ayrı kaydedildi. Mevcut diziliminiz değişmedi.","failed":"Kayıt doğrulanamadı. Öğe gelen kutunuzda kalacak.","sent":"{name} adlı kişiye gönderildi","expires":"Bekleyen paylaşımların süresi, önizlemiş olsanız bile gönderildikten 30 gün sonra dolar.","name":"Arkadaşlarınızla paylaşım yapmak için bir kullanıcı adı seçin.","riven":"Riven dizilimi","arbitrations":"Arbitrasyon filtresi","plan":"Arbitrasyon planı","loadout":"Hariç tutulan ekipmanlar","fissures":"Favori çatlaklar","bounties":"Favori ödül görevleri","as":"Paylaşımdaki adınız: {name}","confirm":"Onayla","removeHint":"Bir arkadaşınızı kaldırır veya engellerseniz aranızda bekleyen paylaşımlar da temizlenir.","choose":"Arkadaş seçin"},
-  "uk": {"inbox":"Вхідні","friends":"Друзі","add":"Додати друга","user":"Ім’я користувача","send":"Надіслати","share":"Надіслати другу","accept":"Прийняти","decline":"Відхилити","close":"Закрити","review":"Переглянути","cancel":"Скасувати","refresh":"Оновити","remove":"Вилучити","block":"Заблокувати","unblock":"Розблокувати","incoming":"Запити в друзі","outgoing":"Запити в очікуванні","blocked":"Заблоковані","empty":"Вам ще нічого не надіслали.","none":"Додайте друга, щоб ділитися з ним.","unavailable":"Не вдалося оновити. Повторіть спробу.","missing":"Цей елемент або друг уже недоступний.","limit":"Немає місця для нового запиту чи надісланого елемента.","invalid":"Перевірте ім’я користувача й повторіть спробу.","saved":"Збережено окремо. Поточна конфігурація не змінилася.","failed":"Не вдалося підтвердити збереження. Елемент залишається у вхідних.","sent":"Надіслано гравцеві {name}","expires":"Неприйняті елементи видаляються через 30 днів після надсилання, навіть якщо ви вже їх переглянули.","name":"Виберіть ім’я користувача, щоб ділитися з друзями.","riven":"Конфігурація розколу","arbitrations":"Фільтр арбітражів","plan":"План арбітражів","loadout":"Винятки спорядження","fissures":"Обрані розриви","bounties":"Обрані контракти","as":"Ви надсилаєте як {name}","confirm":"Підтвердити","removeHint":"Вилучення або блокування друга також видаляє неприйняті елементи, якими ви обмінялися.","choose":"Виберіть друга"},
-  "th": {"inbox":"กล่องขาเข้า","friends":"เพื่อน","add":"เพิ่มเพื่อน","user":"ชื่อผู้ใช้","send":"ส่ง","share":"ส่งให้เพื่อน","accept":"ยอมรับ","decline":"ปฏิเสธ","close":"ปิด","review":"ตรวจสอบ","cancel":"ยกเลิก","refresh":"รีเฟรช","remove":"นำออก","block":"บล็อก","unblock":"เลิกบล็อก","incoming":"คำขอเป็นเพื่อน","outgoing":"คำขอที่รอดำเนินการ","blocked":"บล็อกแล้ว","empty":"ยังไม่มีรายการที่แชร์","none":"เพิ่มเพื่อนเพื่อแชร์ให้กัน","unavailable":"อัปเดตไม่ได้ ลองอีกครั้ง","missing":"รายการหรือเพื่อนนี้ไม่พร้อมใช้งานแล้ว","limit":"ไม่มีพื้นที่สำหรับคำขอหรือรายการแชร์เพิ่มเติม","invalid":"ตรวจสอบชื่อผู้ใช้แล้วลองอีกครั้ง","saved":"บันทึกแยกแล้ว ชุดค่าปัจจุบันยังคงเดิม","failed":"ยืนยันการบันทึกไม่ได้ รายการจะยังอยู่ในกล่องขาเข้า","sent":"ส่งให้ {name} แล้ว","expires":"รายการแชร์ที่รอดำเนินการหมดอายุหลังส่ง 30 วัน แม้จะเปิดดูตัวอย่างแล้ว","name":"เลือกชื่อผู้ใช้เพื่อแชร์กับเพื่อน","riven":"ชุดค่า Riven","arbitrations":"ตัวกรอง Arbitration","plan":"แผน Arbitration","loadout":"รายการยกเว้นชุดอุปกรณ์","fissures":"รอยแยกโปรด","bounties":"ภารกิจค่าหัวโปรด","as":"กำลังแชร์ในชื่อ {name}","confirm":"ยืนยัน","removeHint":"การลบหรือบล็อกเพื่อนจะล้างรายการแชร์ที่รอดำเนินการระหว่างคุณทั้งสองด้วย","choose":"เลือกเพื่อน"},
-  "zh-Hant": {"inbox":"收件匣","friends":"好友","add":"加入好友","user":"使用者名稱","send":"傳送","share":"傳送給好友","accept":"接受","decline":"拒絕","close":"關閉","review":"查看","cancel":"取消","refresh":"重新整理","remove":"移除","block":"封鎖","unblock":"解除封鎖","incoming":"好友申請","outgoing":"待處理的申請","blocked":"已封鎖","empty":"還沒有收到分享的內容。","none":"加入好友後即可與對方分享。","unavailable":"無法更新，請重試。","missing":"這份內容或這位好友已無法使用。","limit":"申請或分享數量已達上限。","invalid":"請檢查使用者名稱後重試。","saved":"已另行儲存，目前配置未變。","failed":"無法確認是否已儲存，這份內容會保留在收件匣。","sent":"已傳送給 {name}","expires":"尚未接受的分享項目會在傳送 30 天後到期，即使預覽過也一樣。","name":"請選擇使用者名稱以便與好友分享。","riven":"裂罅配置","arbitrations":"仲裁篩選條件","plan":"仲裁計畫","loadout":"裝備排除清單","fissures":"收藏的裂縫","bounties":"收藏的賞金任務","as":"以 {name} 的身分分享","confirm":"確認","removeHint":"移除或封鎖好友也會清除雙方之間待處理的分享項目。","choose":"選擇好友"},
+  "ko": {"inbox":"받은 편지함","friends":"친구","searchFriends":"친구 검색","noFriendsFound":"일치하는 친구가 없습니다.","add":"친구 추가","user":"사용자 이름","send":"보내기","share":"친구에게 보내기","accept":"수락","decline":"거절","close":"닫기","review":"검토","cancel":"취소","refresh":"새로고침","remove":"삭제","block":"차단","unblock":"차단 해제","incoming":"친구 요청","outgoing":"대기 중인 요청","blocked":"차단됨","empty":"아직 공유받은 항목이 없습니다.","none":"친구를 추가하면 항목을 공유할 수 있습니다.","unavailable":"갱신하지 못했습니다. 다시 시도하세요.","missing":"이 항목이나 친구를 더 이상 찾을 수 없습니다.","limit":"요청 또는 공유 한도에 도달했습니다.","invalid":"사용자 이름을 확인한 뒤 다시 시도하세요.","saved":"별도로 저장했습니다. 현재 설정은 그대로입니다.","failed":"저장 여부를 확인하지 못했습니다. 항목은 받은 편지함에 남아 있습니다.","sent":"{name} 님에게 보냈습니다","expires":"수락 대기 중인 공유 항목은 미리 보기를 했더라도 전송 후 30일이 지나면 만료됩니다.","name":"친구에게 공유하려면 사용자 이름을 선택하세요.","riven":"리벤 설정","arbitrations":"중재 필터","plan":"중재 계획","loadout":"장비 제외 목록","fissures":"균열 즐겨찾기","bounties":"의뢰 즐겨찾기","as":"{name} 이름으로 공유","confirm":"확인","removeHint":"친구를 삭제하거나 차단하면 서로 주고받은 수락 대기 중인 공유 항목도 모두 삭제됩니다.","choose":"친구 선택"},
+  "tr": {"inbox":"Gelen kutusu","friends":"Arkadaşlar","searchFriends":"Arkadaşlarda ara","noFriendsFound":"Eşleşen arkadaş bulunamadı.","add":"Arkadaş ekle","user":"Kullanıcı adı","send":"Gönder","share":"Arkadaşa gönder","accept":"Kabul et","decline":"Reddet","close":"Kapat","review":"İncele","cancel":"İptal","refresh":"Yenile","remove":"Kaldır","block":"Engelle","unblock":"Engeli kaldır","incoming":"Arkadaşlık istekleri","outgoing":"Bekleyen istekler","blocked":"Engellenenler","empty":"Henüz paylaşım yok.","none":"Paylaşım yapmak için bir arkadaş ekleyin.","unavailable":"Güncellenemedi. Tekrar deneyin.","missing":"Bu öğeye veya arkadaşa artık erişilemiyor.","limit":"Yeni bir istek veya paylaşım için yer yok.","invalid":"Kullanıcı adını kontrol edip tekrar deneyin.","saved":"Ayrı kaydedildi. Mevcut diziliminiz değişmedi.","failed":"Kayıt doğrulanamadı. Öğe gelen kutunuzda kalacak.","sent":"{name} adlı kişiye gönderildi","expires":"Bekleyen paylaşımların süresi, önizlemiş olsanız bile gönderildikten 30 gün sonra dolar.","name":"Arkadaşlarınızla paylaşım yapmak için bir kullanıcı adı seçin.","riven":"Riven dizilimi","arbitrations":"Arbitrasyon filtresi","plan":"Arbitrasyon planı","loadout":"Hariç tutulan ekipmanlar","fissures":"Favori çatlaklar","bounties":"Favori ödül görevleri","as":"Paylaşımdaki adınız: {name}","confirm":"Onayla","removeHint":"Bir arkadaşınızı kaldırır veya engellerseniz aranızda bekleyen paylaşımlar da temizlenir.","choose":"Arkadaş seçin"},
+  "uk": {"inbox":"Вхідні","friends":"Друзі","searchFriends":"Пошук друзів","noFriendsFound":"Збігів серед друзів не знайдено.","add":"Додати друга","user":"Ім’я користувача","send":"Надіслати","share":"Надіслати другу","accept":"Прийняти","decline":"Відхилити","close":"Закрити","review":"Переглянути","cancel":"Скасувати","refresh":"Оновити","remove":"Вилучити","block":"Заблокувати","unblock":"Розблокувати","incoming":"Запити в друзі","outgoing":"Запити в очікуванні","blocked":"Заблоковані","empty":"Вам ще нічого не надіслали.","none":"Додайте друга, щоб ділитися з ним.","unavailable":"Не вдалося оновити. Повторіть спробу.","missing":"Цей елемент або друг уже недоступний.","limit":"Немає місця для нового запиту чи надісланого елемента.","invalid":"Перевірте ім’я користувача й повторіть спробу.","saved":"Збережено окремо. Поточна конфігурація не змінилася.","failed":"Не вдалося підтвердити збереження. Елемент залишається у вхідних.","sent":"Надіслано гравцеві {name}","expires":"Неприйняті елементи видаляються через 30 днів після надсилання, навіть якщо ви вже їх переглянули.","name":"Виберіть ім’я користувача, щоб ділитися з друзями.","riven":"Конфігурація розколу","arbitrations":"Фільтр арбітражів","plan":"План арбітражів","loadout":"Винятки спорядження","fissures":"Обрані розриви","bounties":"Обрані контракти","as":"Ви надсилаєте як {name}","confirm":"Підтвердити","removeHint":"Вилучення або блокування друга також видаляє неприйняті елементи, якими ви обмінялися.","choose":"Виберіть друга"},
+  "th": {"inbox":"กล่องขาเข้า","friends":"เพื่อน","searchFriends":"ค้นหาเพื่อน","noFriendsFound":"ไม่พบเพื่อนที่ตรงกัน","add":"เพิ่มเพื่อน","user":"ชื่อผู้ใช้","send":"ส่ง","share":"ส่งให้เพื่อน","accept":"ยอมรับ","decline":"ปฏิเสธ","close":"ปิด","review":"ตรวจสอบ","cancel":"ยกเลิก","refresh":"รีเฟรช","remove":"นำออก","block":"บล็อก","unblock":"เลิกบล็อก","incoming":"คำขอเป็นเพื่อน","outgoing":"คำขอที่รอดำเนินการ","blocked":"บล็อกแล้ว","empty":"ยังไม่มีรายการที่แชร์","none":"เพิ่มเพื่อนเพื่อแชร์ให้กัน","unavailable":"อัปเดตไม่ได้ ลองอีกครั้ง","missing":"รายการหรือเพื่อนนี้ไม่พร้อมใช้งานแล้ว","limit":"ไม่มีพื้นที่สำหรับคำขอหรือรายการแชร์เพิ่มเติม","invalid":"ตรวจสอบชื่อผู้ใช้แล้วลองอีกครั้ง","saved":"บันทึกแยกแล้ว ชุดค่าปัจจุบันยังคงเดิม","failed":"ยืนยันการบันทึกไม่ได้ รายการจะยังอยู่ในกล่องขาเข้า","sent":"ส่งให้ {name} แล้ว","expires":"รายการแชร์ที่รอดำเนินการหมดอายุหลังส่ง 30 วัน แม้จะเปิดดูตัวอย่างแล้ว","name":"เลือกชื่อผู้ใช้เพื่อแชร์กับเพื่อน","riven":"ชุดค่า Riven","arbitrations":"ตัวกรอง Arbitration","plan":"แผน Arbitration","loadout":"รายการยกเว้นชุดอุปกรณ์","fissures":"รอยแยกโปรด","bounties":"ภารกิจค่าหัวโปรด","as":"กำลังแชร์ในชื่อ {name}","confirm":"ยืนยัน","removeHint":"การลบหรือบล็อกเพื่อนจะล้างรายการแชร์ที่รอดำเนินการระหว่างคุณทั้งสองด้วย","choose":"เลือกเพื่อน"},
+  "zh-Hant": {"inbox":"收件匣","friends":"好友","searchFriends":"搜尋好友","noFriendsFound":"沒有符合的好友。","add":"加入好友","user":"使用者名稱","send":"傳送","share":"傳送給好友","accept":"接受","decline":"拒絕","close":"關閉","review":"查看","cancel":"取消","refresh":"重新整理","remove":"移除","block":"封鎖","unblock":"解除封鎖","incoming":"好友申請","outgoing":"待處理的申請","blocked":"已封鎖","empty":"還沒有收到分享的內容。","none":"加入好友後即可與對方分享。","unavailable":"無法更新，請重試。","missing":"這份內容或這位好友已無法使用。","limit":"申請或分享數量已達上限。","invalid":"請檢查使用者名稱後重試。","saved":"已另行儲存，目前配置未變。","failed":"無法確認是否已儲存，這份內容會保留在收件匣。","sent":"已傳送給 {name}","expires":"尚未接受的分享項目會在傳送 30 天後到期，即使預覽過也一樣。","name":"請選擇使用者名稱以便與好友分享。","riven":"裂罅配置","arbitrations":"仲裁篩選條件","plan":"仲裁計畫","loadout":"裝備排除清單","fissures":"收藏的裂縫","bounties":"收藏的賞金任務","as":"以 {name} 的身分分享","confirm":"確認","removeHint":"移除或封鎖好友也會清除雙方之間待處理的分享項目。","choose":"選擇好友"},
 
   en:{
     inbox:"Inbox",
     friends:"Friends",
+    searchFriends:"Search friends",
+    noFriendsFound:"No matching friends.",
     add:"Add friend",
     user:"Username",
     send:"Send",
@@ -49,6 +51,8 @@ const inboxLabels={
   es:{
     inbox:"Bandeja de entrada",
     friends:"Amigos",
+    searchFriends:"Buscar amigos",
+    noFriendsFound:"No hay amigos que coincidan.",
     add:"Añadir amigo",
     user:"Nombre de usuario",
     send:"Enviar",
@@ -90,6 +94,8 @@ const inboxLabels={
   fr:{
     inbox:"Boîte de réception",
     friends:"Amis",
+    searchFriends:"Rechercher un ami",
+    noFriendsFound:"Aucun ami ne correspond à cette recherche.",
     add:"Ajouter un ami",
     user:"Nom d’utilisateur",
     send:"Envoyer",
@@ -131,6 +137,8 @@ const inboxLabels={
   pt:{
     inbox:"Caixa de entrada",
     friends:"Amigos",
+    searchFriends:"Buscar nos amigos",
+    noFriendsFound:"Nenhum amigo encontrado.",
     add:"Adicionar amigo",
     user:"Nome de usuário",
     send:"Enviar",
@@ -172,6 +180,8 @@ const inboxLabels={
   ru:{
     inbox:"Входящие",
     friends:"Друзья",
+    searchFriends:"Поиск по друзьям",
+    noFriendsFound:"Друзья не найдены.",
     add:"Добавить друга",
     user:"Имя пользователя",
     send:"Отправить",
@@ -213,6 +223,8 @@ const inboxLabels={
   de:{
     inbox:"Posteingang",
     friends:"Freunde",
+    searchFriends:"Freunde suchen",
+    noFriendsFound:"Keine passenden Freunde gefunden.",
     add:"Freund hinzufügen",
     user:"Benutzername",
     send:"Senden",
@@ -254,6 +266,8 @@ const inboxLabels={
   it:{
     inbox:"Posta in arrivo",
     friends:"Amici",
+    searchFriends:"Cerca tra gli amici",
+    noFriendsFound:"Nessun amico trovato.",
     add:"Aggiungi amico",
     user:"Nome utente",
     send:"Invia",
@@ -295,6 +309,8 @@ const inboxLabels={
   pl:{
     inbox:"Skrzynka odbiorcza",
     friends:"Znajomi",
+    searchFriends:"Szukaj znajomych",
+    noFriendsFound:"Nie znaleziono pasujących znajomych.",
     add:"Dodaj znajomego",
     user:"Nazwa użytkownika",
     send:"Wyślij",
@@ -336,6 +352,8 @@ const inboxLabels={
   ja:{
     inbox:"受信箱",
     friends:"フレンド",
+    searchFriends:"フレンドを検索",
+    noFriendsFound:"一致するフレンドがいません。",
     add:"フレンドを追加",
     user:"ユーザー名",
     send:"送信",
@@ -377,6 +395,8 @@ const inboxLabels={
   zh:{
     inbox:"收件箱",
     friends:"好友",
+    searchFriends:"搜索好友",
+    noFriendsFound:"没有匹配的好友。",
     add:"添加好友",
     user:"用户名",
     send:"发送",
@@ -418,6 +438,8 @@ const inboxLabels={
   ar:{
     inbox:"الوارد",
     friends:"الأصدقاء",
+    searchFriends:"البحث في الأصدقاء",
+    noFriendsFound:"لا توجد نتائج مطابقة في قائمة الأصدقاء.",
     add:"إضافة صديق",
     user:"اسم المستخدم",
     send:"إرسال",

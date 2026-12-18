@@ -8,6 +8,7 @@ import {handle} from './routes.mjs';
 import {keys,valid,validSnapshot,merge,audioKey,honorsKey,fissureKey,groupKey} from './preferences.mjs';
 import {digest,random,deviceLifetime,cleanPortau} from './identity.mjs';
 import {languages,storageLabels,handleLabels} from './words.mjs';
+import {inboxWords} from './share-words.mjs';
 import {moveText} from './move-text.mjs';
 const cookie=res=>res.headers.getSetCookie()[0].split(';')[0];
 
@@ -607,6 +608,10 @@ test('field policy, merge and translations',()=>{
     assert(Object.values(storageLabels(lang)).every(Boolean));
     assert(Object.values(handleLabels(lang)).every(word=>word?.trim()),lang);
     assert.equal(handleLabels(lang).title===handleLabels('en').title,lang==='en');
+    for(const key of ['searchFriends','noFriendsFound']){
+      assert(inboxWords(lang)[key]?.trim(),lang+' '+key);
+      assert.equal(inboxWords(lang)[key]===inboxWords('en')[key],lang==='en',lang+' '+key);
+    }
   }
 });
 

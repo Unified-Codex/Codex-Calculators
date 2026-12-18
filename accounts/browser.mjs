@@ -199,8 +199,9 @@ async function open(context,id,provider='google',route='',base=pages){
   if(id)start.searchParams.set('account','1');
   await page.goto(start.href);
   if(id) {
-    assert.equal(await page.locator('input:not(#confirmDelete,#handleField,#friendField),form').count(),0);
+    assert.equal(await page.locator('input:not(#confirmDelete,#handleField,#friendField,#friendSearch),form').count(),0);
     assert(await page.locator('#shareDialog #friendField').isHidden());
+    assert(await page.locator('#shareDialog #friendSearch[type=search]').isHidden());
     const field=page.locator('#handleDialog input#handleField[type=text]');
     assert(await field.isHidden()&&await field.isDisabled());
     assert.equal(await page.locator('#entry input').count(),0);
@@ -1890,6 +1891,53 @@ async function checkMove(size){
     console.log('Signed-in move retained Riven and Cerberus, isolated guest and cookies, rejected stale revision',size);
   }finally{pauseSave=false;await ctx.close()}
 }
+async function checkFriendSearch(page){
+  const search=page.getByRole('searchbox',{name:'Search friends'}),list=page.locator('#friendResults');
+  const visible=page.locator('#friendRows .inbox-item:visible bdi');
+  const profile={name:'Moon_Two',friends:Array.from({length:50},(_,i)=>'Tenno_'+(i+10)),
+    incoming:['New_Request'],outgoing:['Pending_One'],blocked:['Blocked_One']};
+  const api=origin+'/api/portau',calls=[];
+  const fixture=route=>{
+    const req=route.request();
+    if(req.method()!=='POST')return route.fallback();
+    const {action}=req.postDataJSON();
+    calls.push(action);
+    if(action!=='list')return route.fallback();
+    return route.fulfill({json:{profile},headers:{'Access-Control-Allow-Origin':newOrigin,'Access-Control-Allow-Credentials':'true'}});
+  };
+  await page.route(api,fixture);
+  try{
+    await page.click('#openInbox');await search.waitFor();
+    assert.equal(await visible.count(),50);
+    assert(await list.evaluate(el=>el.scrollHeight>el.clientHeight&&el.scrollWidth<=el.clientWidth));
+    await list.evaluate(el=>el.scrollTop=el.scrollHeight);
+    assert(await visible.last().evaluate(el=>el.getBoundingClientRect().bottom<=el.closest('[role=region]').getBoundingClientRect().bottom));
+    const before=calls.length;
+    await page.fill('#friendField','Draft_Name');
+    await search.fill('  NNo_59 ');await search.press('Enter');
+    assert.deepEqual(await visible.allTextContents(),['Tenno_59']);
+    assert.equal(await list.getByRole('button',{name:'Remove',description:'Tenno_59'}).count(),1);
+    assert.equal(await list.evaluate(el=>el.scrollTop),0);
+    assert.equal(await page.innerText('#friendCount'),'1 / 50');
+    assert.equal(await page.inputValue('#friendField'),'Draft_Name');
+    assert.deepEqual(await page.locator('#friendIncoming bdi:visible,#friendOther bdi:visible').allTextContents(),
+      ['New_Request','Pending_One','Blocked_One']);
+    await search.fill('Pending_One');
+    assert(await page.locator('#friendNoMatch').isVisible());
+    assert.equal(await visible.count(),0);
+    await search.press('Escape');
+    assert.equal(await visible.count(),50);
+    assert.equal(calls.length,before,'Filtering saved friends must stay local');
+    await search.fill('Tenno_5');
+    profile.friends.pop();
+    await page.click('#inboxRefresh');
+    await page.locator('#friendCount').filter({hasText:'9 / 49'}).waitFor();
+    assert.equal(await search.inputValue(),'Tenno_5');
+    await page.click('#closeInbox');
+    assert.equal(await page.inputValue('#friendSearch'),'');
+    assert.equal(await page.locator('#friendRows .inbox-item').count(),0);
+  }finally{await page.unroute(api,fixture)}
+}
 async function checkFriends(){
   ({env,rows,authorize}=fake());
   const rooms=bindings();
@@ -1942,7 +1990,9 @@ async function checkFriends(){
     assert.equal(await trigger.getAttribute('title'),'Account & Friends');
     assert.equal(await trigger.locator('span').textContent(),'Account & Friends');
     assert.equal(await trigger.getAttribute('data-waiting'),null);
+    await checkFriendSearch(phonePage);
     await trigger.click();await phonePage.locator('#friendPane').waitFor();
+    assert(await phonePage.locator('#friendSearch').isHidden());
     assert.equal(await phonePage.locator('#inboxTitle').textContent(),'Friends');
     assert.deepEqual(await phonePage.locator('#shareTabs button').evaluateAll(items=>items.map(b=>b.id)),
       ['friendsTab','inboxTab','accountTab','inboxRefresh']);

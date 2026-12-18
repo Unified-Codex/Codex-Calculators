@@ -24,7 +24,24 @@
       <input id="friendField" type="text" dir="ltr" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="20">
       <button id="friendAdd" type="button" data-inbox="add"></button>
     </div>
-    <div id="friendList"></div>
+    <div id="friendList">
+      <div id="friendIncoming"></div>
+      <section id="friendContacts" hidden>
+        <div class="inbox-bar">
+          <h2 id="friendsHeading"><span data-inbox="friends"></span> <bdi id="friendCount" dir="ltr" aria-live="polite" aria-atomic="true"></bdi></h2>
+          <div class="friend-search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input id="friendSearch" type="search" aria-controls="friendResults" autocapitalize="none" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div id="friendResults" role="region" aria-labelledby="friendsHeading" tabindex="0">
+          <div id="friendRows"></div>
+          <p id="friendNoMatch" data-inbox="noFriendsFound" hidden></p>
+        </div>
+      </section>
+      <div id="friendOther"></div>
+      <p id="friendNone" data-inbox="none" hidden></p>
+    </div>
   </div>
   <div id="inboxPane" hidden>
     <div id="inboxList"></div>

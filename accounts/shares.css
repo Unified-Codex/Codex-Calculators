@@ -42,8 +42,21 @@
 #shareDialog .actions{gap:6px}
 #shareDialog .inbox-primary{background:var(--accent);border-color:var(--accent);color:#10151c}
 #shareDialog label{display:block;color:var(--muted);font-size:.9rem;margin:.7rem 0 .32rem}
-#friendField,#shareRecipient{background:#10151c;color:inherit;border:1px solid #62748b;border-radius:8px;font:inherit;padding:.65rem;min-width:0}
+#friendField,#friendSearch,#shareRecipient{background:#10151c;color:inherit;border:1px solid #62748b;border-radius:8px;font:inherit;padding:.65rem;min-width:0}
 #friendField{flex:1 1 8rem}
+#friendContacts{margin-top:1.25rem}
+#shareDialog #friendsHeading{margin:0;margin-inline-end:auto}
+#friendCount{display:inline-block;min-width:3rem;color:var(--muted);font-size:.88rem;font-weight:500;font-variant-numeric:tabular-nums;margin-inline-start:.2rem;white-space:nowrap;text-align:match-parent}
+.friend-search{position:relative;display:flex;align-items:center;flex:1 1 13rem;max-width:18rem;min-width:0;margin-inline-start:auto}
+.friend-search svg{position:absolute;inset-inline-start:.7rem;color:var(--muted);pointer-events:none}
+#friendSearch{width:100%;min-height:44px;padding-inline-start:2.25rem}
+#friendSearch::placeholder{color:var(--muted);opacity:1}
+#friendResults{--list-height:clamp(8rem,calc(90dvh - 21rem),24.5rem);max-height:var(--list-height);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#62748b transparent;scroll-padding-block:.35rem;margin-top:.35rem}
+#shareDialog #friendRows .inbox-item>div:first-child{flex-basis:auto;max-width:100%}
+#friendResults button:focus-visible{outline-offset:-3px}
+/* Keep the search field still as a long list narrows to a few matches. */
+#friendResults:has(#friendRows>:nth-child(6)){height:var(--list-height)}
+#friendNoMatch{text-align:center;margin:1.5rem 0}
 #shareRecipient{width:100%;margin-bottom:1rem}
 #inboxStatus{color:#ffcf85;margin:.7rem 0}
 #inboxStatus:empty{display:none}
@@ -55,7 +68,10 @@
  #bar:has(#openInbox:not([hidden]))>img{display:none}
 }
 @media(max-width:420px){
- #shareDialog .inbox-item .actions{flex:1 1 100%;justify-content:flex-start}
+ #shareDialog .inbox-item .actions{justify-content:flex-start}
+ #shareDialog :is(#friendIncoming,#friendOther,#inboxList) .actions{flex:1 1 100%}
+ .friend-search{max-width:none}
+ #friendResults{--list-height:clamp(8rem,calc(90dvh - 24rem),20.5rem)}
  #shareDialog button{padding-inline:8px}
  #shareDialog #shareTabs{gap:2px}
 }
