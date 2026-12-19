@@ -11,8 +11,10 @@ export const shared={
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
   translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs','scripts/browser/locale-layout.mjs'],
-  development:['scripts/dev.mjs','scripts/check-dev.mjs','scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','scripts/browser/plan.mjs','scripts/check-browser-plan.mjs','.github/workflows/verify-translations.yml'],
-  release:['version.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','hosting/verify-live.mjs','hosting/check-live.mjs','.github/workflows/verify-translations.yml'],
+  accounts:['accounts/account.mjs','accounts/identity.mjs','accounts/routes.mjs','accounts/preferences.mjs','accounts/worker.mjs','accounts/bridge.js','js/accountLink.js','accounts/test.mjs','accounts/browser.mjs'],
+  sharing:['accounts/shares.html','accounts/shares.css','accounts/shares.mjs','accounts/share-words.mjs','accounts/share-protocol.js','portau-server/social.mjs','portau-server/share-formats.mjs','tools/favorite-groups.js','accounts/browser.mjs'],
+  development:['scripts/dev.mjs','scripts/check-dev.mjs','scripts/report.mjs','scripts/ci-summary.mjs','scripts/check-workflow.mjs','docs/DEVELOPMENT.md','scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','scripts/browser/plan.mjs','scripts/check-browser-plan.mjs','.github/workflows/verify-translations.yml'],
+  release:['version.js','data/patchNotesData.js','i18n/rivenPatchTranslation.js','scripts/bundles.mjs','scripts/release.mjs','scripts/build.mjs','scripts/production.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','hosting/verify-live.mjs','hosting/check-live.mjs','.github/workflows/verify-translations.yml'],
   offline:['templates/sw.js','scripts/shell.mjs','js/updates.js','js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/account-hints.js','js/launch.js','js/offline.js','css/updates.css','js/catalog-validation.js','scripts/check-offline.mjs','scripts/audit-account-startup.mjs'],
   hub:['templates/home.html','templates/card.html','js/homeToolPersonalizationScript.js','js/channelSupport.js','js/supportDialog.js','css/support.css','templates/shell.html','accounts/bridge.js','accounts/account.mjs','js/rivenShareVisitGuard.js','js/shareWelcomeController.js','js/accountLink.js','js/aiDisclaimerLogic.js','css/aiDisclaimerStyles.css','accounts/account.css','accounts/shares.html','accounts/shares.css','accounts/shares.mjs','accounts/share-words.mjs','accounts/privacy.html','accounts/privacy.md','accounts/terms.html','accounts/terms.md','scripts/browser/startup.mjs','scripts/browser/disclaimers.mjs','js/calculatorRouteBoot.js','js/calculatorRouter.js','js/tool-loader.js','css/hub.css','css/homeToolPersonalizationStyles.css','scripts/browser/sitewide.mjs','scripts/browser/locale-layout.mjs'],
   feedback:['templates/shell.html','js/feedbackScript.js','css/feedbackStyle.css','accounts/account.mjs','accounts/privacy.html','feedback/worker.mjs','feedback/test.mjs','accounts/browser.mjs']
@@ -24,6 +26,15 @@ export const additional={
 };
 // A text anchor resolves at runtime so edits cannot silently invalidate a stored line number.
 export const focus={
+  development:{
+    context:['scripts/context.mjs','scripts/owners.mjs','docs/DEVELOPMENT.md','AGENTS.md','scripts/check-workflow.mjs'],
+    reports:['scripts/report.mjs','scripts/ci-summary.mjs','scripts/check-workflow.mjs','README.md'],
+    scope:['scripts/release-scope.mjs','scripts/check-release-scope.mjs','.github/workflows/verify-translations.yml']
+  },
+  release:{
+    notes:['version.js','data/patchNotesData.js','i18n/rivenPatchTranslation.js','js/patchNotesRenderer.js','scripts/release.mjs'],
+    hosting:['hosting/site.mjs','hosting/www.mjs','hosting/targets.mjs','hosting/build-redirect.mjs','hosting/verify-live.mjs','hosting/retire-sw.js','stop-alerts.html','docs/migration/RUNBOOK.md','.github/workflows/verify-translations.yml']
+  },
   dashboard:{
     freshness:['tools/dashboard-data.js#function restoreMissions','tools/fissure-model.js#function observe','tools/fissures.js#function restoreSnapshot','scripts/browser/fissures.mjs'],
     feeds:['tools/dashboard-data.js','tools/fissure-model.js','tools/bounty-boards.js','js/rotations.js','accounts/rotations.mjs','accounts/rotation-recovery.mjs','scripts/check-dashboard.mjs','scripts/browser/feeds.mjs'],
