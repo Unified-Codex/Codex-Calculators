@@ -17,6 +17,25 @@ With Node 22 or newer, run `npm run dev` from the repository root and open [the 
 
 Run `npm run check` to build and validate registration, translations, math and both data catalogs. Use `node scripts/context.mjs drops` to locate a tool. See [artwork and audio](assets/README.md) for icon sources and [AGENTS.md](AGENTS.md) for tests and releases.
 
+### Compact checks
+
+Start with `node scripts/context.mjs weekly --brief` for the sources and guidance for one task. Narrow to a section such as `weekly writes`. Use `node scripts/context.mjs weekly --find natahgasa` for literal, line-numbered matches, including matches inside long translation lines. Search is case-sensitive and shows up to two lines per file and eight altogether. Use the [source index](docs/DEVELOPMENT.md#source-index) or search more widely when needed.
+
+| Local command | Work performed |
+| --- | --- |
+| `node scripts/report.mjs development` | Development tests and source map validation |
+| `node scripts/report.mjs check` | `npm run check` |
+| `node scripts/report.mjs test` | `npm test` |
+| `node scripts/report.mjs production` | `npm run production` |
+| `node scripts/report.mjs scripts/browser.mjs --tool weekly --metrics` | Focused browser checks after a build |
+| `node scripts/report.mjs --test accounts/test.mjs` | A Node test file |
+
+The wrapper preserves command exit codes and prints the path to a unique, ignored log in `test-results/`. Review diagnostics and unexpected skips there before rerunning anything. For a failed browser test, find the stage and trace in that log. Keep logs local and use only disposable fixtures. Never pass personal data, secrets or authenticated sessions to the logger. The underlying commands and CI still work independently.
+
+For one read of public GitHub Actions metadata use `node scripts/ci-summary.mjs <full-sha> <branch> [previous-state]`. Supply the state from the preceding read to shorten unchanged pending results. It filters by push, SHA and branch, uses no credentials and never triggers a job. Exit 0 means the reported workflows succeeded, 2 means incomplete or pending, and 1 means failure or unavailable evidence. Inspect any missing or skipped jobs against the [release checklist](docs/migration/RUNBOOK.md). A successful development check alone cannot confirm a deployment.
+
+Check only while work is pending. Allow about a minute between reads. The command requests fresh data from GitHub and has no background polling. If the status conflicts with a job's detail page, verify that run before acting.
+
 ### Measure signed-in startup
 
 After `npm ci`, `npx playwright install chromium` and `npm run build`, run `node accounts/browser.mjs --audit-startup` with OpenSSL on your path. Chromium signs in to a local HTTP/2 fixture over HTTPS with a disposable identity. The audit times navigation through the dashboard's ready signal on desktop and phone layouts. Each sample starts with an empty cache and repeats after the offline worker and catalogs are ready.

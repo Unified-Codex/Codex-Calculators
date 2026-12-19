@@ -35,10 +35,21 @@ test('only known development paths bypass a release',()=>{
 test('development context points to lightweight checks and development files only',()=>{
   const context=execFileSync(process.execPath,['scripts/context.mjs','development'],{encoding:'utf8'});
   const lines=context.trim().split(/\r?\n/);
-  assert.equal(lines.pop(),'node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs scripts/check-dev.mjs && node scripts/context.mjs --check');
+  assert.equal(lines.pop(),'node --test scripts/check-release-scope.mjs scripts/check-browser-plan.mjs scripts/check-dev.mjs scripts/check-workflow.mjs && node scripts/context.mjs --check');
+  assert.equal(lines.pop(),'Sections context reports scope');
   assert(lines.includes('scripts/dev.mjs'));
   assert(lines.includes('scripts/release-scope.mjs'));
   assert(lines.every(isDevelopment));
+});
+
+test('reporting helpers never exempt a mixed release or another script',()=>{
+  for(const file of ['scripts/report.mjs','scripts/ci-summary.mjs','scripts/check-workflow.mjs','docs/DEVELOPMENT.md']){
+    assert.equal(diff(main,[file]),'development',file);
+    assert.equal(isTest(file),false);
+    for(const source of ['tools/weekly.js','accounts/worker.mjs','scripts/catalog.mjs'])
+      assert.equal(diff(main,[file,source]),'full');
+  }
+  assert.equal(diff(main,['scripts/report-copy.mjs']),'full');
 });
 
 test('benchmark branch runs everything while the same test-only diff on main stays lightweight',()=>{

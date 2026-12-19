@@ -5,6 +5,11 @@ export default async function weekly({$,page,wait,welcome,width}){
   const add=$('[data-w-id=netracells][data-w-change="1"]');
   const remove=$('[data-w-id=netracells][data-w-change="-1"]');
   const counter=$('[data-weekly-id=netracells] .weekly-step-count');
+  const shop=$('.weekly-group[aria-label="Weekly Vendors & Resources"] [data-weekly-id=natahgasa]');
+  const shopCheck=$('#weekly-check-natahgasa');
+  assert.equal(await shop.locator('.weekly-task-title').innerText(),'Natahgasa — Weekly Shop');
+  assert.match(await shop.locator('.weekly-task-why').innerText(),/Rank 5 with the Fornax Alliance/);
+  assert.equal(await shop.locator('.weekly-steps').count(),0);
   assert(await remove.isDisabled());
   assert.equal(await $('[data-weekly-id=netracells] [data-w-change=max],#weekly-check-netracells').count(),0);
   for(let i=1;i<=3;i++){
@@ -26,10 +31,13 @@ export default async function weekly({$,page,wait,welcome,width}){
   assert.equal(await counter.innerText(),'0 / 1');
   await add.click();await settle();
   assert.equal(await $('#weeklyPulseCount').textContent(),'5 / 5');
+  await shopCheck.click();await settle();
   const counts=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-weekly-tracker-v1')).counts);
   assert.equal(counts.netracells,1);
+  assert.equal(counts.natahgasa,1);
   await page.reload();await welcome();
   await wait(()=>document.querySelector('#weeklyPulseCount').textContent==='5 / 5');
+  assert(await shopCheck.isChecked());
   assert.equal(await counter.innerText(),'1 / 1');
   assert(await add.isDisabled());
   await $('#codexClockFormat').selectOption('h12',{force:true});
@@ -48,6 +56,8 @@ export default async function weekly({$,page,wait,welcome,width}){
   });
   await page.selectOption('#rivenLanguage','ja',{force:true});
   await wait(()=>document.documentElement.lang==='ja');
+  assert.equal(await shopCheck.getAttribute('aria-label'),'Natahgasa — 週間ショップ');
+  assert(await shopCheck.isChecked());
   const note=await $('.weekly-note').textContent();
   assert(note.includes('週'));
   await $('#weekly-check-catulast').evaluate(el=>el.click());await settle();
@@ -110,6 +120,7 @@ export default async function weekly({$,page,wait,welcome,width}){
       Date.now=()=>friday-1;
       await window.codexWeeklies.toggle('conclave',true);
       await window.codexWeeklies.toggle('archon',true);
+      await window.codexWeeklies.toggle('natahgasa',true);
       const before=completed();
       Date.now=()=>friday;
       const after=completed();
@@ -118,7 +129,7 @@ export default async function weekly({$,page,wait,welcome,width}){
       return [before,after,completed()];
     }finally{Date.now=original;document.dispatchEvent(new Event('visibilitychange'))}
   });
-  assert.deepEqual(separateResets,[['archon','conclave'],['archon'],['conclave']]);
+  assert.deepEqual(separateResets,[['archon','natahgasa','conclave'],['archon','natahgasa'],['conclave']]);
   const hidden=await page.evaluate(async()=>{
     // A peer has just written, but its storage event has not been delivered yet.
     const key='codex-calcs-weekly-hidden-v1';
