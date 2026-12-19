@@ -35,39 +35,37 @@
         </div>
         <div class="ehp-extra">
           <div class="ehp-top">
-            <h2 data-ehp="extra"></h2>
-            <button id="ehpAdd" type="button">
+            <h2 id="ehpReductionTitle" data-ehp="extra"></h2>
+            <button id="ehpAdd" type="button" aria-controls="ehpSources" aria-labelledby="ehpAddText ehpReductionTitle">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
-              <span data-ehp="add"></span>
+              <span id="ehpAddText" data-ehp="add"></span>
             </button>
           </div>
           <div id="ehpSources"></div>
           <template id="ehpSource">
             <div class="ehp-source">
               <div class="ehp-percent" dir="ltr"><input type="number" min="0" step="any" inputmode="decimal" required><span aria-hidden="true">%</span></div>
-              <select></select>
               <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
             </div>
           </template>
           <p data-ehp="stack"></p>
         </div>
         <div class="ehp-extra ehp-redirection">
-          <h2><label for="ehpRedirection" data-ehp="redirection"></label></h2>
-          <div class="ehp-redirect-controls">
-            <div class="ehp-percent" dir="ltr">
-              <input id="ehpRedirection" type="number" min="0" step="any" inputmode="decimal" required aria-describedby="ehpRedirectHint">
-              <span aria-hidden="true">%</span>
-            </div>
-            <button id="ehpHalo" type="button" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h3c5 0 5-14 10-14h3m-4-4 4 4-4 4M4 5h3c1 0 2 .7 3 2m4 10c1 1.3 2 2 3 2h3m-4-4 4 4-4 4"/></svg>
-              <span data-ehp="halo"></span><bdi id="ehpHaloValue"></bdi>
+          <div class="ehp-top">
+            <h2 id="ehpRedirectionTitle" data-ehp="redirection"></h2>
+            <button id="ehpAddRedirection" type="button" aria-controls="ehpRedirections" aria-labelledby="ehpAddRedirectionText ehpRedirectionTitle">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
+              <span id="ehpAddRedirectionText" data-ehp="add"></span>
             </button>
           </div>
+          <div id="ehpRedirections"></div>
+          <template id="ehpCapacity">
+            <label class="ehp-capacity" hidden>
+              <span data-ehp="capacity"></span>
+              <input type="number" min="0" step="any" inputmode="decimal" dir="ltr">
+            </label>
+          </template>
           <p id="ehpRedirectHint" data-ehp="redirectHint"></p>
-          <label id="ehpCapacityRow" hidden>
-            <span data-ehp="capacity"></span>
-            <input id="ehpCapacity" type="number" min="0" step="any" inputmode="decimal" dir="ltr">
-          </label>
         </div>
         <p id="ehpError" role="alert"></p>
       </section>

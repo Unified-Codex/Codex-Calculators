@@ -8,9 +8,9 @@ window.ehpModel = (() => {
   const validStat = value => Number.isFinite(value) && value >= 0 && value <= maxStat;
   const validPercent = value => Number.isFinite(value) && value >= 0 && value < 100;
 
-  function calculate({health, armor, shields, overguard, sources = [], redirection = 0, capacity = null}, bypass = false) {
+  function calculate({health, armor, shields, overguard, sources = [], redirections = []}, bypass = false) {
     if (![health, armor, shields, overguard].every(validStat) ||
-        !validPercent(redirection) || (capacity !== null && !validStat(capacity)) ||
+        !Array.isArray(redirections) || redirections.length > maxSources ||
         !Array.isArray(sources) || sources.length > maxSources) return null;
 
     let healthTaken = 300 / (300 + armor);
@@ -22,15 +22,25 @@ window.ehpModel = (() => {
       if (source.target !== 'health') shieldTaken *= remaining;
     }
 
-    // Redirection happens before layer-specific mitigation. For each point that
-    // gets through a 90% Halo, nine are spent from the same Halo across layers.
-    const divertedPerPoint = redirection / (100 - redirection);
-    let remaining = capacity ?? Infinity, redirected = 0;
+    // Incoming damage passes through rows from top to bottom. Work backwards
+    // from the damage each layer can take to find the original damage dealt.
+    // A 90% row absorbs nine points per point passed on, up to its own limit.
+    const pools = [];
+    for (const source of redirections) {
+      if (!source || !validPercent(source.percent) ||
+          (source.capacity != null && !validStat(source.capacity))) return null;
+      pools.push({ratio:source.percent / (100 - source.percent), remaining:source.capacity ?? Infinity});
+    }
+    pools.reverse();
+    let redirected = 0;
     function protect(base) {
-      const diverted = Math.min(remaining, base * divertedPerPoint);
-      remaining -= diverted;
-      redirected += diverted;
-      return base + diverted;
+      for (const pool of pools) {
+        const diverted = Math.min(pool.remaining, base * pool.ratio);
+        pool.remaining -= diverted;
+        redirected += diverted;
+        base += diverted;
+      }
+      return base;
     }
     // Overguard ignores armor and ordinary reduction. A bypassed layer spends nothing.
     const guardEhp = protect(overguard);

@@ -7,8 +7,11 @@
 
   const model = window.ehpModel, frames = window.ehpFrames;
   const preset = el('Preset'), sources = el('Sources'), bypass = el('Bypass');
-  const redirection = el('Redirection'), capacity = el('Capacity'), halo = el('Halo');
-  const haloPercent = 90;
+  const redirections = el('Redirections');
+  const groups = [
+    {list:sources, key:'sources', add:el('Add')},
+    {list:redirections, key:'redirections', add:el('AddRedirection')}
+  ];
   const fields = {health:el('Health'), shields:el('Shields'), armor:el('Armor'), overguard:el('Overguard')};
   const rings = app.querySelectorAll('[data-layer]');
   // Both drafts stay in this view. Nothing is sent to a profile or written to storage.
@@ -18,53 +21,74 @@
   // Display near-immunity without rounding the damage reduction up to 100%.
   const reduction = taken => taken <= 0.00005 + Number.EPSILON ? '>' + percent.format(0.9999) : percent.format(1 - taken);
 
-  function localizeRows() {
-    const rows = [...sources.children];
+  function localizeRows({list, add}) {
+    const rows = [...list.children];
     rows.forEach((row, i) => {
-      const label = key => words[key].replace('{n}', number.format(i + 1));
-      const select = row.querySelector('select'), remove = row.querySelector('button');
-      row.querySelector('input').setAttribute('aria-label', label('source'));
-      select.setAttribute('aria-label', label('target'));
-      for (const option of select.options) option.textContent = words[option.value];
-      remove.setAttribute('aria-label', label('remove'));
-      remove.title = label('remove');
+      const n = number.format(i + 1);
+      const label = key => words[key].replace('{n}', n);
+      const input = row.querySelector('input'), remove = row.querySelector('button');
+      if (list === redirections) {
+        input.setAttribute('aria-label', words.redirection + ' ' + n + ' (%)');
+        const capacity = row.querySelector('label input');
+        row.querySelector('label span').textContent = words.capacity;
+        capacity.setAttribute('aria-label', words.capacity + ' ' + n);
+        capacity.placeholder = words.unlimited;
+        remove.title = label('removeRedirect');
+      } else {
+        input.setAttribute('aria-label', label('source'));
+        const select = row.querySelector('select');
+        select.setAttribute('aria-label', label('target'));
+        for (const option of select.options) option.textContent = words[option.value];
+        remove.title = label('remove');
+      }
+      remove.setAttribute('aria-label', remove.title);
       remove.hidden = rows.length === 1;
     });
-    el('Add').disabled = rows.length >= model.maxSources;
+    add.disabled = rows.length >= model.maxSources;
   }
 
-  function addSource({percent = 0, target = 'both'} = {}) {
+  function addSource(group, source = {percent:0}) {
     const row = el('Source').content.firstElementChild.cloneNode(true);
-    const select = row.querySelector('select'), input = row.querySelector('input');
-    for (const id of model.targets) select.add(new Option(words[id], id));
-    select.value = target;
-    input.value = percent;
-    row.querySelector('button').addEventListener('click', () => {
+    const input = row.querySelector('input'), remove = row.querySelector('button');
+    input.value = source.percent;
+    if (group.list === redirections) {
+      const label = el('Capacity').content.firstElementChild.cloneNode(true);
+      const capacity = label.querySelector('input');
+      capacity.max = model.maxStat;
+      capacity.value = source.capacity ?? '';
+      remove.before(label);
+    } else {
+      const select = document.createElement('select');
+      for (const id of model.targets) select.add(new Option(words[id], id));
+      select.value = source.target ?? 'both';
+      remove.before(select);
+    }
+    remove.addEventListener('click', () => {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
-      localizeRows();
+      localizeRows(group);
       next.querySelector('input').focus();
       draw();
     });
-    sources.append(row);
+    group.list.append(row);
     return input;
   }
 
   function load(build) {
     preset.value = build.name;
     for (const [key, field] of Object.entries(fields)) field.value = build[key];
-    redirection.value = build.redirection;
-    capacity.value = build.capacity ?? '';
-    sources.replaceChildren();
-    for (const source of build.sources) addSource(source);
-    localizeRows();
+    for (const group of groups) {
+      group.list.replaceChildren();
+      for (const source of build[group.key]) addSource(group, source);
+      localizeRows(group);
+    }
     draw();
   }
 
   function reset() {
     const name = preset.value;
     const [health, shields, armor] = frames[name];
-    load({name, health, shields, armor, overguard:0, redirection:0, sources:[{percent:0, target:'both'}]});
+    load({name, health, shields, armor, overguard:0, sources:[{percent:0}], redirections:[{percent:0}]});
   }
 
   function readBuild() {
@@ -91,17 +115,17 @@
       percent:read(row.querySelector('input'), model.validPercent, words.drError),
       target:row.querySelector('select').value
     }));
-    build.redirection = read(redirection, model.validPercent, words.drError, 'ehpRedirectHint');
-    const active = build.redirection > 0 && model.validPercent(build.redirection);
-    halo.setAttribute('aria-pressed', String(build.redirection === haloPercent));
-    el('CapacityRow').hidden = !active;
-    if (active && (capacity.value || capacity.validity.badInput)) {
-      build.capacity = read(capacity, model.validStat, statError);
-    } else {
+    build.redirections = [...redirections.children].map(row => {
+      const percent = read(row.querySelector('input'), model.validPercent, words.drError, 'ehpRedirectHint');
+      const label = row.querySelector('label'), capacity = label.querySelector('input');
+      label.hidden = !model.validPercent(percent) || percent === 0;
+      if (!label.hidden && (capacity.value || capacity.validity.badInput)) {
+        return {percent, capacity:read(capacity, model.validStat, statError)};
+      }
       capacity.removeAttribute('aria-invalid');
       capacity.removeAttribute('aria-describedby');
-      build.capacity = null;
-    }
+      return {percent, capacity:null};
+    });
     el('Error').textContent = message;
     return message ? null : build;
   }
@@ -135,7 +159,7 @@
     el('HealthDR').textContent = result && build.health ? reduction(result.healthTaken) : '—';
     el('ShieldDR').textContent = result?.shields ? reduction(result.shieldTaken) : '—';
     el('GuardDR').textContent = result?.overguard ? reduction(result.guardTaken) : '—';
-    el('RedirectSummary').hidden = !result || !build.redirection;
+    el('RedirectSummary').hidden = !result || !build.redirections.some(source => source.percent > 0);
     el('Redirected').textContent = amount(result?.redirected);
     el('HealthPart').textContent = amount(result?.health);
     el('ShieldPart').textContent = amount(result?.shields);
@@ -156,10 +180,8 @@
     number = new Intl.NumberFormat(lang, {maximumFractionDigits:2});
     percent = new Intl.NumberFormat(lang, {style:'percent', maximumFractionDigits:2});
     scientific = new Intl.NumberFormat(lang, {notation:'scientific', maximumFractionDigits:3});
-    capacity.placeholder = words.unlimited;
-    el('HaloValue').textContent = percent.format(haloPercent / 100);
     for (const node of app.querySelectorAll('[data-ehp]')) node.textContent = words[node.dataset.ehp];
-    localizeRows();
+    groups.forEach(localizeRows);
   }
 
   for (const name of Object.keys(frames)) preset.add(new Option(name, name));
@@ -170,21 +192,16 @@
   }
   preset.addEventListener('change', reset);
   el('Reset').addEventListener('click', reset);
-  sources.addEventListener('input', draw);
-  capacity.max = model.maxStat;
-  capacity.addEventListener('input', draw);
-  redirection.addEventListener('input', draw);
-  halo.addEventListener('click', () => {
-    redirection.value = redirection.valueAsNumber === haloPercent ? 0 : haloPercent;
-    draw();
-  });
+  for (const group of groups) {
+    group.list.addEventListener('input', draw);
+    group.add.addEventListener('click', () => {
+      const input = addSource(group);
+      localizeRows(group);
+      input.select();
+      draw();
+    });
+  }
   bypass.addEventListener('change', draw);
-  el('Add').addEventListener('click', () => {
-    const input = addSource();
-    localizeRows();
-    input.select();
-    draw();
-  });
   el('Pin').addEventListener('click', () => {
     pinned = readBuild();
     draw();

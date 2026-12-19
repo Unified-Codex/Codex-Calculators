@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 export default async function ehp({$,page,overflow,width}) {
   const preset = $('#ehpPreset'), total = $('#ehpTotal'), pin = $('#ehpPin');
   const inputs = $('#ehpSources input'), targets = $('#ehpSources select');
-  const redirect = $('#ehpRedirection'), halo = $('#ehpHalo'), capacity = $('#ehpCapacity');
+  const redirects = $('#ehpRedirections .ehp-percent input'), limits = $('#ehpRedirections label input');
+  const redirect = redirects.first(), capacity = limits.first(), add = $('#ehpAddRedirection');
+  const remove = $('#ehpRedirections button');
   const count = async expected => assert.equal(await total.textContent(), expected);
   const apply = async values => {
     for (const [id, value] of Object.entries(values)) await $('#ehp' + id).fill(String(value));
@@ -68,10 +70,10 @@ export default async function ehp({$,page,overflow,width}) {
   await inputs.fill('50');
   await count('7,000');
   assert.equal(await $('#ehpGuardPart').innerText(), '1,000');
-  await halo.press('Enter');
+  assert.equal(await $('#ehpHalo').count(), 0);
+  await redirect.fill('90');
   await count('70,000');
   assert.equal(await redirect.inputValue(), '90');
-  assert.equal(await halo.getAttribute('aria-pressed'), 'true');
   assert.equal(await $('#ehpRedirected').innerText(), '63,000');
   assert.equal(await $('#ehpGuardPart').innerText(), '10,000');
   assert.equal(await $('#ehpGuardDR').innerText(), '90%');
@@ -95,7 +97,7 @@ export default async function ehp({$,page,overflow,width}) {
   await count('14,500');
   assert.equal(await $('#ehpHealthPart').innerText(), '4,500');
   assert.equal(await $('#ehpDelta').innerText(), '0 EHP (0%)');
-  await halo.click();
+  await redirect.fill('0');
   await count('5,000');
   assert(await capacity.isHidden());
   await redirect.fill('50');
@@ -112,7 +114,51 @@ export default async function ehp({$,page,overflow,width}) {
   await capacity.fill('');
   await count('70,000');
   await $('#ehpClear').click();
+  await add.press('Enter');
+  assert(await redirects.last().evaluate(el => el === document.activeElement));
+  assert.equal(await redirects.count(), 2);
+  assert(await limits.last().isHidden());
+  await redirects.last().fill('50');
+  await count('140,000');
+  assert.equal(await $('#ehpGuardDR').innerText(), '95%');
+  assert.equal(await $('#ehpRedirected').innerText(), '133,000');
+  await redirect.fill('50');
+  await count('28,000');
+  assert.equal(await $('#ehpGuardPart').innerText(), '4,000');
+  await capacity.fill('5500');
+  await limits.last().fill('4000');
+  await count('16,500');
+  assert.equal(await $('#ehpRedirected').innerText(), '9,500');
+  await pin.click();
+  await limits.last().fill('-1');
+  await count('—');
+  assert.equal(await limits.last().getAttribute('aria-invalid'), 'true');
+  await redirects.last().fill('0');
+  assert(await limits.last().isHidden());
+  await count('12,500');
+  await redirects.last().fill('100');
+  await count('—');
+  await remove.last().click();
+  assert(await redirect.evaluate(el => el === document.activeElement));
+  await count('12,500');
+  assert(await remove.isHidden());
+  await $('#ehpRestore').click();
+  await count('16,500');
+  assert.equal(await limits.last().inputValue(), '4000');
+  await remove.first().click();
+  assert.equal(await capacity.inputValue(), '4000');
+  assert.equal(await redirect.getAttribute('aria-label'), 'Damage redirection 1 (%)');
+  await count('11,000');
+  for (let i = 1; i < 8; i++) await add.click();
+  assert(await add.isDisabled() && await $('#ehpAdd').isEnabled());
+  assert.equal(await redirects.count(), 8);
+  await remove.last().click();
+  assert(await add.isEnabled());
+  await $('#ehpClear').click();
   await $('#ehpReset').click();
+  assert.equal(await redirects.count(), 1);
+  assert.equal(await redirect.inputValue(), '0');
+  assert(await capacity.isHidden());
   await apply({Health:0, Armor:0, Shields:0, Overguard:0});
   await count('0');
   await apply({Health:1000});
@@ -139,7 +185,11 @@ export default async function ehp({$,page,overflow,width}) {
   }
   assert(await overflow() <= 2);
   if (width === 1440 || width === 393) {
-    await apply({Overguard:1000, Redirection:90, Capacity:2000});
+    await apply({Overguard:1000});
+    await redirect.fill('90');
+    await capacity.fill('2000');
+    await add.click();
+    await redirects.last().fill('50');
     const failures = await page.evaluate(async () => {
       const language = document.getElementById('rivenLanguage'), saved = language.value;
       const missing = [];
@@ -158,8 +208,14 @@ export default async function ehp({$,page,overflow,width}) {
         if (dr.getAttribute('aria-label') !== words.source.replace('{n}', new Intl.NumberFormat(lang).format(1)))
           missing.push(lang + ' DR label');
         if (app.querySelector('#ehpPreset').value !== 'Hildryn Prime') missing.push(lang + ' preset');
-        if (app.querySelector('#ehpCapacity').placeholder !== words.unlimited ||
-            app.querySelector('#ehpGuardPart').textContent !== new Intl.NumberFormat(lang).format(3000))
+        for (const [i,row] of [...app.querySelectorAll('#ehpRedirections .ehp-source')].entries()) {
+          const n = new Intl.NumberFormat(lang).format(i + 1);
+          if (row.querySelector('input').getAttribute('aria-label') !== words.redirection + ' ' + n + ' (%)' ||
+              row.querySelector('button').getAttribute('aria-label') !== words.removeRedirect.replace('{n}', n) ||
+              row.querySelector('label input').getAttribute('aria-label') !== words.capacity + ' ' + n ||
+              row.querySelector('label input').placeholder !== words.unlimited) missing.push(lang + ' redirection ' + n);
+        }
+        if (app.querySelector('#ehpGuardPart').textContent !== new Intl.NumberFormat(lang).format(4000))
           missing.push(lang + ' redirection');
         if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)
           missing.push(lang + ' overflow');
