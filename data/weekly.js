@@ -35,6 +35,7 @@ window.codex_weekly_data = (() => {
     {id:'acrifhis',group:'vendors',name:'Acrithis — Weekly Wares',desc:'Check five weekly rotating Wares for Catalysts, Reactors, Rivens and Adapters; sometimes 10,000 Kuva for 10 Pathos Clamps (one purchase if offered). This is separate from the Scuttler Husk exchange.'},
     {id:'cavalero',group:'vendors',name:'Cavalero — Incarnon Market',desc:'Check Cavalero’s rotating weekly Incarnon Genesis offerings and purchase options, if available.'},
     {id:'catulast',group:'vendors',name:'Catulast — Weekly Aya',max:3,desc:'Trade Distilled Lashali for bundles of 5, 10 and 15 Aya (30 total).'},
+    {id:'natahgasa',group:'vendors',name:'Natahgasa — Weekly Shop',desc:'Trade resources from Fornax and Perita for Kuva and other rewards in Tau. Requires Rank 5 with the Fornax Alliance.'},
     {id:'kaya',group:'vendors',name:'Kaya — Weekly Arcane',desc:'Check Kaya’s weekly Arcane offering in Höllvania; trade eligible Pix Chips for upgrades.'},
     {id:'nightcap',group:'vendors',name:'Nightcap — Weekly Shop',desc:'Buy 14,000 Kuva for 75 Fergolyte, up to 3 times per week (42,000 Kuva total), from Nightcap in Fortuna; other wares may rotate.',max:3,tag:'3 purchases'},
     {id:'zorba',group:'vendors',name:'Aspirant Zorba — Kuva',desc:'Buy 6,000 Kuva for 500 Atramentum up to 7 times per week from Aspirant Zorba at Relays (42,000 Kuva total).',max:7,tag:'7 purchases'},

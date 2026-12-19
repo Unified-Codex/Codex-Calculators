@@ -114,6 +114,8 @@ for(const lang of languages){
   assert.notEqual(notifications[3],notifications[10],lang+' distinguish unsupported notifications from save errors');
   const copy={...weekly.DESCRIPTIONS[lang],...weekly.OCT_2026_DESCRIPTIONS[lang]};
   assert.match(copy.bird,/[5٥]/,lang+' Cavia rank');
+  assert(weekly.WEEKLY_TITLE_TRANSLATIONS_521[lang].natahgasa?.trim(),lang+' Natahgasa shop title');
+  assert.match(copy.natahgasa,/[5٥]/,lang+' Fornax Alliance rank');
   for(const id of ['teshin_kuva','teshin_relic'])assert.match(copy[id],/15|١٥/,lang+' Steel Essence price');
   assert.doesNotMatch(weekly.ICEBIND_NOTE_TRANSLATIONS[lang],/Cryokeys/i,lang+' Icebind uses Cryobells');
 }

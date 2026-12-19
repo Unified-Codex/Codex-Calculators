@@ -378,6 +378,9 @@ async function checkActions(context,width){
   assert.equal(await at('#arbConfig').inputValue(),'c:Launch');
   await at('#arbSearch').fill('level > 80');
   await at('#arbitrationsApp [data-calc-back]').click();
+  await at('[data-open-calculator="weekly"]').click();
+  await at('#weekly-check-natahgasa').check();
+  await at('#weeklyApp [data-calc-back]').click();
   await at('[data-open-calculator="riven"]').click();
   await at('#saveSetupBtn').click();await at('#setupNameInput').fill('Crit > Damage');
   await Promise.all([page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
@@ -388,11 +391,12 @@ async function checkActions(context,width){
   await page.reload();
   await at('#rivenApp:not([aria-busy])').waitFor();
   const stored=await at('body').evaluate(()=>Object.fromEntries(['codex-arbitrations-v1-palette','codex-arbitrations-v1',
-    'codex-arbitrations-v1-configs','riven-calculator-saved-setups-v1'].map(k=>[k,JSON.parse(window.codexMemory.getItem(k))])));
+    'codex-arbitrations-v1-configs','codex-calcs-weekly-tracker-v1','riven-calculator-saved-setups-v1'].map(k=>[k,JSON.parse(window.codexMemory.getItem(k))])));
   assert.equal(await at('#codexClockFormat').inputValue(),'h23','The saved account restores the clock format');
   assert.equal(stored['codex-arbitrations-v1-palette'].mode,'row');
   assert.equal(stored['codex-arbitrations-v1'].q,'level > 80');
   assert.equal(stored['codex-arbitrations-v1-configs'].active,'c:Launch');
+  assert.equal(stored['codex-calcs-weekly-tracker-v1'].counts.natahgasa,1);
   assert.equal(stored['riven-calculator-saved-setups-v1'][0].name,'Crit > Damage');
   const key='codex-timezone-preference-v1';
   const writeZone=zone=>at('body').evaluate((_,[key,value])=>window.codexMemory.setItem(key,value),[key,zone]);
