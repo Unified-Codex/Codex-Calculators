@@ -6,6 +6,7 @@
   --ehp-pad: clamp(1rem, 2.2vw, 1.55rem);
   --ehp-accent: color-mix(in srgb, var(--acc) 88%, var(--text));
 }
+html[dir="rtl"] #ehpApp > [data-localized] { direction: rtl }
 #ehpApp [hidden], #ehpError:empty { display: none !important }
 #ehpApp :is(h1,h2,p) { margin: 0; padding: 0; line-height: 1.4 }
 #ehpApp h1 { font-size: clamp(1.8rem, 4vw, 2.25rem); line-height: 1.2 }
@@ -93,12 +94,11 @@
 .ehp-source button { flex: 0 0 2.75rem; padding: 0; color: var(--ehp-muted) }
 .ehp-source button:hover { color: var(--neg) }
 .ehp-redirection { margin-top: 1rem }
-.ehp-percent:has(+ .ehp-capacity[hidden]) { flex-grow: 1 }
-.ehp-capacity, #ehpRedirectSummary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .9rem }
-.ehp-capacity { flex: 1; min-width: 0; padding-inline-start: .3rem; gap: .5rem }
-.ehp-capacity input[type="number"] { width: max(48%, 7rem); flex: none; font-size: 1rem }
-.ehp-capacity input::placeholder { color: var(--ehp-muted); font-weight: 400; opacity: 1 }
-#ehpRedirectSummary { border-top: 1px solid var(--line); padding-block: .8rem; color: var(--ehp-accent) }
+#ehpRedirections .ehp-percent { flex: 1 }
+#ehpRedirectSummary {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .9rem;
+  border-top: 1px solid var(--line); padding-block: .8rem; color: var(--ehp-accent)
+}
 #ehpApp [aria-invalid="true"] { border-color: var(--neg) }
 #ehpApp #ehpError { margin-top: .7rem; font-weight: 600; color: var(--neg) }
 
@@ -120,14 +120,16 @@
 .ehp-chart [data-layer] { stroke: var(--ehp-color) }
 .ehp-crest { stroke: var(--ehp-accent); fill: color-mix(in srgb, var(--acc) 8%, transparent) }
 .ehp-detail { min-width: 0; display: flex; flex: 1; flex-direction: column }
-.ehp-breakdown { border-collapse: collapse; width: 100%; font-size: .96rem }
+.ehp-table-wrap { container: ehp-table / inline-size; overflow-x: auto }
+.ehp-breakdown { border-collapse: collapse; width: 100%; font-size: .96rem; overflow-wrap: normal }
 .ehp-breakdown :is(td, th) { padding: .73rem 0 .73rem .4rem; text-align: end; vertical-align: middle }
 .ehp-breakdown tr > :first-child { text-align: start; padding-inline: 0 }
 .ehp-breakdown thead th { text-transform: uppercase; letter-spacing: .055em; color: var(--ehp-muted); font-size: .76rem }
 .ehp-breakdown tbody tr { border-block-start: 1px solid var(--line) }
 .ehp-breakdown tbody th { font-weight: 500 }
 .ehp-breakdown tbody th::before { content: ""; display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-inline-end: .53rem; background: var(--ehp-color) }
-.ehp-breakdown td { direction: ltr; text-align: right }
+.ehp-breakdown td { direction: ltr; text-align: right; white-space: nowrap }
+[dir="rtl"] .ehp-breakdown tr > :not(:first-child) { padding-left: 0; padding-right: .4rem }
 [dir="rtl"] .ehp-breakdown td { text-align: left }
 .ehp-breakdown td:last-child { font-weight: 700; font-size: 1.05rem }
 .ehp-bypass { border-top: 1px solid var(--line); margin-bottom: .9rem; min-height: 3.15rem; color: var(--ehp-muted); font-size: .92rem }
@@ -187,11 +189,18 @@
   .ehp-breakdown td:last-child { font-size: .94rem }
   .ehp-breakdown thead th { font-size: .7rem }
 }
-@container ehp-extra (max-width: 24rem) {
-  #ehpRedirections .ehp-source { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 0 }
-  #ehpRedirections button { grid-area: 1 / 2; width: 2.75rem; margin-inline-start: .5rem }
-  .ehp-capacity { grid-column: 1 / -1; padding: 0 }
-  #ehpRedirections .ehp-source + .ehp-source { padding-top: .6rem; border-top: 1px solid var(--line) }
+/* Give each layer its own line on phones so the three values stay aligned. */
+@container ehp-table (max-width: 24rem) {
+  .ehp-breakdown { display: grid; grid-template-columns: auto auto auto }
+  .ehp-breakdown :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center }
+  .ehp-breakdown thead th { letter-spacing: .02em; font-size: .7rem }
+  .ehp-breakdown thead th:first-child { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) }
+  .ehp-breakdown tbody th { grid-column: 1 / -1; padding-bottom: 0 }
+  .ehp-breakdown tr > :nth-child(2) { text-align: start; padding-inline-start: 0 }
+  .ehp-breakdown tr > :nth-child(3) { text-align: center; padding-inline: .4rem }
+  [dir="rtl"] .ehp-breakdown tr > :nth-child(2) { text-align: right; padding-right: 0 }
+  [dir="rtl"] .ehp-breakdown tr > :nth-child(3) { padding-left: .4rem }
+  .ehp-breakdown tbody td { padding-block: .2rem .55rem }
 }
 @container ehp-extra (max-width: 20.5rem) {
   .ehp-source:has(button:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem }

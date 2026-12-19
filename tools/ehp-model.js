@@ -22,36 +22,23 @@ window.ehpModel = (() => {
       if (source.target !== 'health') shieldTaken *= remaining;
     }
 
-    // Incoming damage passes through rows from top to bottom. Work backwards
-    // from the damage each layer can take to find the original damage dealt.
-    // A 90% row absorbs nine points per point passed on, up to its own limit.
-    const pools = [];
+    // Each redirection passes on a fraction of the remaining hit. Only
+    // redirection protects Overguard, before layer-specific mitigation.
+    let passed = 1;
     for (const source of redirections) {
-      if (!source || !validPercent(source.percent) ||
-          (source.capacity != null && !validStat(source.capacity))) return null;
-      pools.push({ratio:source.percent / (100 - source.percent), remaining:source.capacity ?? Infinity});
+      if (!source || !validPercent(source.percent)) return null;
+      passed *= (100 - source.percent) / 100;
     }
-    pools.reverse();
-    let redirected = 0;
-    function protect(base) {
-      for (const pool of pools) {
-        const diverted = Math.min(pool.remaining, base * pool.ratio);
-        pool.remaining -= diverted;
-        redirected += diverted;
-        base += diverted;
-      }
-      return base;
-    }
-    // Overguard ignores armor and ordinary reduction. A bypassed layer spends nothing.
-    const guardEhp = protect(overguard);
-    const shieldEhp = bypass ? 0 : protect(shields / shieldTaken);
-    const healthEhp = protect(health / healthTaken);
+    healthTaken *= passed;
+    shieldTaken *= passed;
+    const guardEhp = overguard / passed;
+    const shieldEhp = bypass ? 0 : shields / shieldTaken;
+    const healthEhp = health / healthTaken;
+    const total = healthEhp + shieldEhp + guardEhp;
     return {
-      health: healthEhp, shields: shieldEhp, overguard: guardEhp, redirected,
-      total: healthEhp + shieldEhp + guardEhp,
-      healthTaken: healthEhp ? health / healthEhp : healthTaken,
-      shieldTaken: shieldEhp ? shields / shieldEhp : shieldTaken,
-      guardTaken: guardEhp ? overguard / guardEhp : 1,
+      health: healthEhp, shields: shieldEhp, overguard: guardEhp, total,
+      redirected: total * (1 - passed),
+      healthTaken, shieldTaken, guardTaken: passed,
       armorReduction: armor / (armor + 300)
     };
   }

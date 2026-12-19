@@ -50,35 +50,29 @@ close(calc({health:90, sources:[{target:'both', percent:62.5}]}).total, 240);
 const guarded = {overguard:1000, armor:2700, sources:[both, shield, healthOnly]};
 close(calc(guarded).overguard, 1000);
 close(calc(guarded).guardTaken, 1);
-const redirect = (percent, capacity) => ({percent, capacity});
-const single = capacity => calc({...guarded, redirections:[redirect(90, capacity)]});
-close(single().overguard, 10000);
-close(single().guardTaken, 0.1);
-close(single(2000).overguard, 3000);
-close(single(0).overguard, 1000);
-close(single(100000).redirected, 9000);
+const redirect = percent => ({percent});
+const single = {...guarded, redirections:[redirect(90)]};
+close(calc(single).overguard, 10000);
+close(calc(single).guardTaken, 0.1);
+close(calc(single).redirected, 9000);
 close(calc({overguard:90, redirections:[redirect(62.5)]}).total, 240);
 const layered = {health:1000, armor:300, shields:500, overguard:1000, sources:[both]};
-for (const [capacity, guard, shields, health] of [
-  [null, 10000, 20000, 40000], [0, 1000, 2000, 4000], [2000, 3000, 2000, 4000],
-  [9000, 10000, 2000, 4000], [9500, 10000, 2500, 4000], [28000, 10000, 20000, 5000]
-]) {
-  const r = calc({...layered, redirections:[redirect(90, capacity)]});
-  close(r.overguard, guard);
-  close(r.shields, shields);
-  close(r.health, health);
-  close(r.redirected, capacity ?? 63000);
-  close(r.total, 7000 + r.redirected);
-  close(r.guardTaken, 1000 / guard);
-  close(r.shieldTaken, 500 / shields);
-  close(r.healthTaken, 1000 / health);
-}
-const bypassed = calc({...layered, redirections:[redirect(90, 9500)]}, true);
-close(bypassed.shields, 0);
-close(bypassed.health, 4500);
-close(bypassed.total, 14500);
-close(calc({...layered, redirections:[redirect(0, 5000)]}).total, 7000);
-close(calc({redirections:[redirect(90, 5000)]}).total, 0);
+const all = {...layered, redirections:[redirect(90)]};
+const r = calc(all);
+close(r.overguard, 10000);
+close(r.shields, 20000);
+close(r.health, 40000);
+close(r.redirected, 63000);
+close(r.total, 70000);
+close(r.shieldTaken, 0.025);
+close(r.healthTaken, 0.025);
+const ignored = calc(all, true);
+close(ignored.shields, 0);
+close(ignored.health, 40000);
+close(ignored.total, 50000);
+close(ignored.redirected, 45000);
+close(calc({...layered, redirections:[redirect(0)]}).total, 7000);
+close(calc({redirections:[redirect(90)]}).total, 0);
 
 // Two 50% effects pass on a quarter of incoming damage, even on Overguard.
 const half = redirect(50);
@@ -90,23 +84,9 @@ close(stacked.shields, 8000);
 close(stacked.health, 16000);
 close(stacked.redirected, 21000);
 close(calc({...guarded, redirections:[redirect(90), half]}).total, 20000);
-// Row one receives damage first. A limited row before an unlimited one
-// spends 2,000 on a 4,000 hit. Swapping them lets 3,000 of 6,000 through.
-const capped = redirect(90, 2000);
-close(calc({...guarded, redirections:[capped, half]}).total, 4000);
-close(calc({...guarded, redirections:[half, capped]}).total, 6000);
-close(calc({...guarded, redirections:[redirect(90, 0), half]}).total, 2000);
-// A pool runs out in shields, the other in health. Reuse the same draft
-// to ensure neither earlier calculations nor bypass consume pinned limits.
-const limited = {...layered, redirections:[redirect(50, 5500), redirect(50, 4000)]};
-const multi = calc(limited);
-close(multi.overguard, 4000);
-close(multi.shields, 7500);
-close(multi.health, 5000);
-close(multi.redirected, 9500);
-close(multi.total, 16500);
-close(calc(limited, true).health, 10500);
-close(calc(limited).total, multi.total);
+close(calc({...guarded, redirections:[half, redirect(90)]}).total, 20000);
+close(calc({...layered, redirections:[half, half]}, true).total, 20000);
+close(calc({...guarded, redirections:Array(model.maxSources).fill(half)}).total, 256000);
 const extreme = calc({...stats, sources:Array(model.maxSources).fill({...both, percent:99.999}),
   redirections:Array(model.maxSources).fill(redirect(99.999))});
 assert(Number.isFinite(extreme.total) && extreme.healthTaken > 0);
@@ -117,13 +97,10 @@ for (const bad of [-0.1, 100, 110, Infinity, NaN, '', null]) {
   assert.equal(calc({sources:[{...both, percent:bad}]}), null);
   assert.equal(calc({redirections:[half, redirect(bad)]}), null);
 }
-for (const bad of [-1, Infinity, NaN, '', '5000', model.maxStat + 1]) {
-  assert.equal(single(bad), null);
-}
 for (const redirections of [null, [null], [{}], Array(model.maxSources + 1).fill(half)]) {
   assert.equal(calc({redirections}), null);
 }
 for (const sources of [null, [null], [{...both, target:'overguard'}], Array(model.maxSources + 1).fill(both)]) {
   assert.equal(calc({sources}), null);
 }
-console.log('Player armor, shields, Overguard, reduction stacking, redirection, absorption limits, validation and ' + Object.keys(frames).length + ' EHP presets passed.');
+console.log('Player armor, shields, Overguard, stacking reductions and redirections, validation and ' + Object.keys(frames).length + ' EHP presets passed.');

@@ -29,10 +29,6 @@
       const input = row.querySelector('input'), remove = row.querySelector('button');
       if (list === redirections) {
         input.setAttribute('aria-label', words.redirection + ' ' + n + ' (%)');
-        const capacity = row.querySelector('label input');
-        row.querySelector('label span').textContent = words.capacity;
-        capacity.setAttribute('aria-label', words.capacity + ' ' + n);
-        capacity.placeholder = words.unlimited;
         remove.title = label('removeRedirect');
       } else {
         input.setAttribute('aria-label', label('source'));
@@ -51,13 +47,7 @@
     const row = el('Source').content.firstElementChild.cloneNode(true);
     const input = row.querySelector('input'), remove = row.querySelector('button');
     input.value = source.percent;
-    if (group.list === redirections) {
-      const label = el('Capacity').content.firstElementChild.cloneNode(true);
-      const capacity = label.querySelector('input');
-      capacity.max = model.maxStat;
-      capacity.value = source.capacity ?? '';
-      remove.before(label);
-    } else {
+    if (group.list === sources) {
       const select = document.createElement('select');
       for (const id of model.targets) select.add(new Option(words[id], id));
       select.value = source.target ?? 'both';
@@ -115,17 +105,9 @@
       percent:read(row.querySelector('input'), model.validPercent, words.drError),
       target:row.querySelector('select').value
     }));
-    build.redirections = [...redirections.children].map(row => {
-      const percent = read(row.querySelector('input'), model.validPercent, words.drError, 'ehpRedirectHint');
-      const label = row.querySelector('label'), capacity = label.querySelector('input');
-      label.hidden = !model.validPercent(percent) || percent === 0;
-      if (!label.hidden && (capacity.value || capacity.validity.badInput)) {
-        return {percent, capacity:read(capacity, model.validStat, statError)};
-      }
-      capacity.removeAttribute('aria-invalid');
-      capacity.removeAttribute('aria-describedby');
-      return {percent, capacity:null};
-    });
+    build.redirections = [...redirections.children].map(row => ({
+      percent:read(row.querySelector('input'), model.validPercent, words.drError, 'ehpRedirectHint')
+    }));
     el('Error').textContent = message;
     return message ? null : build;
   }
@@ -156,14 +138,16 @@
     total.textContent = amount(result?.total);
     total.classList.toggle('ehp-long', total.textContent.length > 8);
     el('ArmorDR').textContent = result ? reduction(1 - result.armorReduction) : '';
-    el('HealthDR').textContent = result && build.health ? reduction(result.healthTaken) : '—';
-    el('ShieldDR').textContent = result?.shields ? reduction(result.shieldTaken) : '—';
-    el('GuardDR').textContent = result?.overguard ? reduction(result.guardTaken) : '—';
+    function layer(name, value, taken) {
+      el(name + 'DR').textContent = value ? reduction(taken) : '—';
+      el(name + 'Multiplier').textContent = value ? amount(1 / taken) + '×' : '—';
+      el(name + 'Part').textContent = amount(value);
+    }
+    layer('Health', result?.health, result?.healthTaken);
+    layer('Shield', result?.shields, result?.shieldTaken);
+    layer('Guard', result?.overguard, result?.guardTaken);
     el('RedirectSummary').hidden = !result || !build.redirections.some(source => source.percent > 0);
     el('Redirected').textContent = amount(result?.redirected);
-    el('HealthPart').textContent = amount(result?.health);
-    el('ShieldPart').textContent = amount(result?.shields);
-    el('GuardPart').textContent = amount(result?.overguard);
     let offset = 0;
     for (const ring of rings) {
       const size = result?.total ? result[ring.dataset.layer] / result.total * 100 : 0;

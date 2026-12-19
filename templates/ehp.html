@@ -59,12 +59,6 @@
             </button>
           </div>
           <div id="ehpRedirections"></div>
-          <template id="ehpCapacity">
-            <label class="ehp-capacity" hidden>
-              <span data-ehp="capacity"></span>
-              <input type="number" min="0" step="any" inputmode="decimal" dir="ltr">
-            </label>
-          </template>
           <p id="ehpRedirectHint" data-ehp="redirectHint"></p>
         </div>
         <p id="ehpError" role="alert"></p>
@@ -92,14 +86,32 @@
           </svg>
         </div>
         <div class="ehp-detail">
-          <table class="ehp-breakdown">
-            <thead><tr><th scope="col" data-ehp="layer"></th><th scope="col" data-ehp="mitigation"></th><th scope="col">EHP</th></tr></thead>
-            <tbody>
-              <tr class="ehp-hp"><th scope="row" data-ehp="health"></th><td id="ehpHealthDR"></td><td id="ehpHealthPart"></td></tr>
-              <tr class="ehp-shield"><th scope="row" data-ehp="shields"></th><td id="ehpShieldDR"></td><td id="ehpShieldPart"></td></tr>
-              <tr class="ehp-guard"><th scope="row" data-ehp="overguard"></th><td id="ehpGuardDR"></td><td id="ehpGuardPart"></td></tr>
-            </tbody>
-          </table>
+          <div class="ehp-table-wrap">
+            <table class="ehp-breakdown">
+              <thead>
+                <tr>
+                  <th scope="col" data-ehp="layer"></th>
+                  <th scope="col" data-ehp="mitigation"></th>
+                  <th scope="col" data-ehp="multiplier"></th>
+                  <th scope="col">EHP</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="ehp-hp">
+                  <th scope="row" data-ehp="health"></th>
+                  <td id="ehpHealthDR"></td><td id="ehpHealthMultiplier"></td><td id="ehpHealthPart"></td>
+                </tr>
+                <tr class="ehp-shield">
+                  <th scope="row" data-ehp="shields"></th>
+                  <td id="ehpShieldDR"></td><td id="ehpShieldMultiplier"></td><td id="ehpShieldPart"></td>
+                </tr>
+                <tr class="ehp-guard">
+                  <th scope="row" data-ehp="overguard"></th>
+                  <td id="ehpGuardDR"></td><td id="ehpGuardMultiplier"></td><td id="ehpGuardPart"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <div id="ehpRedirectSummary" hidden>
             <span data-ehp="redirected"></span>
             <strong id="ehpRedirected" dir="ltr"></strong>
