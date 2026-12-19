@@ -107,6 +107,27 @@ function fixture(jobs,run=push){
   };
 }
 
+test('a new status read revalidates both public responses and sends no credentials',async t=>{
+  let complete=false;
+  const fetch=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(new URL(url).origin,'https://api.github.com');
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.cache,'no-store');
+    assert.deepEqual(options.headers,{'Cache-Control':'no-cache'});
+    const status=complete?good:{status:'in_progress',conclusion:null};
+    const data=await fixture([{name:'build',...status}],{...push,...status})(url.split('/actions/')[1]);
+    return Response.json(data);
+  });
+  const pending=await checkPush(sha,'main');
+  assert.equal(pending.code,2);
+  complete=true;
+  const done=await checkPush(sha,'main',pending.key);
+  assert.equal(done.code,0);
+  assert.match(done.text,/1 passed/);
+  assert.equal(fetch.mock.callCount(),4);
+});
+
 test('only exact pushes can report results and unchanged pending checks still revalidate',async()=>{
   const running={...push,status:'in_progress',conclusion:null};
   const get=fixture([{name:'build',status:'queued'}],running);

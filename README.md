@@ -34,6 +34,8 @@ The wrapper preserves command exit codes and prints the path to a unique, ignore
 
 For one read of public GitHub Actions metadata use `node scripts/ci-summary.mjs <full-sha> <branch> [previous-state]`. Supply the state from the preceding read to shorten unchanged pending results. It filters by push, SHA and branch, uses no credentials and never triggers a job. Exit 0 means the reported workflows succeeded, 2 means incomplete or pending, and 1 means failure or unavailable evidence. Inspect any missing or skipped jobs against the [release checklist](docs/migration/RUNBOOK.md). A successful development check alone cannot confirm a deployment.
 
+Check only while work is pending. Allow about a minute between reads. The command requests fresh data from GitHub and has no background polling. If the status conflicts with a job's detail page, verify that run before acting.
+
 ### Measure signed-in startup
 
 After `npm ci`, `npx playwright install chromium` and `npm run build`, run `node accounts/browser.mjs --audit-startup` with OpenSSL on your path. Chromium signs in to a local HTTP/2 fixture over HTTPS with a disposable identity. The audit times navigation through the dashboard's ready signal on desktop and phone layouts. Each sample starts with an empty cache and repeats after the offline worker and catalogs are ready.

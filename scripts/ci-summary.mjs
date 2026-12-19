@@ -4,7 +4,12 @@ import {pathToFileURL} from 'node:url';
 
 const base='https://api.github.com/repos/Unified-Codex/Codex-Calculators/actions/';
 async function get(path){
-  const response=await fetch(base+path,{signal:AbortSignal.timeout(20000),redirect:'error',credentials:'omit'});
+  // GitHub can cache public runs and job lists for a minute. A previous state
+  // only shortens the displayed result, never the request for fresh evidence.
+  const response=await fetch(base+path,{
+    signal:AbortSignal.timeout(20000),redirect:'error',credentials:'omit',
+    cache:'no-store',headers:{'Cache-Control':'no-cache'}
+  });
   if(!response.ok)throw Error('GitHub HTTP '+response.status+'. Check the exact push in GitHub.');
   return response.json();
 }
