@@ -83,7 +83,6 @@ html[dir="rtl"] #ehpApp > [data-localized] { direction: rtl }
 .ehp-stats svg { color: var(--ehp-color) }
 #ehpArmorDR { color: var(--ehp-muted); font-size: .81rem; font-weight: 500; margin-inline-start: auto }
 .ehp-extra { padding-top: 1.1rem; border-top: 1px solid var(--line); container: ehp-extra / inline-size }
-#ehpApp .ehp-extra p { margin-top: .65rem; font-size: .84rem }
 #ehpSources, #ehpRedirections { display: grid; gap: .55rem }
 .ehp-source { display: flex; align-items: stretch; gap: .5rem }
 .ehp-percent { position: relative; flex: 0 0 max(5.75rem, 31%); min-width: 0 }
@@ -145,6 +144,43 @@ html[dir="rtl"] #ehpApp > [data-localized] { direction: rtl }
 .ehp-info summary { color: var(--ehp-accent); font-weight: 600; padding-block: 1rem }
 #ehpApp .ehp-info p { padding-bottom: .7rem }
 #ehpApp .ehp-info p:last-child { padding-bottom: 1.1rem }
+#ehpApp #ehpNotice { padding: 1rem .35rem 0; line-height: 1.65 }
+#ehpNotice strong { color: var(--text) }
+#ehpApp .ehp-reference {
+  display: inline; margin: 0; padding: 0; min-height: 0; max-width: none;
+  font: inherit; color: inherit; text-align: inherit; cursor: pointer;
+  background: none; border: none; border-radius: .15rem;
+}
+#ehpApp #ehpNotice .ehp-reference, #ehpApp .ehp-reference:hover {
+  color: var(--ehp-accent); text-decoration: underline; text-underline-offset: .17em;
+}
+#ehpApp #ehpNotice .ehp-reference:last-of-type { font-weight: 700 }
+#ehpRedirectionDialog {
+  width: min(33rem, calc(100% - 1.5rem)); max-width: none;
+  max-height: min(88dvh, 50rem); padding: 0; margin: auto; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 1rem;
+  color: var(--text); background: var(--panel); box-shadow: 0 1rem 4rem #0005;
+}
+#ehpRedirectionDialog[open] { display: flex; flex-direction: column; overflow: hidden }
+#ehpRedirectionDialog::backdrop { background: #02070db3 }
+#ehpRedirectionDialog header {
+  display: flex; flex: none; align-items: center; justify-content: space-between;
+  padding: .75rem var(--ehp-pad); gap: .75rem; border-bottom: 1px solid var(--line);
+}
+#ehpApp #ehpListTitle { font-size: 1.22rem }
+#ehpListClose {
+  display: grid; place-items: center; flex: 0 0 2.75rem; height: 2.75rem; cursor: pointer;
+  color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: .65rem;
+}
+#ehpListClose:hover { border-color: var(--acc) }
+#ehpListClose svg { width: 1.4rem; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
+.ehp-list-body { overflow: auto; overscroll-behavior: contain; padding: 1rem var(--ehp-pad) .4rem }
+#ehpSourceList { list-style: none; padding: 0; margin: .35rem 0 0 }
+#ehpSourceList li { display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; padding: .8rem 0 }
+#ehpSourceList li + li { border-top: 1px solid var(--line) }
+#ehpSourceList bdi { font-weight: 700 }
+#ehpSourceList bdi + bdi { color: var(--ehp-accent); text-align: end; font-variant-numeric: tabular-nums }
+#ehpSourceList span { grid-column: 1 / -1; color: var(--ehp-muted); font-size: .91rem }
 @media (min-width: 49.01rem) and (min-height: 42rem) {
   .ehp-layout:has(.ehp-source:nth-child(3)) .ehp-results {
     align-self: start;

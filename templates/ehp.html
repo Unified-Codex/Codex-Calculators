@@ -48,18 +48,18 @@
               <button type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
             </div>
           </template>
-          <p data-ehp="stack"></p>
         </div>
         <div class="ehp-extra ehp-redirection">
           <div class="ehp-top">
-            <h2 id="ehpRedirectionTitle" data-ehp="redirection"></h2>
+            <h2 id="ehpRedirectionTitle">
+              <button type="button" class="ehp-reference" data-ehp="redirection" aria-haspopup="dialog" aria-controls="ehpRedirectionDialog"></button>
+            </h2>
             <button id="ehpAddRedirection" type="button" aria-controls="ehpRedirections" aria-labelledby="ehpAddRedirectionText ehpRedirectionTitle">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>
               <span id="ehpAddRedirectionText" data-ehp="add"></span>
             </button>
           </div>
           <div id="ehpRedirections"></div>
-          <p id="ehpRedirectHint" data-ehp="redirectHint"></p>
         </div>
         <p id="ehpError" role="alert"></p>
       </section>
@@ -139,5 +139,18 @@
       <p data-ehp="redirectInfo"></p>
       <p data-ehp="limits"></p>
     </details>
+    <p id="ehpNotice"></p>
+    <dialog id="ehpRedirectionDialog" aria-labelledby="ehpListTitle" aria-describedby="ehpListHint">
+      <header>
+        <h2 id="ehpListTitle" data-ehp="listTitle"></h2>
+        <button type="button" id="ehpListClose" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <div class="ehp-list-body">
+        <p id="ehpListHint" data-ehp="listHint"></p>
+        <ul id="ehpSourceList"></ul>
+      </div>
+    </dialog>
   </div>
 </main>

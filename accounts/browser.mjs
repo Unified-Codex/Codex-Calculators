@@ -366,6 +366,14 @@ async function checkActions(context,width){
   await at('[data-open-calculator="ehp"]').click();
   await at('#ehpApp:not([aria-busy])').waitFor();
   await page.waitForURL(u=>u.searchParams.get('tool')==='ehp');
+  assert.equal(await at('#ehpPreset option:checked').innerText(),'Misc.');
+  assert.equal(await at('#ehpTotal').textContent(),'0');
+  assert.equal(await at('#ehpHealth').inputValue(),'');
+  await at('#ehpNotice button').last().click();
+  assert(await at('#ehpRedirectionDialog').isVisible());
+  assert.equal(await at('#ehpSourceList li').count(),9);
+  await at('#ehpListClose').click();
+  await at('#ehpPreset').selectOption('Excalibur');
   assert.equal(await at('#ehpTotal').textContent(),'1,406');
   await at('#ehpPin').click();
   await at('#ehpSources input').fill('50');

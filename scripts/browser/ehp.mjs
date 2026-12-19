@@ -12,8 +12,53 @@ export default async function ehp({$,page,overflow,width}) {
   const apply = async values => {
     for (const [id, value] of Object.entries(values)) await $('#ehp' + id).fill(String(value));
   };
-  assert.equal(await preset.inputValue(), 'Excalibur');
-  assert(await $('#ehpPreset option').count() >= 122);
+  const stats = $('.ehp-stats input'), dialog = $('#ehpRedirectionDialog');
+  const references = $('#ehpNotice button');
+  assert.equal(await $('#ehpPreset option:checked').innerText(), 'Misc.');
+  assert(await $('#ehpPreset option').count() >= 123);
+  assert.deepEqual(await stats.evaluateAll(fields => fields.map(field => field.value)), ['', '', '', '']);
+  await count('0');
+  assert.deepEqual(await $('.ehp-extra h2').allTextContents().then(labels => labels.map(v => v.trim())),
+    ['Damage Reduction', 'Damage Redirection']);
+  assert.equal(await $('.ehp-extra p').count(), 0);
+  assert.equal(await references.count(), 2);
+  assert.match(await $('#ehpNotice').innerText(), /90% paired with another 90% is 99%/);
+  await apply({Overguard:1000});
+  await redirect.fill('90');
+  await add.click();
+  await redirects.last().fill('90');
+  await count('100,000');
+  assert.equal(await guardMultiplier.innerText(), '100×');
+  assert.equal(await $('#ehpGuardDR').innerText(), '99%');
+  await pin.click();
+  await references.last().press('Enter');
+  assert(await dialog.isVisible());
+  assert.equal(await $('#ehpSourceList li').count(), 9);
+  const listText = await $('#ehpSourceList').innerText();
+  for (const name of ['Parasitic Link','Trinity · Link','Warding Halo','Merulina','Shield of Shadows',
+    'Deceptive Bond','Electromagnetic Shielding','Ancient Protector Specter','Marrow']) assert(listText.includes(name), name);
+  await $('#ehpSourceList li').last().scrollIntoViewIfNeeded();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert(await references.last().evaluate(el => el === document.activeElement));
+  await references.first().click();
+  assert.equal(await $('.ehp-list-body').evaluate(el => el.scrollTop), 0);
+  await $('#ehpListClose').click();
+  await $('#ehpRedirectionTitle button').click();
+  assert(await dialog.isVisible());
+  await page.mouse.click(2, 2);
+  await dialog.waitFor({state:'hidden'});
+  await count('100,000');
+  await preset.selectOption('Excalibur');
+  assert.equal(await $('#ehpBaseline').innerText(), 'Misc. · 100,000 EHP');
+  await $('#ehpRestore').click();
+  assert.deepEqual(await stats.evaluateAll(fields => fields.map(field => field.value)), ['', '', '', '1000']);
+  await count('100,000');
+  await $('#ehpClear').click();
+  await $('#ehpReset').click();
+  await count('0');
+  assert.deepEqual(await stats.evaluateAll(fields => fields.map(field => field.value)), ['', '', '', '']);
+  await preset.selectOption('Excalibur');
   await count('1,406');
   assert.equal(await healthMultiplier.innerText(), '1.8×');
   assert.equal(await shieldMultiplier.innerText(), '2×');
@@ -139,7 +184,7 @@ export default async function ehp({$,page,overflow,width}) {
   await count('28,000');
   assert.equal(await redirects.last().inputValue(), '50');
   await remove.first().click();
-  assert.equal(await redirect.getAttribute('aria-label'), 'Damage redirection 1 (%)');
+  assert.equal(await redirect.getAttribute('aria-label'), 'Damage Redirection 1 (%)');
   await count('14,000');
   for (let i = 1; i < 8; i++) await add.click();
   assert(await add.isDisabled() && await $('#ehpAdd').isEnabled());
@@ -193,6 +238,12 @@ export default async function ehp({$,page,overflow,width}) {
         const lang = window.codexResolvedLanguage(), words = window.ehpWords[lang];
         if (code !== 'auto' && lang !== code) missing.push(code);
         const app = document.getElementById('ehpApp');
+        if (app.querySelector('#ehpPreset option').textContent !== words.misc ||
+            app.querySelector('#ehpNotice').textContent !== words.notice.replace(/[\[\]*]/g, '') ||
+            app.querySelectorAll('#ehpNotice button').length !== 2 ||
+            app.querySelector('#ehpListClose').getAttribute('aria-label') !== words.close ||
+            app.querySelector('#ehpSourceList li span').textContent !== words.nidus)
+          missing.push(lang + ' source reference');
         for (const label of app.querySelectorAll('[data-ehp]')) {
           if (label.textContent !== words[label.dataset.ehp]) missing.push(lang + ' ' + label.dataset.ehp);
         }
@@ -222,6 +273,6 @@ export default async function ehp({$,page,overflow,width}) {
     assert.deepEqual(failures, []);
   }
   await $('.ehp-info summary').click();
-  await preset.selectOption('Excalibur');
-  await count('1,406');
+  await preset.selectOption('');
+  await count('0');
 }
