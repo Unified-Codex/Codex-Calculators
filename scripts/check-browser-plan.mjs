@@ -57,6 +57,30 @@ test('parallel jobs overlap independent contexts, preserve local order and propa
   assert.deepEqual(events,['sitewide','done','layout']);
 });
 
+test('local parallel mode preserves full and focused plans and rejects incompatible fixtures',()=>{
+  for(const tool of [undefined,'arbitrations']){
+    assert.deepEqual(browserPlan({tool,parallel:true}),browserPlan({tool}));
+  }
+  for(const opts of [{shard:'393'},{wide:true}])
+    assert.throws(()=>browserPlan({...opts,parallel:true}),/--parallel/);
+  assert.throws(()=>browserPlan({parallel:true,tool:'portau'},'http://127.0.0.1:8080'),/PORTAU_TEST_ORIGIN/);
+});
+
+test('parallel widths start once, wait for the slowest context and surface all failures',async()=>{
+  const plan=browserPlan({parallel:true}),events=[];
+  await assert.rejects(runBrowserChecks(undefined,{
+    async sitewide(){events.push('sitewide')},
+    functional(views){
+      assert.equal(views.length,1);
+      events.push(views[0].width);
+      if(views[0].width===393)throw Error('phone');
+      return new Promise(resolve=>setImmediate(resolve)).then(()=>events.push('done '+views[0].width));
+    },
+    async layout(){events.push('layout');throw Error('layout')}
+  },plan.functional),error=>error instanceof AggregateError&&error.errors.map(e=>e.message).join(',')==='layout,phone');
+  assert.deepEqual(events,['sitewide',...functionalViewports.map(v=>v.width),'layout','done 1440','done 3840']);
+});
+
 test('account jobs preserve the original order, viewport sizes and production transition',()=>{
   const sizes=functionalViewports.map(dimensions);
   const at=(name,list=sizes)=>list.map(size=>name+' '+size);

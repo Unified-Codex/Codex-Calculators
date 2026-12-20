@@ -16,8 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const {values} = parseArgs({options: {engine: {type: 'string', default: 'chromium'}, wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, shard: {type:'string'}, metrics: {type: 'boolean'}}});
-const plan=browserPlan(values);
+const {values} = parseArgs({options: {engine: {type: 'string', default: 'chromium'}, wide: {type: 'boolean'}, dist: {type: 'boolean'}, tool: {type: 'string'}, shard: {type:'string'}, parallel: {type:'boolean'}, metrics: {type: 'boolean'}}});
+const plan=browserPlan(values,process.env.PORTAU_TEST_ORIGIN);
 const dir = values.dist ? path.join(root, 'dist') : root;
 const registry=JSON.parse(fs.readFileSync(path.join(root,'tools.json'),'utf8'));
 const toolIds = Object.keys(registry);
@@ -70,8 +70,8 @@ async function checkSitewide(){
     try{await sitewide(tabs,url)}finally{await tabs.close()}
   }
 }
-async function checkTools(){
-  for(const viewport of plan.functional){
+async function checkTools(viewports=plan.functional){
+  for(const viewport of viewports){
     const {width,height}=viewport;
     const colorScheme=width===393?'light':'dark';
     let stage = 'setup';
@@ -564,7 +564,8 @@ async function checkLayouts(){
 }
 try {
   browser = await browserType.launch(edge?{channel:'msedge'}:{});
-  await runBrowserChecks(values.shard,{sitewide:checkSitewide,functional:checkTools,layout:checkLayouts});
+  await runBrowserChecks(values.shard,{sitewide:checkSitewide,functional:checkTools,layout:checkLayouts},
+    values.parallel&&plan.functional);
 } finally {
   await browser?.close();
   server.close();

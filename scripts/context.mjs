@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {styles,shared,additional,focus} from './owners.mjs';
-import {developmentTests} from './report.mjs';
 const root=new URL('../',import.meta.url);
+const guideFile='docs/DEVELOPMENT.md';
 const read=path=>fs.readFileSync(new URL(path,root),'utf8');
 const exists=path=>fs.existsSync(new URL(path,root));
 const tools=JSON.parse(read('tools.json'));
@@ -29,7 +29,7 @@ function owners(id){
 function guides(){
   const named=['ui','extend','site','startup','browser','performance','ci'];
   const groups=new Map(),allowed=new Set([...topics,...named]);
-  for(const block of read('docs/DEVELOPMENT.md').split(/^## /m).slice(1)){
+  for(const block of read(guideFile).split(/^## /m).slice(1)){
     const [title,tag,...lines]=block.trim().split(/\r?\n/);
     if(title==='Source index')continue;
     const names=tag?.match(/^<!-- for: ([\w -]+) -->$/)?.[1].split(' ');
@@ -68,42 +68,51 @@ function findMatches(files,query){
   if(total>hits.length)hits.push((total-hits.length)+' more matching lines. Narrow the search.');
   return hits.join('\n');
 }
-// Only the three marked lists are generated. Keep prose and line endings intact.
-async function syncAgents(write){
+// Keep the three generated lists in the index, outside always-loaded instructions.
+async function indexLists(){
   const {languages}=await import('./locales.mjs');
-  const file='AGENTS.md',before=read(file);
-  const lists=[
+  return [
     ['Tools',Object.keys(tools)],
     ['Shared topics',Object.keys(shared)],
     ['Locales',['en',...languages]]
-  ];
-  let next=before;
-  for(const [label,ids] of lists){
+  ].map(([label,ids])=>{
     if(!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!/^[\w.-]+$/.test(id)))
-      throw Error('Review '+label+' in the source before refreshing '+file);
+      throw Error('Review '+label+' in the source before refreshing '+guideFile);
     const marker='<!-- context:'+label+' -->';
+    const text='- **'+label+' ('+ids.length+')** '+ids.join(' ');
+    return {label,text,marker};
+  });
+}
+export async function refreshIndex(before){
+  const section=before.split(/^## /m).filter(s=>s.startsWith('Source index\n')||s.startsWith('Source index\r\n'));
+  if(section.length!==1)throw Error('Expected one Source index in '+guideFile);
+  let next=before;
+  for(const {label,text,marker} of await indexLists()){
     const lines=next.split(/\r?\n/).filter(line=>line.endsWith(marker));
-    if(lines.length!==1||!lines[0].startsWith('- **'+label+' ('))
-      throw Error('Restore one generated '+label+' list in '+file);
-    const list='- **'+label+' ('+ids.length+')** '+ids.join(' ')+' '+marker;
-    next=next.replace(lines[0],list);
+    if(lines.length!==1||!lines[0].startsWith('- **'+label+' (')||!section[0].includes(lines[0]))
+      throw Error('Restore one generated '+label+' list in '+guideFile+' under Source index');
+    next=next.replace(lines[0],text+' '+marker);
   }
+  return next;
+}
+async function syncAgents(write){
+  const before=read(guideFile),next=await refreshIndex(before);
   if(next===before){
-    if(write)console.log('AGENTS.md lists are current');
+    if(write)console.log('Source index lists are current');
     return;
   }
   if(!write){
-    console.warn('Refresh AGENTS.md with node scripts/context.mjs --sync-agents');
+    console.warn('Refresh '+guideFile+' with node scripts/context.mjs --sync-agents');
     return;
   }
-  fs.writeFileSync(new URL(file,root),next);
-  console.log('Updated AGENTS.md lists');
+  fs.writeFileSync(new URL(guideFile,root),next);
+  console.log('Updated source index lists');
 }
 function topicInfo(id,part){
   const refs=part?focus[id][part]:owners(id);
   const data=part?[]:(tools[id]?.scripts||[]).filter(p=>p.startsWith('data/')&&p!=='data/bounty-rewards.js');
   let test='node scripts/build.mjs && node scripts/browser.mjs'+(Object.hasOwn(tools,id)?' --tool '+id:'');
-  if(id==='development')test='node --test '+developmentTests.join(' ')+' && node scripts/context.mjs --check';
+  if(id==='development')test='node scripts/report.mjs development';
   if(id==='accounts'&&part==='sync'||id==='offline'&&part==='startup'){
     test='node scripts/build.mjs && node accounts/build.mjs && node --test accounts/test.mjs && node accounts/browser.mjs '+
       (part==='sync'?'--shard sync':'--audit-startup');
@@ -127,8 +136,8 @@ function index(files,filter){
 }
 
 // Only expand mapped paths. Keep single-line catalogs, SVGs and translations bounded.
-function excerpts(ranges){
-  const allowed=new Set(topics.flatMap(id=>{
+function excerpts(ranges,scope){
+  const allowed=scope||new Set(topics.flatMap(id=>{
     const {refs,data}=topicInfo(id);
     return [...refs,...data,...Object.values(focus[id]||{}).flat()].map(ref=>ref.split('#')[0]);
   }));
@@ -146,9 +155,9 @@ function excerpts(ranges){
   }).join('\n');
 }
 
-const usage='Usage: node scripts/context.mjs <topic> [section] [--brief [topics/guides…]] [--find <literal>]\n'+
+const usage='Usage: node scripts/context.mjs <topic> [section] [--brief [topics/guides…]] [--find <literal>|--index name|--lines ranges…]\n'+
   '       <topic> [section] [--index [name]|--measure|--summary] | --lines file:start[-end] …\n'+
-  '       --guide <names…> | --check | --sync-agents';
+  '       --guide <names…> | --list | --check | --sync-agents';
 export function contextText([topic,...args]){
   if(topic==='--lines'&&args.length)return excerpts(args);
   if(topic==='--guide'&&args.length){
@@ -172,10 +181,14 @@ export function contextText([topic,...args]){
     for(const id of [topic,...extra])for(const note of available.get(id)||[])notes.add(note);
   }
   const [format,query]=args;
-  const formats=brief?['--find']:['--measure','--summary','--index','--find'];
-  if(args.length>2||args.length&&!formats.includes(format))throw Error(usage);
-  if(format==='--find'&&query===undefined)throw Error(usage);
-  if(query!==undefined&&(!['--index','--find'].includes(format)||!query.trim()||query.length>120||/[\r\n]/.test(query)))throw Error(usage);
+  const formats=brief?['--find','--index','--lines']:['--measure','--summary','--index','--find'];
+  if(args.length&&!formats.includes(format))throw Error(usage);
+  if(format==='--lines'){
+    if(!query)throw Error(usage);
+  }else{
+    if(args.length>2||((format==='--find'||brief&&format==='--index')&&query===undefined))throw Error(usage);
+    if(query!==undefined&&(!['--index','--find'].includes(format)||!query.trim()||query.length>120||/[\r\n]/.test(query)))throw Error(usage);
+  }
   const ids=[...new Set([topic,...extra.filter(id=>topics.includes(id))])];
   const info=ids.map(id=>topicInfo(id,id===topic?part:undefined));
   const refs=new Set(info.flatMap(x=>x.refs));
@@ -183,8 +196,10 @@ export function contextText([topic,...args]){
   for(const ref of refs)if(ref.includes('#'))refs.delete(ref.split('#')[0]);
   const files=[...new Set([...refs].map(ref=>ref.split('#')[0]))];
   const data=[...new Set(info.flatMap(x=>x.data))];
-  if(format==='--index')return index(files,query);
-  const hits=format==='--find'&&findMatches([...new Set([...files,...data])],query);
+  let hits;
+  if(format==='--index')hits=index(files,query);
+  if(format==='--find')hits=findMatches([...new Set([...files,...data])],query);
+  if(format==='--lines')hits=excerpts(args.slice(1),new Set([...files,...data]));
   if(hits&&!brief)return hits;
   const paths=hits?[hits]:[...Array.from(refs,source),data.length?'Data (search only) '+data.join(' '):'',
     !part&&sections.length?'Sections '+sections.join(' '):''];
@@ -199,13 +214,14 @@ export function contextText([topic,...args]){
 }
 
 async function main(args){
+  if(args.length===1&&args[0]==='--list')return console.log((await indexLists()).map(row=>row.text).join('\n'));
   if(args.length===1&&args[0]==='--sync-agents')return syncAgents(true);
   if(args.length===1&&args[0]==='--check'){
     guides();
     for(const id of topics)for(const refs of [owners(id),...Object.values(focus[id]||{})])refs.forEach(source);
     console.log('Source map checked for '+topics.length+' topics');
     // Documentation drift is advisory. Source and anchor errors above still fail.
-    try{await syncAgents(false)}catch(error){console.warn('Review AGENTS.md:',error.message)}
+    try{await syncAgents(false)}catch(error){console.warn('Review '+guideFile+':',error.message)}
   }else console.log(contextText(args));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
