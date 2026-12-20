@@ -702,15 +702,15 @@ const liveKeys=new Set([audioKey,'codex-fissure-favorites-v1','codex-bounties-v1
   'codex-calcs-weekly-hidden-v1','codex-teshin-weekly-purchase-v1','codex-teshin-v1','codex-dashboard-v1',
   'codex-circuit-wishlist-v1','codex-hidden-tools-v1','codex-tool-order-v2','codex-tools-default-page-v1',
   'codex-calcs-relic-settings-v1','codex-loadout-settings-v1','riven-language-preference','codex-timezone-preference-v1']);
-function adopt(r,snapshot=base){
+function adopt(r,snapshot=base,next=r.prefs){
   const patch=[];
   for(const key of keys){
-    if(snapshot[key]===r.prefs[key])continue;
+    if(snapshot[key]===next[key])continue;
     if(prefs[key]!==snapshot[key]){
-      if(prefs[key]!==r.prefs[key])collide(key);
+      if(prefs[key]!==next[key])collide(key);
       continue;
     }
-    const value=r.prefs[key]??null;
+    const value=next[key]??null;
     if(liveKeys.has(key))patch.push({key,value,previous:snapshot[key]??null});
     else stale.add(key);
     if(value===null)delete prefs[key];else prefs[key]=value;
@@ -870,11 +870,10 @@ $('keepEdits').onclick=async()=>{
   if(review!==attempt||!active||binding!==attempt.session)return;
   if(!check(result)||(!replace.length&&result.revision!==cloud.revision))return reviewFailed();
   reading++;
-  const prior={...base};
-  for(const k of collisions){
-    if(result.prefs[k]===undefined)delete prior[k];else prior[k]=result.prefs[k];
-    unconfirmed.delete(k);
-  }
+  // The confirmation saved only the reviewed conflicts. Rebase independent
+  // edits (including a clock change alongside a remote timezone) for Retry.
+  const retained=merge(base,local,result.prefs,unconfirmed).prefs;
+  for(const k of collisions)unconfirmed.delete(k);
   collisions.clear();conflict=false;
   // Intervening edits never become part of the confirmed selection.
   for(const k of keys){
@@ -882,7 +881,7 @@ $('keepEdits').onclick=async()=>{
     else if(prefs[k]!==local[k])collide(k);
   }
   closeReview();
-  adopt(result,prior);
+  adopt(result,local,retained);
   if(dirty()&&!conflict){manualRetry=true;status(6,true)}
   if(replace.length)peers?.postMessage({type:'saved'});
 };

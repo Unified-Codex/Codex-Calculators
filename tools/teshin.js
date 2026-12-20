@@ -73,10 +73,13 @@ function edit(apply,favoritesChanged=false){
 app.addEventListener('click',event=>{
  const id=event.target.closest('button[data-reward]')?.dataset.reward;
  if(!id||!REWARDS.some(r=>r.id===id))return;
- if(config.sound&&!config.favorites.includes(id))player.unlock(true);
+ // Another tab may apply the same change before the write lock is granted.
+ const remove=config.favorites.includes(id);
+ if(config.sound&&!remove)player.unlock(true);
  edit(next=>{
   const i=next.favorites.indexOf(id);
-  if(i<0)next.favorites.push(id);else next.favorites.splice(i,1);
+  if(remove&&i>=0)next.favorites.splice(i,1);
+  if(!remove&&i<0)next.favorites.push(id);
  },true);
 });
 function playPreview(id=config.sound){

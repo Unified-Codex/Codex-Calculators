@@ -165,7 +165,7 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
     const run=current(ws[key])?ws[key]:rowsOf(ws.archimedeas).find(x=>text(x.typeKey||x.type).toUpperCase().replace(/[^A-Z]/g,'')===key);
     const personal=array(run?.personalModifiers).map(m=>modifier(m,'personal')).filter(Boolean);
     const list=array(run?.missions).map((m,i)=>({
-      title:(i+1)+'. '+mission(m.missionType),
+      title:(i+1)+'. '+mission(m.missionType||m.type),
       modifiers:[modifier(m.deviation,'deviation'),...array(m.risks).map(r=>modifier(r,r.isHard?'elite':'risk'))].filter(Boolean)
     }));
     make(id,list,{personal,end:until(run),unknown:!run});

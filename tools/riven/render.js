@@ -1,7 +1,13 @@
 let renderedWeapon;
 function btns(el,items,cur,fn){
-  el.innerHTML='';
-  items.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',i===cur);b.onclick=()=>fn(i);el.appendChild(b)});
+  // These groups have fixed positions. Keep focused buttons mounted on selection.
+  items.forEach((text,i)=>{
+    const b=el.children[i]||el.appendChild(document.createElement('button'));
+    b.type='button';
+    if(b.textContent!==text)b.textContent=text;
+    b.setAttribute('aria-pressed',i===cur);
+    b.onclick=()=>fn(i);
+  });
 }
 function render(){
   fix();

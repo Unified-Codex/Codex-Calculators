@@ -195,21 +195,24 @@ export default async function({$,page,wait,overflow,width}){
       return window.dashboardPanels({...cached,schedule:null},'en',{},Date.now()).cards.hunt.shard||null;
     });
   }),['crimson','azure','amber',null]);
-  // A placeholder needs our translated fallback. A real feed description wins.
+  // Accept either mission field. Prefer the full title and any live description.
   assert(await page.evaluate(()=>{
     const cached=JSON.parse(localStorage.getItem('codex-live-data-v1'));
-    cached.world.CTLAB={personalModifiers:[
+    cached.world.CTLAB={missions:[{type:'Defense'},{missionType:'Spy',type:'Defense'}],personalModifiers:[
       {key:'AbilityLockout',description:'[PH] AbilityLockout'},
       {key:'AbilityLockout',description:'Live description'},
       {key:'UnknownModifier'}
     ]};
+    const terms=window.codexMissionTerms.en.split('|');
     return ['en',...Object.keys(window.codexArchimedeaLocales||{})].every(lang=>{
-      const {personal}=window.dashboardPanels({...cached,schedule:null},lang,{},Date.now()).cards.deep;
+      const {personal,rows}=window.dashboardPanels({...cached,schedule:null},lang,{},Date.now()).cards.deep;
+      const missions=window.codexMissionTerms[lang].split('|');
       const source=lang==='en'?window.codexArchimedeaEffects:window.codexArchimedeaLocales[lang];
-      return personal[0].desc===source.AbilityLockout&&personal[1].desc==='Live description'&&
+      return rows[0].title==='1. '+missions[terms.indexOf('Defense')]&&rows[1].title==='2. '+missions[terms.indexOf('Spy')]&&
+        personal[0].desc===source.AbilityLockout&&personal[1].desc==='Live description'&&
         personal[2].desc===window.dashboardWords[lang].unavailable;
     });
-  }),'Archimedea fallback and live effect descriptions');
+  }),'Archimedea mission names and effect descriptions');
   const tip=$('#dashEffect');
   for(const id of ['deep','temporal']){
     const mod=kind=>card(id).locator('[data-kind='+kind+']');

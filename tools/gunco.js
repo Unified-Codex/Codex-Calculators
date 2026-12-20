@@ -55,23 +55,43 @@ if(q&&indexedLanguage!==L){
   searchIndex=new Map([...data.weapons,...data.stances].map(x=>[x,normalize(x.weapon+' '+chartWeaponName(x.weapon)+' '+(x.subgroup||'')+' '+x.group)]));
   indexedLanguage=L;
 }
-const visible=q?source.filter(x=>searchIndex.get(x).includes(q)):source;const displayed=visible.slice(0,state.limit);
+const visible=q?source.filter(x=>searchIndex.get(x).includes(q)):source;
 $('guncoResultsHeading').textContent=isStance?L.stanceHeading:L.interactions;$('guncoCount').textContent=visible.length+' '+L.rows;
 $('guncoEmpty').hidden=visible.length!==0;
-const body=$('guncoResultsBody');body.replaceChildren();
-for(const stance of [false,true]){
-const rows=displayed.filter(x=>Array.isArray(x.values)===stance);
-if(!rows.length)continue;
-const wrap=document.createElement('div');wrap.className='gunco-table-wrap';let table='';
-if(stance){const hs=L.headers;table=`<table class="gunco-table gunco-stances"><colgroup><col style="width:180px"><col style="width:130px">${hs.map(()=>'<col style="width:82px">').join('')}</colgroup><thead><tr><th scope="col">${esc(L.weapon)}</th><th scope="col">${esc(L.class)}</th>${hs.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr><td class="gunco-weapon">${esc(x.weapon)}</td><td>${esc(x.group)}</td>${x.values.map(v=>`<td class="gunco-number">${esc(fmt(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-}else{table=`<table class="gunco-table"><colgroup><col style="width:26%"><col style="width:12%"><col style="width:14%"><col style="width:15%"><col style="width:33%"></colgroup><thead><tr><th scope="col">${esc(L.weapon)}</th><th scope="col">${esc(L.factor)}</th><th scope="col">${esc(L.math)}</th><th scope="col">${esc(L.target)}</th><th scope="col">${esc(L.notes)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="gunco-weapon">${esc(chartWeaponName(x.weapon))}<span class="gunco-sub">${esc(label(x.group))}${x.subgroup&&x.subgroup!=='General'?' · '+esc(x.subgroup):''}</span></td><td class="gunco-number">${esc(fmt(x.factor))}</td><td>${cellState(x.math)}</td><td class="gunco-number">${esc(fmt(x.target))}</td><td class="gunco-cell-notes">${notes(x)}</td></tr>`).join('')}</tbody></table>`;}
-wrap.innerHTML=table;body.append(wrap)}
-$('guncoMore').hidden=displayed.length>=visible.length;$('guncoMore').textContent=L.more;
+$('guncoResultsBody').replaceChildren();
+$('guncoMore').textContent=L.more;
+$('guncoMore').onclick=()=>{
+  const start=state.limit;
+  state.limit+=50;
+  appendRows(visible,start);
+};
+appendRows(visible,0);
+}
+// Append only the new rows so open notes and horizontal scroll survive pagination.
+function appendRows(visible,start){
+  const body=$('guncoResultsBody'),L=lang(),batch=visible.slice(start,state.limit);
+  for(const stance of [false,true]){
+    const rows=batch.filter(x=>Array.isArray(x.values)===stance);
+    if(!rows.length)continue;
+    let target=body.querySelector(stance?'.gunco-stances tbody':'.gunco-table:not(.gunco-stances) tbody');
+    if(!target){
+      const wrap=document.createElement('div'),hs=L.headers;
+      wrap.className='gunco-table-wrap';
+      wrap.innerHTML=stance
+        ?`<table class="gunco-table gunco-stances"><colgroup><col style="width:180px"><col style="width:130px">${hs.map(()=>'<col style="width:82px">').join('')}</colgroup><thead><tr><th scope="col">${esc(L.weapon)}</th><th scope="col">${esc(L.class)}</th>${hs.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody></tbody></table>`
+        :`<table class="gunco-table"><colgroup><col style="width:26%"><col style="width:12%"><col style="width:14%"><col style="width:15%"><col style="width:33%"></colgroup><thead><tr><th scope="col">${esc(L.weapon)}</th><th scope="col">${esc(L.factor)}</th><th scope="col">${esc(L.math)}</th><th scope="col">${esc(L.target)}</th><th scope="col">${esc(L.notes)}</th></tr></thead><tbody></tbody></table>`;
+      target=wrap.querySelector('tbody');
+      body.append(wrap);
+    }
+    target.insertAdjacentHTML('beforeend',stance
+      ?rows.map(x=>`<tr><td class="gunco-weapon">${esc(x.weapon)}</td><td>${esc(x.group)}</td>${x.values.map(v=>`<td class="gunco-number">${esc(fmt(v))}</td>`).join('')}</tr>`).join('')
+      :rows.map(x=>`<tr><td class="gunco-weapon">${esc(chartWeaponName(x.weapon))}<span class="gunco-sub">${esc(label(x.group))}${x.subgroup&&x.subgroup!=='General'?' · '+esc(x.subgroup):''}</span></td><td class="gunco-number">${esc(fmt(x.factor))}</td><td>${cellState(x.math)}</td><td class="gunco-number">${esc(fmt(x.target))}</td><td class="gunco-cell-notes">${notes(x)}</td></tr>`).join(''));
+  }
+  $('guncoMore').hidden=state.limit>=visible.length;
 }
 $('guncoSearch').addEventListener('input',e=>{state.query=e.target.value;state.limit=45;render()});
 $('guncoSearch').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('guncoSearch').value='';state.query='';render()};if(e.key==='Enter'){e.preventDefault();$('guncoResults').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'})}});
 $('guncoClear').addEventListener('click',()=>{state.query='';$('guncoSearch').value='';render();$('guncoSearch').focus()});
-$('guncoMore').addEventListener('click',()=>{state.limit+=50;render()});
 document.addEventListener('codex-language-changed',render);
 document.addEventListener('calculator-view-change',e=>{if(e.detail?.view==='gunco')render()});
 })();

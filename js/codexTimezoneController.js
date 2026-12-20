@@ -523,11 +523,13 @@ const preferred=[
   'Australia/Eucla','Australia/Lord_Howe','Pacific/Norfolk','Pacific/Fiji','Pacific/Tongatapu','Pacific/Marquesas','Pacific/Gambier'
 ];
 const featured=new Set(preferred);
-function representatives(items){
+function representatives(items,selected){
   const groups=new Map();
   for(const item of items){
     const old=groups.get(item.delta),priority=preferred.indexOf(item.id);
-    if(!old||priority>=0&&(preferred.indexOf(old.id)<0||priority<preferred.indexOf(old.id)))groups.set(item.delta,item);
+    // Keep the chosen city visible even when a featured city shares its offset.
+    if(old?.value===selected)continue;
+    if(!old||item.value===selected||priority>=0&&(preferred.indexOf(old.id)<0||priority<preferred.indexOf(old.id)))groups.set(item.delta,item);
   }
   return [...groups.values()];
 }
@@ -597,7 +599,7 @@ function render(query=''){
   if(!search||/^utc[+-]/.test(search)){
     const choices=zones.filter(z=>z.id&&(featured.has(z.id)||z.value===pref))
       .map(withOffset).filter(z=>z&&matchZone(z,search)).sort((a,b)=>a.delta-b.delta);
-    matches=representatives(choices);
+    matches=representatives(choices,pref);
     if(!search)matches.unshift(zones[0]);
   }else{
     matches=zones.filter(z=>matchZone(z,search)).map(withOffset).filter(Boolean);
@@ -652,7 +654,9 @@ field.addEventListener('keydown',event=>{
     if(!isOpen)open();
     if(matches.length){setActive(active<0?(event.key==='ArrowDown'?0:matches.length-1):active+(event.key==='ArrowDown'?1:-1));}
   }else if(event.key==='Enter'&&isOpen){
-    event.preventDefault();const selected=matches[active<0?0:active];if(selected)choose(selected.value);
+    event.preventDefault();
+    if(active>=0)choose(matches[active].value);
+    else if(matches.length)close();
   }else if(event.key==='Escape'&&isOpen){event.preventDefault();close()}
   else if(event.key==='Tab')close();
 });

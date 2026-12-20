@@ -295,4 +295,13 @@ export default async function riven({$,page,wait,width}){
   assert(await page.evaluate(()=>document.body.style.overflow!=='hidden'));
   await page.goForward();
   await $('#rivenApp').waitFor({state:'visible'});
+  await $('#bb').click();
+  await $('#spb').click();
+  for(const group of ['wt','cfg','bm','bf','spf']){
+    const option=$('#'+group+' button[aria-pressed="false"]').first();
+    await option.focus();
+    await page.keyboard.press('Enter');
+    assert(await $('#'+group+' button[aria-pressed="true"]').evaluate(el=>el===document.activeElement),
+      group+' should keep keyboard focus on the selected button');
+  }
 }

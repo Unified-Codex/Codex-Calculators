@@ -3,6 +3,14 @@ export default async function gunco({$,wait,page}){
   const rows=$('#guncoResultsBody tbody tr');
   await wait(()=>document.querySelector('#guncoResultsBody tbody tr'));
   const before=await rows.count();
+  const note=$('#guncoResultsBody .gunco-notes-toggle').first();
+  await note.locator('summary').click();
+  const table=$('#guncoResultsBody .gunco-table-wrap').first();
+  const offset=await table.evaluate(el=>{el.scrollLeft=120;return el.scrollLeft});
+  await $('#guncoMore').click();
+  assert.equal(await rows.count(),before+50);
+  assert(await note.evaluate(el=>el.open),'Showing more weapons must leave expanded notes open');
+  assert.equal(await table.evaluate(el=>el.scrollLeft),offset);
   await $('#guncoSearch').fill("Butcher's Revelry");
   assert.equal(await $('#guncoResultsBody .gunco-stances tbody tr').count(),1);
   await $('#guncoSearch').fill('zzzzzz-no-weapon');

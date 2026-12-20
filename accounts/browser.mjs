@@ -491,6 +491,36 @@ async function checkActions(context,width){
   await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#latest').click()]);
   await page.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
   assert.equal(await storedZone(),'UTC');
+  // Simulate another device committing a zone change just before this tab
+  // saves its clock. An unrelated conflict still requires a separate review.
+  const circuit='codex-circuit-mode-v1';
+  const concurrentChange=changes=>page.route(origin+'/api/save',route=>{
+    const {revision}=route.request().postDataJSON();
+    const row=[...rows.values()].find(r=>r.revision===revision);
+    Object.assign(row.preferences,changes);
+    row.revision=crypto.randomUUID();
+    return route.continue();
+  },{times:1});
+  const savedTime=value=>page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&
+    r.request().postDataJSON().prefs[key]===value);
+  await concurrentChange({[key]:'Europe/Paris'});
+  await Promise.all([savedTime('h23/Europe/Paris'),writeZone('h23/UTC')]);
+  await synced();
+  assert.equal(await storedZone(),'h23/Europe/Paris');
+  await concurrentChange({[key]:'h23/Asia/Seoul',[circuit]:'normal'});
+  await at('body').evaluate((_,{key,circuit})=>{
+    codexMemory.setItem(key,'h12/Europe/Paris');
+    codexMemory.setItem(circuit,'steel');
+  },{key,circuit});
+  await page.locator('#reviewEdits').click();
+  await page.locator('#keepEdits:enabled').waitFor();
+  assert.deepEqual(await page.locator('#editRows pre').allTextContents(),['steel','normal']);
+  page.once('dialog',d=>d.accept());
+  await page.locator('#keepEdits').click();
+  await page.locator('#retry').waitFor();
+  assert.equal(await storedZone(),'h12/Asia/Seoul');
+  await Promise.all([savedTime('h12/Asia/Seoul'),page.locator('#retry').click()]);
+  await synced();
   // Expire this disposable session. The draft stays hidden until the same
   // verified account signs back in. No storage or secrets cross the frame.
   await context.clearCookies();

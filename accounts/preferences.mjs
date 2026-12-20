@@ -1,8 +1,9 @@
+const timeKey='codex-timezone-preference-v1';
 const options = {
   'rc-pal': /^(|gold|red|corpus|grineer|infested|sentient|lotus|wally)$/,
   'rc-pal-manual': /^1$/,
   'riven-language-preference': /^(auto|en|fr|es|pt|it|de|zh|zh-Hant|ru|ja|ar|pl|ko|tr|uk|th)$/,
-  'codex-timezone-preference-v1': /^[\w+/.-]{1,80}$/,
+  [timeKey]: /^[\w+/.-]{1,80}$/,
   'codex-tools-default-page-v1': /^[a-z][\w-]{0,45}$/,
   'codex-dashboard-intro-v1': /^seen$/,
   'codex-circuit-mode-v1': /^(normal|steel)$/
@@ -117,6 +118,19 @@ export function validSnapshot(data,request){
   if(typeof data.revision!=='string'||!data.revision)return false;
   return !request.prefs||keys.every(k=>data.prefs[k]===request.prefs[k]);
 }
+// The account stores two controls in one setting. Older unprefixed zones
+// use the automatic clock, and a missing setting defaults to both automatic.
+function mergeTime(base,local,cloud){
+  if(local===base||local===undefined||cloud===undefined)return;
+  const split=value=>/^(h12|h23)\/(.+)$/.exec(value)?.slice(1)??['auto',value];
+  const before=split(base??'auto'),mine=split(local),theirs=split(cloud);
+  for(let i=0;i<2;i++){
+    if(mine[i]===before[i])mine[i]=theirs[i];
+    else if(theirs[i]!==before[i]&&mine[i]!==theirs[i])return;
+  }
+  const value=mine[0]==='auto'?mine[1]:mine.join('/');
+  if(options[timeKey].test(value))return value;
+}
 // Three-way merge by preference. Same-setting collisions require an explicit choice.
 export function merge(base,local,cloud,unconfirmed) {
   const prefs={...cloud},conflicts=[];
@@ -124,7 +138,13 @@ export function merge(base,local,cloud,unconfirmed) {
     // An edit undone after a write started can still differ from the server
     // when the write committed but its reply never arrived.
     if(local[k]===base[k] && !unconfirmed?.has(k)) continue;
-    if(cloud[k]!==base[k] && local[k]!==cloud[k]) conflicts.push(k);
+    if(cloud[k]!==base[k] && local[k]!==cloud[k]){
+      if(k===timeKey){
+        const value=mergeTime(base[k],local[k],cloud[k]);
+        if(value!==undefined){prefs[k]=value;continue}
+      }
+      conflicts.push(k);
+    }
     if(local[k]===undefined) delete prefs[k]; else prefs[k]=local[k];
   }
   return {prefs,conflicts};

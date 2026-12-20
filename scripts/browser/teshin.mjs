@@ -52,4 +52,19 @@ export default async function teshin({$,page}){
   assert.deepEqual(result,[['Shotgun Riven Mod','75'],['Umbra Forma Blueprint','150'],false,['Umbra Forma Blueprint','150'],'true',events]);
   await $(umbra).click();
   await $(umbra+'[aria-pressed="false"]').waitFor();
+  // Simulate a second tab making the same edit (and changing another star)
+  // while this tab is waiting for the preference lock.
+  for(const favorites of [['umbra','forma'],[]]){
+    const stored=await page.evaluate(async({selector,favorites})=>{
+      const key='codex-teshin-v1';
+      await navigator.locks.request(key,()=>{
+        document.querySelector(selector).click();
+        const latest=window.codexPreferences.readJSON(key);
+        localStorage.setItem(key,JSON.stringify({...latest,favorites}));
+      });
+      return navigator.locks.request(key,()=>window.codexPreferences.readJSON(key).favorites);
+    },{selector:umbra,favorites});
+    assert.deepEqual(stored,favorites);
+    assert.equal(await $(umbra).getAttribute('aria-pressed'),String(favorites.includes('umbra')));
+  }
 }

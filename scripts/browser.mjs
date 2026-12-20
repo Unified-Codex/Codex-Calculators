@@ -166,6 +166,14 @@ async function checkTools(){
     assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
     await zoneInput.fill('Tahiti');
     assert.equal(await $('#codexTimezoneResults [data-zone="Pacific/Tahiti"]').count(),1);
+    await zoneInput.press('Enter');
+    await zoneInput.click();
+    const selectedZone=$('#codexTimezoneResults [aria-selected="true"]');
+    assert.equal(await selectedZone.getAttribute('data-zone'),'Pacific/Tahiti');
+    assert.equal(await $('#codexTimezoneResults [data-zone="Pacific/Honolulu"]').count(),0);
+    await zoneInput.press('Enter');
+    assert.equal(await $('#codexTimezone').inputValue(),'Pacific/Tahiti','Enter without a search must keep the saved city');
+    assert.equal(await zoneInput.getAttribute('aria-expanded'),'false');
     await zoneInput.fill('Buenos Aires');
     assert.equal(await $('#codexTimezoneResults [role=option]').count(),1);
     assert((await $('#codexTimezoneResults').innerText()).includes('Buenos Aires, Argentina'));

@@ -539,6 +539,26 @@ test('favorite groups and tracker preferences round-trip independently in the ex
     {secret:'private'},{items:[{...fissureFavorite,sound:'custom'}]}])
     assert(!valid(groups([{...group,...bad}])));
 });
+test('signed-in clock and timezone edits merge independently without hiding conflicts',()=>{
+  const key='codex-timezone-preference-v1',attempted=new Set([key]);
+  const pref=value=>value===undefined?{}:{[key]:value};
+  for(const [base,clock,zone,both] of [
+    [undefined,'h12/auto','Asia/Tokyo','h12/Asia/Tokyo'],
+    ['UTC','h23/UTC','Asia/Tokyo','h23/Asia/Tokyo'],
+    ['h12/Asia/Seoul','h23/Asia/Seoul','h12/Europe/Paris','h23/Europe/Paris'],
+    ['h23/Europe/Paris','Europe/Paris','h23/auto','auto']
+  ]){
+    for(const [local,remote] of [[clock,zone],[zone,clock]]){
+      const combined=merge(pref(base),pref(local),pref(remote),attempted);
+      assert.deepEqual(combined,{prefs:pref(both),conflicts:[]});
+      assert(valid(combined.prefs));
+    }
+  }
+  for(const [local,remote] of [['h12/UTC','h23/UTC'],['Asia/Tokyo','Europe/Paris'],
+    [undefined,'h12/UTC'],['h23/UTC',undefined],['UTC','h23/UTC'],['h12/UTC','a'.repeat(80)]]){
+    assert.deepEqual(merge(pref('UTC'),pref(local),pref(remote),attempted),{prefs:pref(local),conflicts:[key]});
+  }
+});
 test('reconcile an undone write whose acknowledgement was lost without replacing unrelated fields',()=>{
   const key='rc-pal',base={[key]:'gold'},other={'riven-language-preference':'ja'};
   const attempted=new Set([key]);
