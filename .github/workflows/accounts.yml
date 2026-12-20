@@ -47,6 +47,8 @@ jobs:
       - run: node scripts/build.mjs && node accounts/build.mjs
       - run: node --test accounts/test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check private account reads and cancellation with no external network
+        run: npx --yes --package=workerd@1.20261210.1 -- workerd test accounts/runtime-test.capnp
       - name: Check alert transport in the deployed Worker runtime
         run: node push/runtime-check.mjs
       - name: Validate the isolated Worker bundle without deploying

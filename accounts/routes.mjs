@@ -64,7 +64,14 @@ const redirect=(url,cookies=[])=>{
 };
 const bad=()=>json(403);
 const config=env=>['google','discord'].filter(p=>(env.PROVIDERS||'').split(',').includes(p));
-const object=async(env,prefix,id)=>env.VAULT.getByName(prefix+':'+await digest(id));
+async function object(env,prefix,id,newRoot=false){
+  const name=prefix+':'+await digest(id);
+  // The two provider reads and any refresh originate in this vault. Only
+  // hint a new root session, never a lookup, OAuth flow or handoff ticket.
+  if(newRoot&&prefix==='session'&&env.SESSION_LOCATION==='wnam')
+    return env.VAULT.getByName(name,{locationHint:'wnam'});
+  return env.VAULT.getByName(name);
+}
 async function authorize(env,provider,tool,challenge,site,moving) {
   const id=random(),verifier=random(),until=Date.now()+600000;
   const target=await object(env,'flow',id);
@@ -78,7 +85,7 @@ async function authorize(env,provider,tool,challenge,site,moving) {
 }
 async function create(env,result,tool,pagesMode=false) {
   const id=random();
-  const target=await object(env,'session',id);
+  const target=await object(env,'session',id,pagesMode==='root');
   if(pagesMode){
     result.record.client=pagesMode;
     result.record.signedAt??=result.record.until-lifetime*1000;

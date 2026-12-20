@@ -1,5 +1,5 @@
 import {storageLabels} from './words.mjs';
-import {keys,valid} from './preferences.mjs';
+import {keys,tools,valid} from './preferences.mjs';
 (()=>{
   'use strict';
   // The frame is sandboxed without allow-same-origin. No credentials, account
@@ -11,14 +11,66 @@ import {keys,valid} from './preferences.mjs';
   const destination=new URL(location.href).searchParams.get('tool');
   history.replaceState(null,'',destination?'#tool='+encodeURIComponent(destination):'#');
   const version=document.querySelector('meta[name="riven-version"]').content;
-  parent.postMessage({nonce,version},new URL(location.href).origin,[port2]);
+  const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
+  const staged=new Map();
+  const publicFile=path=>typeof path==='string'&&path.length<=160&&/^(js|css|tools|data|i18n)\/[\w/-]+\.(js|css)$/.test(path);
+  async function decode(path,bytes){
+    try{
+      if(!(bytes instanceof ArrayBuffer))return;
+      if(path.endsWith('.js')){
+        const hash=await crypto.subtle.digest('SHA-256',bytes);
+        const pin="'sha256-"+btoa(String.fromCharCode(...new Uint8Array(hash)))+"'";
+        if(!policy.includes(pin))return;
+      }
+      return new TextDecoder().decode(bytes);
+    }catch{}
+  }
+  // This channel accepts only one bounded batch of static bytes before
+  // sign-in. Verify scripts here but never apply, execute or fetch anything.
+  const stage=policy.includes("'sha256-")&&typeof window.codexPreload==='function';
+  let hinted=false;
+  parent.postMessage({nonce,version,stage},new URL(location.href).origin,[port2]);
   function frameInset(value){
     if(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100)
       document.documentElement.style.setProperty('--codex-parent-bottom',value+'px');
   }
   port1.onmessage=async event=>{
+    if(!event.data||typeof event.data!=='object'||Array.isArray(event.data)||event.ports.length)return;
+    if(Object.hasOwn(event.data,'preload')){
+      // A cold exact-build frame may fetch its own fixed prerequisites.
+      // Do not accept a URL, route, language or settings with this hint.
+      if(!stage||hinted||staged.size||event.data.preload!==true||Object.keys(event.data).length!==1)return;
+      hinted=true;
+      window.codexPreloadFrame?.();
+      return;
+    }
+    if(Object.hasOwn(event.data,'assets')){
+      const {assets}=event.data;
+      if(!stage||hinted||staged.size||Object.keys(event.data).length!==1||
+         !Array.isArray(assets)||!assets.length||assets.length>32)return;
+      let size=0;
+      const names=new Set();
+      for(const item of assets){
+        if(!Array.isArray(item)||item.length!==2)return;
+        const [path,bytes]=item;
+        if(!publicFile(path)||names.has(path)||!(bytes instanceof ArrayBuffer)||!bytes.byteLength||
+           (size+=bytes.byteLength)>2097152)return;
+        names.add(path);
+      }
+      for(const [path,bytes] of assets)staged.set(path,decode(path,bytes));
+      return;
+    }
+    const {desktop,cachedAssets,startupFiles,initialTool,frameBottom,firstVisit,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
+    if(typeof cachedAssets!=='boolean'||typeof firstVisit!=='boolean'||!valid(settings))return;
+    if(initialTool!==undefined){
+      if(!stage||destination!==null||!tools.has(initialTool))return;
+      history.replaceState(null,'','#tool='+encodeURIComponent(initialTool));
+    }
     port1.onmessage=null;
-    const {desktop,cachedAssets,frameBottom,firstVisit,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
+    if(stage&&!cachedAssets&&Array.isArray(startupFiles)&&
+       startupFiles.length<=32&&startupFiles.every(publicFile)){
+      for(const path of startupFiles)window.codexPreload('./'+path+'?v='+version);
+    }
     const validName=value=>typeof value==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(value)?value:'';
     let handle=validName(publicName);
     window.codexShareUsername=()=>handle;
@@ -94,13 +146,17 @@ import {keys,valid} from './preferences.mjs';
     applyRiven(sharedRiven);
     window.codexPortauFriends=!!portauSocialEnabled;
     frameInset(frameBottom);
-    const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
     function enableCachedAssets(){
       if(window.codexCachedAsset||!policy.includes("'sha256-"))return;
       // No access to origin storage, credentials, or arbitrary URLs. A missed
       // cache lookup falls back to the normal external script or stylesheet.
       window.codexCachedAsset=async path=>{
         try{
+          if(staged.has(path)){
+            const source=staged.get(path);
+            staged.delete(path);
+            return source;
+          }
           const bytes=await new Promise(resolve=>{
             const channel=new MessageChannel();
             function finish(value){clearTimeout(timer);channel.port1.close();resolve(value)}
@@ -108,13 +164,7 @@ import {keys,valid} from './preferences.mjs';
             channel.port1.onmessage=e=>finish(e.data);
             port1.postMessage({asset:path},[channel.port2]);
           });
-          if(!(bytes instanceof ArrayBuffer))return;
-          if(path.endsWith('.js')){
-            const hash=await crypto.subtle.digest('SHA-256',bytes);
-            const pin="'sha256-"+btoa(String.fromCharCode(...new Uint8Array(hash)))+"'";
-            if(!policy.includes(pin))return;
-          }
-          return new TextDecoder().decode(bytes);
+          return decode(path,bytes);
         }catch{}
       };
     }
@@ -278,6 +328,7 @@ import {keys,valid} from './preferences.mjs';
       localStorage:{value:window.codexMemory},sessionStorage:{value:window.codexMemory}
     });
     try{await window.codexPrograms()}catch{port1.postMessage({error:true});return}
+    finally{staged.clear()}
     port1.postMessage({ready:true});
   };
 })();

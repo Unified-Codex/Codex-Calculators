@@ -25,10 +25,7 @@ export default {fetch(req,env){
   return handle(req,{
     ...provider(env),ORIGIN:origin,ROOT_SITE:app+'/',PAGES:'https://unused.invalid/',
     ENABLED:env.ENABLED,PROVIDERS:env.PROVIDERS,LOGIN:env.LOGIN,TRAFFIC:env.TRAFFIC,
-    VAULT:{getByName(name){
-      // Creation only. The trial never relocates an existing session.
-      return location==='wnam'&&path==='/api/claim'&&name.startsWith('session:')?
-        vault.getByName(name,{locationHint:'wnam'}):vault.getByName(name);
-    }}
+    // Exercise the same creation path as the application.
+    VAULT:vault,SESSION_LOCATION:location
   });
 }};

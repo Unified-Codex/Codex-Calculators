@@ -95,11 +95,14 @@
       .filter(href=>/^\.\/(?:js|css)\/[\w-]+\.(?:js|css)\?v=[\d.]+$/.test(href));
   }
   function preload(href){
-    if(document.querySelector('link[rel="preload"][href="'+href+'"]'))return;
+    const existing=document.querySelector('link[rel="preload"][href="'+href+'"]');
+    if(existing)return existing;
     const hint=document.createElement('link');
-    hint.rel='preload';hint.as=href.startsWith('./css/')?'style':'script';hint.href=href;
+    hint.rel='preload';hint.as=href.split('?')[0].endsWith('.css')?'style':'script';hint.href=href;
     document.head.append(hint);
+    return hint;
   }
+  if(sandbox)window.codexPreload=preload;
   function load(source,code) {
     return new Promise((resolve,reject)=>{
       const script=document.createElement('script');
@@ -204,7 +207,8 @@
       parent.postMessage({nonce:location.hash.slice(1)},new URL(location.href).origin,[port2]);
       port1.close();
     });
-    if(params.get('_codex_preload')==='1')frameFiles().forEach(preload);
+    window.codexPreloadFrame=()=>frameFiles().forEach(preload);
+    if(params.get('_codex_preload')==='1')window.codexPreloadFrame();
   }else if(parent===window&&!params.has('guest')&&
     (!/^#setup=/.test(location.hash)||(resume&&navigator.onLine&&window.codexRivenFragment(location.hash)))&&
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){

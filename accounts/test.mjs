@@ -437,6 +437,51 @@ test('activity renewal fails closed on expired sessions, bad grants, throttling 
       ['/auth/v1/token','/auth/v1/user']:['/auth/v1/token']);
   }
 });
+test('account runtime mirrors the deployed compatibility settings with an isolated provider',()=>{
+  const deployed=JSON.parse(fs.readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8'));
+  const runtime=fs.readFileSync(new URL('./runtime-test.capnp',import.meta.url),'utf8');
+  const dates=[...runtime.matchAll(/compatibilityDate\s*=\s*"([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(dates,[deployed.compatibility_date,deployed.compatibility_date]);
+  assert.deepEqual(deployed.compatibility_flags||[],[]);
+  assert.doesNotMatch(runtime,/compatibilityFlags/);
+  assert.match(runtime,/network = \(allow = \[\]\)/);
+  assert.match(runtime,/durableObjectStorage = \(inMemory = void\)/);
+});
+test('only new root sessions receive the configured placement hint',async()=>{
+  const config=JSON.parse(fs.readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8'));
+  assert.ok([undefined,'default','wnam'].includes(config.vars.SESSION_LOCATION));
+  for(const location of [undefined,'default','wnam','other']){
+    const fixture=fake(),{env,sign,api,authorize,callback,origin}=fixture;
+    env.SESSION_LOCATION=location;
+    const lookup=env.VAULT.getByName.bind(env.VAULT),hints=[];
+    env.VAULT.getByName=(name,options)=>{
+      if(options)hints.push([name.split(':')[0],options]);
+      return lookup(name);
+    };
+    // Same-origin and Pages logins must not inherit the new root policy.
+    const legacy=cookie(await sign(random()));
+    assert.equal((await api('load',{},legacy)).status,200);
+    const pages={Origin:'https://unified-codex.github.io'},verifier=random();
+    const start=await handle(new Request(origin+'/start?site=pages&provider=google&challenge='+await digest(verifier)),env);
+    const result=await callback(authorize(start.headers.get('Location'),random()),cookie(start));
+    const ticket=new URL(result.headers.get('Location')).hash.slice(8);
+    const previous=cookie(await api('claim',{ticket,verifier},'',pages));
+    assert.equal((await api('load',{},previous,pages)).status,200);
+    assert.deepEqual(hints,[]);
+    const {auth,root,binding}=await signedPortau(fixture);
+    const expected=location==='wnam'?[['session',{locationHint:'wnam'}]]:[];
+    assert.deepEqual(hints,expected);
+    // A configuration change cannot move a live session or change its saves.
+    env.SESSION_LOCATION=location==='wnam'?'default':'wnam';
+    const prefs={'rc-pal':'gold'};
+    const save=await api('save',{binding,revision:null,prefs},auth,root);
+    assert.equal(save.status,200);
+    const read=await api('load',{locationHint:'wnam'},auth,root);
+    assert.deepEqual((await read.json()).prefs,prefs);
+    assert.equal((await api('logout',{binding},auth,root)).status,200);
+    assert.deepEqual(hints,expected);
+  }
+});
 test('placement trial only hints new disposable sessions and refuses production bindings and writes',async()=>{
   const {default:worker,PlacementVault}=await import(workerURL(new URL('../scripts/account-placement.mjs',import.meta.url)));
   for(const location of ['default','wnam']){
@@ -469,6 +514,80 @@ test('placement trial only hints new disposable sessions and refuses production 
     assert.deepEqual(hints,location==='wnam'?[['session',{locationHint:'wnam'}]]:[]);
   }
 });
+test('a fresh owner-scoped GET per launch keeps write and read headers separate',async()=>{
+  const {api,env,auth,root,user,binding}=await signedPortau(),send=globalThis.fetch;
+  const calls=[];
+  globalThis.fetch=async(input,options)=>{
+    const url=new URL(input);
+    assert.equal(url.origin,env.SUPABASE_URL);
+    assert.equal(options.cache,'no-store');
+    assert.equal(options.redirect,'manual');
+    assert.ok(options.headers.Authorization?.startsWith('Bearer '));
+    assert.ok(options.headers.apikey===env.SUPABASE_PUBLISHABLE_KEY);
+    if(options.method==='GET'){
+      assert.equal(options.headers.Prefer,undefined);
+      assert.equal(options.headers['Content-Type'],undefined);
+      assert.equal(options.body,undefined);
+    }else{
+      assert.equal(options.headers.Prefer,'return=representation');
+      assert.equal(options.headers['Content-Type'],'application/json');
+    }
+    if(url.pathname==='/rest/v1/calculator_settings'){
+      assert.equal(url.searchParams.get('select'),'revision,preferences');
+      if(options.method==='GET')assert.equal(url.searchParams.get('user_id'),'eq.'+user.id);
+    }
+    calls.push(options.method+' '+url.pathname);
+    return send(input,options);
+  };
+  try{
+    const first=await api('save',{binding,prefs:{'rc-pal':'red'},revision:null},auth,root);
+    assert.equal(first.status,200);
+    let {revision}=await first.json();
+    for(const palette of ['red','gold']){
+      if(palette==='gold'){
+        const update=await api('save',{binding,prefs:{'rc-pal':palette},revision},auth,root);
+        revision=(await update.json()).revision;
+      }
+      calls.length=0;
+      const challenge=crypto.randomUUID();
+      const reply=await api('load',{challenge},auth,root);
+      assert.equal(reply.status,200);
+      const data=await reply.json();
+      assert.equal(data.owner,await digest(user.id+':'+challenge));
+      assert.equal(data.revision,revision);
+      assert.deepEqual(data.prefs,{'rc-pal':palette});
+      assert.deepEqual(calls.sort(),['GET /auth/v1/user','GET /rest/v1/calculator_settings']);
+    }
+  }finally{globalThis.fetch=send}
+});
+test('failed identity closes the pending settings request and discarded provider bodies',{timeout:3000},async()=>{
+  for(const failure of [401,429,503,'throw','wrong user']){
+    const {api,auth,root}=await signedPortau(),send=globalThis.fetch;
+    let cancelled=0;
+    const stopped=Promise.withResolvers();
+    globalThis.fetch=async(url,options)=>{
+      if(new URL(url).pathname==='/rest/v1/calculator_settings'){
+        return new Promise((_,reject)=>{
+          options.signal.addEventListener('abort',()=>{
+            stopped.resolve();reject(options.signal.reason);
+          },{once:true});
+        });
+      }
+      if(failure==='throw')throw Error('disconnected');
+      if(failure==='wrong user')return Response.json({id:crypto.randomUUID()});
+      return new Response(new ReadableStream({cancel(){cancelled++}}),{status:failure});
+    };
+    try{
+      const result=await api('load',{challenge:crypto.randomUUID()},auth,root);
+      assert.equal(result.status,[401,'wrong user'].includes(failure)?401:failure===429?429:503);
+      assert.deepEqual(await result.json(),{});
+      assert.equal(result.headers.get('server-timing'),null);
+      assert.match(result.headers.get('cache-control'),/no-store/);
+      await stopped.promise;
+      assert.equal(cancelled,typeof failure==='number'?1:0);
+    }finally{globalThis.fetch=send}
+  }
+});
 test('rejected identity discards speculative data and handles a late read failure',async()=>{
   for(const status of [200,401,403,404,503,null])for(const failedRead of [false,true]){
     const {api,sign,stores}=fake();
@@ -494,6 +613,22 @@ test('rejected identity discards speculative data and handles a late read failur
     assert.equal(!!store.get('session'),unavailable);
     release.resolve();await readDone.promise;await new Promise(setImmediate);
   }
+});
+test('nested settings check every key and array element including the last saved setup',()=>{
+  const key='riven-calculator-saved-setups-v1';
+  const accepted=Array.from({length:1500},(_,i)=>({name:'Build '+i,sel:[0,1,2],rank:i%9}));
+  const wrap=value=>({[key]:JSON.stringify([...accepted,value])});
+  assert(valid(wrap({name:'Riven > 400 < 500',sel:[1,2,3]})));
+  for(const name of ['__proto__','constructor','prototype','AUTHORIZATION','Cookie','refresh_Token','a'.repeat(121),'<key>'])
+    assert(!valid(wrap({data:[{[name]:'denied'}]})),name);
+  assert(!valid(wrap({name:'<script>'})));
+  assert(!valid(wrap({values:['a'.repeat(513)]})));
+  assert(!valid(wrap(Array.from({length:11}).reduce(x=>[x],0))));
+  assert(!valid(wrap(Array(1800).fill('😀'.repeat(40)))));
+  // Some legacy config names explicitly allow a comparison at index zero.
+  const config='codex-arbitrations-v1-configs';
+  assert(valid({[config]:'{"pairs":[["c:>40",5]]}'}));
+  assert(!valid({[config]:'{"pairs":[[5,"c:>40"]]}'}));
 });
 test('saving and deletion still wait for identity verification before writing',async()=>{
   for(const op of ['save','delete']){

@@ -22,7 +22,8 @@
     try{localStorage.setItem(tour,'seen')}catch{try{sessionStorage.setItem(tour,'seen')}catch{}}
   }
   window.codexStart={preferred,tour,pending:()=>pending,seen};
-  const link=new URL(location.href).searchParams.get('tool');
+  const link=new URL(location.href).searchParams.get('tool')??
+    (window.codexMemory?new URLSearchParams(location.hash.slice(1)).get('tool'):null);
   const view=known(link)?link:/(?:^|[#&])setup=/.test(location.hash)?'riven':
     link!==null?'home':pending?'dashboard':preferred();
   if(view!=='dashboard')pending=false;
@@ -39,11 +40,14 @@
     if(hints.has(path))return;
     if(window.codexCachedAsset)hints.set(path,{source:window.codexCachedAsset(path)});
     else{
-      const hint=document.createElement('link');
-      hint.rel='preload';hint.as=path.endsWith('.css')?'style':'script';
-      hint.href='./'+path+'?v='+self.CODEX_VERSION;
+      const href='./'+path+'?v='+self.CODEX_VERSION;
+      // Guest pages and older cached launchers use the ordinary hint path.
+      const hint=window.codexPreload?.(href)??document.createElement('link');
+      if(!hint.isConnected){
+        hint.rel='preload';hint.as=path.endsWith('.css')?'style':'script';
+        hint.href=href;document.head.append(hint);
+      }
       hints.set(path,{hint});
-      document.head.append(hint);
     }
   }
   // A signed-in frame reaches this point only with its verified memory

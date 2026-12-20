@@ -22,9 +22,13 @@ Sign in on Unified Tools with the same Google or Discord identity. The service r
 
 On a normal online return, the production page starts its one session request while the public shell loads. The profile controller validates the response before releasing settings to the isolated frame. A login change, sign-out or switch to guest mode discards the early response. The Worker still verifies the current identity on every load. Successful load responses include only elapsed durations in the `Server-Timing` header. See [Measure signed-in startup](../README.md#measure-signed-in-startup) for the local benchmark and the overlap between identity and settings.
 
+After any required refresh, the private vault starts the two provider reads and the per-tab owner proof together. A denied or unavailable identity cancels any outstanding settings read. The application still requires the live user check, the authenticated row filtered by user ID and the current revision. Writes retain the conditional revision check and request the resulting row. Nothing holds a provider response for the next launch.
+
+The public calculator frame reuses one URL per exact build across tools. Each visit has a fresh handshake. A cold frame may preload its fixed public files. An installed parent can send one batch of public JS and CSS from the verified release cache while the account request is in flight. The frame checks script hashes against its own content security policy. A missing or damaged file falls back to the normal loader. Only a verified handoff releases the route and preferences and starts the calculator. An older bridge can retry a direct link using the original tool query.
+
 On the main site, successful loads and saves include `renewAfter`, a delay in milliseconds until the last minute of the current provider token. The parent keeps this hint in memory. After that delay a user action in the visible tab can trigger one bound `POST /api/renew`. A timer alone never sends a request. The vault checks the current binding and token deadline inside its existing serial gate, verifies the live identity and returns only a new delay. This operation never reads settings, extends the login, reissues a cookie or changes the sign-in time used for deletion. Normal reads and writes still handle expiry without a hint, including on older Workers and after an inactive tab or a network error.
 
-The first account introduction still fetches the public profile immediately. Returning tabs give a quick reload priority over the directory request for up to 1.2 seconds. Opening the account controls or receiving a change signal can fetch the profile sooner.
+The first account introduction still fetches the public profile immediately. Returning tabs wait 1.2 seconds after the calculator is ready before asking the directory for a public profile. This keeps a quick reload from queuing behind the directory while an initial download is still running. A stalled calculator can delay this background lookup for at most three seconds in a foreground tab. Opening account controls or receiving a change signal can fetch the profile immediately.
 
 Only a remembered online return sends an explicit `Cache-Control: no-store, no-cache` on the early JSON POST. This keeps the browser's CORS permission reusable for the approved origin, method and headers. The permission contains no session data. Every launch uses a fresh challenge, verifies the current user and reads settings again. The controller rejects a successful early reply missing `no-store` before reading the body. Other operations retain Fetch's `no-store` mode. When rolling back, restore the older client before removing the account Worker's support for the header. Installed clients may still need it.
 
@@ -38,6 +42,7 @@ The release workflow checks both modes of the application at the same commit bef
 node scripts/build.mjs
 node accounts/build.mjs
 node --test accounts/test.mjs
+npx --yes --package=workerd@1.20261210.1 -- workerd test accounts/runtime-test.capnp
 node accounts/browser.mjs
 npx wrangler deploy --dry-run --config accounts/wrangler.jsonc
 ```
@@ -46,7 +51,11 @@ Apply schema.sql, oauth-only.sql and account-lifecycle.sql in order, once per pr
 
 Deletion requires the current session binding and typed confirmation. The Worker and database independently limit confirmation to ten minutes from sign-in. The database takes the subject from the authenticated token, checks its matching session, and deletes only that subject. Foreign keys remove settings and sessions. The Worker clears its session and cookies on success. Expired and revoked sessions on other devices are rejected on their next authenticated operation.
 
-### Optional vault placement trial
+### Session placement and regional testing
+
+The account Worker uses automatic placement (`SESSION_LOCATION=default`) until a regional trial shows a benefit. Setting `SESSION_LOCATION=wnam` requests Western North America for a new Unified Tools session vault, near the Supabase project in Oregon. Both provider reads stay in the same private vault. Only a successful root claim creates such a session. Existing names, data, expiry, authorization flows, handoff tickets and older clients retain their original lookup. Removing the setting or setting it to `default` restores automatic placement for future logins. Never force users to sign in again to move a vault.
+
+The native runtime check uses in-memory session records and a local provider with external networking disabled. It verifies the request and failure paths in both configurations. It cannot measure regional speed. For deployment decisions compare end-to-end times, including the round trip to the vault. Check quiet periods as well as bursts and compare the same client regions. A faster provider read can be offset by a longer vault trip.
 
 The [trial entry point](../scripts/account-placement.mjs) is for an isolated, access-restricted Worker and disposable accounts only. It exercises the same provider verification, session storage and settings read as the account Worker. Production never imports it.
 

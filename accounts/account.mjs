@@ -278,6 +278,22 @@ function schedule(delay=1200) {
 const handleDialog=$('handleDialog'),handleField=$('handleField');
 const handleSkip='codex-handle-prompt-v1';
 let publicName=null,profileGeneration=0,claiming=false,profileTimer,initialList;
+function cancelProfileTimer(){
+  clearTimeout(profileTimer);
+  window.removeEventListener('codex-launch-ready',delayProfile);
+}
+function delayProfile(){
+  cancelProfileTimer();
+  profileTimer=setTimeout(()=>void readProfile(),1200);
+}
+function scheduleProfile(){
+  // The directory shares the session queue. A slow first render must not
+  // consume the quick-reload window. Bound the wait if the frame stalls.
+  cancelProfileTimer();
+  if(window.codexLaunchReady)return delayProfile();
+  window.addEventListener('codex-launch-ready',delayProfile,{once:true});
+  profileTimer=setTimeout(delayProfile,1800);
+}
 function renderHandle(){
   $('publicProfile').hidden=!onNew;
   $('profileValue').textContent=publicName||'';
@@ -286,7 +302,7 @@ function renderHandle(){
   $('chooseHandle').textContent=publicName===null?words[7]:handles.title;
 }
 function clearHandle(){
-  clearTimeout(profileTimer);
+  cancelProfileTimer();
   initialList=null;
   profileGeneration++;publicName=null;claiming=false;
   resetSharing();activeReview=null;
@@ -298,7 +314,7 @@ function clearHandle(){
 function acceptProfile(result,notify=false){
   const next=result.profile===null&&!result.problem?'':result.profile?.name;
   if(typeof next!=='string'||(next!==''&&!/^[A-Za-z0-9_]{3,20}$/.test(next)))return false;
-  clearTimeout(profileTimer);
+  cancelProfileTimer();
   if(publicName!==next){
     publicName=next;profileGeneration++;
     document.dispatchEvent(new Event('codex-profile-changed'));
@@ -319,6 +335,7 @@ function showHandle(){
 // A slow first directory read may straddle the startup delay or a click.
 // Share only the outstanding request. Later changes always get a fresh list.
 function profileList(){
+  cancelProfileTimer();
   if(publicName!==null)return request('portau',{binding,action:'list'});
   if(initialList)return initialList;
   const job=request('portau',{binding,action:'list'}).finally(()=>{
@@ -328,7 +345,6 @@ function profileList(){
 }
 async function readProfile(prompt=false){
   if(!onNew||!active||signingOut||claiming)return;
-  clearTimeout(profileTimer);
   const session=binding,serial=profileGeneration;
   const reply=await profileList();
   if(!active||signingOut||session!==binding||serial!==profileGeneration||claiming)return;
@@ -522,15 +538,25 @@ function mount(route=target,retry=false,preparing=false) {
     }catch{}
     return null;
   }
-  // Overlap verified cache reads with Auth. Only prepare tool files for
-  // an explicit link. Never guess a saved default or language, contact
-  // the network or execute a calculator before the verified handoff.
+  // Stage public bytes from the installed release only. With no explicit
+  // link, include the public dashboard as a cache-only hint. The verified
+  // frame still resolves its own saved default and language. No network.
   const prepared=new Map();
   if(preparing&&navigator.serviceWorker?.controller){
     for(const path of window.codexFrameFiles)prepared.set(path,readAsset(path));
-    if(route&&Object.hasOwn(launchFiles,tool)){
-      for(const path of launchFiles[tool])prepared.set(path,readAsset(path));
-    }
+    const hint=route?tool:'dashboard';
+    if(Object.hasOwn(launchFiles,hint))for(const path of launchFiles[hint])prepared.set(path,readAsset(path));
+  }
+  async function stage(event){
+    // Never hold up the handoff for a slow cache hit. The normal per-file
+    // path can still consume outstanding reads after verification.
+    const files=await Promise.all(Array.from(prepared,async ([path,job])=>[path,await job]));
+    if(waiting!==event||released)return;
+    const assets=files.filter(([,bytes])=>bytes);
+    if(!assets.length||assets.length>32||assets.reduce((sum,[,bytes])=>sum+bytes.byteLength,0)>2097152)return;
+    try{event.ports[0].postMessage({assets},assets.map(([,bytes])=>bytes))}
+    catch{return} // A closed channel or transfer failure leaves per-file reads available.
+    for(const [path] of assets)prepared.delete(path);
   }
   async function asset(path,reply){
     const job=prepared.get(path)??readAsset(path);
@@ -538,14 +564,19 @@ function mount(route=target,retry=false,preparing=false) {
     const bytes=await job;
     reply.postMessage(bytes??null,bytes?[bytes]:[]);reply.close();
   }
-  const release=(route?'&':'?')+'_codex_frame='+encodeURIComponent(version);
   const refresh=retry?'&_release_check='+encodeURIComponent(version):'';
-  // With a controlling worker the bridge will reuse verified public bytes.
-  // On a cold return the frame may fetch its fixed public files during auth.
-  const preload=preparing&&!navigator.serviceWorker?.controller?'&_codex_preload=1':'';
   const tag=releaseMeta.dataset.shell;
   const build=!retry&&/^[a-f0-9]{24}$/.test(tag)?'&_codex_build='+tag:'';
-  frame.src='./'+route+release+build+refresh+preload+'#'+nonce;
+  const cold=preparing&&!navigator.serviceWorker?.controller;
+  const preload=cold&&!build?'&_codex_preload=1':'';
+  // Exact builds share one immutable public document across visits and tool
+  // links. Deliver the explicit route over the verified private channel.
+  // Retries and older clients keep the original query-based handoff.
+  const requested=route&&build?new URLSearchParams(route).get('tool'):null;
+  const initialTool=tools.has(requested)?requested:null;
+  const query=initialTool?'':route;
+  const release=(query?'&':'?')+'_codex_frame='+encodeURIComponent(version);
+  frame.src='./'+query+release+build+refresh+preload+'#'+nonce;
   // Load only the public shell while sign-in is checked. Its bridge remains
   // paused: no settings or calculator scripts run before the verified reply.
   let waiting,released=!preparing,firstVisit=false;
@@ -562,14 +593,21 @@ function mount(route=target,retry=false,preparing=false) {
   function connected(event) {
     if(event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
     window.removeEventListener('message',connected);
-    if(!released){waiting=event;return}
+    if(!released){
+      waiting=event;
+      if(event.data.version===version&&event.data.stage===true){
+        if(prepared.size)void stage(event);
+        else if(cold&&build)event.ports[0].postMessage({preload:true});
+      }
+      return;
+    }
     connect(event);
   }
   function connect(event) {
     if(!active){event.ports[0].close();return}
     // A refreshed parent can be newer than the cached frame while an update waits.
     // Retry only the mismatched frame once, before handing over any settings.
-    if(event.data.version!==version){
+    if(event.data.version!==version||initialTool&&event.data.stage!==true){
       event.ports[0].close();
       if(!retry)mount(route,true);
       else{frame.remove();status(10,true)}
@@ -682,12 +720,20 @@ function mount(route=target,retry=false,preparing=false) {
     // Only a verified handoff knows the account language. Start this public
     // cache read now so a prepared tool cannot outrun its translations.
     const lang=document.documentElement.lang;
-    if(navigator.serviceWorker?.controller&&lang!=='en'&&Object.hasOwn(languages,lang)){
-      const path='i18n/generated-'+lang+'.js';
-      prepared.set(path,readAsset(path));
+    const pack=lang!=='en'&&Object.hasOwn(languages,lang)?'i18n/generated-'+lang+'.js':null;
+    const cachedAssets=!!navigator.serviceWorker?.controller;
+    if(cachedAssets&&pack)prepared.set(pack,readAsset(pack));
+    // On a cold return, give the verified route a head start alongside
+    // the base scripts. Leave hidden-tool decisions to the normal router.
+    const hints={};
+    if(initialTool)hints.initialTool=initialTool;
+    if(preparing&&!cachedAssets&&event.data.stage===true){
+      const id=route?tool:prefs['codex-hidden-tools-v1']?null:prefs['codex-tools-default-page-v1']||'dashboard';
+      hints.startupFiles=Object.hasOwn(launchFiles,id)?[...launchFiles[id]]:[];
+      if(pack)hints.startupFiles.unshift(pack);
     }
     lastFrameInset=frameBottomInset();
-    port.postMessage({...prefs,firstVisit,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
+    port.postMessage({...prefs,...hints,firstVisit,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets,frameBottom:lastFrameInset});
     if(renewDue)port.postMessage({listenForActivity:true});
     if(rewardBuild)port.postMessage({rewardBuild});
   }
@@ -726,11 +772,9 @@ function start(data,recovered,releaseFrame,login=false) {
       // A new login with no saved preferences can introduce the account. An ordinary
       // return, remount or explicit tool launch needs no extra preference write.
       const introduce=login&&!Object.keys(base).length;
-      // The secondary directory lookup shares a serial queue with the next
-      // load. Give quick reloads priority. Claims, peer signals and explicit
-      // account actions still read immediately and cancel the delayed lookup.
+      // Claims, peer signals and explicit account actions read immediately.
       if(introduce)void readProfile(true);
-      else if(onNew)profileTimer=setTimeout(()=>void readProfile(),1200);
+      else if(onNew)scheduleProfile();
       if(releaseFrame)releaseFrame(introduce);else mount();
     }
   });

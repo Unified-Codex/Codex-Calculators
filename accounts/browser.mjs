@@ -1202,7 +1202,7 @@ async function checkRestart(viewport){
     // (the browser needs to retain the frame's private fragment).
     await ctx.route('**/js/generated-bridge.js*',route=>route.fulfill({
       contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},
-      body:asset('js/generated-bridge.js').toString().replace('postMessage({nonce,version}', 'postMessage({nonce}')
+      body:asset('js/generated-bridge.js').toString().replace(/postMessage\(\{nonce,version(?:,stage)?\}/,'postMessage({nonce}')
     }),{times:1});
     await resumed.page.reload();
     await resumed.page.locator('iframe[title="Unified Tools"][src*="_release_check="]:not([aria-busy])').waitFor();
@@ -1411,6 +1411,66 @@ async function checkProfiles(size){
   console.log('Confirmed removal of the disposable profile left the other user intact.');
   await desktop.close();await mobile.close();
 }
+// The production root can reuse a single exact-build public frame for
+// multiple verified routes. Keep the real URL, history and tools distinct.
+async function checkInstalledLinks(){
+  const context=await setup(phone);
+  try{
+    await context.route(url=>![origin,site,newOrigin].includes(url.origin),r=>r.abort());
+    const {page,frame}=await open(context,random(),'google','?tool=home',destination);
+    await waitForCatalogs(page);
+    const key='codex-tools-default-page-v1';
+    const saved=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&r.request().postDataJSON().prefs[key]==='weekly');
+    await frame.locator('body').evaluate((_,key)=>window.codexMemory.setItem(key,'weekly'),key);
+    await saved;
+    const view=page.locator('iframe[title="Unified Tools"]:not([aria-busy])');
+    const urls=new Set();
+    // A remembered account on an empty cache must use this same document.
+    // A blocked response may start public requests but cannot run the tool.
+    const cold=await setup(phone,await browser.newContext({viewport:phone,screen:phone,
+      serviceWorkers:'block',storageState:await context.storageState()}));
+    const release=Promise.withResolvers();
+    try{
+      await cold.route(url=>![origin,site,newOrigin].includes(url.origin),r=>r.abort());
+      const tab=await cold.newPage();
+      await tab.route(origin+'/api/load',async route=>{await release.promise;await route.continue()});
+      const hint=tab.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/js/generated-home.js'));
+      await tab.goto(destination+'?tool=home',{waitUntil:'domcontentloaded'});
+      const sub=(await hint).frame();
+      assert.notEqual(sub,tab.mainFrame());
+      assert(await sub.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools&&!window.codexStart));
+      const wrapper=tab.locator('iframe[title="Unified Tools"]');
+      urls.add(new URL(await wrapper.getAttribute('src'),destination).search);
+      release.resolve();
+      await tab.frameLocator('iframe[title="Unified Tools"]').locator('#calculatorHome').waitFor();
+    }finally{release.resolve();await cold.close()}
+    for(const [link,id] of [['','weekly'],['?tool=home','home'],['?tool=dashboard','dashboard'],
+      ['?tool=riven#setup=RV2-eCyCnlNvbWEgUHJpbWUegg','riven']]){
+      await page.goto(destination+link);
+      await view.waitFor();
+      await frame.locator(id==='home'?'#calculatorHome':'#'+id+'App:not([aria-busy])').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('tool'),id);
+      const src=new URL(await view.getAttribute('src'),destination);
+      assert.equal(src.searchParams.get('tool'),null);
+      assert.match(src.searchParams.get('_codex_build'),/^[a-f0-9]{24}$/);
+      assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+      urls.add(src.search);
+    }
+    assert.equal(urls.size,1);
+    // An older bridge cannot accept the route via its startup message.
+    // Exercise the compatibility retry before transferring any settings.
+    await page.addInitScript(()=>{
+      if(parent===window)window.addEventListener('message',event=>{
+        if(event.origin==='null'&&event.data?.nonce&&event.ports.length===1)delete event.data.stage;
+      });
+    });
+    await page.goto(destination+'?tool=home');
+    await view.waitFor();
+    await frame.locator('#calculatorHome').waitFor();
+    assert.match(await view.getAttribute('src'),/\?tool=home&.*_release_check=/);
+    console.log('One public frame URL preserved the saved route, direct links, a shared setup and the legacy retry.');
+  }finally{await context.close()}
+}
 // Hold the launcher so that the signed-in response arrives before the
 // profile controller starts. A change of account must invalidate that reply.
 async function checkEarlyReturn(){
@@ -1489,7 +1549,20 @@ async function checkActiveReturn(){
       assert.deepEqual(r.request().postDataJSON(),{binding});
       return r.fulfill({headers,json:{renewAfter:3540000}});
     });
-    await page.goto(destination+'?tool=home');
+    // Hold the public calculator after verification for longer than the
+    // previous profile timer. A reload here must not queue behind Portau.
+    const render=Promise.withResolvers();
+    await page.route(url=>url.pathname.endsWith('/js/generated-home.js'),async route=>{
+      await render.promise;
+      await route.continue();
+    });
+    await page.goto(destination+'?tool=home',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>document.getElementById('publicProfile')?.hidden===false);
+    try{
+      await page.clock.fastForward(1300);
+      assert.equal(await page.evaluate(()=>window.codexLaunchReady),false);
+      assert.equal(profiles,0,'A slow first render must leave the account queue free');
+    }finally{render.resolve()}
     const frame=page.frameLocator('iframe[title="Unified Tools"]');
     await frame.locator('#tb').waitFor();
     assert.equal(profiles,0,'An ordinary launch must not queue a directory lookup immediately');
@@ -1534,7 +1607,7 @@ async function checkActiveReturn(){
     await anonymous.uncheck();
     assert.match(await page.locator('#feedbackAuthor').textContent(),/Late_Name/);
     await page.click('#feedbackClose');
-    console.log('Deferred profile yielded to a demand read. Only trusted activity triggered a single bound renewal.');
+    console.log('Slow launch kept the directory queue clear. Deferred profile yielded to a demand read. Only trusted activity triggered a single bound renewal.');
   }finally{await context.close()}
 }
 async function checkCached(viewport){
@@ -1652,15 +1725,40 @@ async function checkCached(viewport){
       await cached.setOffline(true);
       try{await checkOfflineLanguages(returning.frameLocator('iframe[title="Unified Tools"]'))}
       finally{await cached.setOffline(false)}
-      // Warm direct links prepare the public tool while Auth is still in
-      // flight. The first visible frame should already use the Auto locale.
+      // Hold the fresh account response after the worker has authorized it.
+      // The opaque frame may verify static bytes, but must not run the
+      // calculator, choose the locale or receive any account data yet.
       await returning.addInitScript(()=>{
         Object.defineProperty(navigator,'languages',{configurable:true,value:['ar']});
-        if(parent!==window)addEventListener('codex-launch-ready',()=>{
+        if(parent===window){
+          const gate=Promise.withResolvers(),fetchNow=window.fetch.bind(window);
+          window.releaseAccount=gate.resolve;
+          window.fetch=async(...args)=>{
+            const response=await fetchNow(...args);
+            if(response.url.endsWith('/api/load'))await gate.promise;
+            return response;
+          };
+          return;
+        }
+        const digest=crypto.subtle.digest.bind(crypto.subtle);
+        window.earlyPins=0;
+        crypto.subtle.digest=async(...args)=>{
+          const hash=await digest(...args);
+          if(!window.codexMemory)window.earlyPins++;
+          return hash;
+        };
+        addEventListener('codex-launch-ready',()=>{
           window.firstLanguage=[document.documentElement.lang,document.documentElement.dir,window.codexResolvedLanguage()];
         },{once:true});
       });
       await returning.goto(pages+'?tool=dashboard');
+      await returning.locator('iframe[title="Unified Tools"]').waitFor({state:'attached'});
+      const preview=returning.frames().find(f=>f!==returning.mainFrame());
+      await preview.waitForFunction(()=>window.earlyPins>4);
+      assert(await preview.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools&&!window.codexStart));
+      assert(await returning.locator('#desk').isHidden());
+      assert.equal(await returning.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+      await returning.evaluate(()=>window.releaseAccount());
       await returning.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
       const dashboard=returning.frameLocator('iframe[title="Unified Tools"]');
       assert.deepEqual(await dashboard.locator('body').evaluate(()=>window.firstLanguage),['ar','rtl','ar']);
@@ -2527,6 +2625,8 @@ const checks={
   },
   async production(){
     production=true;
+    execFileSync(process.execPath,['scripts/production.mjs','--root'],{stdio:'inherit'});
+    await checkInstalledLinks();
     execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
     await checkEarlyReturn();
     await checkActiveReturn();

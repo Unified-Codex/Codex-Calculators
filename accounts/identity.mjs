@@ -19,20 +19,26 @@ export const moveOwner=async(record,challenge)=>typeof challenge==='string'&&uui
 const failed = {status:401};
 const unavailable = {status:503};
 
-async function api(env,path,method,body,token) {
-  const headers={apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
+async function api(env,path,method,body,token,stop) {
+  const headers={apikey:env.SUPABASE_PUBLISHABLE_KEY};
   if(token) headers.Authorization='Bearer '+token;
-  if(path.startsWith('rest/v1/calculator_settings')) headers.Prefer='return=representation';
+  if(method!=='GET'){
+    headers['Content-Type']='application/json';
+    if(path.startsWith('rest/v1/calculator_settings')) headers.Prefer='return=representation';
+  }
+  const timeout=AbortSignal.timeout(6500);
   const result=await fetch(env.SUPABASE_URL+'/'+path,{
     method,headers,body:body===undefined?undefined:JSON.stringify(body),
     // This Worker compatibility date supports manual redirects. Never follow
     // a Location header with the project key or a user's authorization.
-    redirect:'manual',signal:AbortSignal.timeout(6500),cache:'no-store'
+    redirect:'manual',signal:stop?AbortSignal.any([timeout,stop]):timeout,cache:'no-store'
   });
-  if(result.status>=300 && result.status<400) return unavailable;
-  if(result.status===429) return {status:429};
-  if(result.status>=500) return unavailable;
-  if(!result.ok) return {status:result.status};
+  if(!result.ok){
+    // Do not buffer or forward provider errors, even on manual redirects.
+    result.body?.cancel().catch(()=>{});
+    if(result.status>=300&&result.status<400||result.status>=500)return unavailable;
+    return {status:result.status};
+  }
   return {status:200,value:result.status===204?null:await result.json()};
 }
 const auth=(env,path,body,token,method='POST')=>api(env,'auth/v1/'+path,method,body,token);
@@ -102,12 +108,20 @@ function unpack(stored){
   return prefs;
 }
 const table='rest/v1/calculator_settings?select=revision,preferences';
-async function preferences(env,record,op,body) {
+async function preferences(env,record,op,body,stop) {
   const path=table+'&user_id=eq.'+record.uid;
   if(op==='save' && body.revision!==null && (typeof body.revision!=='string'||!uuid.test(body.revision))) return {status:400};
   const stored=op==='save'?pack(body.prefs):null;
-  const r=op==='load'?await api(env,path,'GET',undefined,record.token):
-    body.revision===null?await api(env,table,'POST',{preferences:stored},record.token):
+  // Derive this tab's proof during the authenticated read. It is still
+  // specific to the challenge and never returned before live verification.
+  let r,owner;
+  if(op==='load'){
+    const prove=typeof body.challenge==='string'&&uuid.test(body.challenge);
+    [r,owner]=await Promise.all([
+      api(env,path,'GET',undefined,record.token,stop),
+      prove?digest(record.uid+':'+body.challenge):undefined
+    ]);
+  }else r=body.revision===null?await api(env,table,'POST',{preferences:stored},record.token):
     await api(env,path+'&revision=eq.'+body.revision,'PATCH',
       {preferences:stored,revision:crypto.randomUUID()},record.token);
   if(r.status===409)return {status:409};
@@ -119,9 +133,6 @@ async function preferences(env,record,op,body) {
   const row=r.value[0];
   if(r.value.length&&(!row||typeof row.revision!=='string'||!uuid.test(row.revision)||
     !row.preferences||typeof row.preferences!=='object'||Array.isArray(row.preferences)))return unavailable;
-  // Compare re-authentication with a fresh per-tab challenge. Never send a user ID.
-  const owner=op==='load'&&typeof body.challenge==='string'&&uuid.test(body.challenge)?
-    await digest(record.uid+':'+body.challenge):undefined;
   const move=owner&&body.moving===true?
     {provider:record.provider,identity:await moveOwner(record,body.moveChallenge??body.challenge)}:undefined;
   return {status:200,prefs:row?unpack(row.preferences):{},revision:row?row.revision:null,binding:record.binding,owner,move};
@@ -214,19 +225,28 @@ export async function session(store,env,op,body,fromPages=false) {
   // saves and deletion must still wait for verification before touching data.
   // Handle a speculative read failure even when Auth rejects first.
   const start=performance.now();
-  const loading=timing?preferences(env,record,op,body).then(result=>{
+  const read=timing?new AbortController():null;
+  const loading=read?preferences(env,record,op,body,read.signal).then(result=>{
     timing.settings=Math.round(performance.now()-start);
     return result;
   },()=>unavailable):null;
   // Supabase can invalidate a session before its signed access token expires.
-  const user=await auth(env,'user',undefined,record.token,'GET');
-  if(timing)timing.identity=Math.round(performance.now()-start);
-  if(user.status!==200){
-    if([401,403,404].includes(user.status))await store.deleteAll();
-    return reject(user);
-  }
-  if(!verified(user.value,record.provider) || user.value.id!==record.uid){
-    await store.deleteAll();return failed;
+  let accepted=false;
+  try {
+    const user=await auth(env,'user',undefined,record.token,'GET');
+    if(timing)timing.identity=Math.round(performance.now()-start);
+    if(user.status!==200){
+      if([401,403,404].includes(user.status))await store.deleteAll();
+      return reject(user);
+    }
+    if(!verified(user.value,record.provider) || user.value.id!==record.uid){
+      await store.deleteAll();return failed;
+    }
+    accepted=true;
+  } finally {
+    // An invalid or unreachable identity service makes a pending read
+    // unusable. Release its connection on every rejection or exception.
+    if(!accepted)read?.abort();
   }
   // A visible tab can get the last-minute grant out of the next navigation's
   // way. Recheck the deadline inside this vault's serial gate on every call.

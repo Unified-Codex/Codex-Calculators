@@ -5,7 +5,8 @@
   "workers_dev": true,
   "vars": {
     "ORIGIN": "https://codex-accounts.unified-codex.workers.dev",
-    "PROVIDERS": "google,discord"
+    "PROVIDERS": "google,discord",
+    "SESSION_LOCATION": "default"
   },
   "preview_urls": false,
   "observability": { "enabled": false },

@@ -39,10 +39,19 @@ function safe(item,scope,depth=0,field='') {
   }
   if(typeof item==='number') return Number.isFinite(item);
   if(!item || typeof item!=='object') return true;
-  return Object.entries(item).every(([k,v])=>
-    k.length<=120 && !/[<>]/.test(k) && !['__proto__','prototype','constructor'].includes(k)
-    && !/^(?:email|password|session|token|refresh_token|access_token|secret|cookie|authorization)$/i.test(k)
-    && safe(v,scope,depth+1,k));
+  // Only JSON.parse results reach this walk. Avoid materializing a second
+  // tree of [key, value] pairs for every saved setup, on both channel ends.
+  if(Array.isArray(item)){
+    for(let i=0;i<item.length;i++)if(!safe(item[i],scope,depth+1,String(i)))return false;
+    return true;
+  }
+  for(const k in item){
+    if(!Object.hasOwn(item,k))continue;
+    if(k.length>120||/[<>]/.test(k)||k==='__proto__'||k==='prototype'||k==='constructor'||
+      /^(?:email|password|session|token|refresh_token|access_token|secret|cookie|authorization)$/i.test(k)||
+      !safe(item[k],scope,depth+1,k))return false;
+  }
+  return true;
 }
 // The tracker identities also determine uniqueness. A board-only rule is a pin.
 function validFavoriteItems(kind,items){
