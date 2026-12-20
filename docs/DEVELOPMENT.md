@@ -1,20 +1,20 @@
 # Working on Unified Tools
 
-Start with [AGENTS.md](../AGENTS.md). Run `node scripts/context.mjs <topic> [section] --brief` for the relevant sources and instructions. `node scripts/context.mjs --guide <name>` prints instructions alone. Use the source index below for cross-cutting changes. Keep the topic tags with their headings.
+Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-checks) for combined briefs, excerpts and progress. Keep topic tags with their headings.
 
 ## Development tools
 <!-- for: development -->
 
-- The development checks run the release scope, browser plan, local server and reporting tests plus source validation. `--sync-agents` only updates marked lists from `tools.json`, `scripts/owners.mjs` and `scripts/locales.mjs`. `--check` warns on stale lists and fails on broken sources, anchors or guidance. Keep hand-written rules outside generated lines.
-- Maintain these instructions as part of the change. Use verified sources, tests and workflows to resolve stale guidance. Preserve unrelated rules, saved data, privacy and compatibility. Never revert valid work just to match old guidance. New tools need real entry points, checks and guidance in the map.
-- The development allowlist excludes runtime files. Check public build inputs, Workers and catalog generators before adding a helper. Exercise both standalone and mixed changes in `scripts/check-release-scope.mjs`. The `changes` job syntax-checks modified modules. Keep deployment and full site jobs skipped on ordinary development changes.
+- Development checks cover scope, browser plan, server, reports and sources. `--sync-agents` updates only marked lists from `tools.json`, `scripts/owners.mjs` and `scripts/locales.mjs`. Keep manual rules separate. `--check` warns on stale lists and fails on broken sources, anchors or guidance.
+- Correct stale guidance against sources, tests and workflows. Preserve unrelated rules, valid work, saves, privacy and compatibility. Map new tools, checks and instructions together.
+- Exclude build inputs, Workers and catalogs from the development allowlist. Test additions alone and mixed in `scripts/check-release-scope.mjs`. Keep `changes` syntax checks and skip deployment and full site jobs for development changes.
 
 ## Interface and languages
 <!-- for: ui -->
 
-- Keep the clean theme, hollow icons, concise labels and shared controls. Resolve CSS URLs from stylesheets. Keep large images out of code. Test icons, dropdowns, focus, keyboard, touch and back navigation. For navigation or tours read the `hub` brief. For new tools or locales also read `--guide extend`.
-- Use `codexResolvedLanguage()` with English fallback, browser detection via `auto`, `zh`, `zh-Hant`, Arabic RTL and localized language names. Keep player and preset names intact. Prefer official terms. Check live language changes for all locales in both modes, including accessible names, labels, tooltips, errors, dialogs, notifications and patch notes.
-- Keep one language selector, one timezone selector and the 12/24-hour clock control. Use `codexTime` helpers. Preserve independent clock and timezone edits across tabs.
+- Keep the clean theme, hollow icons, short labels and shared controls. Resolve CSS URLs from stylesheets. Keep large images external. Test icons, dropdowns, focus, keyboard, touch and Back. Include `hub` for navigation/tours and `extend` for new tools/locales.
+- Use `codexResolvedLanguage()`, English fallback, `auto` browser detection, `zh`, `zh-Hant`, Arabic RTL and localized language names. Preserve player and preset names. Prefer official terms. Switch every locale live in both modes. Check accessible names, labels, tooltips, errors, dialogs, notifications and patch notes.
+- Keep one language selector, one timezone selector and the 12/24-hour control. Use `codexTime`. Preserve independent clock and timezone edits across tabs.
 
 ## Adding tools or locales
 <!-- for: extend -->
@@ -26,8 +26,8 @@ Start with [AGENTS.md](../AGENTS.md). Run `node scripts/context.mjs <topic> [sec
 ## Sign-in, preferences and sync
 <!-- for: accounts preferences sharing -->
 
-- Keep guest data local. Use `js/preferences.js` for preference changes and cross-tab coordination. Keep the signed-in calculator in its opaque frame with in-memory storage. Validate messages at both ends of each private channel. Restrict catalog requests to the public drops and loadouts catalogs. Share static caches across modes. Exclude credentials, raw storage, feedback, custom audio, game sessions and live snapshots from cloud preferences. Never cache private responses.
-- Use revision checks for signed-in edits. Test simultaneous writes, stale tabs, retries, review of conflicts and sign-out. Keep optional public usernames and mutual friends in the existing Portau directory. Use change signals and authenticated reads for inbox updates. Avoid idle account polling.
+- Use `js/preferences.js` across tabs. Keep guests local and signed-in calculators in opaque, memory-only frames. Validate both channel ends. Share static caches only. Request only public drops and loadouts catalogs. Never cache private responses or sync credentials, raw storage, feedback, custom audio, game sessions or live snapshots.
+- Keep revision checks. Test concurrent writes, stale tabs, retries, conflict review and sign-out. Keep optional usernames and mutual friends in the Portau directory. Use change signals and authenticated inbox reads without idle polling.
 
 ## Friends, inbox and shared setups
 <!-- for: sharing -->
@@ -88,10 +88,10 @@ Start with [AGENTS.md](../AGENTS.md). Run `node scripts/context.mjs <topic> [sec
 ## Site checks
 <!-- for: site -->
 
-1. Use `npm run dev` for local edits or `npm run preview` after `npm ci` for optimized offline behavior. Keep sign-in tests on isolated account fixtures. For startup work see `--guide startup`.
-2. Run `npm run check` (or `node scripts/build.mjs` then `node scripts/check.mjs`) for build, anchors, translations, data, math and regressions. Run `python3 scripts/test_catalogs.py` with `beautifulsoup4==4.14.3`.
-3. Set up with `npm ci --ignore-scripts` and `npx playwright install --with-deps chromium`. After building run `node scripts/browser.mjs --tool <id>`. For `--dist` first run `node scripts/production.mjs`. Run both `npm test` and `npm run production`. Check signed-out and signed-in layouts from narrow iPhone to native 4K and cross-tab preferences. Distinguish simulations from devices. For browser matrix changes, shards or retries read `--guide browser`.
-4. Require push CI on the exact SHA. `verify` must cover build, browsers, accounts, migration and both manifests. Check `portau.yml` and `coin-browsers.yml` when paths match, including tests. Skip filtered and main-only jobs on candidates. Development changes can leave hosting behind main.
+1. Use `npm run dev` for edits or `npm run preview` after setup for offline behavior. Isolate sign-in fixtures. Include `startup` for startup work and `browser` for matrix changes, shards or retries.
+2. Run `npm run check` (build and validation) and `python3 scripts/test_catalogs.py` with `beautifulsoup4==4.14.3`.
+3. Set up with `npm ci --ignore-scripts` and `npx playwright install --with-deps chromium`. After building run `node scripts/browser.mjs --tool <id>`. Build `node scripts/production.mjs` before `--dist`. Run **both** `npm test` and `npm run production`. Check both account modes from narrow iPhone to native 4K and cross-tab preferences. Identify simulations.
+4. Require exact push `verify` covering build, browsers, accounts, migration and both manifests. Check `portau.yml` and `coin-browsers.yml` for matching paths including tests. Skip filtered and main-only jobs on candidates. Hosting can trail development commits.
 
 ## Startup and account performance
 <!-- for: startup -->

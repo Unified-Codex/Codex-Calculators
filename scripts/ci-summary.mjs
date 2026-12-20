@@ -21,6 +21,28 @@ const successful=job=>job.conclusion==='success';
 const skipped=job=>job.conclusion==='skipped';
 const pending=job=>job.status!=='completed';
 const names=jobs=>jobs.map(j=>j.name).join(', ');
+const byId=(a,b)=>a.id-b.id;
+
+// Read the three usual workflows together. Keep output stable if GitHub
+// reorders results or the requests finish in a different order.
+async function readJobs(runs,request){
+  if(runs.some(run=>!Number.isSafeInteger(run.id)))throw Error('Missing workflow ID');
+  const results=[];
+  for(let i=0;i<runs.length;i+=3){
+    const batch=runs.slice(i,i+3);
+    results.push(...await Promise.all(batch.map(async run=>{
+      const data=await request('runs/'+run.id+'/jobs?per_page=100');
+      return {run,jobs:complete(data,'jobs').toSorted(byId)};
+    })));
+  }
+  return results;
+}
+function failure(job){
+  const failed=(job.steps||[]).filter(s=>s.name&&s.conclusion&&!successful(s)&&!skipped(s));
+  const steps=failed.slice(0,2).map(s=>s.name.replace(/\s+/g,' ').slice(0,96));
+  if(failed.length>steps.length)steps.push('+'+(failed.length-steps.length)+' more');
+  return job.name+' '+job.conclusion+' #'+job.id+(steps.length?' ('+steps.join(', ')+')':'');
+}
 
 // 0 means the reported workflows succeeded, 2 means pending or missing, 1 means failure.
 // Explicitly distinguish a skipped rollout from the individual deployment steps.
@@ -29,19 +51,17 @@ export async function checkPush(sha,branch,previous,request=get){
     throw Error('Usage: node scripts/ci-summary.mjs <full SHA> <branch> [previous state]');
   const params=new URLSearchParams({event:'push',head_sha:sha,branch,per_page:100});
   const runs=complete(await request('runs?'+params),'workflow_runs')
-    .filter(run=>run.event==='push'&&run.head_sha===sha&&run.head_branch===branch);
+    .filter(run=>run.event==='push'&&run.head_sha===sha&&run.head_branch===branch).sort(byId);
   let failed=false,waiting=!runs.some(r=>r.name==='Calculator release checks');
   const lines=[];
   if(waiting)lines.push('Awaiting release checks for this push');
-  for(const run of runs){
-    if(!Number.isSafeInteger(run.id))throw Error('Missing workflow ID');
-    const jobs=complete(await request('runs/'+run.id+'/jobs?per_page=100'),'jobs');
+  for(const {run,jobs} of await readJobs(runs,request)){
     const active=jobs.filter(pending),omitted=jobs.filter(skipped);
     const bad=jobs.filter(j=>!pending(j)&&!successful(j)&&!skipped(j));
     const state=[run.name+' '+run.id+' '+(run.conclusion||run.status),jobs.filter(successful).length+' passed'];
     if(active.length)state.push(active.length+' pending');
     if(omitted.length)state.push('skipped '+names(omitted));
-    if(bad.length)state.push(...bad.map(j=>j.name+' '+j.conclusion+' #'+j.id));
+    if(bad.length)state.push(...bad.map(failure));
     if(!jobs.length)state.push('no jobs reported');
     failed ||= bad.length>0||(!pending(run)&&!successful(run));
     waiting ||= pending(run)||active.length>0||!jobs.length;

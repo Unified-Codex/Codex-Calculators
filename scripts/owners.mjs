@@ -8,7 +8,7 @@ export const styles={
 export const shared={
   widescreen:['css/wide-layout.css','tools/dashboard.js#function columnCount','tools/bounties.js#const stacks','scripts/browser/widescreen.mjs'],
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css','css/dialogs.css','scripts/browser/startup.mjs'],
-  timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html'],
+  timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html','scripts/browser.mjs#const zoneInput','scripts/browser/preferences.mjs'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
   translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs','scripts/browser/locale-layout.mjs'],
   accounts:['accounts/account.mjs','accounts/identity.mjs','accounts/routes.mjs','accounts/preferences.mjs','accounts/worker.mjs','accounts/bridge.js','js/accountLink.js','accounts/test.mjs','accounts/browser.mjs'],
@@ -27,6 +27,14 @@ export const additional={
 };
 // A text anchor resolves at runtime so edits cannot silently invalidate a stored line number.
 export const focus={
+  accounts:{
+    sync:['accounts/preferences.mjs#function merge(','accounts/account.mjs#function save(','accounts/account.mjs#function adopt(','accounts/bridge.js','accounts/test.mjs','accounts/browser.mjs#function checkActions']
+  },
+  hub:{
+    cards:['templates/card.html','js/homeToolPersonalizationScript.js','css/homeToolPersonalizationStyles.css','css/hub.css','scripts/browser/startup.mjs'],
+    routes:['js/calculatorRouteBoot.js#function preferred','js/calculatorRouter.js#function navigate','js/tool-loader.js','scripts/browser/startup.mjs','scripts/browser.mjs#routing and offline reload'],
+    tour:['js/rivenShareVisitGuard.js','js/shareWelcomeController.js','js/accountLink.js','js/channelSupport.js','templates/home.html','scripts/browser/startup.mjs']
+  },
   development:{
     context:['scripts/context.mjs','scripts/owners.mjs','docs/DEVELOPMENT.md','AGENTS.md','scripts/check-workflow.mjs'],
     reports:['scripts/report.mjs','scripts/ci-summary.mjs','scripts/check-workflow.mjs','README.md'],
@@ -43,6 +51,7 @@ export const focus={
     cards:['tools/dashboard-panels.js','tools/dashboard-details.js','data/archimedea-effects.js','i18n/tools/dashboard.js','templates/dashboard.html']
   },
   riven:{
+    tables:['tools/riven/tables.js#function renderBase','tools/riven/tables.js#function renderSplice','tools/riven/render.js#function btns','css/riven.css','css/rivenControlStyles.css','scripts/browser/riven.mjs'],
     grades:['tools/riven/grades.js#function gradeBoundaries','tools/riven/render.js#gradeTable','scripts/check-riven.mjs#gradeBoundaries'],
     sharing:['tools/riven/saved.js#function setupSnapshot','tools/riven/codes.js#function encodeRivenCode','tools/riven/restore.js','scripts/check-riven.mjs#encodeRivenCode'],
     kuva:['tools/roll-cost.js#function compute','tools/kuva-model.js#function solve','scripts/check-kuva.mjs'],

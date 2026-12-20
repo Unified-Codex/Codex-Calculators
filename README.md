@@ -19,7 +19,17 @@ Run `npm run check` to build and validate registration, translations, math and b
 
 ### Compact checks
 
-Start with `node scripts/context.mjs weekly --brief` for the sources and guidance for one task. Narrow to a section such as `weekly writes`. Use `node scripts/context.mjs weekly --find natahgasa` for literal, line-numbered matches, including matches inside long translation lines. Search is case-sensitive and shows up to two lines per file and eight altogether. Use the [source index](docs/DEVELOPMENT.md#source-index) or search more widely when needed.
+Start with `node scripts/context.mjs <topic> [section] --brief`. Append related topics or guides to get shared paths, checks and instructions once. For example, `node scripts/context.mjs accounts sync --brief preferences timezone ui site` includes the account sync test and site checklist.
+
+| To find | Run after `node scripts/context.mjs` |
+| --- | --- |
+| A feature and its checks | `weekly writes --brief` |
+| Guidance and matching lines in one call | `weekly --brief ui --find natahgasa` |
+| A function by part of its name | `accounts --index merge` |
+| Specific source lines from those results | `--lines tools/weekly.js:109-125 scripts/browser/weekly.mjs:1-4` |
+| Instructions alone | `--guide ui site` |
+
+`--find` is literal and case-sensitive. It shows up to two hits per file and eight total, with an omitted count. With `--brief`, hits replace the path list. `--index` ignores case. `--lines` accepts up to 48 lines from mapped sources and marks lines clipped at 240 characters with an ellipsis. Widen the search or inspect the original source when needed. See the [source index](docs/DEVELOPMENT.md#source-index).
 
 | Local command | Work performed |
 | --- | --- |
@@ -29,12 +39,13 @@ Start with `node scripts/context.mjs weekly --brief` for the sources and guidanc
 | `node scripts/report.mjs production` | `npm run production` |
 | `node scripts/report.mjs scripts/browser.mjs --tool weekly --metrics` | Focused browser checks after a build |
 | `node scripts/report.mjs --test accounts/test.mjs` | A Node test file |
+| `node scripts/report.mjs --status abc123 def456` | Read two local checks without rerunning them |
 
-The wrapper preserves command exit codes and prints the path to a unique, ignored log in `test-results/`. Review diagnostics and unexpected skips there before rerunning anything. For a failed browser test, find the stage and trace in that log. Keep logs local and use only disposable fixtures. Never pass personal data, secrets or authenticated sessions to the logger. The underlying commands and CI still work independently.
+The wrapper prints `test-results/check-<id>/output.log` at startup and preserves the exit code and complete log. Pass the six-character IDs to `--status` for compact progress or results. It returns the first recorded failure, 2 for missing exit records (running, interrupted or earlier checks), or 0 when every check passed. Inspect diagnostics, skips and traces in the original log. Keep logs local and use disposable fixtures. Never log personal data, secrets or authenticated sessions.
 
 For one read of public GitHub Actions metadata use `node scripts/ci-summary.mjs <full-sha> <branch> [previous-state]`. Supply the state from the preceding read to shorten unchanged pending results. It filters by push, SHA and branch, uses no credentials and never triggers a job. Exit 0 means the reported workflows succeeded, 2 means incomplete or pending, and 1 means failure or unavailable evidence. Inspect any missing or skipped jobs against the [release checklist](docs/migration/RUNBOOK.md). A successful development check alone cannot confirm a deployment.
 
-Check only while work is pending. Allow about a minute between reads. The command requests fresh data from GitHub and has no background polling. If the status conflicts with a job's detail page, verify that run before acting.
+Check only while work is pending, about a minute apart. Each call reads fresh job lists for up to three workflows at a time. Reordered results keep the same state. Failed jobs show their IDs and up to two failing steps. Verify conflicting evidence on the run page before acting.
 
 ### Measure signed-in startup
 
