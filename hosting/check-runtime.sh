@@ -57,6 +57,15 @@ for(const path of ['','index.html']){
   const cached=await fetch(url+path,{headers:{'If-None-Match':tag}});
   assert.equal(cached.status,304);
   assert.equal(await cached.text(),'');
+  const date=response.headers.get('last-modified');
+  assert.ok(Number.isFinite(Date.parse(date)),'Missing deployment date');
+  const byDate=await fetch(url+path,{headers:{'If-Modified-Since':date}});
+  assert.equal(byDate.status,304);
+  assert.equal(byDate.headers.get('last-modified'),date);
+  assert.equal(await byDate.text(),'');
+  const changed=await fetch(url+path,{headers:{'If-Modified-Since':date,'If-None-Match':'"older"'}});
+  assert.equal(changed.status,200);
+  assert.equal(await changed.text(),page);
 }
 const frame=url+'?tool=dashboard&_codex_frame='+version+'&_codex_build='+build;
 const iframe={headers:{'Sec-Fetch-Dest':'iframe'}};

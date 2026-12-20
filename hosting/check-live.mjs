@@ -38,6 +38,49 @@ test('root forwards only public shell validators and returns the asset response'
   assert.equal(await stale.text(),'current shell');
 });
 
+test('public HTML can revalidate by deployment date when the edge omits ETag',async()=>{
+  const stamp='2025-01-02T03:04:05.678Z',modified='Thu, 02 Jan 2025 03:04:05 GMT';
+  const tag='10.6.3-'+'a'.repeat(24),etag='W/"ut-'+tag+'"';
+  const since={'If-Modified-Since':modified};
+  async function load(headers={},method='GET',timestamp=stamp){
+    const request=new Request('https://unified-tools.com/?account=1&code=discard',{
+      method,headers:{Cookie:'private',Authorization:'private',...headers}
+    });
+    return site.fetch(request,{CF_VERSION_METADATA:timestamp===null?undefined:{timestamp},ASSETS:{fetch(asset){
+      assert.equal(asset.url,'https://unified-tools.com/index.html');
+      assert.equal(asset.method,method);
+      assert(!asset.headers.has('cookie')&&!asset.headers.has('authorization'));
+      if(asset.headers.has('if-modified-since'))return new Response(null,{status:304});
+      assert.deepEqual([...asset.headers],[]);
+      return new Response(method==='HEAD'?null:'page',{headers:{
+        'X-Unified-Shell':tag,'Content-Length':'4','Content-Type':'text/html'
+      }});
+    }}});
+  }
+  const first=await load();
+  assert.equal(first.status,200);
+  assert.equal(await first.text(),'page');
+  assert.equal(first.headers.get('Last-Modified'),modified);
+  assert.equal(first.headers.get('Cache-Control'),'no-cache');
+  for(const method of ['GET','HEAD']){
+    for(const headers of [since,{...since,'If-None-Match':etag},{'If-None-Match':etag,'If-Modified-Since':'bad'},{'If-None-Match':'*'}]){
+      const fresh=await load(headers,method);
+      assert.equal(fresh.status,304);
+      assert.equal(fresh.body,null);
+      assert.equal(fresh.headers.get('Content-Length'),null);
+      assert.equal(fresh.headers.get('Last-Modified'),modified);
+      assert.equal(fresh.headers.get('ETag'),etag);
+    }
+    for(const headers of [{...since,'If-None-Match':'"older"'},{'If-Modified-Since':'bad'}])
+      assert.equal((await load(headers,method)).status,200);
+    for(const time of ['2025-01-02T03:04:04Z','2025-01-02T03:04:06Z',null,'invalid','2999-01-01T00:00:00Z']){
+      const changed=await load(since,method,time);
+      assert.equal(changed.status,200);
+      assert.notEqual(changed.headers.get('Last-Modified'),modified);
+    }
+  }
+});
+
 test('only promote after the account Worker accepts the non-storable load request',async()=>{
   await verifyAccountPreflight((url,options)=>{
     assert.equal(options.credentials,'omit');

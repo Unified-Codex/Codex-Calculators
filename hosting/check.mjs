@@ -107,6 +107,7 @@ for(const name of ['preview','site','www']){
   assert(!cfg.routes&&!cfg.triggers&&!cfg.kv_namespaces&&!cfg.durable_objects&&!cfg.services);
   if(cfg.assets)assert.equal(cfg.assets.directory,'../dist');
   if(name==='preview')assert.equal(cfg.assets.run_worker_first,true);
+  if(name==='site')assert.deepEqual(cfg.version_metadata,{binding:'CF_VERSION_METADATA'});
 }
 const paths=JSON.parse(read('build-assets.json')).assets;
 const files=[...paths,'portau-link.html','tools/portau-link.js','sw.js'];
