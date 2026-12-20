@@ -3,10 +3,11 @@ import '../js/drop-hotfix.js';
 import {home,notes,icons,legal} from './bundles.mjs';
 import {languages as accountWords} from '../accounts/words.mjs';
 import {inboxWords} from '../accounts/share-words.mjs';
-import {buildLocales,languages,localeFile} from './locales.mjs';
+import {buildLocales,languages,localeFile,startupDictionaries} from './locales.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {shell} from './shell.mjs';
+import {packClip} from './alert-clips.mjs';
 import {social} from '../hosting/social.mjs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -54,7 +55,10 @@ const views = ids.map(id=>fill(template(id),{back:back('<span>Back to calculator
 const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts,styles:tools[id].styles}]));
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
 bundle('launch',['js/updates.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/desktop.js','js/launch.js']);
-bundle('home',home);
+const localeMaps=buildLocales(read,output);
+const separateScript=file=>!startupDictionaries.has(file);
+bundle('home',[localeFile('en'),...home.filter(separateScript)]);
+for(const tool of Object.values(registry))tool.scripts=tool.scripts.filter(separateScript);
 const ui=JSON.parse(read('i18n/interface.json'));
 const labels=Object.fromEntries(['en',...languages].map(lang=>[lang,[
   ui.Disclaimers[lang]||'Disclaimers',...accountWords[lang].slice(20,22),inboxWords(lang).close
@@ -74,19 +78,13 @@ assert(ivScripts.includes(ivSource));
 output('js/generated-invigorations.js',read(ivSource)+'\nObject.assign(window.invigorationsData.frames,'+JSON.stringify(frames)+');\n');
 ivScripts[ivScripts.indexOf(ivSource)]='js/generated-invigorations.js';
 // The signed-in sandbox can load pinned scripts offline. Package the same
-// mono PCM once for all trackers and keep iOS playback synchronous on a tap.
+// lossless PCM once for all trackers and keep iOS playback synchronous on a tap.
 const clips={};
 for(const id of globalThis.codexAlertClipIds){
-  const wave=fs.readFileSync('assets/alerts/'+id+'.wav');
-  assert(wave.toString('ascii',0,4)==='RIFF'&&wave.toString('ascii',8,16)==='WAVEfmt '&&
-    wave.readUInt32LE(16)===16&&wave.readUInt16LE(20)===1&&wave.readUInt16LE(22)===1&&
-    wave.readUInt32LE(24)===16000&&wave.readUInt16LE(34)===16&&wave.toString('ascii',36,40)==='data'&&
-    wave.readUInt32LE(40)===wave.length-44&&wave.length%2===0&&wave.length>44&&wave.length<=160044,
-    'Invalid alert clip '+id);
-  clips[id]=wave.subarray(44).toString('base64');
+  clips[id]=packClip(fs.readFileSync('assets/alerts/'+id+'.wav'),id);
 }
 const clipScript='js/generated-alert-clips.js';
-output(clipScript,'window.codexAlertPCM=Object.freeze('+JSON.stringify(clips)+');\n');
+output(clipScript,'window.codexPackedAlertClips=Object.freeze('+JSON.stringify(clips)+');\n');
 for(const {scripts} of Object.values(registry)){
   const player=scripts.indexOf('tools/fissure-audio.js');
   if(player>=0)scripts.splice(player,0,clipScript);
@@ -104,8 +102,9 @@ assert(riven.length&&riven.every((file,i)=>registry.riven.scripts[firstRiven+i]=
 registry.riven.scripts.splice(firstRiven,riven.length,'js/generated-riven.js');
 output('css/generated-riven.css',icons.map(read).join('\n'));
 const separate=new Set([...icons,...Object.values(registry).flatMap(tool=>tool.styles||[])]);
-output('js/registry.js','// Generated from tools.json\nwindow.codexTools = '+JSON.stringify(registry)+';\n');
-const localeMaps=buildLocales(read,output);
+output('js/registry.js','// Generated from tools.json and scripts/locales.mjs\n'+
+  'window.codexSupportedLanguages=Object.freeze('+JSON.stringify(['en',...languages])+');\n'+
+  'window.codexTools = '+JSON.stringify(registry)+';\n');
 const versioned = p => p+'?v='+version;
 // One application shell and one set of tools. These two small entry points
 // are inert until the user opens Account or the signed-in sandbox.
@@ -124,7 +123,9 @@ const supportLabels=Object.fromEntries(languages.map(lang=>[lang,Object.fromEntr
   assert(label?.trim(),'Missing '+lang+' support label '+key);
   return [key,label];
 }))]));
+const launchFiles=Object.fromEntries(ids.map(id=>[id,[...registry[id].scripts,...(registry[id].styles||[])]]));
 controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],legalCode+read('js/supportDialog.js')+
+  '\nconst launchFiles='+JSON.stringify(launchFiles)+';'+
   '\nconst supportLabels='+JSON.stringify(supportLabels)+';\n'+read('js/feedbackScript.js')+
   '\nconst feedbackLabels='+JSON.stringify(feedbackLabels)+';\nconst accountFriends='+JSON.stringify(ui['Account & Friends'])+';');
 controller('bridge',['share-protocol.js','portau-connection.js','bridge.js']);

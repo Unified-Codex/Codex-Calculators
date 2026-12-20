@@ -97,6 +97,8 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: startup -->
 
 - See `node scripts/context.mjs offline startup` and README for the startup benchmark. Vary identity, settings and token refresh independently. Keep one verified load on ordinary returns and discard pending replies on a guest transition or login change. Check the production handoff with the `upgrades` shard.
+- A first install waits for readiness or three seconds. Test a first-session disconnect, ordinary and forced reloads, deferred and accepted updates and same-version catalog changes. Only the exact public frame build gets a short browser cache lifetime. Verify the root and index validators in `hosting/check-runtime.sh`.
+- Keep English in home and load one pack after resolving the guest or verified account language. Edit the reviewed dictionaries in `scripts/locales.mjs`’s source list. Check every offline switch, including Auto and RTL.
 
 ## Browser matrix, shards and retries
 <!-- for: browser widescreen -->
@@ -141,14 +143,15 @@ Start with `node scripts/context.mjs <topic> [section]`. Use a tool ID from `too
 | Local development and artwork | `scripts/{dev,check-dev,prepare-icons}.mjs`, `assets/README.md`, `assets/source/`, `assets/icons/` |
 | Startup, routes, default page, lazy loading, hide and reorder | `js/{account-hints,launch,calculatorRouteBoot,calculatorRouter,tool-loader,homeToolPersonalizationScript}.js` |
 | Appearance, local preferences and time | `js/{preferences,theme-preference,themes,codexTimezoneController}.js`, `css/themes.css` |
-| Shared, Riven, tool and account translations | `i18n/{rivenI18n,rivenDisplayTranslations,equipment,codex_game_terms}.js`, `i18n/locales/<lang>.js`, `i18n/tools/`, `i18n/{interface,archimedea}.json`, `accounts/words.mjs` |
+| Shared, Riven, tool and account translations | `scripts/{locales.mjs,locale-maps.js}`, `i18n/{rivenI18n,rivenDisplayTranslations,equipment,codex_game_terms}.js`, `i18n/locales/<lang>.js`, `i18n/tools/`, `i18n/{interface,archimedea}.json`, `accounts/words.mjs` |
 | Tool behavior, shared math and browser tests | `tools/<id>.js`, `js/calculator-math.js`, `scripts/browser/<id>.mjs` |
 | Riven stats, grades, results, choices and tables | `tools/riven/{stats,grades,render,options,tables}.js`, `data/riven-stats-and-weapons.js` |
 | Riven picker, saves, sharing, import and copy | `tools/riven.js`, `tools/riven/{picker,saved,dialog,codes,restore,export}.js` |
 | Kuva costs, Melee Duplicate and Helminth forecasts | `tools/{kuva-model,roll-cost,duplicate-crit,invigoration-model,invigorations}.js`, `data/invigorations.js` |
 | Weekly tasks, Circuit and Steel Path Honors | `data/{weekly,incarnon}.js`, `tools/{weekly,weekly-rotations,circuit,teshin}.js` |
 | Drops, equipment and bounty tables | `scripts/catalog.mjs`, `js/{catalog-validation,drop-codec,drop-hotfix}.js`, `tools/{drops,drop-odds,loadout,loadout-families,bounty-rewards}.js` |
-| Account shell, authentication, sync and conflict handling | `accounts/{account,identity,routes,preferences,worker}.mjs`, `accounts/bridge.js`, `js/accountLink.js` |
+| Account shell, authentication, sync and conflict handling | `accounts/{account,identity,routes,preferences,worker}.mjs`, `accounts/bridge.js`, `js/accountLink.js`, `scripts/{audit-account-startup,account-placement}.mjs` |
+| Built-in tracker sounds and custom playback | `assets/alerts/`, `scripts/alert-clips.mjs`, `tools/fissure-{audio,clips}.js` |
 | Guest introductions, account menu and disclaimers | `js/{rivenShareVisitGuard,shareWelcomeController,accountLink,channelSupport,aiDisclaimerLogic}.js`, `accounts/{account.css,shares.html,privacy.html,privacy.md,terms.html,terms.md}`, `scripts/browser/{startup,disclaimers}.mjs` |
 | Friends, inbox and shared presets | `accounts/{shares.html,shares.css,shares.mjs,share-words.mjs,share-protocol.js}`, `portau-server/{social,share-formats}.mjs`, `tools/favorite-groups.js` |
 | Version, patch history and offline updates | `version.js`, `data/patchNotesData.js`, `i18n/rivenPatchTranslation.js`, `js/{version-display,updates,offline}.js`, `templates/sw.js` |

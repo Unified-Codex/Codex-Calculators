@@ -7,7 +7,36 @@ import {languages} from '../locales.mjs';
 import {installFeeds} from './feeds.mjs';
 
 const widths=[320,360,393,768,1024,1440,1920,2560,3840];
-const views=['home',...Object.keys(JSON.parse(readFileSync('tools.json','utf8')))];
+const views=['home',...Object.keys(JSON.parse(readFileSync(new URL('../../tools.json',import.meta.url),'utf8')))];
+
+// Change Auto in a disconnected tab so a real guest or opaque account
+// frame must use the installed public packs. Never write an account setting.
+export async function checkOfflineLanguages(app){
+  const body=app.locator('body');
+  assert.equal(await app.locator('#rivenLanguage').inputValue(),'auto');
+  assert(await body.evaluate(()=>!navigator.onLine&&(parent===window||
+    (window.origin==='null'&&!!window.codexMemory&&!!window.codexCachedAsset))));
+  const saved=()=>body.evaluate(()=>localStorage.getItem('riven-language-preference'));
+  const before=await saved();
+  try{
+    for(const lang of [...languages,'en']){
+      await body.evaluate((_,code)=>{
+        Object.defineProperty(navigator,'languages',{configurable:true,value:[code]});
+        window.dispatchEvent(new Event('languagechange'));
+      },lang);
+      await app.locator('html[lang="'+lang+'"][dir="'+(lang==='ar'?'rtl':'ltr')+'"]').waitFor({state:'attached'});
+      assert(await body.evaluate((_,code)=>{
+        const {EN,changes}=window.codex_nightwave_strings;
+        return window.codexResolvedLanguage()===code&&window.dashboardWords[code]?.title&&window.bountyCatalog.labels[code]&&
+          (code==='en'||window.codex_weekly_strings.MESSAGES[code])&&
+          document.getElementById('nightwaveTitle').textContent===(changes[code]?.title??EN.title);
+      },lang),'Offline translations '+lang);
+    }
+  }finally{
+    await body.evaluate(()=>{delete navigator.languages;window.dispatchEvent(new Event('languagechange'))});
+  }
+  assert.equal(await saved(),before,'Browser language changes must preserve Auto');
+}
 
 async function inspect(body,view){
   const main=document.getElementById(view==='home'?'calculatorHome':view+'App');

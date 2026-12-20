@@ -100,6 +100,9 @@ window.codexOffline=async function(prepare){
   // window. No requests to the account service, hidden timers or catalog refreshes.
   const period=5*minute;
   let lastCheck=0,lastWorkerCheck=Date.now();
+  // A normal reload may open a verified shell without a round trip. Always
+  // revalidate its first release check, even inside a five-minute window.
+  let revalidate=window.performance?.getEntriesByType?.('navigation')[0]?.type==='reload';
   async function check(force=false){
     if(document.hidden||!navigator.onLine||checking)return;
     display();
@@ -109,10 +112,12 @@ window.codexOffline=async function(prepare){
     try{
       const url=new URL('./version.js',location.href);
       url.searchParams.set('_release_check',Math.floor(time/period));
-      const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(8000)});
+      const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
+        cache:revalidate?'no-cache':'default',signal:AbortSignal.timeout(8000)});
       if(!response.ok)return;
       const release=/\bCODEX_VERSION\s*=\s*"(\d+(?:\.\d+)+)"/.exec(await response.text())?.[1];
       if(!release)return;
+      revalidate=false;
       const newer=compareVersions(release,currentVersion)>0;
       // Same-version catalog deployments still need an occasional worker check.
       if(reg&&!reg.installing&&!reg.waiting&&(newer||time-lastWorkerCheck>=30*minute)){
@@ -173,10 +178,10 @@ window.codexOffline=async function(prepare){
   try{
     if(!('serviceWorker' in navigator)||!window.isSecureContext)return;
     const existing=await navigator.serviceWorker.getRegistration('./');
-    // A first install fetches the entire shell. Give a signed-in tab's
-    // foreground scripts priority over that work. Updates keep their old path.
-    if(prepare&&!existing&&!window.codexLaunchReady)await new Promise(resolve=>{
-      // A stalled sign-in must not prevent installing the offline guest app.
+    // A first install fetches the entire shell. Give both storage modes'
+    // foreground scripts priority. Existing installations still update now.
+    if(!existing&&!window.codexLaunchReady)await new Promise(resolve=>{
+      // A stalled sign-in or tool must not prevent installing the offline app.
       function resumeInstall(){
         clearTimeout(timer);window.removeEventListener('codex-launch-ready',resumeInstall);resolve();
       }

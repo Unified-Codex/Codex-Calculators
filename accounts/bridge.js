@@ -95,7 +95,8 @@ import {keys,valid} from './preferences.mjs';
     window.codexPortauFriends=!!portauSocialEnabled;
     frameInset(frameBottom);
     const policy=document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';
-    if(cachedAssets&&policy.includes("'sha256-")){
+    function enableCachedAssets(){
+      if(window.codexCachedAsset||!policy.includes("'sha256-"))return;
       // No access to origin storage, credentials, or arbitrary URLs. A missed
       // cache lookup falls back to the normal external script or stylesheet.
       window.codexCachedAsset=async path=>{
@@ -117,6 +118,7 @@ import {keys,valid} from './preferences.mjs';
         }catch{}
       };
     }
+    if(cachedAssets===true)enableCachedAssets();
     const data=new Map(Object.entries(settings));
     window.codexDesktop.connect(request=>port1.postMessage({desktop:request}),desktop||{});
     const invalid=new Set();
@@ -171,7 +173,24 @@ import {keys,valid} from './preferences.mjs';
       pending.set(claim,play);
       port1.postMessage({claim,scope,events});
     };
+    // The outer page can arm a single foreground activity signal. Never
+    // forward the key, pointer position, target or any calculator contents.
+    function activeInput(event){
+      if(!event.isTrusted||event.repeat||document.hidden||!navigator.userActivation?.isActive)return;
+      window.removeEventListener('pointerup',activeInput,true);
+      window.removeEventListener('keydown',activeInput,true);
+      port1.postMessage({activity:true});
+    }
     port1.onmessage=({data:message,ports})=>{
+      if(message?.cachedAssets!==undefined){
+        if(message.cachedAssets===true&&Object.keys(message).length===1&&!ports.length)enableCachedAssets();
+        return;
+      }
+      if(message?.listenForActivity===true&&Object.keys(message).length===1&&!ports.length){
+        window.addEventListener('pointerup',activeInput,true);
+        window.addEventListener('keydown',activeInput,true);
+        return;
+      }
       if(message.shareReview&&ports.length===1){void reviewShare(message.shareReview,ports[0]);return}
       if(Object.hasOwn(message,'publicName')){
         const next=validName(message.publicName);

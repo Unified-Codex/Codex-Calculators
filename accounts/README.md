@@ -22,6 +22,10 @@ Sign in on Unified Tools with the same Google or Discord identity. The service r
 
 On a normal online return, the production page starts its one session request while the public shell loads. The profile controller validates the response before releasing settings to the isolated frame. A login change, sign-out or switch to guest mode discards the early response. The Worker still verifies the current identity on every load. Successful load responses include only elapsed durations in the `Server-Timing` header. See [Measure signed-in startup](../README.md#measure-signed-in-startup) for the local benchmark and the overlap between identity and settings.
 
+On the main site, successful loads and saves include `renewAfter`, a delay in milliseconds until the last minute of the current provider token. The parent keeps this hint in memory. After that delay a user action in the visible tab can trigger one bound `POST /api/renew`. A timer alone never sends a request. The vault checks the current binding and token deadline inside its existing serial gate, verifies the live identity and returns only a new delay. This operation never reads settings, extends the login, reissues a cookie or changes the sign-in time used for deletion. Normal reads and writes still handle expiry without a hint, including on older Workers and after an inactive tab or a network error.
+
+The first account introduction still fetches the public profile immediately. Returning tabs give a quick reload priority over the directory request for up to 1.2 seconds. Opening the account controls or receiving a change signal can fetch the profile sooner.
+
 Only a remembered online return sends an explicit `Cache-Control: no-store, no-cache` on the early JSON POST. This keeps the browser's CORS permission reusable for the approved origin, method and headers. The permission contains no session data. Every launch uses a fresh challenge, verifies the current user and reads settings again. The controller rejects a successful early reply missing `no-store` before reading the body. Other operations retain Fetch's `no-store` mode. When rolling back, restore the older client before removing the account Worker's support for the header. Installed clients may still need it.
 
 **Review changes** compares the local draft with the latest cloud revision. **Keep my edits** asks before replacing the listed settings. A newer revision requires another review. **Load latest** asks before discarding unsaved edits. Keep tabs with pending changes open until syncing finishes.
@@ -41,6 +45,15 @@ npx wrangler deploy --dry-run --config accounts/wrangler.jsonc
 Apply schema.sql, oauth-only.sql and account-lifecycle.sql in order, once per project. All three are installed on the dedicated Supabase project. Keep codex_private outside the exposed Data API schemas. Run isolation.sql and test-lifecycle.sql in a transaction-capable SQL editor to check ownership, guest denial, deletion and the counter. Both test scripts roll back.
 
 Deletion requires the current session binding and typed confirmation. The Worker and database independently limit confirmation to ten minutes from sign-in. The database takes the subject from the authenticated token, checks its matching session, and deletes only that subject. Foreign keys remove settings and sessions. The Worker clears its session and cookies on success. Expired and revoked sessions on other devices are rejected on their next authenticated operation.
+
+### Optional vault placement trial
+
+The [trial entry point](../scripts/account-placement.mjs) is for an isolated, access-restricted Worker and disposable accounts only. It exercises the same provider verification, session storage and settings read as the account Worker. Production never imports it.
+
+1. Give the test Worker its own SQLite Durable Object class `PlacementVault`, binding `TRIAL_VAULT`, rate limits `LOGIN` and `TRAFFIC`, and `PROVIDERS` allowlist. Set `TRIAL_ORIGIN` and `TRIAL_APP` to distinct origins of the form `https://ut-trial-<name>.<account>.workers.dev`, without trailing slashes. Configure the disposable client and its CSP for that API origin.
+2. Use a separate test project, its own callback, `TRIAL_SUPABASE_URL` and `TRIAL_SUPABASE_PUBLISHABLE_KEY`. Keep real bindings, users and credentials out. Enable only behind access controls with `ENABLED=yes`. The harness accepts sign-in, read, renewal and logout. It refuses settings writes, deletion and game operations.
+3. Compare fresh logins at `TRIAL_LOCATION=default` and `TRIAL_LOCATION=wnam`. The [Cloudflare location hint](https://developers.cloudflare.com/durable-objects/reference/data-location/) applies only at creation and placement is best effort. Match browser regions, request cadence and token age. Compare whole page and load durations, failures and upper percentiles. Separate quiet starts from bursts.
+4. On a successful load, `vault` measures the private RPC and `service` measures work inside the vault. Their difference includes both queueing and transport. Compare `service` with `refresh + max(identity, settings)`. Retain aggregate durations only. Log out and discard the test deployment and namespace after the trial.
 
 ## Deployment and checks
 

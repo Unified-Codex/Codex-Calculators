@@ -20,23 +20,53 @@ window.warframeCues=(()=>{
     ja:"Zarium 取得|レアコンテナ|デュヴィリ断片|クレム|Ordis|壁の中の者|仲裁者",
     ar:"التقاط زاريوم|مخبأ نادر|شظية دوفيري|كليم|أورديس|رجل الجدار|المُحكّم"
   };
-  const pcm=window.codexAlertPCM||{},ids=Object.freeze(Object.keys(pcm)),cache=new Map();
+  const clips=window.codexPackedAlertClips||{},ids=Object.freeze(Object.keys(clips)),cache=new Map();
   function label(id,lang){
     const index=ids.indexOf(id);
     if(index<0)return;
     const name=(rows[lang]||rows.en).split('|')[index];
     return 'WF · '+name+(index>=3&&lang!=='en'&&id!=='clem'?' (EN)':'');
   }
-  function samples(id){
-    if(!Object.hasOwn(pcm,id))return;
-    if(!cache.has(id)){
-      const bytes=atob(pcm[id]),out=new Float32Array(bytes.length/2);
-      for(let i=0;i<out.length;i++){
-        const n=bytes.charCodeAt(2*i)|(bytes.charCodeAt(2*i+1)<<8);
-        out[i]=(n>=32768?n-65536:n)/32768;
-      }
-      cache.set(id,out);
+  // scripts/alert-clips.mjs packs 128 samples per block. Keep the predictor
+  // in signed 16-bit units until the final Web Audio conversion.
+  function decodeClip(data){
+    let bytes;
+    if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(data);
+    else{
+      const text=atob(data);
+      bytes=new Uint8Array(text.length);
+      for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);
     }
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const count=view.getUint32(0)>>>8,limit=(bytes.length-3)*8;
+    if(!count||count>80000||count+24>limit)throw Error('Invalid alert clip length');
+    const out=new Float32Array(count);
+    let pos=24,last=0,previous=0;
+    for(let start=0;start<count;start+=128){
+      const header=(view.getUint32(pos>>>3)<<(pos&7))>>>26;
+      const mode=header>>>4,k=header&15,mask=(1<<k)-1;
+      pos+=6;
+      const end=Math.min(start+128,count);
+      for(let i=start;i<end;i++){
+        // Each Rice code fits in one lookahead, including at a bit offset of 7.
+        const bits=view.getUint32(pos>>>3)<<(pos&7),zeros=Math.clz32(bits);
+        if(zeros+1+k>25)throw Error('Invalid alert sample');
+        pos+=zeros+1+k;
+        const code=(zeros<<k)|((bits>>>(31-zeros-k))&mask);
+        if(code>65535)throw Error('Invalid alert sample');
+        const delta=(code>>>1)^-(code&1);
+        const prediction=mode?last+(((last-previous)*(mode-1))>>1):0;
+        previous=last;
+        last=((prediction+delta)<<16)>>16;
+        out[i]=last/32768;
+      }
+    }
+    if(pos>limit||limit-pos>7)throw Error('Invalid alert clip length');
+    return out;
+  }
+  function samples(id){
+    if(!Object.hasOwn(clips,id))return;
+    if(!cache.has(id))cache.set(id,decodeClip(clips[id]));
     return cache.get(id);
   }
   return {ids,label,samples};

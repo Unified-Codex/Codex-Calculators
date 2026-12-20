@@ -12,6 +12,13 @@ const output=path('assets/icons/');
 await mkdir(output,{recursive:true});
 const webp={lossless:true,effort:6};
 
+// The account and support controls render at 28–44 CSS pixels. Keep the
+// original high-resolution install and notification artwork at its own URL.
+const badge=sharp(path('icon-192.png')).resize(96,96);
+const reduced=await badge.clone().webp(webp).toBuffer();
+assert((await badge.raw().toBuffer()).equals(await sharp(reduced).raw().toBuffer()),'Account icon pixels');
+await writeFile(path('assets/unified-96.webp'),reduced);
+
 // These masks use only transparency. CSS supplies the theme color.
 const size=28*4;
 for(const name of ['riven','duplicate','relic','coin','nightwave']){

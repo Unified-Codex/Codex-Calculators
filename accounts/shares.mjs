@@ -209,7 +209,7 @@ async function shareTask(work,{reading=false}={}){
   disable(true);shareBox.setAttribute('aria-busy','true');
   const call=async(action,fields={})=>{
     if(!current())return;
-    const reply=await request('portau',{binding,action,...fields});
+    const reply=await (action==='list'?profileList():request('portau',{binding,action,...fields}));
     if(!current())return;
     if(!reply||reply.problem||reply.error){
       const issue=['limit','invalid','missing'].includes(reply?.problem)?reply.problem:'unavailable';

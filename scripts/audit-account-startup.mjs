@@ -50,7 +50,7 @@ export async function auditStartup({values,browser,open,setup,destination,origin
             ]);
             assert.equal(response.status(),200);
             const header=await response.headerValue('server-timing');
-            assert.match(header,/^refresh;dur=\d+, identity;dur=\d+, settings;dur=\d+$/);
+            assert.match(header,/^refresh;dur=\d+, identity;dur=\d+, settings;dur=\d+, vault;dur=\d+, service;dur=\d+$/);
             const server=Object.fromEntries([...header.matchAll(/(\w+);dur=(\d+)/g)].map(([,k,v])=>[k,Number(v)]));
             await page.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
             await page.frameLocator('iframe').locator('#dashboardApp:not([aria-busy])').waitFor();
@@ -73,7 +73,8 @@ export async function auditStartup({values,browser,open,setup,destination,origin
             const authOnly=server.refresh+Math.max(0,server.identity-server.settings);
             const row={build,cache,width:viewport.width,sample:i+1,preflights:transfers.get('load preflight')||0,...timing,
               loadMs:timing.loadEnd-timing.loadStart,afterLoad:timing.ready-timing.loadEnd,
-              ...server,authOnly,authOnlyPct:Math.round(100*authOnly/timing.ready)};
+              ...server,vaultWait:Math.max(0,server.vault-server.service),
+              authOnly,authOnlyPct:Math.round(100*authOnly/timing.ready)};
             console.log(JSON.stringify(row));rows.push(row);
             if(cache==='cold')await waitForCatalogs(page);
           }
@@ -82,7 +83,7 @@ export async function auditStartup({values,browser,open,setup,destination,origin
     }
     for(const build of builds)for(const cache of ['cold','warm']){
       const subset=rows.filter(row=>row.build===build&&row.cache===cache);
-      const fields=['ready','loadStart','loadMs','loadEnd','afterLoad','refresh','identity','settings','authOnly','authOnlyPct'];
+      const fields=['ready','loadStart','loadMs','loadEnd','afterLoad','refresh','identity','settings','vault','service','vaultWait','authOnly','authOnlyPct'];
       const medians=Object.fromEntries(fields.map(k=>[k,median(subset.map(r=>r[k]))]));
       console.log('Median ms',JSON.stringify({build,cache,width:viewport.width,samples,...medians}));
     }

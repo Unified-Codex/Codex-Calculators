@@ -1,4 +1,5 @@
 import {checkDisclaimers} from './browser/disclaimers.mjs';
+import {checkOfflineLanguages} from './browser/locale-layout.mjs';
 import sitewide from './browser/sitewide.mjs';
 import {checkToolIcons} from './browser/icons.mjs';
 import widescreen,{checkDisplay,layoutDisplays} from './browser/widescreen.mjs';
@@ -534,6 +535,11 @@ async function checkTools(){
     await $('#dashGrid [data-panel=fissures] .dash-row').first().waitFor();
     await wait(()=>document.querySelector('#dashStatus').classList.contains('stale'));
     assert.equal(await $('#dashGrid .dash-card').count(),20);
+    if(width===393){
+      stage='offline locale packs';
+      await $('#rivenLanguage').selectOption('auto',{force:true});
+      await checkOfflineLanguages(page);
+    }
     }
     if(!values.tool&&width>=1440){
       stage='cross-tab preferences and shared links';

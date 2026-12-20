@@ -3,18 +3,21 @@
 'use strict';
 // Locale maps are compiled once at build time and all remain available offline.
 const maps=window.codexLocaleMaps=Object.create(null);
-const supported=Object.freeze(['en','ar','es','pt','fr','ru','de','it','pl','uk','tr','zh','zh-Hant','ja','ko','th']);
+const supported=window.codexSupportedLanguages;
+const {hints,languageKey:STORAGE,languageChoice,resolveLanguage}=window.codexStart;
 const pending=new Map(),keySet=new Set();
 function loadLanguage(lang){
  if(pending.has(lang))return pending.get(lang);
  const job=new Promise((resolve,reject)=>{
   const script=document.createElement('script');
   const path='i18n/generated-'+lang+'.js';
-  script.onerror=()=>{pending.delete(lang);script.remove();reject(Error('Language '+lang))};
+  const prepared=hints.get(path);
+  function finish(){pending.delete(lang);prepared?.hint?.remove();hints.delete(path)}
+  script.onerror=()=>{finish();script.remove();reject(Error('Language '+lang))};
   script.onload=()=>{
-   if(!maps[lang])return script.onerror();
+   if(!maps[lang]||!window.dashboardWords[lang]){delete maps[lang];return script.onerror()}
    for(const key of Object.keys(maps[lang]))keySet.add(key);
-   pending.delete(lang);resolve();
+   finish();resolve();
   };
   function insert(code){
    if(code)script.text=code;
@@ -22,7 +25,7 @@ function loadLanguage(lang){
    document.head.append(script);
    if(code)script.onload();
   }
-  if(window.codexCachedAsset)window.codexCachedAsset(path).then(insert);
+  if(window.codexCachedAsset)(prepared?.source??window.codexCachedAsset(path)).then(insert);
   else insert();
  });
  pending.set(lang,job);return job;
@@ -33,14 +36,11 @@ const select=document.getElementById('rivenLanguage');
 // Store the English fallback once. Auto uses the normal interface translator.
 const languageOptions=Array.from(select.options).filter(o=>o.value!=='auto')
   .map(option=>({option,english:option.textContent}));
-const STORAGE='riven-language-preference';
-let preferred='auto';try{preferred=localStorage.getItem(STORAGE)||'auto'}catch(e){}
-if(!['auto',...supported].includes(preferred))preferred='auto';
+// Re-read the choice after home loads in case another tab changed it.
+let preferred=languageChoice();
 select.value=preferred;
-function browserLang(){return window.codexBrowserLanguage(supported)}
 let active='en';
 window.codexResolvedLanguage=()=>active;
-window.codexSupportedLanguages=supported;
 const original=new WeakMap();
 const attrOriginal=new WeakMap();
 const skip='script,style,code,pre,textarea,#patchNotesList,#olderPatchNotes,#patchSearchResults,#setupDialogContent,[data-relic-i18n],[data-relic-option],#relicSummary,#relicTakeaway,#btSearch,time,[data-localized]';
@@ -74,7 +74,7 @@ const observer=new MutationObserver(records=>{
   if(!parent)walk(root);
  }
 });
-function update(){active=preferred==='auto'?browserLang():preferred;document.documentElement.lang=active;document.documentElement.dir=active==='ar'?'rtl':'ltr';walk(document.body);select.value=preferred;
+function update(){active=resolveLanguage(preferred);document.documentElement.lang=active;document.documentElement.dir=active==='ar'?'rtl':'ltr';walk(document.body);select.value=preferred;
 for(const {option,english} of languageOptions){
   const name=maps[active]?.['language.'+option.value]||english;
   if(option.textContent!==name)option.textContent=name;
@@ -100,7 +100,7 @@ function syncChoice(value,save){
  select.dispatchEvent(change);
 }
 function choose(value,save){
- const lang=value==='auto'?browserLang():value;
+ const lang=resolveLanguage(value);
  const id=++request;
  if(lang==='en'||maps[lang]){
   select.removeAttribute('aria-busy');

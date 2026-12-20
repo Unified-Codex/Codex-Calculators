@@ -7,10 +7,11 @@ import {parseTotal,snapshot} from './visit-snapshot.mjs';
 import {shell} from './shell.mjs';
 const read=p=>fs.readFileSync(p,'utf8');
 
-// A first account launch gives foreground files priority. Public offline
-// installation must also start if the account service never replies.
-for(const mode of ['ready','stalled','existing','guest','dev']){
+// Foreground files take priority on a first install in either mode. A
+// stalled tool or account service must not prevent public offline readiness.
+for(const mode of ['ready','stalled','existing','guest','guest-stalled','guest-ready','dev']){
   const window=Object.assign(new EventTarget(),{isSecureContext:true});
+  window.codexLaunchReady=mode==='guest-ready';
   const document=Object.assign(new EventTarget(),{documentElement:{hasAttribute:()=>mode==='dev'},
     getElementById:()=>({}),querySelector:()=>null});
   let installs=0;
@@ -21,18 +22,54 @@ for(const mode of ['ready','stalled','existing','guest','dev']){
   const timers=new Map();
   vm.runInNewContext(read('js/updates.js'),{window,parent:window,document,navigator:{serviceWorker,onLine:false},
     setInterval(){},setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout:fn=>timers.delete(fn)});
-  const done=window.codexOffline(mode==='guest'?undefined:async()=>true);
+  const done=window.codexOffline(mode.startsWith('guest')?undefined:async()=>true);
   await new Promise(resolve=>setImmediate(resolve));
-  if(mode==='ready'||mode==='stalled'){
+  if(['ready','stalled','guest','guest-stalled'].includes(mode)){
     assert.equal(installs,0,mode);
     assert.deepEqual([...timers.values()],[3000]);
-    if(mode==='ready')window.dispatchEvent(new Event('codex-launch-ready'));
+    if(mode==='ready'||mode==='guest')window.dispatchEvent(new Event('codex-launch-ready'));
     else timers.keys().next().value();
   }else assert.equal(timers.size,0,mode);
   await done;
   window.dispatchEvent(new Event('codex-launch-ready'));
   assert.equal(installs,mode==='dev'?0:1,mode);
   assert.equal(timers.size,0,mode);
+}
+
+// A reload rechecks just the public version while the cached app is usable.
+// An offered update must still wait for permission to leave the current tab.
+for(const type of ['navigate','reload']){
+  const notice={},message={},now={},url=new URL('https://example.test/?tool=coin');
+  const window=Object.assign(new EventTarget(),{isSecureContext:true,codexLaunchReady:true,
+    performance:{getEntriesByType:()=>[{type}]}});
+  const document=Object.assign(new EventTarget(),{documentElement:{lang:'en',hasAttribute:()=>false},
+    getElementById:id=>({pwaUpdateNotice:notice,pwaUpdateMessage:message,pwaUpdateNow:now})[id]||{},
+    querySelector:()=>({content:'7.0'})});
+  let updates=0,asked=0;
+  const reg=Object.assign(new EventTarget(),{update:async()=>{updates++}});
+  const serviceWorker=Object.assign(new EventTarget(),{getRegistration:async()=>reg,register:async()=>reg});
+  const check=Promise.withResolvers();
+  vm.runInNewContext(read('js/updates.js'),{window,parent:window,document,navigator:{serviceWorker,onLine:true},
+    URL,location:url,AbortSignal,setInterval(){},fetch:(input,options)=>{
+      asked++;
+      assert.equal(input.pathname,'/version.js');
+      assert.deepEqual([...input.searchParams.keys()],['_release_check']);
+      assert.equal(options.cache,type==='reload'?'no-cache':'default');
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.redirect,'error');
+      return check.promise;
+    }});
+  await window.codexOffline(async()=>false);
+  assert.equal(asked,1);
+  assert.equal(updates,0);
+  assert(notice.hidden);
+  check.resolve(new Response('self.CODEX_VERSION="7.1"'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(updates,1);
+  assert(!notice.hidden);
+  assert.match(message.textContent,/7\.1/);
+  await now.onclick();
+  assert.match(message.textContent,/Finish syncing/);
 }
 
 // No account traffic on guest, offline or blocked-storage paths. A preload
@@ -70,10 +107,14 @@ function accountHints(query='',remembered='1',onLine=true,frame=false,opening){
   if(opening)Object.assign(opening,{window,document,navigator,clear:()=>{remembered=null}});
   return links;
 }
-assert.deepEqual(accountHints('','0'),[]);
-assert.deepEqual(accountHints('','denied'),[]);
+const calculatorFiles=['./css/bundle.css?v=10.5.1','./js/theme-preference.js?v=10.5.1',
+  './js/registry.js?v=10.5.1','./js/calculatorRouteBoot.js?v=10.5.1','./js/generated-home.js?v=10.5.1'];
+assert.deepEqual(accountHints('','0'),calculatorFiles);
+assert.deepEqual(accountHints('','denied'),calculatorFiles);
 assert.deepEqual(accountHints('','1',false),[]);
-assert.deepEqual(accountHints('?guest=1&account=1'),[]);
+assert.deepEqual(accountHints('?guest=1&account=1'),calculatorFiles);
+assert.deepEqual(accountHints('?guest=1&tool=weekly','1',false),[]);
+assert.deepEqual(accountHints('?guest=1&tool=unknown','1'),calculatorFiles);
 assert.deepEqual(accountHints('#setup=shared'),[]);
 for(const query of ['?account=1&move=1','?error=signin','#finish=proof','#unrelated'])accountHints(query);
 accountHints('?account=1','0');
@@ -111,8 +152,7 @@ for(const policy of ['public, max-age=600','private','no-store-copy','private, N
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#invalid','1',true,true),[]);
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#'+'a'.repeat(36),'1',true,true),['./js/generated-bridge.js?v=10.5.1']);
 assert.deepEqual(accountHints('?_codex_frame=10.5.1&_codex_preload=1#'+'a'.repeat(36),'1',true,true),
-  ['./js/generated-bridge.js?v=10.5.1','./css/bundle.css?v=10.5.1','./js/theme-preference.js?v=10.5.1',
-    './js/registry.js?v=10.5.1','./js/calculatorRouteBoot.js?v=10.5.1','./js/generated-home.js?v=10.5.1']);
+  ['./js/generated-bridge.js?v=10.5.1',...calculatorFiles]);
 
 const alertScopes=Object.keys(globalThis.codexAlertTools);
 const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',url=scope+'data/drops.json';
@@ -154,6 +194,12 @@ assert.equal(navigate(scope+'manifest.json'),undefined);
 assert.equal(navigate(scope+'move.html'),undefined,'Retired guest transfer page must bypass the offline shell');
 const markup=(version,extra='')=>'<html><meta name="riven-version" content="'+version+'"><main id="calculatorHome"></main>'+
   '<script src="./js/generated-home.js?v='+version+'"></script>'+extra+'</html>';
+// A reward-only build changes the release fingerprint even though every
+// other part of the shell is identical. Do not ignore actual markup changes.
+const comparable=vm.runInContext('comparablePage',sandbox);
+const tagged=(id,text='')=>markup('7.0',text).replace('content="7.0"','content="7.0" data-shell="'+id.repeat(24)+'"');
+assert.equal(comparable(tagged('a')),comparable(tagged('b')));
+assert.notEqual(comparable(tagged('a')),comparable(tagged('b','different')));
 const html=body=>new Response(body,{headers:{'Content-Type':'text/html'}});
 assert.equal(await (await navigate(home)).text(),'known good');
 for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
@@ -176,8 +222,12 @@ assert.equal(checks,0);
 assert.equal(await (await navigate(scope+'?account=1&_codex_update=9.0','reload')).text(),markup('9.0','published update'));
 assert.equal(checks,1,'an accepted release absent from cache still checks Pages');
 assert.equal(await db.get(home).clone().text(),'known good');
-network=()=>html(markup('9.0'));
-for(const mode of ['reload','no-cache'])assert.equal(await (await navigate(scope+'?tool=weekly',mode)).text(),markup('9.0'));
+assert.equal(await (await navigate(scope+'?tool=weekly','no-cache')).text(),'known good');
+assert.equal(checks,1,'Ordinary reloads must not wait on the HTML server');
+assert.equal(await (await navigate(scope+'?tool=weekly','reload')).text(),markup('9.0','published update'));
+assert.equal(checks,2,'Forced reloads still check the published HTML');
+assert.equal(await (await navigate(scope+'?guest=1&_codex_update=9.0','no-cache')).text(),markup('9.0','published update'));
+assert.equal(checks,3,'Accepting an update takes precedence over the regular reload path');
 network=()=>{throw Error('offline')};
 assert.equal(await (await navigate(scope)).text(),'known good');
 const pushed=[];let badged=0,cleared=0;
@@ -560,7 +610,10 @@ const launchRead=(query='',cache='default')=>{
   activeWorker.launchRequest={url:scope+query,destination:'document',cache};
   return vm.runInContext('servePage(launchRequest).then(r=>r.text())',activeWorker);
 };
-for(const mode of ['guest','account'])assert.equal(await launchRead('?'+mode+'=1'),nextFrame);
+for(const mode of ['guest','account']){
+  assert.equal(await launchRead('?'+mode+'=1'),nextFrame);
+  assert.equal(await launchRead('?'+mode+'=1','no-cache'),nextFrame);
+}
 assert.equal(await launchRead('?_codex_update=7.2','reload'),nextFrame);
 activeWorker.oldFrameRequest={url:scope+'?tool=weekly&_codex_frame=7.1',destination:'iframe',cache:'default'};
 assert.equal(await vm.runInContext('servePage(oldFrameRequest).then(r=>r.text())',activeWorker),markup('7.1','initial'));

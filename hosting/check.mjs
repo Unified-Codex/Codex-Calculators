@@ -37,6 +37,46 @@ for(const path of ['/?tool=weekly','/manifest.json','/sw.js','/privacy.html','/d
   assert.match(res.headers.get('content-security-policy'),/connect-src 'self'/);
 }
 assert.equal(await (await root.fetch(request(site+'/?account=1'),env)).text(),'/index.html');
+// Versioned frames reuse only the exact public document. Never forward a
+// launch query, browser credentials or frame controls to the asset binding.
+{
+  const build='a'.repeat(24),tag='10.2.3-'+build,validator='W/"ut-'+tag+'"';
+  const assets={ASSETS:{fetch(req){
+    assert.equal(req.url,site+'/index.html');
+    for(const key of req.headers.keys())assert(['if-none-match','if-modified-since'].includes(key));
+    return new Response(req.method==='HEAD'?null:'public',{headers:{
+      'Content-Type':'text/html','X-Unified-Shell':tag,'X-Content-Type-Options':'nosniff','Content-Length':'6'
+    }});
+  }}};
+  const fetchPage=(path,headers={},method='GET')=>root.fetch(new Request(site+path,{method,
+    headers:{Authorization:auth,Cookie:'private=discard',...headers}}),assets);
+  for(const path of ['/','/index.html','/?account=1','/?guest=1']){
+    const res=await fetchPage(path);
+    assert.equal(await res.text(),'public');
+    assert.equal(res.headers.get('ETag'),validator);
+    assert.equal(res.headers.get('Cache-Control'),'no-cache');
+    assert.equal(res.headers.get('X-Content-Type-Options'),'nosniff');
+    for(const method of ['GET','HEAD']){
+      const same=await fetchPage(path,{'If-None-Match':'"other", '+validator},method);
+      assert.equal(same.status,304);
+      assert.equal(same.headers.get('ETag'),validator);
+      assert.equal(same.headers.get('Content-Length'),null);
+      assert.equal(await same.text(),'');
+    }
+    assert.equal((await fetchPage(path,{'If-None-Match':validator.slice(2)})).status,304);
+    assert.equal((await fetchPage(path,{'If-None-Match':'W/"older"'})).status,200);
+  }
+  const frame='/?tool=weekly&_codex_frame=10.2.3&_codex_build='+build,headers={'Sec-Fetch-Dest':'iframe'};
+  for(const path of [frame,frame+'&_codex_preload=1',frame.replace('tool=weekly&','')]){
+    const hit=await fetchPage(path,headers);
+    assert.equal(hit.headers.get('Cache-Control'),'private, max-age=900, immutable');
+    assert.match(hit.headers.get('Vary'),/Sec-Fetch-Dest/);
+    assert.equal((await fetchPage(path)).headers.get('Cache-Control'),'no-cache');
+  }
+  for(const path of [frame.replace('10.2.3','10.2.4'),frame.replace(build,'f'.repeat(24)),
+    frame+'&_release_check=1',frame+'&extra=1',frame+'&_codex_frame=10.2.3',frame+'&account=1','/?tool=coin'])
+    assert.equal((await fetchPage(path,headers)).headers.get('Cache-Control'),'no-cache');
+}
 for(const path of ['/x','/not-a-tool','/missing.js']){
   assert.equal((await root.fetch(request(site+path),env)).status,404);
 }

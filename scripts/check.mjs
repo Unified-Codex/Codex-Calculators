@@ -22,7 +22,8 @@ new vm.Script(files.map(read).join('\n;\n'),{filename:'shared globals'});
 const source=all.map(read).join('\n');
 // Guest tools still run locally. Retired transfer code must stay out of both builds.
 assert.doesNotMatch(html+'\n'+source,/\b(?:moveToUnified|moveGuest|codexMoveStore|codex-guest-move-v1)\b|\.\/move\.html/);
-for(const name of JSON.parse(read('build-assets.json')).assets)
+const {assets}=JSON.parse(read('build-assets.json'));
+for(const name of assets)
   assert(!['move.html','js/move-store.js','js/move.js','css/move.css'].includes(name),'Retired guest transfer asset: '+name);
 // The account picker starts before calculator translations are mounted.
 const toolsSource=all.filter(p=>p!=='js/generated-profile.js').map(read).join('\n');
@@ -37,8 +38,21 @@ for(const name of ['Tombfinger','Catchmoon','Gaze','Rattleguts','Sporelacer','Ve
   for(const slot of ['primary','secondary'])assert(source.includes('"'+name+' ('+slot+')"'),name);
 const context={window:{},$:()=>({}),document:{getElementById:()=>({})},rivenLabel:s=>s};
 const run=p=>vm.runInNewContext(read(p),context,{filename:p});
-import {languages as localeIds,localeFile} from './locales.mjs';
+import {languages as localeIds,localeFile,startupDictionaries} from './locales.mjs';
 context.window.codexLocaleMaps={};
+run('js/registry.js');
+assert.deepEqual([...context.window.codexSupportedLanguages],['en',...localeIds]);
+const originalWords={};
+for(const filename of startupDictionaries){
+  assert(!assets.includes(filename),'Unsplit startup dictionary '+filename);
+  vm.runInNewContext(read(filename),{window:originalWords},{filename});
+}
+run(localeFile('en'));
+assert(read('js/generated-home.js').startsWith(read(localeFile('en'))));
+assert(!assets.includes(localeFile('en')),'English fallback is built into home');
+assert.deepEqual(Object.keys(context.window.dashboardWords),['en']);
+assert.deepEqual(Object.keys(context.window.bountyCatalog.labels),['en']);
+assert.deepEqual(Object.keys(context.window.codex_weekly_strings.MESSAGES),[]);
 run('data/archimedea-effects.js');
 const effectSource=context.window.codexArchimedeaEffects;
 // Compare amounts independently of translated word order, spacing and percent signs.
@@ -47,6 +61,7 @@ const quantities=text=>(text.normalize('NFKC').replace(/[\u2066-\u2069\s]/g,'')
   .replace(/%([+-]?\d+)/g,'$1%') // Turkish places the percent sign first.
   .match(/[+-]?\d+%?/g)||[]).sort();
 for(const lang of localeIds){
+  assert(assets.includes(localeFile(lang)),'Missing offline language '+lang);
   run('i18n/locales/'+lang+'.js');run(localeFile(lang));
   const map=context.window.codexLocaleMaps[lang];
   assert(map?.['Language'],lang);
@@ -65,6 +80,10 @@ for(const lang of localeIds){
     assert.deepEqual(slots(value),slots(key),lang+' placeholders: '+key);
   }
 }
+// Replaying every language must reconstruct all reviewed dictionaries,
+// including the nested Weekly and Nightwave tables, without changing a label.
+for(const [name,words] of Object.entries(originalWords))
+  assert.deepEqual(structuredClone(context.window[name]),structuredClone(words),name+' language packs');
 const packs=context.window.codexPacks;
 const languages=[...localeIds].sort();
 assert.deepEqual(Object.keys(packs).sort(),languages);
@@ -470,16 +489,28 @@ for(const [userAgent,platform,mobile] of [
   assert.deepEqual([...clips.ids],['zarium','cache','duviri','clem','ordis','wally','arbiter']);
   for(const id of clips.ids){
     for(const lang of ['en',...localeIds])assert(!clips.label(id,lang).includes('undefined'));
-    const samples=clips.samples(id),before=mediaPlays;
-    assert(samples.length>8000&&samples.some(x=>Math.abs(x)>.1));
+    const before=mediaPlays;
     assert(player.preview(id,100));
     assert.equal(mediaPlays,before+1,'Synchronous iOS preview for '+id);
+    const samples=clips.samples(id),original=fs.readFileSync('assets/alerts/'+id+'.wav');
+    assert(samples.length>8000&&samples.some(x=>Math.abs(x)>.1));
+    assert.equal(samples.length,(original.length-44)/2);
+    assert(samples.every((value,i)=>value===original.readInt16LE(44+2*i)/32768),'Lossless clip '+id);
+    assert.equal(clips.samples(id),samples,'Reuse decoded samples for '+id);
     const view=new DataView(await waves.at(-1).arrayBuffer());
     assert.equal(view.byteLength,44+2*samples.length);
     assert.equal(view.getUint32(24,true),16000);
     const peak=samples.findIndex(x=>Math.abs(x)>.1);
     assert.equal(view.getInt16(44+2*peak,true),Math.round(samples[peak]*.48*32767));
   }
+  // Exercise browsers without Uint8Array.fromBase64 and reject a truncated clip.
+  const packed=window.codexPackedAlertClips.wally;
+  const legacy={codexPackedAlertClips:{wally:packed,truncated:packed.slice(0,-8)}};
+  vm.runInNewContext(read('tools/fissure-audio.js'),{window:legacy,atob,
+    Uint8Array:class extends Uint8Array {static fromBase64=undefined}});
+  assert.deepEqual(Buffer.from(legacy.warframeCues.samples('wally').buffer),Buffer.from(clips.samples('wally').buffer));
+  assert.throws(()=>legacy.warframeCues.samples('truncated'));
+  assert.equal(legacy.warframeCues.samples('custom'),undefined);
   assert.equal(oscillators,0);
 }
 // An Arbitration claim may settle after the phone was hidden. Recheck the

@@ -1,4 +1,5 @@
 import {checkDisclaimers} from '../scripts/browser/disclaimers.mjs';
+import {checkOfflineLanguages} from '../scripts/browser/locale-layout.mjs';
 import {bindings,wireGame} from '../scripts/portau-fixture.mjs';
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {checkDisplay} from '../scripts/browser/widescreen.mjs';
@@ -43,7 +44,7 @@ const pushActions=[];
 let nextUser,production=false,upgrade='',pauseSave=false,pushFailure,loseSaveReply=false;
 const original=readFileSync('version.js','utf8').match(/CODEX_VERSION\s*=\s*"([\d.]+)"/)[1];
 const transfers=new Map();
-let rewardFixture='',alterInstallPage=false;
+let rewardFixture='',alterInstallPage=false,firstInstall;
 function asset(file){
   let body=readFileSync(production?join(baseline||'dist',file):file);
   if(rewardFixture==='changed'&&file==='data/bounty-rewards.js')
@@ -77,6 +78,7 @@ const server=(audit?createSecureServer:createServer)(tls,async(req,res)=>{
     let body;
     try{
       if(file==='sw.js'){
+        if(firstInstall)await firstInstall.promise;
         // The source tests inject script failures. The production pass below
         // uses the real worker with hashes matching the local HTTPS origins.
         if(!production&&!rewardFixture){res.writeHead(404);res.end();return}
@@ -1459,6 +1461,82 @@ async function checkEarlyReturn(){
   }
   console.log('Early account load reused once and discarded on login, logout or guest transition.');
 }
+async function checkActiveReturn(){
+  const marker='codex-account-enabled-v1',binding=random();
+  const context=await setup(phone,await browser.newContext({viewport:phone,screen:phone,serviceWorkers:'block',
+    storageState:{cookies:[],origins:[{origin:newOrigin,localStorage:[{name:marker,value:'1'}]}]}}));
+  try{
+    await context.route(url=>![origin,newOrigin].includes(url.origin),r=>r.abort());
+    const page=await context.newPage();
+    await page.clock.install();
+    const headers={'Access-Control-Allow-Origin':newOrigin,'Access-Control-Allow-Credentials':'true',
+      'Cache-Control':'private, no-store'};
+    let reads=0,profiles=0,renewals=0;
+    const release=Promise.withResolvers();
+    await page.route(origin+'/api/load',r=>{
+      reads++;
+      return r.fulfill({headers,json:{owner:random(),binding,revision:crypto.randomUUID(),
+        prefs:{'rc-pal':'gold'},renewAfter:45000}});
+    });
+    await page.route(origin+'/api/portau',async r=>{
+      profiles++;
+      assert.deepEqual(r.request().postDataJSON(),{binding,action:'list'});
+      await release.promise;
+      return r.fulfill({headers,json:{profile:null}});
+    });
+    await page.route(origin+'/api/renew',r=>{
+      renewals++;
+      assert.deepEqual(r.request().postDataJSON(),{binding});
+      return r.fulfill({headers,json:{renewAfter:3540000}});
+    });
+    await page.goto(destination+'?tool=home');
+    const frame=page.frameLocator('iframe[title="Unified Tools"]');
+    await frame.locator('#tb').waitFor();
+    assert.equal(profiles,0,'An ordinary launch must not queue a directory lookup immediately');
+    const started=page.waitForRequest(r=>r.url()===origin+'/api/portau'&&r.method()==='POST');
+    await page.click('#openInbox');
+    await started;
+    await page.clock.fastForward(2000);
+    release.resolve();
+    await page.locator('#nameNeeded').waitFor();
+    assert.equal(profiles,1,'A slow demand read must not queue a second directory lookup');
+    await page.click('#closeInbox');
+    await page.clock.fastForward(46000);
+    await frame.locator('body').evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'A'})));
+    assert.equal(profiles,1,'A fresh profile cancels the delayed lookup');
+    assert.equal(renewals,0,'Idle time and synthetic input must not renew a session');
+    const renewed=page.waitForResponse(r=>r.url()===origin+'/api/renew'&&r.request().method()==='POST');
+    await frame.locator('#tb').click();
+    assert((await renewed).ok());
+    await frame.locator('#tb').click();
+    await page.clock.fastForward(60000);
+    assert.equal(renewals,1);
+    assert.equal(reads,1,'Activity must not start a second settings read');
+    assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+    // A returning user can start writing before the deferred name is known.
+    // Never sign that draft implicitly, even when the directory responds.
+    const late=Promise.withResolvers();
+    await page.route(origin+'/api/portau',async r=>{
+      if(r.request().postDataJSON().action==='watch')return r.fulfill({headers,json:{problem:'unavailable'}});
+      assert.deepEqual(r.request().postDataJSON(),{binding,action:'list'});
+      await late.promise;
+      return r.fulfill({headers,json:{profile:{name:'Late_Name'}}});
+    });
+    await page.reload();
+    await frame.locator('#feedbackOpen').click();
+    const anonymous=page.locator('#feedbackAnonymous');
+    await page.locator('#feedbackMessage').fill('Anonymous draft');
+    assert(await anonymous.isChecked()&&await anonymous.isDisabled());
+    late.resolve();
+    await page.locator('#feedbackAnonymous:enabled:checked').waitFor();
+    assert(await page.locator('#feedbackAuthor').isHidden());
+    assert.equal(await page.locator('#feedbackMessage').inputValue(),'Anonymous draft');
+    await anonymous.uncheck();
+    assert.match(await page.locator('#feedbackAuthor').textContent(),/Late_Name/);
+    await page.click('#feedbackClose');
+    console.log('Deferred profile yielded to a demand read. Only trusted activity triggered a single bound renewal.');
+  }finally{await context.close()}
+}
 async function checkCached(viewport){
   upgrade='';pauseSave=false;
   upgradePhase='setup';upgradePhaseStarted=0;
@@ -1482,7 +1560,11 @@ async function checkCached(viewport){
 
   transfers.clear();
   alterInstallPage=viewport.width===phone.width;
-  const {page,frame}=await open(cached,random(),'discord','/?tool=home');
+  // Make first activation happen after the verified frame's handshake.
+  // The desktop case still exercises ordinary registration timing.
+  if(viewport.width===phone.width)firstInstall=Promise.withResolvers();
+  const {page,frame}=await open(cached,random(),'discord','/?tool=home')
+    .finally(()=>{firstInstall?.resolve();firstInstall=null});
   assert.equal(await page.locator('link[rel=preload][href*="js/generated-profile.js"]').count(),1);
   assert.equal(await frame.locator('link[rel=preload][href*="js/generated-bridge.js"]').count(),1);
   for(const body of [page.locator('body'),frame.locator('body')]){
@@ -1517,6 +1599,14 @@ async function checkCached(viewport){
   // A warm application must also work entirely offline as a guest.
   await page.locator('#status').filter({hasText:'Synced'}).waitFor();
   await cached.setOffline(true);
+  if(viewport.width===phone.width){
+    assert(await frame.locator('body').evaluate(async()=>{
+      if(navigator.onLine||!window.codexMemory||!window.codexCachedAsset)return false;
+      await window.loadCodexTool('arbitrations');
+      return !document.querySelector('#arbitrationsApp [data-tool-retry]')&&
+        window.warframeCues?.samples('wally')?.length>0;
+    }),'The first signed-in frame can open a new tracker offline without a reload');
+  }
   const offline=await cached.newPage();
   await offline.goto(pages+'?tool=drops');
   assert.equal(await offline.locator('meta[name="test-added-by-network"]').count(),0);
@@ -1557,6 +1647,11 @@ async function checkCached(viewport){
       await returning.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
       assert.equal(reads,i);
       assert.equal(transfers.get('return preflight')-permissions,1,'Only the CORS permission should be reused');
+    }
+    if(viewport.width===phone.width){
+      await cached.setOffline(true);
+      try{await checkOfflineLanguages(returning.frameLocator('iframe[title="Unified Tools"]'))}
+      finally{await cached.setOffline(false)}
     }
   }finally{await returning.close()}
   // Corrupt one script in the disposable browser only. A verified repair must
@@ -2421,6 +2516,7 @@ const checks={
     production=true;
     execFileSync(process.execPath,['scripts/production.mjs'],{stdio:'inherit'});
     await checkEarlyReturn();
+    await checkActiveReturn();
   }
 };
 try {

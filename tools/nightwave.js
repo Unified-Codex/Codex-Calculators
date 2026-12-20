@@ -3,11 +3,10 @@
 const fields={title:'nightwaveTitle',sub:'nwSubtitle',progressTitle:'nwProgressTitle',rank:'nwCurrentRankLabel',rankHint:'nwCurrentRankHint',progress:'nwProgressLabel',progressHint:'nwProgressHint',target:'nwTargetRankLabel',weekTitle:'nwWeekTitle',daily:'nwDailiesLabel',weekly:'nwWeekliesLabel',weeklyHint:'nwWeekliesHint',elite:'nwElitesLabel',calculate:'nwCalculate',card:'nightwaveCardDescription'};
 const { EN, changes, reset:resetNotice } = window.codex_nightwave_strings;
 
-const locales={en:EN};for(const [key,val] of Object.entries(changes))locales[key]={...EN,...val};
 const root=document.getElementById('nightwaveApp');if(!root)return;
 const result=document.getElementById('nwResult');let lastCalculated=false;
-function lang(){const code=window.codexResolvedLanguage?.()||document.documentElement.lang||'en';return locales[code]?code:'en';}
-function l(k){return locales[lang()][k];}
+function lang(){return window.codexResolvedLanguage?.()||'en';}
+function l(k){return changes[lang()]?.[k]??EN[k];}
 function translate(){for(const [key,id] of Object.entries(fields)){const node=document.getElementById(id);if(node)node.textContent=l(key);}refreshResult();}
 function num(id,min,max){const v=document.getElementById(id).value.trim();if(!/^\d+$/.test(v))throw Error('invalid');const n=Number(v);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('invalid');return n;}
 const MS_DAY=86400000;

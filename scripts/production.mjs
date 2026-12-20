@@ -11,7 +11,7 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const target=process.argv.includes('--preview')?'preview':process.argv.includes('--root')?'root':'pages';
 const {assets,files}=JSON.parse(fs.readFileSync('build-assets.json','utf8'));
 fs.rmSync('dist',{recursive:true,force:true});
-let before=0,after=0;
+let before=0,after=0,shellTag;
 // Fail before writing a public artifact. Report a path only, never the matched value.
 function checkPublic(file,data){
   if(/(^|\/)(?:\.|accounts\/|scripts\/|portau-server\/)|\.(?:sql|pem|key|env|map|log|mjs)$/i.test(file))
@@ -44,7 +44,17 @@ function pinScripts(){
   }
   const pinned=html.replace("script-src 'self'","script-src 'self' "+hashes.join(' '));
   if(pinned===html)throw Error('Missing script policy');
-  const page=pinned.replace('<!--ACCOUNT_HINTS-->',()=>hints?'<script>'+hints+'</script>':'');
+  let page=pinned.replace('<!--ACCOUNT_HINTS-->',()=>hints?'<script>'+hints+'</script>':'');
+  if(target==='root'){
+    // Bind the public frame URL to the exact pinned markup. The worker
+    // gets the same validator from Static Assets, independent of its JS.
+    const version=page.match(/<meta name="riven-version" content="([\d.]+)">/)?.[1];
+    if(!version)throw Error('Missing public shell version');
+    const tag=createHash('sha256').update(page).digest('hex').slice(0,24);
+    shellTag=version+'-'+tag;
+    const meta='<meta name="riven-version" content="'+version+'"';
+    page=page.replace(meta+'>',meta+' data-shell="'+tag+'">');
+  }
   checkPublic(file,page);
   fs.writeFileSync(file,page);
   after+=Buffer.byteLength(page)-Buffer.byteLength(html);
@@ -77,6 +87,7 @@ if(target==='root'){
   after+=fs.statSync('dist/offline-shell.txt').size;
   fs.writeFileSync('dist/_headers',
     '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
+    '/index.html\n  X-Unified-Shell: '+shellTag+'\n'+
     '/offline-shell.txt\n  X-Robots-Tag: noindex\n'+
     '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n');
 }

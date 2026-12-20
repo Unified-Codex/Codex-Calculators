@@ -202,24 +202,28 @@ async function route(req,env) {
   const op=path.slice(5);
   if(!(await env.TRAFFIC.limit({key:ip})).success) return json(429);
   if((op==='oauth'&&fromPages)||(op==='claim'&&!fromPages))return bad();
-  if(op==='portau'&&fromPages!=='root')return bad();
-  if(!['options','claim','oauth','load','save','logout','delete','portau'].includes(op)) return json(404);
+  if((op==='portau'||op==='renew')&&fromPages!=='root')return bad();
+  if(!['options','claim','oauth','load','save','logout','delete','portau','renew'].includes(op)) return json(404);
   // An escaped loadout JSON string may need twice its raw 48,000-byte
   // limit in transit. Check the actual payload separately before forwarding.
   const body=await parse(req,op==='save'?210000:op==='portau'?98304:2048);
   if(!body) return json(400);
   const providers=config(env);
   if(op==='options') return json(200,{providers});
-  if(['load','save','logout','delete','portau'].includes(op)) {
+  if(['load','save','logout','delete','portau','renew'].includes(op)) {
     const id=read(req,fromPages?clientCookie(fromPages):sessionCookie);
     if(!id) return json(401);
     if(op==='delete' && (body.confirmation!=='DELETE'||typeof body.binding!=='string'||Object.keys(body).length!==2)) return json(400);
     if(op==='save' && !valid(body.prefs)) return json(400);
     if(op==='portau'&&!validPortau(body))return json(400);
+    if(op==='renew'&&(!proof(body.binding)||Object.keys(body).length!==1))return json(400);
     const target=await object(env,'session',id);
+    const start=performance.now();
     const result=await target.run(op,body,fromPages);
+    const vault=Math.round(performance.now()-start);
     if(result.status!==200) return json(result.status);
     if(op==='portau')return json(200,result.social);
+    if(op==='renew')return json(200,{renewAfter:result.renewAfter});
     if(op==='logout'||op==='delete') {
       if(fromPages) {
         const out=json(200);
@@ -235,13 +239,15 @@ async function route(req,env) {
       return out;
     }
     if(!valid(result.prefs)) return json(422);
-    const {prefs,revision,binding,owner,move}=result;
-    const response=json(200,{prefs,revision,binding,owner,move});
+    const {prefs,revision,binding,owner,move,renewAfter}=result;
+    const response=json(200,{prefs,revision,binding,owner,move,renewAfter});
     // DevTools only, on verified loads. No cross-origin timing grant, user
     // metadata, logs or extra request. Both parallel reads start after refresh.
     if(op==='load'&&result.timing){
-      const {refresh,identity,settings}=result.timing;
-      response.headers.set('Server-Timing','refresh;dur='+refresh+', identity;dur='+identity+', settings;dur='+settings);
+      const {refresh,identity,settings,service}=result.timing;
+      // vault - service includes queueing AND the private RPC round trip.
+      response.headers.set('Server-Timing','refresh;dur='+refresh+', identity;dur='+identity+', settings;dur='+settings+
+        ', vault;dur='+vault+', service;dur='+service);
     }
     if(fromPages&&result.renew)response.headers.set('Set-Cookie',partition(fromPages,id,deviceLifetime));
     return response;
@@ -269,7 +275,7 @@ export async function handle(req,env) {
   const site=client(req,env);
   const trusted=site&&url.origin===env.ORIGIN&&url.protocol==='https:'&&!url.search&&
     (/^\/api\/(?:options|claim|load|save|logout|delete)$/.test(url.pathname)||
-     (site==='root'&&url.pathname==='/api/portau'));
+     (site==='root'&&(url.pathname==='/api/portau'||url.pathname==='/api/renew')));
   let response;
   try {
     if(trusted&&req.method==='OPTIONS') {

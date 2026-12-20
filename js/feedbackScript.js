@@ -178,8 +178,12 @@ function codexFeedbackDialog(onClose,translations,getPublicName){
   document.addEventListener('codex-language-changed',localize,{signal:lifetime.signal});
   // Never substitute a new name into an existing draft or keep a removed one.
   if(getPublicName)document.addEventListener('codex-profile-changed',()=>{
-    if(!username||username===getPublicName())return;
-    username='';anonymous.checked=true;updateIdentity();updateButton();
+    const next=getPublicName();
+    if(username===next)return;
+    // A late directory response can enable the signature checkbox. Signing
+    // a draft opened anonymously still requires an explicit choice.
+    username=!dialog.hidden&&typeof next==='string'&&/^[A-Za-z0-9_]{3,20}$/.test(next)?next:'';
+    anonymous.checked=true;updateIdentity();updateButton();
   },{signal:lifetime.signal});
   window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY){expiry=Number(event.newValue)||0;updateButton();}},{signal:lifetime.signal});
   form.addEventListener('submit',async event=>{

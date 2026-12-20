@@ -67,6 +67,7 @@ To compare builds, copy the contents of the previous `node scripts/production.mj
 | `loadStart`, `loadEnd`, `loadMs` | Start, finish and total elapsed time of the one session request, including transport |
 | `preflights` | Count of OPTIONS requests to authorize that POST in each sample |
 | `refresh`, `identity`, `settings` | Token refresh if needed, then two parallel reads for user verification and settings |
+| `vault`, `service`, `vaultWait` | Round trip to the session vault, handling time inside it, and the remaining time including transport and queueing |
 | `authOnly`, `authOnlyPct` | Refresh plus any verification time beyond the parallel settings read, in ms and as a percentage of `ready` |
 | `afterLoad` | Time from the account response to dashboard readiness |
 
@@ -75,6 +76,8 @@ For example, a 150 ms identity check alongside a 100 ms settings read adds 50 ms
 For a real return after updating both the site and account Worker, record a page reload in the browser's Performance panel. Use the time from navigation to the top page's `codex-launch-ready` mark. The Network panel shows the **Server-Timing** header on the same successful `POST /api/load`. Calculate `100 × (refresh + max(0, identity − settings)) / ready` with all four values in milliseconds. This estimates the share of the launch interval spent on authentication beyond the settings read. Public files may load during that interval.
 
 The mark has no payload and stays in the current document. The app never saves or uploads these timings. Avoid sharing cookies, request bodies, settings or network captures.
+
+Normal reloads can open a verified public shell while the browser revalidates the release. **Update now** still waits for pending account changes. A forced reload can fetch the published page directly. For the account-specific checks, run `node accounts/browser.mjs --shard upgrades` after building the app and legacy metadata. See the [isolated placement trial](accounts/README.md#optional-vault-placement-trial) for testing provider latency separately.
 
 ### Check all localized layouts
 

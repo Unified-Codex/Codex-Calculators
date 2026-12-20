@@ -69,6 +69,12 @@ navigator.serviceWorker?.addEventListener('message',event=>{
   rewardBuild=data.build;
   if(active)port?.postMessage({rewardBuild});
 });
+// The first install can finish after the signed-in frame is already open.
+// Signal only availability. Asset requests still go through readAsset.
+navigator.serviceWorker?.addEventListener('controllerchange',event=>{
+  if(event.isTrusted&&active&&!signingOut&&navigator.serviceWorker.controller?.scriptURL===new URL('./sw.js',location.href).href)
+    port?.postMessage({cachedAssets:true});
+});
 // Only a bounded CSS-pixel measurement crosses the private frame channel.
 function frameBottomInset(){
   const value=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'));
@@ -94,8 +100,9 @@ async function connectTabs(id){
   peers.onmessage=({data})=>{
     if(!active||binding!==id||!data)return;
     if(data.type==='deleted'){exit();return}
-    if(data.type==='profile'){void readProfile();return}
+    if(data.type==='profile'){initialList=null;profileGeneration++;void readProfile();return}
     if(data.type==='expired'){expire();return}
+    if(data.type==='renewed'){scheduleRenewal(data.after);return}
     if(data.type==='saved'){
       if(pending)refreshAfterSave=true;else void refresh(true);
       return;
@@ -176,6 +183,7 @@ async function request(op,body={},started) {
   } catch {return {error:503}}
 }
 function reset() {
+  scheduleRenewal();
   clearHandle();
   cancelMove();
   closeReview();
@@ -269,7 +277,7 @@ function schedule(delay=1200) {
 // null = unknown, '' = the directory confirmed this account has no public name.
 const handleDialog=$('handleDialog'),handleField=$('handleField');
 const handleSkip='codex-handle-prompt-v1';
-let publicName=null,profileGeneration=0,claiming=false;
+let publicName=null,profileGeneration=0,claiming=false,profileTimer,initialList;
 function renderHandle(){
   $('publicProfile').hidden=!onNew;
   $('profileValue').textContent=publicName||'';
@@ -278,6 +286,8 @@ function renderHandle(){
   $('chooseHandle').textContent=publicName===null?words[7]:handles.title;
 }
 function clearHandle(){
+  clearTimeout(profileTimer);
+  initialList=null;
   profileGeneration++;publicName=null;claiming=false;
   resetSharing();activeReview=null;
   if(handleDialog.open)handleDialog.close();
@@ -288,6 +298,7 @@ function clearHandle(){
 function acceptProfile(result,notify=false){
   const next=result.profile===null&&!result.problem?'':result.profile?.name;
   if(typeof next!=='string'||(next!==''&&!/^[A-Za-z0-9_]{3,20}$/.test(next)))return false;
+  clearTimeout(profileTimer);
   if(publicName!==next){
     publicName=next;profileGeneration++;
     document.dispatchEvent(new Event('codex-profile-changed'));
@@ -305,10 +316,21 @@ function showHandle(){
   $('handleError').textContent='';
   handleDialog.showModal();
 }
+// A slow first directory read may straddle the startup delay or a click.
+// Share only the outstanding request. Later changes always get a fresh list.
+function profileList(){
+  if(publicName!==null)return request('portau',{binding,action:'list'});
+  if(initialList)return initialList;
+  const job=request('portau',{binding,action:'list'}).finally(()=>{
+    if(initialList===job)initialList=null;
+  });
+  return initialList=job;
+}
 async function readProfile(prompt=false){
   if(!onNew||!active||signingOut||claiming)return;
+  clearTimeout(profileTimer);
   const session=binding,serial=profileGeneration;
-  const reply=await request('portau',{binding,action:'list'});
+  const reply=await profileList();
   if(!active||signingOut||session!==binding||serial!==profileGeneration||claiming)return;
   if(!acceptProfile(reply)){
     if(publicName===null)$('profileValue').parentElement.hidden=false;
@@ -429,7 +451,7 @@ function attachPortau(link) {
       reply.postMessage({problem:'unavailable'});reply.close();return;
     }
     const generation=profileGeneration;
-    const result=await request('portau',{binding,action,name});
+    const result=await (action==='list'?profileList():request('portau',{binding,action,name}));
     if(current()){
       // A Portau decision can resolve a pending request or remove a pending
       // message. Use its returned profile immediately. Watch tickets have none.
@@ -472,7 +494,8 @@ function mount(route=target,retry=false,preparing=false) {
   frame.setAttribute('sandbox','allow-scripts allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox');
   frame.setAttribute('allow',"clipboard-write 'src'; autoplay 'src'");
   frame.setAttribute('aria-busy','true');
-  const version=document.querySelector('meta[name="riven-version"]').content;
+  const releaseMeta=document.querySelector('meta[name="riven-version"]');
+  const version=releaseMeta.content;
   // Opaque frames can't open Cache Storage. Only read exact public JS/CSS
   // entries in this release's completed manifest. Never fetch a supplied URL.
   let shell;
@@ -499,11 +522,15 @@ function mount(route=target,retry=false,preparing=false) {
     }catch{}
     return null;
   }
-  // Warm the same fixed public files as a cold frame while Auth is in
-  // flight. No tool, language, private data or network fallback here.
+  // Overlap verified cache reads with Auth. Only prepare tool files for
+  // an explicit link. Never guess a saved default or language, contact
+  // the network or execute a calculator before the verified handoff.
   const prepared=new Map();
   if(preparing&&navigator.serviceWorker?.controller){
     for(const path of window.codexFrameFiles)prepared.set(path,readAsset(path));
+    if(route&&Object.hasOwn(launchFiles,tool)){
+      for(const path of launchFiles[tool])prepared.set(path,readAsset(path));
+    }
   }
   async function asset(path,reply){
     const job=prepared.get(path)??readAsset(path);
@@ -516,7 +543,9 @@ function mount(route=target,retry=false,preparing=false) {
   // With a controlling worker the bridge will reuse verified public bytes.
   // On a cold return the frame may fetch its fixed public files during auth.
   const preload=preparing&&!navigator.serviceWorker?.controller?'&_codex_preload=1':'';
-  frame.src='./'+route+release+refresh+preload+'#'+nonce;
+  const tag=releaseMeta.dataset.shell;
+  const build=!retry&&/^[a-f0-9]{24}$/.test(tag)?'&_codex_build='+tag:'';
+  frame.src='./'+route+release+build+refresh+preload+'#'+nonce;
   // Load only the public shell while sign-in is checked. Its bridge remains
   // paused: no settings or calculator scripts run before the verified reply.
   let waiting,released=!preparing,firstVisit=false;
@@ -555,6 +584,11 @@ function mount(route=target,retry=false,preparing=false) {
         void finishReview(source,data.shareAccepted,ports[0]);return;
       }
       if(!active || signingOut || !data)return;
+      if(data.activity===true){
+        if(source===port&&!ports.length&&Object.keys(data).length===1&&navigator.userActivation?.isActive)
+          void renewOnActivity();
+        return;
+      }
       if(data.sendShare===true){
         if(onNew&&source===port&&!$('desk').inert&&!$('desk').hidden&&!document.querySelector('dialog[open]')&&
           navigator.userActivation?.isActive!==false&&validShareBody(data.kind,data.payload,data.title))
@@ -576,6 +610,7 @@ function mount(route=target,retry=false,preparing=false) {
         const desk=$('desk');
         if(source!==port||desk.hidden||desk.inert||document.querySelector('dialog[open]')||
           navigator.userActivation?.isActive===false)return;
+        if(publicName===null)void readProfile();
         if(!feedback){
           document.body.append($('accountFeedback').content.cloneNode(true));
           feedback=codexFeedbackDialog(()=>{
@@ -646,6 +681,7 @@ function mount(route=target,retry=false,preparing=false) {
     };
     lastFrameInset=frameBottomInset();
     port.postMessage({...prefs,firstVisit,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
+    if(renewDue)port.postMessage({listenForActivity:true});
     if(rewardBuild)port.postMessage({rewardBuild});
   }
   window.addEventListener('message',connected);
@@ -676,13 +712,18 @@ function start(data,recovered,releaseFrame,login=false) {
   language(prefs['riven-language-preference']);
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
+  scheduleRenewal(data.renewAfter);
   status(3);void connectTabs(binding).finally(()=>{
     if(active&&binding===data.binding){
       renderHandle();
       // A new login with no saved preferences can introduce the account. An ordinary
       // return, remount or explicit tool launch needs no extra preference write.
       const introduce=login&&!Object.keys(base).length;
-      void readProfile(introduce);
+      // The secondary directory lookup shares a serial queue with the next
+      // load. Give quick reloads priority. Claims, peer signals and explicit
+      // account actions still read immediately and cancel the delayed lookup.
+      if(introduce)void readProfile(true);
+      else if(onNew)profileTimer=setTimeout(()=>void readProfile(),1200);
       if(releaseFrame)releaseFrame(introduce);else mount();
     }
   });
@@ -703,6 +744,7 @@ const liveKeys=new Set([audioKey,'codex-fissure-favorites-v1','codex-bounties-v1
   'codex-circuit-wishlist-v1','codex-hidden-tools-v1','codex-tool-order-v2','codex-tools-default-page-v1',
   'codex-calcs-relic-settings-v1','codex-loadout-settings-v1','riven-language-preference','codex-timezone-preference-v1']);
 function adopt(r,snapshot=base,next=r.prefs){
+  scheduleRenewal(r.renewAfter);
   const patch=[];
   for(const key of keys){
     if(snapshot[key]===next[key])continue;
@@ -765,11 +807,46 @@ async function refresh(peer=false) {
   if(dirty()){await sync();return}
   cancelReturnRead();
   lastRead=Date.now();
+  // This authenticated read covers a due renewal itself, including when
+  // focus and the first foreground interaction happen together.
+  scheduleRenewal();
   const serial=++reading;
   const r=await request('load');
   if(serial!==reading||!check(r)||dirty()||pending||signingOut||conflict)return;
-  if(r.revision!==revision)adopt(r);else status(3);
+  if(r.revision!==revision)adopt(r);
+  else{scheduleRenewal(r.renewAfter);status(3)}
 }
+// A relative hint is advisory only. The vault checks the session, binding
+// and actual refresh window. Never poll, extend the login or send token data
+// to the calculator. Older Workers omit the hint and renew at the next read.
+let renewalTimer,renewDue=false,renewGeneration=0;
+function scheduleRenewal(after){
+  clearTimeout(renewalTimer);
+  renewGeneration++;renewDue=false;
+  if(!onNew||!active||!Number.isSafeInteger(after)||after<=0||after>86400000)return;
+  renewalTimer=setTimeout(()=>{
+    renewDue=true;
+    port?.postMessage({listenForActivity:true});
+  },after);
+}
+async function renewOnActivity(){
+  if(!renewDue||!active||document.hidden||!navigator.onLine||signingOut||pending||dirty()||conflict||$('desk').inert)return;
+  renewDue=false;
+  const session=binding,generation=renewGeneration;
+  const result=await request('renew',{binding});
+  if(!active||signingOut||binding!==session)return;
+  if(result?.error===401){expire(true);return}
+  if(renewGeneration!==generation)return;
+  // Leave transient failures to the normal authenticated load/save path.
+  if(!Number.isSafeInteger(result?.renewAfter)||result.renewAfter<60000)return;
+  scheduleRenewal(result.renewAfter);
+  peers?.postMessage({type:'renewed',after:result.renewAfter});
+}
+function activeInput(event){
+  if(renewDue&&event.isTrusted&&!event.repeat&&event.target!==$('logout'))void renewOnActivity();
+}
+window.addEventListener('pointerup',activeInput,true);
+window.addEventListener('keydown',activeInput,true);
 // Same-browser saves notify peers immediately. A different device can change
 // favorites even during a short absence. Coalesce visibility and focus, with
 // one trailing read for rapid returns. Never poll or subscribe on the user's behalf.

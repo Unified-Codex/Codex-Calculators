@@ -149,12 +149,25 @@ export default async function recovery(browser,url,viewport){
     const opening=second.goto(url,{waitUntil:'domcontentloaded'});
     await request;
     const paused=await delayed.promise;
+    // A preload can beat the home bundle. Make sure the picker is actually
+    // restoring Japanese before the other tab changes its preference.
+    await second.waitForFunction(()=>rivenLanguage.value==='ja'&&rivenLanguage.hasAttribute('aria-busy'),null,{timeout:8000});
     await page.selectOption('#rivenLanguage','en',{force:true});
     await second.waitForFunction(()=>document.documentElement.lang==='en'&&!rivenLanguage.hasAttribute('aria-busy'),null,{timeout:8000});
     await paused.continue();
     await opening;
     await second.waitForFunction(()=>!!window.codexLocaleMaps.ja);
     assert.equal(await second.evaluate(k=>localStorage.getItem(k),locale),'en');
+    // An old pack without the new tool dictionaries must not activate
+    // half a translation or overwrite the preference. The retry must work.
+    await second.route('**/i18n/generated-fr.js*',route=>route.fulfill({
+      contentType:'application/javascript',body:'window.codexLocaleMaps.fr={Language:"Langue"};'
+    }),{times:1});
+    await second.selectOption('#rivenLanguage','fr',{force:true});
+    await second.waitForFunction(()=>rivenLanguage.value==='en'&&!rivenLanguage.hasAttribute('aria-busy'));
+    assert.equal(await second.evaluate(k=>localStorage.getItem(k),locale),'en');
+    await second.selectOption('#rivenLanguage','fr',{force:true});
+    await second.waitForFunction(()=>document.documentElement.lang==='fr'&&!!window.dashboardWords.fr);
     assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 }

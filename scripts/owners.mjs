@@ -10,7 +10,7 @@ export const shared={
   themes:['js/theme-preference.js','js/themes.js','css/themes.css','css/codexGlobalSelectorStyles.css','css/dialogs.css','scripts/browser/startup.mjs'],
   timezone:['js/codexTimezoneController.js','css/codexTimezoneSearchStyles.css','templates/home.html','scripts/browser.mjs#const zoneInput','scripts/browser/preferences.mjs'],
   preferences:['js/preferences.js','scripts/browser/preferences.mjs','scripts/browser/recovery.mjs'],
-  translations:['i18n/interface.json','i18n/rivenI18n.js','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs','scripts/browser/locale-layout.mjs'],
+  translations:['i18n/interface.json','i18n/rivenI18n.js','js/calculatorRouteBoot.js#function languageChoice','scripts/locales.mjs','scripts/locale-maps.js','scripts/check.mjs','scripts/browser/locale-layout.mjs'],
   accounts:['accounts/account.mjs','accounts/identity.mjs','accounts/routes.mjs','accounts/preferences.mjs','accounts/worker.mjs','accounts/bridge.js','js/accountLink.js','accounts/test.mjs','accounts/browser.mjs'],
   sharing:['accounts/shares.html','accounts/shares.css','accounts/shares.mjs','accounts/share-words.mjs','accounts/share-protocol.js','portau-server/social.mjs','portau-server/share-formats.mjs','tools/favorite-groups.js','accounts/browser.mjs'],
   development:['scripts/dev.mjs','scripts/check-dev.mjs','scripts/report.mjs','scripts/ci-summary.mjs','scripts/check-workflow.mjs','docs/DEVELOPMENT.md','scripts/context.mjs','scripts/owners.mjs','scripts/release-scope.mjs','scripts/check-release-scope.mjs','scripts/browser/plan.mjs','scripts/check-browser-plan.mjs','.github/workflows/verify-translations.yml'],
@@ -81,7 +81,7 @@ export const focus={
   fissures:{
     sharing:['tools/favorite-groups.js#window.createFavoriteGroups','tools/fissure-favorites.js#createFavoriteGroups','templates/fissures.html','css/favorite-groups.css','i18n/tools/favorite-groups.js','scripts/browser/fissures.mjs'],
     tau:['data/fissure-nodes.js#window.codexTauFissures','tools/fissure-model.js#const isTau','tools/fissure-favorites.js#function draw','scripts/browser/fissures.mjs#const modes='],
-    alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js']},
+    alerts:['js/desktop.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/alerts.js','tools/fissure-favorites.js#historyKey=','tools/fissure-audio.js','scripts/alert-clips.mjs']},
   coin:{flip:['tools/coin.js#function toss','tools/coin.js#function animateSide','scripts/browser/coin.mjs']},
   duplicate:{math:['js/calculator-math.js#function optimalChance','tools/duplicate-crit.js#function makeOptions','scripts/browser/duplicate.mjs']},
   ehp:{math:['tools/ehp-model.js#function calculate','data/ehp-frames.js','scripts/check-ehp.mjs','scripts/browser/ehp.mjs']},
@@ -90,7 +90,7 @@ export const focus={
   teshin:{alerts:['tools/teshin.js#function observeWeek(','js/alert-tools.js','js/alerts.js','js/push-controls.js','push/missions.mjs','scripts/browser/teshin.mjs'],rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
   nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
   offline:{
-    startup:['js/account-hints.js','js/launch.js#function frameFiles','accounts/account.mjs#function boot','accounts/identity.mjs#function session','accounts/routes.mjs#Server-Timing','accounts/browser.mjs#function checkEarlyReturn','scripts/audit-account-startup.mjs','scripts/check-offline.mjs#function accountHints','templates/sw.js#function exactPage','scripts/production.mjs#offline-shell.txt','hosting/verify-live.mjs#function verifyAccountPreflight'],
+    startup:['js/account-hints.js','js/launch.js#function frameFiles','accounts/account.mjs#function boot','accounts/account.mjs#function scheduleRenewal','accounts/identity.mjs#function session','accounts/routes.mjs#Server-Timing','accounts/browser.mjs#function checkEarlyReturn','scripts/audit-account-startup.mjs','scripts/account-placement.mjs','scripts/check-offline.mjs#function accountHints','templates/sw.js#function servePage','templates/sw.js#function exactPage','js/updates.js#function check(','scripts/production.mjs#offline-shell.txt','hosting/site.mjs','hosting/verify-live.mjs#function verifyAccountPreflight'],
     catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs'],
     push:['js/alert-tools.js','js/push.js','js/push-controls.js','js/desktop.js','templates/sw.js','push/webpush.mjs','push/store.mjs','push/worker.mjs','push/http.mjs','push/README.md','push/test.mjs','scripts/check-push.mjs','scripts/check-desktop.mjs','scripts/check-offline.mjs']
   }

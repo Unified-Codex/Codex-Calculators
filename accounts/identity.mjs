@@ -6,6 +6,9 @@ export const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 const buffer = value => new TextEncoder().encode(value);
 export const digest = async value => encode(await crypto.subtle.digest('SHA-256',buffer(value)));
 const minute = 60000;
+// A slow read can finish inside the last minute. Arm the next foreground
+// action even then. Zero is reserved for an absent or disabled client hint.
+const renewAfter=record=>Math.max(1,Math.ceil(record.expires-Date.now()-minute));
 const day = 24*60*60;
 export const lifetime = 7*day; // Legacy same-origin sessions.
 export const deviceLifetime = 400*day;
@@ -175,6 +178,7 @@ export async function cleanPortau(store,env,portauCleanup,attempt=0){
 
 // Called serially per opaque session to avoid a refresh-token race.
 export async function session(store,env,op,body,fromPages=false) {
+  const entered=performance.now();
   const record=await store.get('session');
   // A stale tab cannot read or clear a pending account deletion.
   if(record?.portauCleanup)return failed;
@@ -182,6 +186,7 @@ export async function session(store,env,op,body,fromPages=false) {
   // Legacy records predate the second client. They must never establish a root login.
   if(record.client?record.client!==fromPages:fromPages==='root')return failed;
   if(op!=='load' && record.binding!==body.binding) return failed;
+  if(op==='renew'&&fromPages!=='root')return failed;
   // Migrate an existing seven-day session without making an old login look recent.
   record.signedAt??=record.until-lifetime*1000;
   if(op==='logout') {
@@ -223,6 +228,10 @@ export async function session(store,env,op,body,fromPages=false) {
   if(!verified(user.value,record.provider) || user.value.id!==record.uid){
     await store.deleteAll();return failed;
   }
+  // A visible tab can get the last-minute grant out of the next navigation's
+  // way. Recheck the deadline inside this vault's serial gate on every call.
+  // This operation never reads settings, extends the login or resets signedAt.
+  if(op==='renew')return {status:200,renewAfter:renewAfter(record)};
   if(op==='portau'){
     if(fromPages!=='root')return failed;
     const social=await portau(env,await playerId(record.uid),body.action,body.name,body);
@@ -241,7 +250,6 @@ export async function session(store,env,op,body,fromPages=false) {
     return {status:200};
   }
   const result=await (loading||preferences(env,record,op,body));
-  if(timing&&result.status===200)result.timing=timing;
   // Renew only on an authenticated load or save, at most once per day.
   const until=Date.now()+deviceLifetime*1000;
   if(fromPages&&result.status===200&&until-record.until>=day*1000){
@@ -249,6 +257,10 @@ export async function session(store,env,op,body,fromPages=false) {
     await store.setAlarm(until);
     await store.put('session',record);
     result.renew=true;
+  }
+  if(result.status===200){
+    if(fromPages==='root')result.renewAfter=renewAfter(record);
+    if(timing)result.timing={...timing,service:Math.round(performance.now()-entered)};
   }
   return result;
 }

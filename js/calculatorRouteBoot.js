@@ -46,6 +46,18 @@
       document.head.append(hint);
     }
   }
-  Object.assign(window.codexStart,{preload,hints});
+  // A signed-in frame reaches this point only with its verified memory
+  // store. Never guess an account language from the outer guest preferences.
+  const supported=window.codexSupportedLanguages;
+  const languageKey='riven-language-preference';
+  function languageChoice(){
+    let value;
+    try{value=localStorage.getItem(languageKey)}catch{}
+    return supported.includes(value)?value:'auto';
+  }
+  const resolveLanguage=value=>supported.includes(value)?value:window.codexBrowserLanguage(supported);
+  Object.assign(window.codexStart,{preload,hints,languageKey,languageChoice,resolveLanguage});
+  const lang=resolveLanguage(languageChoice());
+  if(lang!=='en')preload('i18n/generated-'+lang+'.js');
   if(tool)for(const path of [...tool.scripts,...(tool.styles||[])])preload(path);
 })();

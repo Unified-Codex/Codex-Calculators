@@ -288,16 +288,186 @@ test('startup overlaps reads after refresh and withholds preferences until ident
     const response=await pending;
     assert.equal(response.status,200);
     assert.match(response.headers.get('cache-control'),/no-store/);
-    assert.match(response.headers.get('server-timing'),/^refresh;dur=\d+, identity;dur=\d+, settings;dur=\d+$/);
+    const header=response.headers.get('server-timing');
+    assert.match(header,/^refresh;dur=\d+, identity;dur=\d+, settings;dur=\d+, vault;dur=\d+, service;dur=\d+$/);
+    const [refresh,identity,settings,vault,service]=header.match(/\d+/g).map(Number);
+    assert(vault>=service&&service>=Math.max(refresh,identity,settings));
     assert(!response.headers.has('timing-allow-origin'));
     assert(!response.headers.has('access-control-expose-headers'));
     const data=await response.json();
     assert.deepEqual(data.prefs,preferences);
     assert(!Object.hasOwn(data,'timing'));
+    assert(!Object.hasOwn(data,'renewAfter'),'The same-origin legacy client gets no renewal hint');
     const write=await api('save',{binding:data.binding,revision:data.revision,prefs:preferences},c);
     assert.equal(write.status,200);
     assert(!write.headers.has('server-timing'));
   }finally{for(const gate of Object.values(gates))gate.resolve();await pending}
+});
+test('activity renewal accepts only a bound root session and returns no session data',async t=>{
+  const {api,env,origin,root,auth,binding,store}=await signedPortau();
+  const renew=(body={binding},headers=root)=>api('renew',body,auth,headers);
+  for(const Origin of [root.Origin,'https://unified-codex.github.io',origin,'null',root.Origin+'.invalid']){
+    const r=await handle(new Request(origin+'/api/renew',{method:'OPTIONS',headers:{Origin}}),env);
+    assert.equal(r.status,Origin===root.Origin?204:403);
+    assert.equal(r.headers.get('access-control-allow-origin'),Origin===root.Origin?Origin:null);
+    if(Origin!==root.Origin)assert.equal((await renew({binding},{Origin})).status,403);
+  }
+  for(const headers of [{'Content-Type':'text/plain'},{'X-Codex':''}])
+    assert.equal((await renew({binding},{...root,...headers})).status,403);
+  for(const body of [{},{binding:1},{binding:null},{binding:'x'},{binding,force:true},{binding,expires:0}])
+    assert.equal((await renew(body)).status,400);
+  assert.equal((await api('renew',{binding},'',root)).status,401);
+  assert.equal((await renew({binding:random()})).status,401);
+  const record=store.get('session'),before={...record};
+  const fresh=await renew(),data=await fresh.json();
+  assert.deepEqual(Object.keys(data),['renewAfter']);
+  assert(Number.isSafeInteger(data.renewAfter)&&data.renewAfter>0&&data.renewAfter<=3540000);
+  assert.match(fresh.headers.get('cache-control'),/private, no-store/);
+  for(const field of ['set-cookie','server-timing','timing-allow-origin','access-control-expose-headers'])
+    assert(!fresh.headers.has(field),field);
+  assert.deepEqual(record,before,'Early requests cannot force token rotation');
+  for(const op of ['load','save']){
+    const r=await api(op,op==='save'?{binding,prefs:{},revision:null}:{},auth,root);
+    assert.equal(r.status,200);
+    const {renewAfter}=await r.json();
+    assert(Number.isSafeInteger(renewAfter)&&renewAfter>0&&renewAfter<=data.renewAfter);
+  }
+  // Verification may straddle the last-minute boundary. Keep the next
+  // action armed without forcing a second grant or changing the login.
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  record.expires=now+60100;
+  const fetch=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',(...args)=>{now+=200;return fetch(...args)});
+  assert.equal((await (await api('load',{},auth,root)).json()).renewAfter,1);
+  assert.equal(record.token,before.token);
+  env.TRAFFIC.limit=()=>({success:false});
+  assert.equal((await renew()).status,429);
+});
+
+// Load the actual entry points in Node, replacing Cloudflare's base class.
+function workerURL(file=new URL('./worker.mjs',import.meta.url)){
+  const source=fs.readFileSync(file,'utf8')
+    .replace("import {DurableObject} from 'cloudflare:workers';",
+      'class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env}}')
+    .replace(/from '(\.[^']+)'/g,(_,path)=>{
+      const dependency=new URL(path,file);
+      return "from '"+(path.endsWith('/worker.mjs')?workerURL(dependency):dependency.href)+"'";
+    });
+  return 'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+}
+// The default HTTP fixture does not serialize requests. Implement just the
+// event gate here to exercise the real vault's use of blockConcurrencyWhile.
+async function serialVault(env,storage){
+  const {AccountVault}=await import(workerURL());
+  let tail=Promise.resolve();
+  return new AccountVault({storage,blockConcurrencyWhile(task){
+    const next=tail.then(task);tail=next.catch(()=>{});return next;
+  }},env);
+}
+test('racing active tabs rotate once, keep the old login deadline and still verify every read',{timeout:4000},async()=>{
+  const {api,env,root,auth,binding,store}=await signedPortau();
+  const record=store.get('session'),old=record.token,oldRefresh=record.refresh;
+  record.expires=Date.now()+30000;
+  record.signedAt-=2*86400000;record.until-=2*86400000;store.setAlarm(record.until);
+  const {signedAt,until}=record;
+  const vault=await serialVault(env,store);
+  env.VAULT.getByName=()=>vault;
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  const original=globalThis.fetch,calls=[];
+  globalThis.fetch=async(url,options)=>{
+    const path=new URL(url).pathname;
+    calls.push(path);
+    if(path==='/auth/v1/token'){
+      started.resolve();await gate.promise;
+    }else assert.equal(options.headers.Authorization,'Bearer '+record.token);
+    return original(url,options);
+  };
+  const renew=()=>api('renew',{binding},auth,root);
+  const first=renew();
+  await started.promise;
+  const second=renew();
+  await new Promise(setImmediate);
+  try{assert.deepEqual(calls,['/auth/v1/token'])}finally{gate.resolve()}
+  for(const r of await Promise.all([first,second])){
+    assert.equal(r.status,200);
+    assert(!r.headers.has('set-cookie'));
+    const body=await r.json();
+    assert.deepEqual(Object.keys(body),['renewAfter']);
+    assert(body.renewAfter>0);
+  }
+  assert.deepEqual(calls,['/auth/v1/token','/auth/v1/user','/auth/v1/user']);
+  assert.notEqual(record.token,old);
+  assert.notEqual(record.refresh,oldRefresh);
+  assert.equal(record.until,until);
+  assert.equal(record.signedAt,signedAt);
+  assert.equal(store.get('alarm'),until);
+  assert.equal((await api('delete',{binding,confirmation:'DELETE'},auth,root)).status,412);
+  const read=await api('load',{challenge:crypto.randomUUID()},auth,root);
+  assert.equal(read.status,200);
+  assert.deepEqual(calls.slice(-2).sort(),['/auth/v1/user','/rest/v1/calculator_settings']);
+  assert.equal(calls.filter(path=>path==='/auth/v1/token').length,1);
+  assert.equal((await api('logout',{binding},auth,root)).status,200);
+  assert.equal((await renew()).status,401);
+});
+test('activity renewal fails closed on expired sessions, bad grants, throttling or rejected identities',async()=>{
+  for(const failure of ['expired','grant','identity','mismatch','limited','outage']){
+    const {api,auth,binding,root,store}=await signedPortau();
+    const record=store.get('session'),original=globalThis.fetch,paths=[];
+    record.expires=0;
+    if(failure==='expired')record.until=Date.now()-1;
+    globalThis.fetch=async(url,options)=>{
+      const path=new URL(url).pathname;
+      paths.push(path);
+      if(failure==='grant')return Response.json({},{status:400});
+      if(failure==='limited')return Response.json({},{status:429});
+      if(failure==='outage')throw Error('Provider unreachable');
+      if(path==='/auth/v1/user'){
+        if(failure==='mismatch')return Response.json({id:crypto.randomUUID()});
+        return Response.json({},{status:401});
+      }
+      return original(url,options);
+    };
+    const r=await api('renew',{binding},auth,root);
+    assert.equal(r.status,failure==='limited'?429:failure==='outage'?503:401);
+    assert.deepEqual(await r.json(),{});
+    assert(!r.headers.has('set-cookie')&&!r.headers.has('server-timing'));
+    assert.equal(!!store.get('session'),['limited','outage'].includes(failure));
+    assert.deepEqual(paths,failure==='expired'?[]:['identity','mismatch'].includes(failure)?
+      ['/auth/v1/token','/auth/v1/user']:['/auth/v1/token']);
+  }
+});
+test('placement trial only hints new disposable sessions and refuses production bindings and writes',async()=>{
+  const {default:worker,PlacementVault}=await import(workerURL(new URL('../scripts/account-placement.mjs',import.meta.url)));
+  for(const location of ['default','wnam']){
+    const {env,authorize}=fake(),hints=[];
+    const app='https://ut-trial-app.example.workers.dev',origin=env.ORIGIN='https://ut-trial-api.example.workers.dev';
+    const trial={TRIAL_APP:app,TRIAL_ORIGIN:origin,TRIAL_LOCATION:location,TRIAL_VAULT:{getByName(name,options){
+      if(options)hints.push([name.split(':')[0],options]);
+      return env.VAULT.getByName(name);
+    }},TRIAL_SUPABASE_URL:env.SUPABASE_URL,TRIAL_SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_PUBLISHABLE_KEY,
+      PROVIDERS:env.PROVIDERS,LOGIN:env.LOGIN,TRAFFIC:env.TRAFFIC,ENABLED:'yes'};
+    assert.deepEqual(new PlacementVault({},trial).env,{
+      SUPABASE_URL:env.SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_PUBLISHABLE_KEY});
+    const post=(op,body={},cookie='',extra={},Origin=app)=>worker.fetch(new Request(origin+'/api/'+op,{method:'POST',
+      headers:{'X-Codex':'1','Content-Type':'application/json',Origin,Cookie:cookie},body:JSON.stringify(body)}),{...trial,...extra});
+    for(const bad of [{TRIAL_APP:'https://unified-tools.com'},{TRIAL_LOCATION:'wrong'},{TRIAL_VAULT:null},
+      {VAULT:env.VAULT},{SUPABASE_URL:env.SUPABASE_URL},{SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_PUBLISHABLE_KEY}])
+      assert.equal((await post('options',{},'',bad)).status,404);
+    assert.equal((await post('options',{},'',{},'https://unified-tools.com')).status,404);
+    for(const op of ['delete','save','portau'])assert.equal((await post(op)).status,404);
+    const verifier=random();
+    const start=await worker.fetch(new Request(origin+'/start?site=root&provider=discord&challenge='+await digest(verifier)),trial);
+    const callback=authorize(start.headers.get('location'),random());
+    const result=await worker.fetch(new Request(callback,{headers:{Cookie:cookie(start)}}),trial);
+    const ticket=new URL(result.headers.get('location')).hash.slice(8);
+    const auth=cookie(await post('claim',{ticket,verifier}));
+    const read=await post('load',{},auth);
+    assert.equal(read.status,200);
+    const {binding}=await read.json();
+    assert.equal((await post('logout',{binding},auth)).status,200);
+    assert.deepEqual(hints,location==='wnam'?[['session',{locationHint:'wnam'}]]:[]);
+  }
 });
 test('rejected identity discards speculative data and handles a late read failure',async()=>{
   for(const status of [200,401,403,404,503,null])for(const failedRead of [false,true]){

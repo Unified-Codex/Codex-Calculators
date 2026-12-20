@@ -46,6 +46,23 @@ for(const name of ['?tool=weekly','index.html?account=1','offline-shell.txt','sw
   assert(Buffer.from(await res.arrayBuffer()).equals(readFileSync('dist/'+file)),name);
 }
 assert.equal((await fetch(url+'missing.js')).status,404);
+const page=readFileSync('dist/index.html','utf8');
+const [,version,build]=page.match(/<meta name="riven-version" content="([\d.]+)" data-shell="([a-f0-9]{24})">/);
+for(const path of ['','index.html']){
+  const response=await fetch(url+path);
+  const tag=response.headers.get('etag');
+  assert.equal(tag,'W/"ut-'+version+'-'+build+'"');
+  assert.equal(response.headers.get('cache-control'),'no-cache');
+  assert.equal(await response.text(),page);
+  const cached=await fetch(url+path,{headers:{'If-None-Match':tag}});
+  assert.equal(cached.status,304);
+  assert.equal(await cached.text(),'');
+}
+const frame=url+'?tool=dashboard&_codex_frame='+version+'&_codex_build='+build;
+const iframe={headers:{'Sec-Fetch-Dest':'iframe'}};
+assert.equal((await fetch(frame,iframe)).headers.get('cache-control'),'private, max-age=900, immutable');
+assert.equal((await fetch(frame)).headers.get('cache-control'),'no-cache');
+assert.equal((await fetch(frame+'&_release_check='+version,iframe)).headers.get('cache-control'),'no-cache');
 console.log('Local workerd verified root, login, direct links, 404 and every static asset.');
 JS
 node hosting/check-icons.mjs

@@ -34,7 +34,8 @@ async function matchesRevision(response,key,expected=REVISIONS[key]){
 // On a reward-only deployment the pinned digest in the document changes too.
 // Compare all other markup before sharing a replacement table.
 function comparablePage(html){
-  return html.replace(/(script-src 'self') (?:'sha256-[A-Za-z0-9+/=]+' )+/,"$1 ");
+  return html.replace(/(<meta name="riven-version" content="[\d.]+") data-shell="[a-f0-9]{24}">/,'$1>')
+    .replace(/(script-src 'self') (?:'sha256-[A-Za-z0-9+/=]+' )+/,"$1 ");
 }
 // Some browsers receive a valid version with extra markup. Never persist
 // those bytes or try to remove the changes. The root build also publishes
@@ -315,9 +316,9 @@ function repairShell(){
   })().finally(()=>{audit=null});
   return audit;
 }
-// Serve repeat visits immediately from a validated public shell. The document
-// checks for updates in the background; a network probe must not delay launch.
-// An explicit reload still checks Pages without replacing the active cache.
+// A complete release can serve a normal reload (no-cache) as well as a
+// return visit. updates.js revalidates the public version in the background.
+// Keep forced reloads and explicit acceptance of a missing update online.
 async function completePage(cache,version){
   const marker=await cache.match(MARKER),hash=marker?.headers.get('X-Codex-Index-Hash');
   if(!/^[a-f0-9]{24}$/.test(hash||''))return;
@@ -358,7 +359,7 @@ async function servePage(request){
     if(pinned)return pinned;
   }
   if(active&&(request.destination==='iframe'||accepted===self.CODEX_VERSION))return active;
-  if(request.destination!=='iframe'&&(accepted||(request.cache!=='reload'&&request.cache!=='no-cache'))){
+  if(request.destination!=='iframe'&&(accepted||request.cache!=='reload')){
     const newest=await newestPage(accepted).catch(()=>null);
     if(newest)return newest;
     if(active&&!accepted)return active;

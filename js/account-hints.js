@@ -7,20 +7,30 @@
     link.rel='preload';link.as=as;link.href='./'+path+'?v='+version;
     document.head.append(link);
   }
+  // Public startup files shared by guests and the opaque calculator.
+  // Defer execution, analytics, tool choice and language choice as before.
+  function calculator(){
+    hint('css/bundle.css','style');
+    for(const name of ['theme-preference','registry','calculatorRouteBoot','generated-home'])hint('js/'+name+'.js','script');
+  }
   if(parent!==window){
     if(params.get('_codex_frame')===version&&/^#[a-f0-9-]{36}$/.test(location.hash)){
       hint('js/generated-bridge.js','script');
-      if(params.get('_codex_preload')==='1'){
-        hint('css/bundle.css','style');
-        for(const name of ['theme-preference','registry','calculatorRouteBoot','generated-home'])hint('js/'+name+'.js','script');
-      }
+      if(params.get('_codex_preload')==='1')calculator();
     }
     return;
   }
-  if(params.has('guest')||location.hash.startsWith('#setup='))return;
+  if(params.has('guest')){
+    if(navigator.onLine)calculator();
+    return;
+  }
+  if(location.hash.startsWith('#setup='))return;
   let remembered=false;
   try{remembered=navigator.onLine&&localStorage.getItem('codex-account-enabled-v1')==='1'}catch{}
-  if(!remembered&&!params.has('account')&&!location.hash.startsWith('#finish='))return;
+  if(!remembered&&!params.has('account')&&!location.hash.startsWith('#finish=')){
+    if(navigator.onLine)calculator();
+    return;
+  }
   hint('js/generated-profile.js','script');
   hint('css/generated-profile.css','style');
   // Only a normal online return can start the existing session read here.
