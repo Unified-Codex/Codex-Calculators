@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 
-export default async function riven({$,page,wait}){
+export default async function riven({$,page,wait,width}){
   const rank=page.getByRole('combobox',{name:'Riven rank',exact:true});
   assert.equal(await rank.inputValue(),'8');
   assert.deepEqual(await rank.locator('option').allTextContents(),Array.from({length:9},(_,i)=>'R'+i));
   assert.match(await $('#res .card.n .mid').innerText(),/81\.0%.*-0\.75 × \(-1\)/);
-  await rank.selectOption('0');
-  assert.match(await $('#res').innerText(),/16\.9%/);
-  assert(await page.evaluate(()=>decodeRivenCode(encodeRivenCode(setupSnapshot())).rank===0));
   await $('#bb').click();
   const aligned=await page.evaluate(()=>{
     const box=id=>document.getElementById(id).getBoundingClientRect();
@@ -15,6 +12,17 @@ export default async function riven({$,page,wait}){
     return sameEdges(box('bp'),box('bb'))&&sameEdges(box('bt'),box('bf'));
   });
   assert(aligned,'Base stat panel must match its toggle and the table must span the category controls');
+  if(width===1440){
+    const viewport=page.viewportSize();
+    try{
+      await page.setViewportSize({...viewport,width:621});
+      assert(await $('#bt td').evaluateAll(cells=>cells.length>0&&cells.every(cell=>cell.scrollWidth<=cell.clientWidth+1)),
+        'Full-rank ranges must fit just above the compact breakpoint');
+    }finally{await page.setViewportSize(viewport)}
+  }
+  await rank.selectOption('0');
+  assert.match(await $('#res').innerText(),/16\.9%/);
+  assert(await page.evaluate(()=>decodeRivenCode(encodeRivenCode(setupSnapshot())).rank===0));
   const crit=$('#res .card').filter({has:page.getByText('Critical Chance',{exact:true})});
   await crit.locator('.grade-toggle').click();
   await rank.selectOption('4');

@@ -6,8 +6,7 @@
 .xbtn.alt{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 50%,transparent);border-left:4px solid var(--acc);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 14%,transparent),transparent 75%),var(--panel2);box-shadow:none}
 .xbtn.alt:hover{border-color:var(--acc);box-shadow:0 0 22px color-mix(in srgb,var(--acc) 22%,transparent)}
 .xbtn.alt i{color:var(--acc)}
-#bt td.n{white-space:nowrap}
-#bt td.s{white-space:nowrap;font-variant-numeric:tabular-nums}
+#bt td.s{font-variant-numeric:tabular-nums}
 .bowtag{color:var(--hl);font-weight:600;font-size:.8rem;margin-left:.4rem;white-space:nowrap}
 :root{--hl:#ffc857}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]):not([data-pal]){--hl:#b54708}}
