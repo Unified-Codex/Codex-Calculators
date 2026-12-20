@@ -19,17 +19,19 @@ Run `npm run check` to build and validate registration, translations, math and b
 
 ### Compact checks
 
-Start with `node scripts/context.mjs <topic> [section] --brief`. Append related topics or guides to get shared paths, checks and instructions once. For example, `node scripts/context.mjs accounts sync --brief preferences timezone ui site` includes the account sync test and site checklist.
+Start with `node scripts/context.mjs <topic> [section] --brief`. Use `--list` alone for tool IDs, shared topics and locales. Append related topics or guides to a brief to get shared paths, checks and instructions once. For example, `node scripts/context.mjs accounts sync --brief preferences timezone ui site` includes the account sync test and site checklist.
 
 | To find | Run after `node scripts/context.mjs` |
 | --- | --- |
 | A feature and its checks | `weekly writes --brief` |
 | Guidance and matching lines in one call | `weekly --brief ui --find natahgasa` |
 | A function by part of its name | `accounts --index merge` |
+| A function and its checklist | `accounts --brief site --index merge` |
+| Known lines and relevant instructions | `arbitrations sharing --brief ui site --lines tools/arbitrations.js:458-491` |
 | Specific source lines from those results | `--lines tools/weekly.js:109-125 scripts/browser/weekly.mjs:1-4` |
 | Instructions alone | `--guide ui site` |
 
-`--find` is literal and case-sensitive. It shows up to two hits per file and eight total, with an omitted count. With `--brief`, hits replace the path list. `--index` ignores case. `--lines` accepts up to 48 lines from mapped sources and marks lines clipped at 240 characters with an ellipsis. Widen the search or inspect the original source when needed. See the [source index](docs/DEVELOPMENT.md#source-index).
+`--find` is literal and case-sensitive. It shows up to two hits per file and eight total, with an omitted count. `--index` ignores case. `--lines` accepts up to 48 lines from mapped sources and marks lines clipped at 240 characters with an ellipsis. In a brief, each lookup replaces the source list and keeps the checks and guidance. Supply a name for `--index` and limit excerpts to the requested topics and section. Widen the search or inspect the original source when needed. See the [source index](docs/DEVELOPMENT.md#source-index).
 
 | Local command | Work performed |
 | --- | --- |
@@ -41,11 +43,13 @@ Start with `node scripts/context.mjs <topic> [section] --brief`. Append related 
 | `node scripts/report.mjs --test accounts/test.mjs` | A Node test file |
 | `node scripts/report.mjs --status abc123 def456` | Read two local checks without rerunning them |
 
+Append `--parallel` to the `test`, `production` or focused browser commands above to run independent browser widths concurrently on a machine with spare CPU and memory. The same checks, per-width order, offline reloads, failure traces and exit codes apply. Run source and production commands separately because they share build outputs. Direct npm equivalents are `npm test -- --parallel` and `npm run production -- --parallel`. Omit the flag for serial execution, CI shards, wide-only checks or a shared Portau fixture.
+
 The wrapper prints `test-results/check-<id>/output.log` at startup and preserves the exit code and complete log. Pass the six-character IDs to `--status` for compact progress or results. It returns the first recorded failure, 2 for missing exit records (running, interrupted or earlier checks), or 0 when every check passed. Inspect diagnostics, skips and traces in the original log. Keep logs local and use disposable fixtures. Never log personal data, secrets or authenticated sessions.
 
 For one read of public GitHub Actions metadata use `node scripts/ci-summary.mjs <full-sha> <branch> [previous-state]`. Supply the state from the preceding read to shorten unchanged pending results. It filters by push, SHA and branch, uses no credentials and never triggers a job. Exit 0 means the reported workflows succeeded, 2 means incomplete or pending, and 1 means failure or unavailable evidence. Inspect any missing or skipped jobs against the [release checklist](docs/migration/RUNBOOK.md). A successful development check alone cannot confirm a deployment.
 
-Check only while work is pending, about a minute apart. Each call reads fresh job lists for up to three workflows at a time. Reordered results keep the same state. Failed jobs show their IDs and up to two failing steps. Verify conflicting evidence on the run page before acting.
+For a single final report, use `--wait` in place of the previous state. It checks immediately and then once per minute while pending, up to ten waits. At the limit it returns the full pending report and exits 2. Failure and API errors stop the wait. Each read checks fresh job lists for up to three workflows at a time. Reordered results keep the same state. Failed jobs show their IDs and up to two failing steps. Verify conflicting evidence on the run page before acting.
 
 ### Measure signed-in startup
 

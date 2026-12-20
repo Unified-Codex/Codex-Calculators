@@ -7,7 +7,9 @@ export const browserMatrix={
   build:['source','dist'],
   shard:functionalViewports.map(size=>String(size.width))
 };
-export function browserPlan({shard,tool,wide}={}){
+export function browserPlan({shard,tool,wide,parallel}={},portauOrigin){
+  if(parallel&&(shard!==undefined||wide||portauOrigin))
+    throw Error('Use --parallel without --shard, --wide or a shared PORTAU_TEST_ORIGIN.');
   if(shard!==undefined&&(tool||wide||!browserMatrix.shard.includes(shard)))
     throw Error('Use --shard with one full browser width: '+browserMatrix.shard.join(', '));
   const functional=wide?[]:functionalViewports.filter(size=>!shard||String(size.width)===shard);
@@ -17,19 +19,23 @@ export function browserPlan({shard,tool,wide}={}){
     layout:!!wide||(!tool&&(!shard||Number(shard)===smallest))};
 }
 
-// Sitewide and layout checks use fresh contexts. Keep them in a separate
-// sequence on CI, and finish both sequences before closing the browser.
-export async function runBrowserChecks(shard,{sitewide,functional,layout}){
-  if(!shard){
+// Keep sitewide and layout checks in one sequence. Local parallel runs give
+// each functional width its own complete tool sequence and browser context.
+export async function runBrowserChecks(shard,{sitewide,functional,layout},parallelViews){
+  if(!shard&&!parallelViews){
     await sitewide();
     await functional();
     await layout();
     return;
   }
   const separate=async()=>{await sitewide();await layout()};
-  const results=await Promise.allSettled([separate(),functional()]);
+  const jobs=[separate];
+  if(parallelViews){
+    for(const view of parallelViews)jobs.push(()=>functional([view]));
+  }else jobs.push(functional);
+  const results=await Promise.allSettled(jobs.map(async job=>job()));
   const errors=results.filter(result=>result.status==='rejected').map(result=>result.reason);
-  if(errors.length)throw new AggregateError(errors,'Browser checks failed for '+shard);
+  if(errors.length)throw new AggregateError(errors,'Browser checks failed for '+(shard||'parallel run'));
 }
 
 export const desktopSize=functionalViewports.find(size=>size.width===1440);

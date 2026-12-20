@@ -6,8 +6,9 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {checkPush} from './ci-summary.mjs';
-import {contextText} from './context.mjs';
-import {checkStatus,developmentTests,summarize} from './report.mjs';
+import {contextText,refreshIndex} from './context.mjs';
+import {focus,shared} from './owners.mjs';
+import {checkStatus,commands,developmentTests,summarize} from './report.mjs';
 
 const cli=(file,args,cwd)=>spawnSync(process.execPath,[fileURLToPath(new URL(file,import.meta.url)),...args],{cwd,encoding:'utf8'});
 const context=(...args)=>cli('context.mjs',args);
@@ -17,6 +18,24 @@ test('development runs the checks required by CI, including these tests',()=>{
   const workflow=read('.github/workflows/verify-translations.yml');
   assert(workflow.split(/\r?\n/).some(line=>line.trim()==='- run: node --test '+developmentTests.join(' ')));
   assert(developmentTests.includes('scripts/check-workflow.mjs'));
+});
+
+test('source index refresh changes only the marked lists and leaves them out of briefs',async()=>{
+  const docs=read('docs/DEVELOPMENT.md').replace(/\r?\n/g,'\r\n');
+  const out=context('--list');
+  assert.equal(out.status,0,out.stderr);
+  const lists=out.stdout.trim().split(/\r?\n/);
+  assert.equal(lists.length,3);
+  const synced=await refreshIndex(docs);
+  for(const line of lists){
+    assert(synced.includes(line));
+    assert(!contextText(['development','--brief']).includes(line));
+    assert.equal(await refreshIndex(synced.replace(line,line+' stale')),synced);
+  }
+  const marker='<!-- context:Tools -->';
+  await assert.rejects(refreshIndex(synced.replace(marker,'')),/Restore/);
+  await assert.rejects(refreshIndex(synced+'\n'+lists[0]+' '+marker),/Restore/);
+  await assert.rejects(refreshIndex(synced.replace('## Source index','## Other')),/Source index/);
 });
 
 test('briefs keep relevant instructions and default source paths without unrelated guidance',()=>{
@@ -37,6 +56,20 @@ test('briefs keep relevant instructions and default source paths without unrelat
   }
   assert.notEqual(context('--guide','unknown').status,0);
   assert.equal(context('--check').status,0);
+});
+
+test('every mapped topic and section supports a single brief with a source excerpt',()=>{
+  for(const id of Object.keys({...shared,...JSON.parse(read('tools.json'))})){
+    for(const part of [[],...Object.keys(focus[id]||{}).map(name=>[name])]){
+      const args=[id,...part];
+      const full=contextText(args);
+      const info=JSON.parse(contextText([...args,'--measure']));
+      assert.equal(info.manifestBytes,Buffer.byteLength(full+'\n'));
+      assert(contextText([...args,'--brief']).startsWith(full));
+      const first=Object.keys(info.bytesByFile)[0]+':1';
+      assert(contextText([...args,'--brief','--lines',first]).startsWith(first+'\n'));
+    }
+  }
 });
 
 test('source searches use bounded literal snippets, including long translation lines and data',()=>{
@@ -100,6 +133,21 @@ test('filtered function names and mapped line ranges give bounded, exact source 
   assert.throws(()=>contextText(['--lines','tools/weekly.js:1-48','tools/weekly.js:49']));
 });
 
+test('combined lookups keep guides and checks and restrict excerpts to the requested topic',()=>{
+  const args=['arbitrations','sharing','--brief','ui','site'];
+  const ranges=['tools/arbitrations.js:1-2','tools/arbitration-schedule.js:1'];
+  const result=contextText([...args,'--lines',...ranges]);
+  assert(result.startsWith(contextText(['--lines',...ranges])+'\n'));
+  for(const hint of ['--tool arbitrations','Unknown grades','RTL','npm run production'])assert(result.includes(hint));
+  assert(!result.includes('templates/arbitrations.html\nscripts/browser/arbitrations.mjs'));
+  const lookup=contextText(['accounts','--brief','site','--index','merge']);
+  assert(lookup.startsWith(contextText(['accounts','--index','merge'])+'\n'));
+  assert(lookup.includes('revision checks')&&lookup.includes('npm run production'));
+  for(const tail of [['--index'],['--lines'],['--lines','tools/weekly.js:1'],['--lines','../AGENTS.md:1'],
+    ['--lines','tools/arbitrations.js:1-49'],['--lines','tools/arbitrations.js:1','--find','word']])
+    assert.throws(()=>contextText([...args,...tail]));
+});
+
 test('compact output includes skipped tests, warnings, measured coverage and failure locations',()=>{
   const raw=['# pass 12','# fail 0','# skipped 2','ℹ pass 3','ℹ fail 0','::warning::missing fixture',
     'source 393x900 · 17 tools passed',
@@ -118,6 +166,20 @@ test('compact output includes skipped tests, warnings, measured coverage and fai
     'Trace: test-results/trace.zip\n'+'later checks passed\n'.repeat(20),1);
   for(const hint of ['other','1440/393px · riven','riven.mjs:12','trace.zip'])assert(stage.includes(hint),hint);
   assert(!stage.includes('later checks'));
+});
+
+test('parallel reports keep the complete npm targets and forward only a fixed browser flag',()=>{
+  for(const name of ['test','production']){
+    const target=name==='test'?['test']:['run','production'];
+    for(const flag of [[],['--parallel']]){
+      const args=[...target,...(flag.length?['--','--parallel']:[])];
+      assert.deepEqual(commands([name,...flag],'linux'),[['npm',...args]]);
+      assert.deepEqual(commands([name,...flag],'win32'),[['cmd.exe','/d','/c','npm.cmd '+args.join(' ')]]);
+    }
+    for(const args of [['--parallel','--tool','coin'],['--parallel & extra'],['--shard','393']])
+      assert.throws(()=>commands([name,...args],'win32'));
+  }
+  assert.throws(()=>commands(['check','--parallel']));
 });
 
 test('the local runner keeps raw output, literal arguments and the real exit code',t=>{
@@ -274,4 +336,34 @@ test('CI names failing steps compactly and rejects partial job lists',async()=>{
   assert.doesNotMatch(result.text,/checkout|cleanup|third/);
   await assert.rejects(checkPush(sha,'main',null,path=>path.startsWith('runs?')?
     fixture([])(path):{jobs:[],total_count:1}),/Incomplete GitHub jobs/);
+});
+
+test('CI --wait rechecks the exact push until success and stops on failure or API errors',async()=>{
+  const waits=[];
+  const delay=async ms=>{waits.push(ms)};
+  const running={status:'in_progress',conclusion:null};
+  const get=path=>{
+    const state=waits.length<2?running:good;
+    return fixture([{name:'build',...state}],{...push,...state})(path);
+  };
+  const done=await checkPush(sha,'main','--wait',get,delay);
+  assert.equal(done.code,0);
+  assert.match(done.text,/success · 1 passed/);
+  assert.deepEqual(waits,[60000,60000]);
+  const failed=await checkPush(sha,'main','--wait',fixture([
+    {name:'browser',id:13,status:'completed',conclusion:'failure'}],{...push,...running}),delay);
+  assert.equal(failed.code,1);
+  assert.match(failed.text,/browser failure #13/);
+  await assert.rejects(checkPush(sha,'main','--wait',async()=>{throw Error('GitHub HTTP 403')},delay),/403/);
+  assert.equal(waits.length,2);
+});
+
+test('CI --wait stops after ten waits with full pending evidence for missing jobs',async()=>{
+  let waits=0;
+  const missing=fixture([]);
+  const result=await checkPush(sha,'main','--wait',missing,async()=>{waits++});
+  assert.equal(waits,10);
+  assert.equal(result.code,2);
+  assert.match(result.text,/no jobs reported/);
+  assert.deepEqual(result,await checkPush(sha,'main',null,missing));
 });

@@ -1,38 +1,38 @@
 # Working on Unified Tools
 
-Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-checks) for combined briefs, excerpts and progress. Keep topic tags with their headings.
+Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-checks) for combined briefs, excerpts and progress. Keep topic tags with their headings. Keep handoffs separate by task and include the goal, constraints, branch, SHA, changes, checks and next step.
 
 ## Development tools
 <!-- for: development -->
 
-- Development checks cover scope, browser plan, server, reports and sources. `--sync-agents` updates only marked lists from `tools.json`, `scripts/owners.mjs` and `scripts/locales.mjs`. Keep manual rules separate. `--check` warns on stale lists and fails on broken sources, anchors or guidance.
-- Correct stale guidance against sources, tests and workflows. Preserve unrelated rules, valid work, saves, privacy and compatibility. Map new tools, checks and instructions together.
-- Exclude build inputs, Workers and catalogs from the development allowlist. Test additions alone and mixed in `scripts/check-release-scope.mjs`. Keep `changes` syntax checks and skip deployment and full site jobs for development changes.
+- Run `node scripts/report.mjs development`, syntax-check changed JS and run applicable unit/catalog tests. Verify the push’s `changes` job. No publication or version bump.
+- Test allowlist additions alone and mixed in `scripts/check-release-scope.mjs`. Exclude builds, Workers and catalogs. Keep CI syntax checks.
+- Maintain maps and instructions with sources. `--check` warns on stale lists and fails on broken guidance, sources or anchors.
 
 ## Interface and languages
 <!-- for: ui -->
 
-- Keep the clean theme, hollow icons, short labels and shared controls. Resolve CSS URLs from stylesheets. Keep large images external. Test icons, dropdowns, focus, keyboard, touch and Back. Include `hub` for navigation/tours and `extend` for new tools/locales.
-- Use `codexResolvedLanguage()`, English fallback, `auto` browser detection, `zh`, `zh-Hant`, Arabic RTL and localized language names. Preserve player and preset names. Prefer official terms. Switch every locale live in both modes. Check accessible names, labels, tooltips, errors, dialogs, notifications and patch notes.
-- Keep one language selector, one timezone selector and the 12/24-hour control. Use `codexTime`. Preserve independent clock and timezone edits across tabs.
+- Keep the theme, hollow icons, shared controls, short labels, stylesheet-relative URLs and external large images. Test icons, dropdowns, focus, keyboard, touch and Back. Include `hub` for navigation/tours, `extend` for new tools/locales.
+- Use `codexResolvedLanguage()`, English fallback, browser `auto`, `zh`, `zh-Hant`, Arabic RTL, localized language names and official terms. Preserve player/preset names. Switch every locale live in both modes. Check accessible names, labels, tooltips, errors, dialogs, notifications and patch notes.
+- Keep single language, timezone and 12/24-hour controls, `codexTime` and independent cross-tab clock and timezone edits.
 
 ## Adding tools or locales
 <!-- for: extend -->
 
 - For a new tool, add a stable ID, dependencies, template, icon, visibility styles, translated strings and browser assertions. Reuse the card and back controls. Register CSS in `templates/shell.html` and nonstandard offline assets in the build. Initialize once and handle later view, language and timezone changes. Keep Nightwave's early hub updates and the shared bundle order.
-- Cover every locale in AGENTS.md. English is the base language. `auto` detects the browser language. Keep `scripts/locales.mjs`, `templates/home.html`, startup detection, runtime support, signed-in validation and tests in sync when adding locales.
+- Cover every locale in the [source index](#source-index). English is the base language. `auto` detects the browser language. Keep `scripts/locales.mjs`, `templates/home.html`, startup detection, runtime support, signed-in validation and tests in sync when adding locales.
 - Keep dictionary precedence in `scripts/locale-maps.js` and precache every locale in the worker. Update `tools.json` and `scripts/owners.mjs` for new tools and document entry points and checks.
 
 ## Sign-in, preferences and sync
 <!-- for: accounts preferences sharing -->
 
-- Use `js/preferences.js` across tabs. Keep guests local and signed-in calculators in opaque, memory-only frames. Validate both channel ends. Share static caches only. Request only public drops and loadouts catalogs. Never cache private responses or sync credentials, raw storage, feedback, custom audio, game sessions or live snapshots.
-- Keep revision checks. Test concurrent writes, stale tabs, retries, conflict review and sign-out. Keep optional usernames and mutual friends in the Portau directory. Use change signals and authenticated inbox reads without idle polling.
+- Use `js/preferences.js` across tabs. Validate both channel ends. Share only static caches. Request only public drops/loadouts catalogs. Never sync credentials, raw storage, feedback, custom audio, game sessions or live snapshots.
+- Keep revision checks. Test concurrent writes, stale tabs, retries, conflict review and sign-out. Preserve optional Portau usernames, mutual friends and authenticated inbox reads on change signals without idle polling.
 
 ## Friends, inbox and shared setups
 <!-- for: sharing -->
 
-- Validate shares in the Worker, channel and receiving tool. Preserve titles and preview Riven setups, Arbitration filters and plans, Loadout exclusions and Fissure or Bounty groups before applying them. Finish acceptance after successful sync. Saving a group and adding favorites are separate actions. Confirm preset deletion.
+- Validate in Worker, channel and tool. Preserve titles. Preview Riven setups, Arbitration filters/plans, Loadout exclusions and Fissure/Bounty groups before applying. Accept after successful sync. Separate group saves from adding favorites. Confirm preset deletion.
 
 ## Portau
 <!-- for: portau -->
@@ -42,18 +42,18 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 ## Hub, introductions and support
 <!-- for: hub -->
 
-- Default to Live Dashboard. Keep guest introductions in the first visit only, ending with the Support the Channel tip after the account tip. Preserve existing tour markers for returning players. Respect explicit routes, legacy Riven fragments, shared setups and subsequent default choices. Preserve saved builds, URLs, storage keys and `codex-tool-order-v2`.
-- Load the Ko-fi panel only when a visitor opens Support the Channel. Keep it outside the signed-in calculator sandbox and unload it on close. Preserve the direct link for blocked embeds. Use a local fixture in automated checks and never submit a payment.
+- Default to Live Dashboard. Keep first-visit guest tips ending with account then support. Preserve tour markers, explicit routes, legacy Riven fragments, shared setups, later defaults, saved builds and `codex-tool-order-v2`.
+- Load Ko-fi outside the signed-in sandbox only while Support the Channel is open. Keep a direct fallback link. Test with a local fixture only.
 
 ## Feedback
 <!-- for: feedback -->
 
-- Preserve the aggregate GoatCounter counter. Do not add tracking or credentials. Use fixtures and disposable accounts. Keep feedback tests local with `feedback/test.mjs`, `scripts/browser.mjs` and `accounts/browser.mjs --shard profiles`. In `js/feedbackScript.js`, use only the public handle for a signed-in signature. Omit the signature when anonymous, unnamed or signed out. Never submit real feedback.
+- Test locally with `feedback/test.mjs`, `scripts/browser.mjs` and `accounts/browser.mjs --shard profiles`. In `js/feedbackScript.js` sign only with a public handle. Omit anonymous, unnamed and signed-out signatures.
 
 ## Riven
 <!-- for: riven -->
 
-- Keep non-guaranteed probabilities below 100%. Test formula changes against known values. Preserve Riven category restrictions, mutually exclusive stats, rank scaling and the frozen RV1 dictionary. R8 uses RV1, R0 uses RV2 and ranks 1–7 use RV3 with an explicit rank byte. Missing rank means R8. Run `node scripts/check-riven.mjs`.
+- Preserve category restrictions, exclusive stats, rank scaling and the frozen RV1 dictionary. R8 uses RV1, R0 uses RV2 and ranks 1–7 use RV3 with a rank byte. Missing rank means R8. Run `node scripts/check-riven.mjs`.
 
 ## Dashboard
 <!-- for: dashboard -->
@@ -63,7 +63,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 ## Tracker alerts and audio
 <!-- for: fissures bounties arbitrations teshin offline -->
 
-- Keep enabled favorites monitoring across views through `js/alerts.js`. Match the fixed adapters in `js/alert-tools.js`, `js/{desktop,push,push-controls}.js`, `templates/sw.js` and `push/`. Cover Fissures, Bounties, Arbitrations and starred Steel Path Honors. Check opt-outs, accurate deep links and one alert per occurrence across tabs and providers. Keep tracker audio controls local, user clips in IndexedDB and bundled clips in `assets/alerts/`.
+- Monitor enabled favorites across views in `js/alerts.js`. Match `js/{alert-tools,desktop,push,push-controls}.js`, `templates/sw.js` and `push/`. Test Fissures, Bounties, Arbitrations and starred Steel Path Honors for opt-outs, deep links and one alert per occurrence across tabs/providers. Keep audio local, user clips in IndexedDB and bundled clips in `assets/alerts/`.
 
 ## Fissures
 <!-- for: fissures -->
@@ -73,7 +73,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 ## Arbitrations
 <!-- for: arbitrations -->
 
-- Keep Arbitration storage separate, the shared audio factory stateless and the credits in `templates/arbitrations.html`. Unknown grades use `?`. See `tools/arbitration-schedule.js` and `data/arbitrations.js` for the offline schedule.
+- Preserve separate storage, stateless audio and credits in `templates/arbitrations.html`. Unknown grades use `?`. Offline schedule uses `tools/arbitration-schedule.js` and `data/arbitrations.js`.
 
 ## Bounties, drops and Invigorations
 <!-- for: bounties drops invigorations -->
@@ -88,10 +88,10 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 ## Site checks
 <!-- for: site -->
 
-1. Use `npm run dev` for edits or `npm run preview` after setup for offline behavior. Isolate sign-in fixtures. Include `startup` for startup work and `browser` for matrix changes, shards or retries.
-2. Run `npm run check` (build and validation) and `python3 scripts/test_catalogs.py` with `beautifulsoup4==4.14.3`.
-3. Set up with `npm ci --ignore-scripts` and `npx playwright install --with-deps chromium`. After building run `node scripts/browser.mjs --tool <id>`. Build `node scripts/production.mjs` before `--dist`. Run **both** `npm test` and `npm run production`. Check both account modes from narrow iPhone to native 4K and cross-tab preferences. Identify simulations.
-4. Require exact push `verify` covering build, browsers, accounts, migration and both manifests. Check `portau.yml` and `coin-browsers.yml` for matching paths including tests. Skip filtered and main-only jobs on candidates. Hosting can trail development commits.
+1. Check Cloudflare builds, jobs and redirects. Isolate sign-in fixtures. Use `npm run dev` or offline `npm run preview`. Include `startup` or `browser` for startup, matrix, shard or retry work.
+2. Set up `npm ci --ignore-scripts`, `npx playwright install --with-deps chromium` and `beautifulsoup4==4.14.3`. Run `npm run check`, `python3 scripts/test_catalogs.py` and `node scripts/browser.mjs --tool <id>`. Build `node scripts/production.mjs` before `--dist`.
+3. Run **both** `npm test` and `npm run production`. Append `-- --parallel` for concurrent local widths. Check both account modes from narrow iPhone to native 4K and cross-tab preferences. Identify simulations.
+4. Require exact push `verify` for build, browsers, accounts, migration and both manifests. Check matching `portau.yml` and `coin-browsers.yml` paths including tests. Expect filtered and main-only skips on candidates. Hosting can trail development commits.
 
 ## Startup and account performance
 <!-- for: startup -->
@@ -104,6 +104,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: browser widescreen -->
 
 - Run `node accounts/browser.mjs --audit-layout` for the optional guest and signed-in language sweep in `scripts/browser/locale-layout.mjs`. It rebuilds the optimized root site. Run it separately from other commands that use `dist/`.
+- On capable machines, `node scripts/browser.mjs --parallel` runs each width in its own context alongside the sitewide and layout checks. It works with `--tool`, `--dist` and `--metrics`. Avoid `--parallel` with a shard, `--wide` or a shared `PORTAU_TEST_ORIGIN`. Keep the serial default for constrained machines.
 - `scripts/browser/plan.mjs` defines the matrix. Each build runs every tool in order at every functional size. Only independent browser contexts run concurrently. The smallest size also runs the separate layout suite. Reproduce a job with `node scripts/browser.mjs --shard 1440 --metrics` and add `--dist` for the minified build. Preserve shared state through offline reloads. Failure traces are grouped by build, width and attempt.
 - After building the site and running `node accounts/build.mjs`, use `node accounts/browser.mjs --shard sync` for a focused account run. The other groups are `profiles` and `upgrades`. Keep the headed Chromium environment from `accounts.yml` for native notification tests. Omitting `--shard` runs the original complete sequence in either runner. Update `scripts/check-browser-plan.mjs` with any coverage changes.
 - Account and migration tests cover isolated frames, alerts, bookmarks, worker retirement, per-device opt-out, offline rollout and recovery. Review failure summaries before opening traces.
@@ -111,8 +112,8 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 ## Measuring changes
 <!-- for: performance -->
 
-- Compare `node scripts/context.mjs arbitrations --measure` and full versus focused `node scripts/browser.mjs --metrics` on one build. Add `--tool arbitrations` for the focused run. Source bytes bound full reads. Manifest bytes measure default output. Count UTF-8 excerpt bytes for connectors.
-- Measure context on identical work, including the guide, excerpts and diagnostics. Compare raw and compact output from the same run. Record the tokenizer. Separate elapsed time, text volume and billing. For CI timings read `--guide ci`.
+- Compare `node scripts/context.mjs arbitrations --measure` and `node scripts/browser.mjs --metrics` with and without `--tool arbitrations` on one build. Separate source, manifest and UTF-8 excerpt bytes.
+- Compare the same work, excerpts and failures. Count each version’s instructions. Compare raw and summarized logs from one run. Name the tokenizer. Separate time, text and billing. See `--guide ci` for CI timings.
 
 ## CI timing
 <!-- for: ci -->
@@ -129,9 +130,13 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 - Manual runs and catalog candidates use the full release checks. The four-hour retry compares `main` with the hosting branch. When only development files differ or the refs match, it checks both public bundles against local manifests. Failed verification or pending site changes trigger the full recovery path.
 - `scripts/watch_patches.py` checks patches every two hours. The four-hour catalog workflows use `scripts/build_drop_database.py` and `scripts/build_loadout_catalog.py`. They stage a temporary candidate, run the shared release workflow and use `scripts/check-refresh.sh` to verify parent and paths before promotion. Preserve retries for concurrent changes and failed publications.
 
-For a combined feature and approved release, prepare the final version and translations on the candidate before the complete pass. Use focused checks during editing. Keep required local commands, candidate CI and main deployment checks separate. If any tested input changes, recheck it. Distinguish the tested revision, main, hosting, verified production and redirects.
+For an approved release, prepare the final version and translations on the candidate before the complete pass. Use focused checks during editing. Keep required local commands, candidate CI and main deployment checks separate. If any tested input changes, recheck it. Distinguish the tested revision, main, hosting, verified production and redirects.
 
 ## Source index
+
+- **Tools (18)** dashboard riven weekly fissures arbitrations bounties drops teshin circuit gunco nightwave loadout relic coin duplicate ehp invigorations portau <!-- context:Tools -->
+- **Shared topics (12)** widescreen themes timezone preferences translations accounts sharing development release offline hub feedback <!-- context:Shared topics -->
+- **Locales (16)** en ar es pt fr ru de it pl zh ja ko tr uk th zh-Hant <!-- context:Locales -->
 
 Start with `node scripts/context.mjs <topic> [section]`. Use a tool ID from `tools.json` or a shared topic such as `translations`, `preferences`, `offline` or `release`. Try `dashboard feeds`, `riven sharing`, `bounties rewards`, `fissures sharing`, `teshin alerts`, `loadout import` or `weekly writes`. Add `--index` for function locations. Keep `scripts/owners.mjs` current and validate its anchors with `node scripts/context.mjs --check`.
 

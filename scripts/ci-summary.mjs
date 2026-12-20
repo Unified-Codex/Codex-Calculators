@@ -1,5 +1,6 @@
-// One read of public Actions metadata. Never dispatch, rerun or deploy from here.
+// Read public Actions metadata. Never dispatch, rerun or deploy from here.
 import {createHash} from 'node:crypto';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 
 const base='https://api.github.com/repos/Unified-Codex/Codex-Calculators/actions/';
@@ -46,9 +47,9 @@ function failure(job){
 
 // 0 means the reported workflows succeeded, 2 means pending or missing, 1 means failure.
 // Explicitly distinguish a skipped rollout from the individual deployment steps.
-export async function checkPush(sha,branch,previous,request=get){
+async function readPush(sha,branch,previous,request){
   if(!/^[0-9a-f]{40}$/.test(sha)||!/^(?:main|(?:codex|release)\/[\w./-]+)$/.test(branch))
-    throw Error('Usage: node scripts/ci-summary.mjs <full SHA> <branch> [previous state]');
+    throw Error('Usage: node scripts/ci-summary.mjs <full SHA> <branch> [previous-state|--wait]');
   const params=new URLSearchParams({event:'push',head_sha:sha,branch,per_page:100});
   const runs=complete(await request('runs?'+params),'workflow_runs')
     .filter(run=>run.event==='push'&&run.head_sha===sha&&run.head_branch===branch).sort(byId);
@@ -79,6 +80,15 @@ export async function checkPush(sha,branch,previous,request=get){
   const body=lines.join('\n');
   const key=createHash('sha256').update([sha,branch,body].join('\n')).digest('hex').slice(0,10);
   return {code,key,text:code===2&&key===previous?'Pending, unchanged':body+'\n'+sha.slice(0,8)+' '+branch+' · state '+key};
+}
+// Keep a full final report even if the pending state never changed.
+export async function checkPush(sha,branch,option,request=get,delay=sleep){
+  if(option!=='--wait')return readPush(sha,branch,option,request);
+  for(let retries=10;;retries--){
+    const result=await readPush(sha,branch,undefined,request);
+    if(result.code!==2||!retries)return result;
+    await delay(60000);
+  }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{

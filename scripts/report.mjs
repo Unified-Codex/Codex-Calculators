@@ -95,16 +95,18 @@ export function checkStatus(ids,root='test-results'){
   return {code:failure||(pending?2:0),text:lines.join('\n')};
 }
 
-function commands([name,...args]){
+export function commands([name,...args],platform=process.platform){
   if(name==='development'&&!args.length)return [[process.execPath,'--test',...developmentTests],
     [process.execPath,'scripts/context.mjs','--check']];
   // Only fixed npm targets can reach the Windows command interpreter.
-  if(['check','test','production'].includes(name)&&!args.length){
-    const task=name==='test'?'test':'run '+name;
-    return process.platform==='win32'?[['cmd.exe','/d','/c','npm.cmd '+task]]:[['npm',...task.split(' ')]];
+  if(['check','test','production'].includes(name)){
+    const parallel=name!=='check'&&args.length===1&&args[0]==='--parallel';
+    if(args.length&&!parallel)throw Error('Only test and production accept --parallel');
+    const task=(name==='test'?'test':'run '+name)+(parallel?' -- --parallel':'');
+    return platform==='win32'?[['cmd.exe','/d','/c','npm.cmd '+task]]:[['npm',...task.split(' ')]];
   }
   if((name==='--test'&&args.length)||name?.endsWith('.mjs'))return [[process.execPath,name,...args]];
-  throw Error('Usage: node scripts/report.mjs development|check|test|production|--test <files>|<script.mjs> [args]|--status <id> ...');
+  throw Error('Usage: node scripts/report.mjs development|check|test [--parallel]|production [--parallel]|--test <files>|<script.mjs> [args]|--status <id> ...');
 }
 
 export function run(args){
