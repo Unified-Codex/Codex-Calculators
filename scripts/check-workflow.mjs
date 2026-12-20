@@ -83,9 +83,10 @@ test('combined briefs include each source, check and guide once and can focus on
 
 test('filtered function names and mapped line ranges give bounded, exact source context',()=>{
   const index=contextText(['accounts','--index','MERGE']);
-  assert.match(index,/accounts\/preferences\.mjs merge:\d+/);
+  const entry=index.match(/^accounts\/preferences\.mjs .*?\bmerge:(\d+)\b/m);
+  assert(entry,'Expected an exact merge entry among the matching functions');
   assert(!index.includes('validSnapshot'));
-  const n=Number(index.match(/merge:(\d+)/)[1]);
+  const n=Number(entry[1]);
   const excerpt=contextText(['--lines','accounts/preferences.mjs:'+n+'-'+(n+1),'tools/weekly.js:1']);
   assert.match(excerpt,/export function merge\(/);
   assert.equal(excerpt.split('\n').length,5);

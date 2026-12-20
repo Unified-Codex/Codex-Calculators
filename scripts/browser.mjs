@@ -418,6 +418,12 @@ async function checkTools(){
         const label=document.querySelector('#versionBtn').getAttribute('aria-label');
         if(!label.includes(self.CODEX_DISPLAY_VERSION||self.CODEX_VERSION)||
           lang!=='en'&&label.includes('open patch notes'))failed.push('version');
+        // Check the displayed translation, excluding the optional English details.
+        const latest=JSON.parse(document.getElementById('patchNotesData').textContent)[0];
+        const expected=lang==='en'?latest.content:latest.translations?.[lang];
+        const card=[...document.querySelectorAll('#patchNotesList .patch-note')].find(note=>
+          note.querySelector('h3').firstChild.textContent.trim().endsWith(' '+latest.version));
+        if(!expected||card?.querySelector(':scope > p')?.textContent!==expected)failed.push('latest patch note');
         return failed;
       },registry);
       assert.deepEqual(issues,[],lang+' home translations');
