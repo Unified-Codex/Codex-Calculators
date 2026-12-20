@@ -77,7 +77,7 @@ for(const type of ['navigate','reload']){
 function accountHints(query='',remembered='1',onLine=true,frame=false,opening){
   const window=Object.assign(new EventTarget(),{isSecureContext:true});
   const url=new URL(query,'https://example.test/'),links=[];
-  const document={querySelector:key=>({content:key.includes('accounts')?'https://accounts.invalid':'10.5.1'}),createElement:()=>({}),
+  const document={querySelector:key=>({content:key.includes('accounts')?'https://accounts.invalid':'10.5.1',dataset:{shell:opening?.shell}}),createElement:()=>({}),
     head:{append:link=>links.push(link.href)}};
   const localStorage={getItem(key){
     assert.equal(key,'codex-account-enabled-v1');
@@ -102,8 +102,19 @@ function accountHints(query='',remembered='1',onLine=true,frame=false,opening){
     opening.request=opts;
     return Promise.resolve(new Response('{}',{headers:{'Cache-Control':opening.policy??'private, no-store'}}));
   }
-  vm.runInNewContext(read('js/account-hints.js'),{window,parent:frame?{}:window,location:url,URLSearchParams,
-    navigator,localStorage,document,fetch,BroadcastChannel,crypto:webcrypto,AbortController,AbortSignal});
+  class MessageChannel{
+    constructor(){
+      assert(frame&&opening?.shell&&!opening.port);
+      opening.port=this.port1={close(){opening.closed=true}};
+      opening.transfer=this.port2={};
+    }
+  }
+  const parent=frame?{postMessage(data,origin,ports){
+    assert.equal(origin,url.origin);assert.equal(ports.length,1);assert.equal(ports[0],opening.transfer);
+    assert.deepEqual({...data},{preload:url.hash.slice(1),version:'10.5.1'});
+  }}:window;
+  vm.runInNewContext(read('js/account-hints.js'),{window,parent,location:url,URL,URLSearchParams,
+    navigator,localStorage,document,fetch,BroadcastChannel,MessageChannel,crypto:webcrypto,AbortController,AbortSignal});
   if(opening)Object.assign(opening,{window,document,navigator,clear:()=>{remembered=null}});
   return links;
 }
@@ -153,6 +164,19 @@ assert.deepEqual(accountHints('?_codex_frame=10.5.1#invalid','1',true,true),[]);
 assert.deepEqual(accountHints('?_codex_frame=10.5.1#'+'a'.repeat(36),'1',true,true),['./js/generated-bridge.js?v=10.5.1']);
 assert.deepEqual(accountHints('?_codex_frame=10.5.1&_codex_preload=1#'+'a'.repeat(36),'1',true,true),
   ['./js/generated-bridge.js?v=10.5.1',...calculatorFiles]);
+for(const data of [true,false,1,'yes',{path:'js/generated-home.js'},null]){
+  const shell='e'.repeat(24),trial={shell};
+  const link='?_codex_frame=10.5.1&_codex_build='+shell+'#'+'b'.repeat(36);
+  const files=accountHints(link,'1',true,true,trial);
+  const bridge=['./js/generated-bridge.js?v=10.5.1'];
+  assert.deepEqual(files,bridge);
+  trial.port.onmessage({data});
+  assert(trial.closed);
+  assert.deepEqual(files,data===true?[...bridge,...calculatorFiles]:bridge);
+  const stale={shell:'f'.repeat(24)};
+  assert.deepEqual(accountHints(link,'1',true,true,stale),bridge);
+  assert(!stale.port);
+}
 
 const alertScopes=Object.keys(globalThis.codexAlertTools);
 const scope='https://example.test/Codex-Calculators/',home=scope+'index.html',url=scope+'data/drops.json';

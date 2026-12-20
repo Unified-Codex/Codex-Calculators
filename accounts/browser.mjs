@@ -1434,10 +1434,16 @@ async function checkInstalledLinks(){
       await cold.route(url=>![origin,site,newOrigin].includes(url.origin),r=>r.abort());
       const tab=await cold.newPage();
       await tab.route(origin+'/api/load',async route=>{await release.promise;await route.continue()});
+      // The public hint must not wait for the bridge download, which can
+      // cost another round trip on an empty mobile cache.
+      await tab.route(url=>url.pathname.endsWith('/js/generated-bridge.js'),async route=>{
+        await release.promise;await route.continue();
+      });
       const hint=tab.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/js/generated-home.js'));
-      await tab.goto(destination+'?tool=home',{waitUntil:'domcontentloaded'});
+      await tab.goto(destination+'?tool=home',{waitUntil:'commit'});
       const sub=(await hint).frame();
       assert.notEqual(sub,tab.mainFrame());
+      await sub.waitForFunction(()=>!!document.body);
       assert(await sub.evaluate(()=>document.body.hidden&&!window.codexMemory&&!window.codexTools&&!window.codexStart));
       const wrapper=tab.locator('iframe[title="Unified Tools"]');
       urls.add(new URL(await wrapper.getAttribute('src'),destination).search);

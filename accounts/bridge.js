@@ -28,7 +28,6 @@ import {keys,tools,valid} from './preferences.mjs';
   // This channel accepts only one bounded batch of static bytes before
   // sign-in. Verify scripts here but never apply, execute or fetch anything.
   const stage=policy.includes("'sha256-")&&typeof window.codexPreload==='function';
-  let hinted=false;
   parent.postMessage({nonce,version,stage},new URL(location.href).origin,[port2]);
   function frameInset(value){
     if(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100)
@@ -36,17 +35,9 @@ import {keys,tools,valid} from './preferences.mjs';
   }
   port1.onmessage=async event=>{
     if(!event.data||typeof event.data!=='object'||Array.isArray(event.data)||event.ports.length)return;
-    if(Object.hasOwn(event.data,'preload')){
-      // A cold exact-build frame may fetch its own fixed prerequisites.
-      // Do not accept a URL, route, language or settings with this hint.
-      if(!stage||hinted||staged.size||event.data.preload!==true||Object.keys(event.data).length!==1)return;
-      hinted=true;
-      window.codexPreloadFrame?.();
-      return;
-    }
     if(Object.hasOwn(event.data,'assets')){
       const {assets}=event.data;
-      if(!stage||hinted||staged.size||Object.keys(event.data).length!==1||
+      if(!stage||staged.size||Object.keys(event.data).length!==1||
          !Array.isArray(assets)||!assets.length||assets.length>32)return;
       let size=0;
       const names=new Set();

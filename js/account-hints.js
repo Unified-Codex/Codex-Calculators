@@ -1,6 +1,6 @@
 // Hash-pinned production startup. The opaque frame only preloads public files.
 (()=>{
-  const version=document.querySelector('meta[name="riven-version"]').content;
+  const release=document.querySelector('meta[name="riven-version"]'),version=release.content;
   const params=new URLSearchParams(location.search);
   function hint(path,as){
     const link=document.createElement('link');
@@ -17,6 +17,17 @@
     if(params.get('_codex_frame')===version&&/^#[a-f0-9-]{36}$/.test(location.hash)){
       hint('js/generated-bridge.js','script');
       if(params.get('_codex_preload')==='1')calculator();
+      else if(release.dataset?.shell&&params.get('_codex_build')===release.dataset.shell){
+        // Ask while the bridge downloads. This one-bit hint cannot start
+        // scripts, supply a URL or receive any part of the account handoff.
+        const {port1,port2}=new MessageChannel();
+        port1.onmessage=({data})=>{
+          port1.close();
+          if(data===true&&!window.codexMemory)calculator();
+        };
+        window.addEventListener('load',()=>port1.close(),{once:true});
+        parent.postMessage({preload:location.hash.slice(1),version},new URL(location.href).origin,[port2]);
+      }
     }
     return;
   }

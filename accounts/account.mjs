@@ -591,14 +591,17 @@ function mount(route=target,retry=false,preparing=false) {
     frame.remove();
   };
   function connected(event) {
-    if(event.origin!=='null'||event.source!==frame.contentWindow||event.data?.nonce!==nonce||event.ports.length!==1)return;
+    if(event.origin!=='null'||event.source!==frame.contentWindow||event.ports.length!==1)return;
+    // This disposable hint port is separate from the authenticated bridge.
+    if(event.data?.preload===nonce){
+      if(cold&&build&&event.data.version===version)event.ports[0].postMessage(true);
+      event.ports[0].close();return;
+    }
+    if(event.data?.nonce!==nonce)return;
     window.removeEventListener('message',connected);
     if(!released){
       waiting=event;
-      if(event.data.version===version&&event.data.stage===true){
-        if(prepared.size)void stage(event);
-        else if(cold&&build)event.ports[0].postMessage({preload:true});
-      }
+      if(prepared.size&&event.data.version===version&&event.data.stage===true)void stage(event);
       return;
     }
     connect(event);

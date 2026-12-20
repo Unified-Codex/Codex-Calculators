@@ -207,8 +207,7 @@
       parent.postMessage({nonce:location.hash.slice(1)},new URL(location.href).origin,[port2]);
       port1.close();
     });
-    window.codexPreloadFrame=()=>frameFiles().forEach(preload);
-    if(params.get('_codex_preload')==='1')window.codexPreloadFrame();
+    if(params.get('_codex_preload')==='1')frameFiles().forEach(preload);
   }else if(parent===window&&!params.has('guest')&&
     (!/^#setup=/.test(location.hash)||(resume&&navigator.onLine&&window.codexRivenFragment(location.hash)))&&
     (params.has('account')||location.hash.startsWith('#finish=')||(resume&&navigator.onLine))){
