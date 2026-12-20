@@ -106,13 +106,15 @@ function patchMatchCount(total){
 function filterPatchNotes(){
   const terms=$('patchSearch').value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const searching=terms.length>0;
+  const results=$('patchSearchResults');
   $('patchNotesBrowse').hidden=searching;
-  $('patchSearchResults').hidden=!searching;
+  results.hidden=!searching;
   $('patchSearchStatus').hidden=!searching;
-  if(!searching){$('patchSearchResults').innerHTML='';return;}
+  if(!searching){results.innerHTML='';return;}
   const found=PATCH_SEARCH_INDEX.filter(item=>terms.every(term=>item.haystack.includes(term)))
     .sort((a,b)=>comparePatchNotes(b.note,a.note));
-  $('patchSearchResults').innerHTML=found.length?found.map(item=>patchCard(item.note,true)).join(''):'<p class="patch-search-empty">'+rivenUi('No matching patch notes. Try a different version or keyword.')+'</p>';
+  results.innerHTML=found.length?found.map(item=>patchCard(item.note,true)).join(''):'<p class="patch-search-empty">'+rivenUi('No matching patch notes. Try a different version or keyword.')+'</p>';
+  results.scrollTop=0;
   $('patchSearchStatus').textContent=patchMatchCount(found.length);
 }
 renderPatchNotes();

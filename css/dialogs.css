@@ -52,7 +52,7 @@
 .patch-micro-group[open] summary{border-color:#ad9adc}
 .patch-micro-group .micro-count{display:inline-block;min-width:23px;border-radius:999px;margin-left:6px;padding:1px 6px;background:#66538a;color:#fff;text-align:center;font-size:.75rem}
 .patch-micro-group .patch-note.micro{margin:0 0 8px}
-.patch-context{color:var(--mute);font-size:.75rem;margin:3px 0 7px;display:block}
+.patch-context{color:#ded0ff;font-size:.75rem;margin:3px 0 7px;display:block}
 #patchSearchResults>.patch-note{margin:0 0 10px}
 .older-notes-toggle{min-height:44px;margin:11px 0 13px}
 @media(max-width:480px){.version-dialog{padding:16px;max-height:90dvh}.patch-note.chapter,.patch-note.micro{padding:13px 12px}.patch-micro-group{margin-left:5px;padding-left:9px}.patch-level{font-size:.6rem}#olderPatchNotes{max-height:51dvh}}

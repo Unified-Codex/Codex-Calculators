@@ -351,6 +351,12 @@ async function checkTools(viewports=plan.functional){
     const versions=await $('#patchSearchResults h3').allTextContents();
     const position=v=>versions.findIndex(s=>s.startsWith('Version '+v));
     assert(position('6.6')>=0&&position('6.6')<position('6.23.2'),'Search must respect releaseOrder');
+    const results=$('#patchSearchResults');
+    assert(await results.evaluate(el=>{el.scrollTop=200;return el.scrollTop>0}),'Long search results scroll');
+    await $('#patchSearch').fill('10.');
+    assert(await results.evaluate(el=>el.scrollHeight>el.clientHeight&&el.scrollTop===0),'New searches start at the first patch note');
+    assert(await results.locator('.patch-context').first().evaluate(el=>
+      getComputedStyle(el).color===getComputedStyle(el.previousElementSibling).color),'Parent release stays legible on the dark patch card');
     await $('#patchSearch').fill('');
     await $('#versionClose').click();
     assert(await account.isVisible());
