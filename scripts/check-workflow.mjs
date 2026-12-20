@@ -6,7 +6,8 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
 import {checkPush} from './ci-summary.mjs';
-import {developmentTests,summarize} from './report.mjs';
+import {contextText} from './context.mjs';
+import {checkStatus,developmentTests,summarize} from './report.mjs';
 
 const cli=(file,args,cwd)=>spawnSync(process.execPath,[fileURLToPath(new URL(file,import.meta.url)),...args],{cwd,encoding:'utf8'});
 const context=(...args)=>cli('context.mjs',args);
@@ -25,15 +26,14 @@ test('briefs keep relevant instructions and default source paths without unrelat
     ['release','notes','CODEX_DISPLAY_VERSION'],['portau',null,'rematches']
   ]){
     const args=section?[topic,section]:[topic];
-    const result=context(...args,'--brief');
-    assert.equal(result.status,0,result.stderr);
-    assert(result.stdout.startsWith(context(...args).stdout));
-    assert(result.stdout.includes(expected),topic);
-    assert(!result.stdout.includes('## Source index'));
+    const result=contextText([...args,'--brief']);
+    assert(result.startsWith(contextText(args)));
+    assert(result.includes(expected),topic);
+    assert(!result.includes('## Source index'));
   }
   for(const [id,hint] of [['ui','RTL'],['performance','--metrics'],['site','npm run production'],
     ['browser','--audit-layout'],['extend','tools.json'],['ci','codex/benchmark/'],['startup','upgrades']]){
-    assert(context('--guide',id).stdout.includes(hint));
+    assert(contextText(['--guide',id]).includes(hint));
   }
   assert.notEqual(context('--guide','unknown').status,0);
   assert.equal(context('--check').status,0);
@@ -47,11 +47,56 @@ test('source searches use bounded literal snippets, including long translation l
   assert.match(result.stdout,/more matching lines/);
   const rows=result.stdout.trim().split('\n');
   assert(rows.length<=9&&rows.every(s=>s.length<270));
-  assert.match(context('weekly','writes','--find','.*unlikely.*').stdout,/No literal matches/);
-  assert.match(context('weekly','writes','--find','function transact').stdout,/tools\/weekly\.js:\d+/);
+  assert.match(contextText(['weekly','writes','--find','.*unlikely.*']),/No literal matches/);
+  assert.match(contextText(['weekly','writes','--find','function transact']),/tools\/weekly\.js:\d+/);
   for(const args of [['weekly','--find'],['weekly','--find',''],['weekly','--find','x'.repeat(121)],
     ['weekly','--brief','--index'],['weekly','missing','--brief'],['../','--find','cookie']])
-    assert.notEqual(context(...args).status,0);
+    assert.throws(()=>contextText(args),/Usage/);
+});
+
+test('combined briefs include each source, check and guide once and can focus on a literal',()=>{
+  const args=['accounts','--brief','sharing','preferences','timezone','ui','site'];
+  const result=context(...args);
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(result.stdout.trimEnd(),contextText(args));
+  for(const expected of ['accounts/browser.mjs','node scripts/build.mjs && node scripts/browser.mjs',
+    '## Sign-in, preferences and sync','## Friends, inbox and shared setups','## Interface and languages','## Site checks'])
+    assert.equal(result.stdout.split('\n').filter(s=>s.trim()===expected).length,1,expected);
+  assert.equal(contextText(['--guide','sharing','accounts','preferences']),contextText(['--guide','sharing']));
+  const sync=contextText(['accounts','sync','--brief','sharing']);
+  assert.match(sync,/accounts\/browser\.mjs:\d+  function checkActions/);
+  assert(!sync.split('\n').includes('accounts/browser.mjs'));
+  assert(sync.includes('--shard sync'));
+  for(const [id,section] of [['hub','routes'],['riven','tables'],['arbitrations','schedule']]){
+    const stats=JSON.parse(contextText([id,section,'--measure']));
+    assert.equal(stats.manifestBytes,Buffer.byteLength(contextText([id,section])+'\n'));
+    assert.equal(stats.files,Object.keys(stats.bytesByFile).length);
+  }
+  const search=contextText([...args,'--find','function merge(']);
+  assert.match(search,/accounts\/preferences\.mjs:\d+ .*function merge\(/);
+  assert(search.includes('revision checks')&&search.includes('npm run production'));
+  assert(!search.includes('accounts/worker.mjs'));
+  assert.equal(contextText(['riven']).split('data/riven-stats-and-weapons.js').length,2);
+  assert.throws(()=>contextText([...args,'typo']),/Unknown/);
+  assert.throws(()=>contextText(['--guide','ui','typo']),/Available guides/);
+});
+
+test('filtered function names and mapped line ranges give bounded, exact source context',()=>{
+  const index=contextText(['accounts','--index','MERGE']);
+  assert.match(index,/accounts\/preferences\.mjs merge:\d+/);
+  assert(!index.includes('validSnapshot'));
+  const n=Number(index.match(/merge:(\d+)/)[1]);
+  const excerpt=contextText(['--lines','accounts/preferences.mjs:'+n+'-'+(n+1),'tools/weekly.js:1']);
+  assert.match(excerpt,/export function merge\(/);
+  assert.equal(excerpt.split('\n').length,5);
+  const longFile='i18n/tools/weekly.js';
+  const long=read(longFile).split('\n').findIndex(line=>line.length>240)+1;
+  const clipped=contextText(['--lines',longFile+':'+long]).split('\n')[1];
+  assert(clipped.length===240&&clipped.endsWith('…'));
+  for(const spec of ['../AGENTS.md:1','.git/config:1','tools/weekly.js:0','tools/weekly.js:8-7',
+    'tools/weekly.js:100000','tools/weekly.js:1-49','tools/weekly.js:2-'])
+    assert.throws(()=>contextText(['--lines',spec]));
+  assert.throws(()=>contextText(['--lines','tools/weekly.js:1-48','tools/weekly.js:49']));
 });
 
 test('compact output includes skipped tests, warnings, measured coverage and failure locations',()=>{
@@ -62,10 +107,16 @@ test('compact output includes skipped tests, warnings, measured coverage and fai
   for(const hint of ['pass 15','skipped 2','missing fixture','17','393','485ms'])assert(brief.includes(hint),hint);
   assert(!brief.includes('fail 0'));
   assert.match(summarize('Public counter unavailable. Keeping previous snapshot.',0),/1 diagnostic\nPublic counter unavailable/);
+  assert.equal(summarize('ok 1 - retries a failed save\n# pass 1\n# skipped 1',0),'Exit 0 · pass 1 · skipped 1');
   const fail=summarize('warning: repeated\n'.repeat(12)+'Error: first failure\n'+
     'at runner.mjs:1\n'.repeat(20)+'Trace: test-results/example.zip\n'+'more details\n'.repeat(100),7);
   assert.match(fail,/FAILED \(exit 7\)/);
   assert(fail.includes('first failure')&&fail.includes('example.zip'));
+  const stage=summarize('warning: repeated\n'.repeat(12)+'warning: other\n'+
+    'dist 1440px · riven · missing panel\ndist 393px · riven · missing panel\nat riven (scripts/browser/riven.mjs:12:3)\n'+
+    'Trace: test-results/trace.zip\n'+'later checks passed\n'.repeat(20),1);
+  for(const hint of ['other','1440/393px · riven','riven.mjs:12','trace.zip'])assert(stage.includes(hint),hint);
+  assert(!stage.includes('later checks'));
 });
 
 test('the local runner keeps raw output, literal arguments and the real exit code',t=>{
@@ -76,7 +127,7 @@ test('the local runner keeps raw output, literal arguments and the real exit cod
   const failed=cli('report.mjs',['demo file.mjs','a b & c'],dir);
   assert.equal(failed.status,7,failed.stderr);
   assert(failed.stdout.includes('Error: example')&&failed.stdout.length<1100);
-  const locate=result=>join(dir,result.stdout.trim().split(' · ').at(-1));
+  const locate=result=>join(dir,result.stdout.split(/\r?\n/)[0]);
   const full=readFileSync(locate(failed),'utf8');
   assert(full.includes('a b & c')&&full.includes('Error: example')&&full.length>25000);
   writeFileSync(join(dir,'pass.mjs'),"console.log('OK')");
@@ -84,9 +135,32 @@ test('the local runner keeps raw output, literal arguments and the real exit cod
   assert.equal(passed.status,0,passed.stderr);
   assert.notEqual(locate(passed),locate(failed));
   assert.match(readFileSync(locate(passed),'utf8'),/^OK/);
+  const id=result=>result.stdout.match(/check-(\w{6})/)[1];
+  const mixed=cli('report.mjs',['--status',id(passed),'check-'+id(failed)],dir);
+  assert.equal(mixed.status,7);
+  for(const hint of [id(passed),id(failed),'Exit 0','exit 7','Error: example'])assert(mixed.stdout.includes(hint),hint);
   assert.notEqual(cli('report.mjs',['test','unexpected'],dir).status,0);
   assert.notEqual(cli('report.mjs',['--test'],dir).status,0);
   assert.equal(readdirSync(join(dir,'test-results')).length,2);
+});
+
+test('status rechecks partial logs without executing commands or inferring success',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'unified-status-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const open=mkdtempSync(join(dir,'check-')),key=open.slice(-6);
+  writeFileSync(join(open,'output.log'),'# pass 7\nsource 393x900 · 18 tools passed\nstarting 4K\n');
+  const partial=checkStatus([key],dir);
+  assert.equal(partial.code,2);
+  assert.match(partial.text,/No exit recorded · pass 7 · 1 browser size\nstarting 4K/);
+  const failed=mkdtempSync(join(dir,'check-'));
+  writeFileSync(join(failed,'output.log'),'warning: sample');
+  writeFileSync(join(failed,'result.json'),'{"status":7}');
+  assert.equal(checkStatus([key,failed.slice(-6)],dir).code,7);
+  writeFileSync(join(open,'result.json'),'{}');
+  assert.equal(checkStatus([key],dir).code,1);
+  writeFileSync(join(open,'result.json'),'{"status":0}');
+  assert.equal(checkStatus([key],dir).code,0);
+  for(const args of [[],['../bad'],['demo.mjs']])assert.match(checkStatus(args,dir).text,/Usage:/);
 });
 
 const sha='b'.repeat(40);
@@ -153,4 +227,50 @@ test('failures, cancellations and skipped publish steps stay visible',async()=>{
   const skipped=await checkPush(sha,'main',null,fixture([{...good,name:'publish',steps:[{name:'Deploy Pages',conclusion:'skipped'}]}]));
   assert.equal(skipped.code,1);
   assert.match(skipped.text,/review Deploy Pages/);
+});
+
+test('CI reads fresh job lists concurrently and ignores order-only changes',async()=>{
+  const running={status:'in_progress',conclusion:null};
+  const skipped={status:'completed',conclusion:'skipped'};
+  const others=['Portau multiplayer','Coin animation browser checks','Extra checks']
+    .map((name,i)=>({...push,name,id:58+i}));
+  let done=false,reverse=false,active=0,peak=0,reads=0;
+  async function get(path){
+    const state=done?good:running;
+    if(path.startsWith('runs?')){
+      const runs=[{...push,...state},...others];
+      return {workflow_runs:reverse?runs.reverse():runs,total_count:runs.length};
+    }
+    reads++;
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setImmediate(resolve));
+    active--;
+    const jobs=path.includes('/57/')?[{id:1,name:'build',...state},
+      {id:2,name:'deploy-root',...skipped},{id:3,name:'publish',...skipped}]:[{id:4,name:'other',...good}];
+    return {jobs:reverse?jobs.reverse():jobs,total_count:jobs.length};
+  }
+  const first=await checkPush(sha,'main',null,get);
+  assert.equal(first.code,2);
+  assert.equal(peak,3);
+  reverse=true;
+  assert.equal((await checkPush(sha,'main',first.key,get)).text,'Pending, unchanged');
+  done=true;
+  const final=await checkPush(sha,'main',first.key,get);
+  assert.equal(final.code,0);
+  assert.match(final.text,/skipped deploy-root, publish/);
+  assert.equal(reads,12);
+});
+
+test('CI names failing steps compactly and rejects partial job lists',async()=>{
+  const step=name=>({name,conclusion:'failure'});
+  const result=await checkPush(sha,'main',null,fixture([
+    {id:12,name:'browser',status:'completed',conclusion:'failure',steps:[
+      {...good,name:'checkout'},step('Run\n browser'),{name:'cleanup',conclusion:'skipped'},
+      step('x'.repeat(1000)),step('third')]}
+  ]));
+  assert.equal(result.code,1);
+  assert.match(result.text,/browser failure #12 \(Run browser, x{96}, \+1 more\)/);
+  assert.doesNotMatch(result.text,/checkout|cleanup|third/);
+  await assert.rejects(checkPush(sha,'main',null,path=>path.startsWith('runs?')?
+    fixture([])(path):{jobs:[],total_count:1}),/Incomplete GitHub jobs/);
 });

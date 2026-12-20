@@ -1,33 +1,26 @@
 # Unified Tools
 
-[Unified Tools](https://unified-tools.com/) is the only app. The www host and Pages forward legacy links. Pages also serves `stop-alerts.html`.
+Only [unified-tools.com](https://unified-tools.com/) hosts the app. www and Pages forward links. Pages serves `stop-alerts.html`.
 
-## Start
+- Verify root, GitHub origin (`Unified-Codex/Codex-Calculators`), status, branch and HEAD. Compare with live main and hosting/unified-tools. For site changes check Cloudflare builds, jobs and redirects.
+- Preserve branches, edits and staging. Continue related work or branch `codex/` or `release/` from live main. If checkout or auth fails, use GitHub, a pinned SHA, current guide, `scripts/owners.mjs` and tree updates with `expected_sha`. Never force.
+- Run `node scripts/context.mjs --sync-agents` now and before commits. Only these lists regenerate. Never commit just to refresh.
 
-- Verify root, origin (`Unified-Codex/Codex-Calculators`), branch, HEAD and status. Compare with GitHub or `git ls-remote origin refs/heads/main refs/heads/hosting/unified-tools`. Check current Cloudflare builds, jobs and redirects for site changes.
-- Continue related work on its branch. Otherwise start `codex/<name>` or `release/<name>` at live main. Preserve local work, staging and branches. If checkout or authentication fails, use GitHub. Pin the base SHA, read this guide and relevant `scripts/owners.mjs` entries, create a tree and use non-forced updates with `expected_sha`.
-- Run `node scripts/context.mjs --sync-agents` at start and before committing. Only these lists are generated. Follow changes through consumers, tests and workflows. Maintain affected docs, anchors and checks together. Stop refreshing once stable. Inspect repeated issues manually. Never start a commit cycle for a list refresh alone.
+- **Tools (18)** dashboard riven weekly fissures arbitrations bounties drops teshin circuit gunco nightwave loadout relic coin duplicate ehp invigorations portau <!-- context:Tools -->
+- **Shared topics (12)** widescreen themes timezone preferences translations accounts sharing development release offline hub feedback <!-- context:Shared topics -->
+- **Locales (16)** en ar es pt fr ru de it pl zh ja ko tr uk th zh-Hant <!-- context:Locales -->
 
-- **Tools (18)** `dashboard`, `riven`, `weekly`, `fissures`, `arbitrations`, `bounties`, `drops`, `teshin`, `circuit`, `gunco`, `nightwave`, `loadout`, `relic`, `coin`, `duplicate`, `ehp`, `invigorations`, `portau` <!-- context:Tools -->
-- **Shared topics (12)** `widescreen`, `themes`, `timezone`, `preferences`, `translations`, `accounts`, `sharing`, `development`, `release`, `offline`, `hub`, `feedback` <!-- context:Shared topics -->
-- **Locales (16)** `en`, `ar`, `es`, `pt`, `fr`, `ru`, `de`, `it`, `pl`, `zh`, `ja`, `ko`, `tr`, `uk`, `th`, `zh-Hant` <!-- context:Locales -->
+## Work
 
-## Keep context small
+- Follow `node scripts/context.mjs <topic> [section] --brief [topics/guides]`. Include `ui` for interfaces/languages, `performance` for context/speed, `accounts` or `sharing` as applicable. Append `--find "literal"` or use `--index [name]`, then `--lines file:start-end`.
+- Target >50% fewer tokens including instructions, excerpts and failures. Reuse stable evidence. Crop visuals and inspect recurring issues manually. Keep updates brief. Separate handoffs with goal, constraints, branch/SHA, changes, checks and next step.
+- [Edit sources](docs/DEVELOPMENT.md#source-index), rebuild and update consumers, docs, anchors, tests and workflows. Avoid dumping generated files, data or artwork.
+- Preserve locales, routes, keys, saves and aggregate GoatCounter. AI Disclaimer edits require explicit owner request and approved wording and translations. Keep guests local and signed-in frames opaque and memory-only. Validate both channel ends and revisions. Never cache private responses. Disposable fixtures only. No new tracking, credentials, real feedback or payments. Test known values. Only guarantees reach 100%.
 
-- Target over 50% less context for equivalent work. Count instructions, excerpts and reports, including failures. Preserve all checks. Reuse verified facts until inputs change. Hand off unrelated work separately with goal, constraints, branch/SHA, changes, checks and next step.
-- Start with `node scripts/context.mjs <topic> [section] --brief`. Follow its instructions. Use `--find "literal"` or `--index`, then expand around matches. See the [source index](docs/DEVELOPMENT.md#source-index). Edit sources and rebuild. Avoid dumping generated files, artwork, catalogs or translation tables.
-- Use [compact checks](README.md#compact-checks), e.g. `node scripts/report.mjs test`. Inspect warnings, skips, failures and traces in the local log. Never log secrets. Filter GitHub responses or use `node scripts/ci-summary.mjs <sha> <branch> [previous-state]`. Recheck pending jobs at sensible intervals. Prefer targeted assertions and cropped visuals. Expand when needed. Report milestones and changes briefly.
+## Delivery
 
-## Protect users
-
-- Run `node scripts/context.mjs --guide ui` for UI or language changes. Preserve all locales, routes, storage keys and saves. Only edit the AI Disclaimer on explicit owner request, limited to approved wording and translations.
-- Keep guests local and signed-in calculators in opaque frames with memory-only storage. Validate both channel ends and revisions. Never cache private responses. Read `accounts` or `sharing` briefs as applicable. Preserve aggregate GoatCounter. Use disposable fixtures. No new tracking, credentials, real feedback or payments.
-- Test formulas against known values. Only guarantees reach 100%.
-
-## Verify and deliver
-
-- Use Node 22+. Follow `scripts/release-scope.mjs` and `.github/workflows/verify-translations.yml` for the entire change. Unknown paths or missing history require full checks. Read `node scripts/context.mjs --guide performance` for context or performance work.
-- Development only — run `node scripts/report.mjs development`, syntax-check changed JS helpers and run applicable unit or catalog tests. Verify the push's `changes` job. Skip publication and version bumps. Test new allowlist entries alone and in mixed changes.
-- Site or mixed — follow `node scripts/context.mjs --guide site`. For an approved release follow the `release` brief and prepare the version and translated notes before final validation. Never substitute focused tests for required suites.
-- **Automatically commit and push the candidate.** Review the diff, stage only intended files and check CI on the exact push SHA and branch. Resolve failures from the change. Report tested SHA and gaps.
-- **Production and DNS require specific owner approval.** Require full site verification and both manifests. Recheck live main. Integrate and retest if it moved. Fast-forward only to the tested SHA. Never force-push. Verify deployment and public files.
+- Node 22+. Apply `scripts/release-scope.mjs` and `.github/workflows/verify-translations.yml` to all changes. Unknown paths or missing history require full checks. Inspect [compact logs](README.md#compact-checks) for warnings, skips, failures and traces. Never log secrets.
+- For development only, run `node scripts/report.mjs development`, check changed JS syntax, applicable unit/catalog tests and push job `changes`. Test allowlist additions alone and mixed. No publication or version bump.
+- For site or mixed changes include `site`. For approved releases follow `release` and prepare version and translated notes before final validation. Keep all suites.
+- Review, stage intended files only, **automatically commit and push candidates**. Check exact SHA/branch via filtered GitHub or `scripts/ci-summary.mjs`. Space out pending checks. Fix regressions. Report tested SHA and gaps.
+- **Production and DNS require specific owner approval.** Require full verification and both manifests. Recheck main, integrate and retest changes. Fast-forward only to tested SHA. Verify deployment and public files.
