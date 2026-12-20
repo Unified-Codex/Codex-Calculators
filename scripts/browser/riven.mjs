@@ -9,6 +9,12 @@ export default async function riven({$,page,wait}){
   assert.match(await $('#res').innerText(),/16\.9%/);
   assert(await page.evaluate(()=>decodeRivenCode(encodeRivenCode(setupSnapshot())).rank===0));
   await $('#bb').click();
+  const aligned=await page.evaluate(()=>{
+    const box=id=>document.getElementById(id).getBoundingClientRect();
+    const sameEdges=(a,b)=>Math.abs(a.left-b.left)<1&&Math.abs(a.right-b.right)<1;
+    return sameEdges(box('bp'),box('bb'))&&sameEdges(box('bt'),box('bf'));
+  });
+  assert(aligned,'Base stat panel must match its toggle and the table must span the category controls');
   const crit=$('#res .card').filter({has:page.getByText('Critical Chance',{exact:true})});
   await crit.locator('.grade-toggle').click();
   await rank.selectOption('4');
