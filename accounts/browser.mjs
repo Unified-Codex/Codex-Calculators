@@ -1652,6 +1652,19 @@ async function checkCached(viewport){
       await cached.setOffline(true);
       try{await checkOfflineLanguages(returning.frameLocator('iframe[title="Unified Tools"]'))}
       finally{await cached.setOffline(false)}
+      // Warm direct links prepare the public tool while Auth is still in
+      // flight. The first visible frame should already use the Auto locale.
+      await returning.addInitScript(()=>{
+        Object.defineProperty(navigator,'languages',{configurable:true,value:['ar']});
+        if(parent!==window)addEventListener('codex-launch-ready',()=>{
+          window.firstLanguage=[document.documentElement.lang,document.documentElement.dir,window.codexResolvedLanguage()];
+        },{once:true});
+      });
+      await returning.goto(pages+'?tool=dashboard');
+      await returning.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
+      const dashboard=returning.frameLocator('iframe[title="Unified Tools"]');
+      assert.deepEqual(await dashboard.locator('body').evaluate(()=>window.firstLanguage),['ar','rtl','ar']);
+      assert.equal(await dashboard.locator('#dashGrid .dash-card').count(),20);
     }
   }finally{await returning.close()}
   // Corrupt one script in the disposable browser only. A verified repair must

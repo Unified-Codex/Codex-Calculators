@@ -122,6 +122,16 @@
       });
       observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-busy']});
     });
+    // A cached tool may finish just before its selected language. Let the
+    // picker apply the pack before revealing the frame. A stalled request
+    // must still leave a usable English fallback and a working picker.
+    const picker=document.getElementById('rivenLanguage');
+    if(picker?.hasAttribute('aria-busy'))await new Promise(resolve=>{
+      function finish(){clearTimeout(timer);observer.disconnect();resolve()}
+      const observer=new MutationObserver(()=>{if(!picker.hasAttribute('aria-busy'))finish()});
+      const timer=setTimeout(finish,250);
+      observer.observe(picker,{attributes:true,attributeFilter:['aria-busy']});
+    });
     window.codexLaunchComplete();
   }
   async function calculatorStyles(){

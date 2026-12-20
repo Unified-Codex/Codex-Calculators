@@ -98,7 +98,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 
 - See `node scripts/context.mjs offline startup` and README for the startup benchmark. Vary identity, settings and token refresh independently. Keep one verified load on ordinary returns and discard pending replies on a guest transition or login change. Check the production handoff with the `upgrades` shard.
 - A first install waits for readiness or three seconds. Test a first-session disconnect, ordinary and forced reloads, deferred and accepted updates and same-version catalog changes. Only the exact public frame build gets a short browser cache lifetime. Verify the root and index validators in `hosting/check-runtime.sh`.
-- Keep English in home and load one pack after resolving the guest or verified account language. Edit the reviewed dictionaries in `scripts/locales.mjs`’s source list. Check every offline switch, including Auto and RTL.
+- Keep English in home and load one pack after resolving the guest or verified account language. Only a verified handoff can prepare that pack in the parent. Check the first frame, Auto, RTL and offline switches. A stalled pack gets up to 250 ms after the tool is ready before the English fallback opens. Edit the dictionaries listed in `scripts/locales.mjs`.
 
 ## Browser matrix, shards and retries
 <!-- for: browser widescreen -->

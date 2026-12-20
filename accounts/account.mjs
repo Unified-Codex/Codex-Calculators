@@ -679,6 +679,13 @@ function mount(route=target,retry=false,preparing=false) {
       if(key==='riven-language-preference')language(value);
       schedule();
     };
+    // Only a verified handoff knows the account language. Start this public
+    // cache read now so a prepared tool cannot outrun its translations.
+    const lang=document.documentElement.lang;
+    if(navigator.serviceWorker?.controller&&lang!=='en'&&Object.hasOwn(languages,lang)){
+      const path='i18n/generated-'+lang+'.js';
+      prepared.set(path,readAsset(path));
+    }
     lastFrameInset=frameBottomInset();
     port.postMessage({...prefs,firstVisit,sharedRiven,publicName:publicName||'',portauSocialEnabled:onNew,desktop:desktop.snapshot(),cachedAssets:!!navigator.serviceWorker?.controller,frameBottom:lastFrameInset});
     if(renewDue)port.postMessage({listenForActivity:true});

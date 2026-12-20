@@ -152,6 +152,8 @@ export default async function recovery(browser,url,viewport){
     // A preload can beat the home bundle. Make sure the picker is actually
     // restoring Japanese before the other tab changes its preference.
     await second.waitForFunction(()=>rivenLanguage.value==='ja'&&rivenLanguage.hasAttribute('aria-busy'),null,{timeout:8000});
+      // A stalled pack must still allow the fallback app to finish launch.
+      await second.waitForFunction(()=>window.codexLaunchReady&&document.documentElement.lang==='en');
     await page.selectOption('#rivenLanguage','en',{force:true});
     await second.waitForFunction(()=>document.documentElement.lang==='en'&&!rivenLanguage.hasAttribute('aria-busy'),null,{timeout:8000});
     await paused.continue();
