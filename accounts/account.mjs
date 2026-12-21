@@ -18,7 +18,7 @@ const tool=sharedRiven?'riven':entryQuery.get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
 // This override is public routing data. It never enters the synchronized settings.
 const requested=entryQuery.get('lang');
-let entryLanguage=target&&tool!=='home'&&entryQuery.getAll('tool').length===1&&entryQuery.getAll('lang').length===1&&
+let entryLanguage=target&&entryQuery.getAll('tool').length===1&&entryQuery.getAll('lang').length===1&&
   Object.hasOwn(languages,requested)?requested:null;
 const languageQuery=()=>entryLanguage?'&lang='+entryLanguage:'';
 if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool)+languageQuery()+sharedRiven);

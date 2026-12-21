@@ -28,6 +28,7 @@
   // parameters and shared-Riven hash data instead of rewriting the whole URL.
   // Native links must also work from the context menu or a long press.
   const explicitGuest=new URLSearchParams(location.search).has('guest');
+  const initialLanguage=window.codexStart.entryLanguage;
   window.codexToolURL=id=>(window.codexMemory?'?account=1&':explicitGuest?'?guest=1&':'?')+'tool='+encodeURIComponent(id)+
     (!window.codexMemory&&!explicitGuest?'&lang='+window.codexResolvedLanguage():'');
   function routeParams(){
@@ -41,14 +42,13 @@
     const entry=window.codexStart.entryLanguage;
     if(entry)url.searchParams.delete('lang');
     if(view==='home'){
-      url.searchParams.delete('tool');
+      if(entry)url.searchParams.set('tool','home');
+      else url.searchParams.delete('tool');
       // Consume only the shared setup when leaving a direct link.
       if(hasSetup())url.hash=url.hash.slice(1).split('&').filter(part=>!part.startsWith('setup=')).join('&');
     }
-    else{
-      url.searchParams.set('tool',view);
-      if(entry)url.searchParams.set('lang',entry);
-    }
+    else url.searchParams.set('tool',view);
+    if(entry)url.searchParams.set('lang',entry);
     return url.pathname+url.search+url.hash;
   }
   function navigate(view){
@@ -84,7 +84,15 @@
   });
   document.querySelectorAll('[data-calc-back]').forEach(button=>button.addEventListener('click',()=>{syncDefault();navigate('home');}));
   window.addEventListener('popstate',event=>{
-    const route=routeParams().get('tool');
+    const params=routeParams(),route=params.get('tool');
+    // Forward and Back may revisit URLs created before a manual or synced
+    // language change. Retire just this visit's superseded language hint.
+    if(!window.codexMemory&&initialLanguage&&!window.codexStart.entryLanguage&&params.get('lang')===initialLanguage){
+      params.delete('lang');
+      const url=new URL(location.href);
+      url.search=params;
+      history.replaceState(event.state,'',url);
+    }
     const view=supported.includes(route)?route:hasSetup()?'riven':'home';
     syncDefault();
     show(view);

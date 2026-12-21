@@ -58,7 +58,7 @@
   // The URL selects a language for this visit only. Keep the stored choice
   // intact, including Auto, and never build an asset path from arbitrary input.
   const requested=window.codexMemory?window.codexMemory.entryLanguage:
-    known(link)&&query.getAll('tool').length===1&&query.getAll('lang').length===1&&query.get('lang');
+    (known(link)||link==='home')&&query.getAll('tool').length===1&&query.getAll('lang').length===1&&query.get('lang');
   const entryLanguage=supported.includes(requested)?requested:null;
   function languageChoice(){
     if(entryLanguage)return entryLanguage;

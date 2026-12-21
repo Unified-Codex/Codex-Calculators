@@ -175,7 +175,8 @@ async function links(page,site,manifest){
   assert.equal(await page.locator('.codex-policies,.ai-disclaimer-footer').count(),0);
   assert.equal(await page.locator('#versionPopup #disclaimersOpen').count(),1);
   const urls=await page.locator('[data-open-calculator]').evaluateAll(links=>links.map(a=>a.href));
-  assert.deepEqual(urls.sort(),ids.map(id=>site.url+'?tool='+id).sort());
+  assert.deepEqual(urls.sort(),ids.map(id=>site.url+'?tool='+id+'&lang=en').sort());
+  // Keep exercising all pre-localization bookmarks and manifest shortcuts.
   for(const id of ids){
     const target=site.url+'?tool='+id;
     await page.goto(target);

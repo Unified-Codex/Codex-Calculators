@@ -1483,6 +1483,12 @@ async function checkInstalledLinks(){
       assert(urls.has(new URL(await view.getAttribute('src'),destination).search));
     }
     await frame.locator('#weeklyApp [data-calc-back]').first().click();
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('tool')==='home');
+    await page.reload();
+    await view.waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'),locales.at(-1));
+    await frame.locator('html[lang="'+locales.at(-1)+'"] #calculatorHome').waitFor();
+    assert.equal(await frame.locator('body').evaluate((_,key)=>window.codexMemory.getItem(key),pref),'fr');
     await frame.locator('#rivenLanguage').selectOption('fr');
     await page.waitForFunction(()=>document.documentElement.lang==='fr'&&!new URL(location.href).searchParams.has('lang'));
     await page.goto(destination+'?tool=weekly&lang=unknown');

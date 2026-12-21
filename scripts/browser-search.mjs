@@ -160,6 +160,13 @@ async function run(browser,origin,width,installed=false){
     await page.locator('html[lang="es"]').waitFor({state:'attached'});
     assert.equal(await saved(),'es','Only an explicit selection should persist');
     await checkHub();
+    // An older history entry must not undo the language selected on the hub.
+    await page.goForward();
+    await page.locator('#coinApp:not([aria-busy])').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('lang'),null);
+    await page.reload();
+    await page.locator('html[lang="es"] #coinApp:not([aria-busy])').waitFor();
+    assert.equal(await saved(),'es');
     await page.goto(origin+'/?tool=coin');
     await page.locator('#coinApp:not([aria-busy])').waitFor();
     await page.locator('html[lang="es"]').waitFor({state:'attached'});
