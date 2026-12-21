@@ -30,6 +30,8 @@ jobs:
           node hosting/check.mjs --dist
           npx --yes wrangler@4.173.1 deploy --dry-run --config hosting/preview.jsonc
           node scripts/production.mjs --root
+          node scripts/check-search.mjs
+          node scripts/browser-search.mjs
           npx --yes wrangler@4.173.1 deploy --dry-run --config hosting/site.jsonc
           bash hosting/check-runtime.sh
           npx --yes wrangler@4.173.1 deploy --dry-run --config hosting/www.jsonc

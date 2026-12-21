@@ -105,6 +105,14 @@ function choose(value,save){
  if(lang==='en'||maps[lang]){
   select.removeAttribute('aria-busy');
   preferred=value;
+  if(window.codexStart.entryLanguage&&(save||preferred!==window.codexStart.entryLanguage)){
+   window.codexStart.entryLanguage=null;
+   if(!window.codexMemory){
+    const url=new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(history.state,'',url);
+   }
+  }
   if(save)window.codexPreferences.write(STORAGE,preferred);
   applyLanguage();return true;
  }

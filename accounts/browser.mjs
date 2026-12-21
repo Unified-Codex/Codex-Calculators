@@ -1,5 +1,6 @@
 import {checkDisclaimers} from '../scripts/browser/disclaimers.mjs';
 import {checkOfflineLanguages} from '../scripts/browser/locale-layout.mjs';
+import {locales} from '../scripts/languages.mjs';
 import {bindings,wireGame} from '../scripts/portau-fixture.mjs';
 import sitewide,{installLobbies} from '../scripts/browser/sitewide.mjs';
 import {checkDisplay} from '../scripts/browser/widescreen.mjs';
@@ -1463,6 +1464,31 @@ async function checkInstalledLinks(){
       urls.add(src.search);
     }
     assert.equal(urls.size,1);
+    // A localized bookmark is not a request to save a language. All variants
+    // must reuse one opaque frame and keep its verified setting untouched.
+    const pref='riven-language-preference';
+    const choose=page.waitForResponse(r=>r.url()===origin+'/api/save'&&r.ok()&&r.request().postDataJSON().prefs[pref]==='fr');
+    await frame.locator('body').evaluate((_,key)=>window.codexMemory.setItem(key,'fr'),pref);
+    await choose;
+    for(const lang of locales){
+      await page.goto(destination+'?tool=weekly&lang='+lang);
+      await view.waitFor();
+      await frame.locator('#weeklyApp:not([aria-busy])').waitFor();
+      await frame.locator('html[lang="'+lang+'"] [data-search-guide="weekly"]').waitFor();
+      assert.equal(await page.locator('html').getAttribute('lang'),lang);
+      assert.equal(new URL(page.url()).searchParams.get('lang'),lang);
+      assert.equal(await frame.locator('body').evaluate((_,key)=>window.codexMemory.getItem(key),pref),'fr');
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),pref),null);
+      assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument),null);
+      assert(urls.has(new URL(await view.getAttribute('src'),destination).search));
+    }
+    await frame.locator('#weeklyApp [data-calc-back]').first().click();
+    await frame.locator('#rivenLanguage').selectOption('fr');
+    await page.waitForFunction(()=>document.documentElement.lang==='fr'&&!new URL(location.href).searchParams.has('lang'));
+    await page.goto(destination+'?tool=weekly&lang=unknown');
+    await view.waitFor();
+    await frame.locator('html[lang="fr"] #weeklyApp:not([aria-busy])').waitFor();
+    console.log('All',locales.length,'entry languages reused one opaque frame and preserved the saved account language.');
     // An older bridge cannot accept the route via its startup message.
     // Exercise the compatibility retry before transferring any settings.
     await page.addInitScript(()=>{

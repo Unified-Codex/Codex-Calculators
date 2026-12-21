@@ -3,7 +3,7 @@
 import {readFileSync,writeFileSync,copyFileSync,mkdirSync,rmSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {publicDestination} from './www.mjs';
+import {relayScript} from './www.mjs';
 import {social} from './social.mjs';
 import '../js/alert-tools.js';
 
@@ -14,7 +14,7 @@ if(!version)throw Error('Invalid release version');
 
 // HTTP and meta refresh redirects can carry #finish and arbitrary credentials
 // to the new origin. Rebuild only the public destination from the www filter.
-const script=`location.replace((${publicDestination.toString()})(location.href));`.replaceAll('\r\n','\n');
+const script=relayScript.replaceAll('\r\n','\n');
 const hash=createHash('sha256').update(script).digest('base64');
 const html=`<!doctype html>
 <html lang="en">

@@ -42,6 +42,10 @@ assert.equal(await (await root.fetch(request(site+'/?account=1'),env)).text(),'/
 {
   const build='a'.repeat(24),tag='10.2.3-'+build,validator='W/"ut-'+tag+'"';
   const assets={ASSETS:{fetch(req){
+    if(req.url===site+'/_search/en/coin.html'){
+      assert.equal([...req.headers].length,0);
+      return new Response('public tool',{headers:{'X-Robots-Tag':'noindex'}});
+    }
     assert.equal(req.url,site+'/index.html');
     for(const key of req.headers.keys())assert(['if-none-match','if-modified-since'].includes(key));
     return new Response(req.method==='HEAD'?null:'public',{headers:{
@@ -76,13 +80,17 @@ assert.equal(await (await root.fetch(request(site+'/?account=1'),env)).text(),'/
   for(const path of [frame.replace('10.2.3','10.2.4'),frame.replace(build,'f'.repeat(24)),
     frame+'&_release_check=1',frame+'&extra=1',frame+'&_codex_frame=10.2.3',frame+'&account=1','/?tool=coin'])
     assert.equal((await fetchPage(path,headers)).headers.get('Cache-Control'),'no-cache');
+  assert.equal(await (await fetchPage('/?tool=coin')).text(),'public tool');
 }
-for(const path of ['/x','/not-a-tool','/missing.js']){
+for(const path of ['/x','/not-a-tool','/missing.js','/_search/es/riven.html']){
   assert.equal((await root.fetch(request(site+path),env)).status,404);
 }
 const alias='https://www.unified-tools.com';
 for(const [before,after] of [
   ['/?tool=weekly&guest=1','/?tool=weekly&guest=1'],
+  ['/?tool=weekly&lang=zh-Hant&code=ignore#finish=discard','/?tool=weekly&lang=zh-Hant'],
+  ['/?tool=weekly&lang=es&lang=ar','/?tool=weekly'],
+  ['/?tool=riven&lang=__proto__','/?tool=riven'],
   ['/Codex-Calculators/?tool=riven#setup=YWJj','/?tool=riven#setup=YWJj'],
   ['/#setup=YWI+%2F%3D','/#setup=YWI%2B%2F%3D'],
   ['/account.html?tool=arbitrations&code=x&state=y#finish=discard','/?account=1&tool=arbitrations'],

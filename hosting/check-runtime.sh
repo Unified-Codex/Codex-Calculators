@@ -31,10 +31,16 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const url='http://127.0.0.1:8783/';
 const paths=JSON.parse(readFileSync('build-assets.json')).assets;
-for(const name of ['?tool=weekly','index.html?account=1','offline-shell.txt','sw.js','portau-link.html','tools/portau-link.js',...paths]){
-  const file=name.split('?')[0]||'index.html';
+const search=new Map([['?tool=weekly','_search/en/weekly.html'],['?tool=riven&lang=ar','_search/ar/riven.html'],
+  ['?tool=drops&lang=zh-Hant','_search/zh-Hant/drops.html']]);
+for(const name of [...search.keys(),'sitemap.xml','robots.txt','index.html?account=1','offline-shell.txt','sw.js','portau-link.html','tools/portau-link.js',...paths]){
+  const file=search.get(name)||name.split('?')[0]||'index.html';
   const res=await fetch(url+name,{redirect:'manual'});
   assert.equal(res.status,200,name);
+  if(search.has(name)||name==='sitemap.xml'){
+    assert.equal(res.headers.get('x-robots-tag'),null);
+    assert.match(res.headers.get('content-type'),search.has(name)?/^text\/html/:/xml/);
+  }
   if(file==='offline-shell.txt'){
     assert.match(res.headers.get('content-type'),/^text\/plain\b/i);
     assert.equal(res.headers.get('x-content-type-options'),'nosniff');
@@ -46,6 +52,7 @@ for(const name of ['?tool=weekly','index.html?account=1','offline-shell.txt','sw
   assert(Buffer.from(await res.arrayBuffer()).equals(readFileSync('dist/'+file)),name);
 }
 assert.equal((await fetch(url+'missing.js')).status,404);
+assert.equal((await fetch(url+'_search/ar/riven.html',{redirect:'manual'})).status,404);
 const page=readFileSync('dist/index.html','utf8');
 const [,version,build]=page.match(/<meta name="riven-version" content="([\d.]+)" data-shell="([a-f0-9]{24})">/);
 for(const path of ['','index.html']){

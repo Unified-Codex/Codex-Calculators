@@ -41,6 +41,7 @@ export const focus={
     scope:['scripts/release-scope.mjs','scripts/check-release-scope.mjs','.github/workflows/verify-translations.yml']
   },
   release:{
+    seo:['hosting/search-routes.mjs','hosting/site.mjs','scripts/languages.mjs','scripts/search-pages.mjs','scripts/search-copy.mjs','i18n/search-titles.json','i18n/search-descriptions.json','i18n/search-guides.json','js/search-entry.js','js/calculatorRouteBoot.js','js/calculatorRouter.js','scripts/check-search.mjs','scripts/browser-search.mjs','scripts/search-fixture.mjs','hosting/verify-live.mjs'],
     notes:['version.js','data/patchNotesData.js','i18n/rivenPatchTranslation.js','js/patchNotesRenderer.js','scripts/release.mjs'],
     hosting:['hosting/site.mjs','hosting/www.mjs','hosting/targets.mjs','hosting/build-redirect.mjs','hosting/verify-live.mjs','hosting/retire-sw.js','stop-alerts.html','docs/migration/RUNBOOK.md','.github/workflows/verify-translations.yml']
   },

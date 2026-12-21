@@ -28,19 +28,27 @@
   // parameters and shared-Riven hash data instead of rewriting the whole URL.
   // Native links must also work from the context menu or a long press.
   const explicitGuest=new URLSearchParams(location.search).has('guest');
-  window.codexToolURL=id=>(window.codexMemory?'?account=1&':explicitGuest?'?guest=1&':'?')+'tool='+encodeURIComponent(id);
+  window.codexToolURL=id=>(window.codexMemory?'?account=1&':explicitGuest?'?guest=1&':'?')+'tool='+encodeURIComponent(id)+
+    (!window.codexMemory&&!explicitGuest?'&lang='+window.codexResolvedLanguage():'');
   function routeParams(){
     return window.codexMemory?new URLSearchParams(location.hash.slice(1)):new URL(window.location.href).searchParams;
   }
   function routeURL(view){
     if(window.codexMemory)return '#tool='+encodeURIComponent(view);
     const url=new URL(window.location.href);
+    // Keep translated entry URLs canonical after visiting the hub. Put
+    // lang after tool, and leave ordinary saved-language visits unchanged.
+    const entry=window.codexStart.entryLanguage;
+    if(entry)url.searchParams.delete('lang');
     if(view==='home'){
       url.searchParams.delete('tool');
       // Consume only the shared setup when leaving a direct link.
       if(hasSetup())url.hash=url.hash.slice(1).split('&').filter(part=>!part.startsWith('setup=')).join('&');
     }
-    else url.searchParams.set('tool',view);
+    else{
+      url.searchParams.set('tool',view);
+      if(entry)url.searchParams.set('lang',entry);
+    }
     return url.pathname+url.search+url.hash;
   }
   function navigate(view){
@@ -59,8 +67,13 @@
     event.preventDefault();navigate(link.dataset.dashboardTool);
   });
   // Native links preserve middle-click, Ctrl/Cmd-click, context menus and long presses.
-  document.querySelectorAll('[data-open-calculator]').forEach(link=>{
-    link.href=window.codexToolURL(link.dataset.openCalculator);
+  const cards=document.querySelectorAll('[data-open-calculator]');
+  function localizeLinks(){
+    for(const link of cards)link.href=window.codexToolURL(link.dataset.openCalculator);
+  }
+  localizeLinks();
+  document.addEventListener('codex-language-changed',localizeLinks);
+  cards.forEach(link=>{
     link.addEventListener('click',event=>{
       if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button)return;
       event.preventDefault();navigate(link.dataset.openCalculator);

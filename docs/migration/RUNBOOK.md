@@ -28,6 +28,10 @@ Cloudflare's [static asset limits](https://developers.cloudflare.com/workers/sta
 3. The `publish` job checks both refs again before publishing only `redirect-dist/` to GitHub Pages. Confirm the deployed redirect, replacement worker and optional [Stop old alerts](https://unified-codex.github.io/Codex-Calculators/stop-alerts.html) utility. A skipped job is no proof of deployment. Test an old bookmark and a shared setup in a browser.
 4. Check real alerts on a consenting device when available. Distinguish provider acceptance, receipt and visible display. Verify that an old-site opt-out leaves new alerts and other devices intact.
 
+## Search pages
+
+Check the [localized search matrix](../../README.md#localized-search-pages) against the production root. The private backing paths under `/_search/` must return 404 on direct requests. Only approved combinations from the URL registry can select those static files. Preserve the public route allowlist in both relays and the identical frame cache key across languages. The root manifest also checks the public sitemap and English, Arabic and Traditional Chinese examples. Inspect those URLs in Search Console after publication. Indexing takes a separate Google crawl.
+
 ## Incident response
 
 1. Pause the affected deployment trigger and record failing versions. Preserve open tabs with unsynced edits. Never clear player storage, database rows, signing keys or all service workers as a troubleshooting step.

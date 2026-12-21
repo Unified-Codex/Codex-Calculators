@@ -87,6 +87,16 @@ Normal reloads can open a verified public shell while the browser revalidates th
 
 With the same prerequisites, run `node accounts/browser.mjs --audit-layout` separately. This rebuilds the optimized root site, then opens the hub and every tool in Chromium as both a guest and a disposable signed-in user. It checks live language switches, text direction, the latest patch translation, visible control labels, overflow and Back navigation at nine widths from 320 to 3840 pixels. The sweep uses local feed fixtures and blocks service workers. Run the normal browser and account suites separately for calculator behavior, offline updates and native input.
 
+### Localized search pages
+
+Run `node scripts/context.mjs release seo --brief` for the relevant sources. The production root serves the working app at `/?tool=riven&lang=es` and equivalent URLs generated from `tools.json` and `scripts/languages.mjs`. Each has its own canonical URL, localized metadata, breadcrumbs and visible guidance. Each document links to every translation. The `zh` URL uses the `zh-Hans` search language code, `zh-Hant` is Traditional Chinese and `x-default` selects English.
+
+An explicit link selects a language for that visit without writing guest storage or the account profile. A later picker or synchronized change takes precedence. Old tool links retain Auto or the saved choice. Navigation still works in the app and the opaque signed-in frame still loads its shared verified shell. The installed app uses its existing language packs for offline visits. Never add the generated HTML variants to the service worker's install list.
+
+After `node scripts/build.mjs` and `node scripts/production.mjs --root`, run `node scripts/check-search.mjs` and `node scripts/browser-search.mjs --all`. The migration workflow checks all generated files, exercises representative browser entries, and verifies the production routing Worker. The full browser option visits each combination at desktop and phone widths.
+
+Only the production root publishes `/sitemap.xml`. It includes the homepage and one preferred URL per tool and locale. Private, guest, tracking and setup variants are excluded. The origin adds just the sitemap address to `/robots.txt` so Cloudflare can continue to manage crawler policies. Release checks verify that address, the sitemap and representative public documents. After an approved deployment, confirm that the sitemap is live before submitting it in Search Console.
+
 ## Install and update
 
 Install through your browser's app menu or Add to Home Screen. Let the first online visit finish. After the first page loads, the app saves both catalogs in the background, even if you stay on the hub. Allow the downloads to finish before disconnecting. The app checks again after a day on the next online visit or when you request a refresh. Browser storage can be cleared or evicted. Accept the site's update prompt to activate a new release.

@@ -13,9 +13,15 @@ function browserLanguage(){
   return window.codexBrowserLanguage(Object.keys(languages));
 }
 let sharedRiven=window.codexRivenFragment(location.hash);
-const tool=sharedRiven?'riven':new URLSearchParams(location.search).get('tool');
+const entryQuery=new URLSearchParams(location.search);
+const tool=sharedRiven?'riven':entryQuery.get('tool');
 const target=tools.has(tool)?'?tool='+tool:'';
-if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool)+sharedRiven);
+// This override is public routing data. It never enters the synchronized settings.
+const requested=entryQuery.get('lang');
+let entryLanguage=target&&tool!=='home'&&entryQuery.getAll('tool').length===1&&entryQuery.getAll('lang').length===1&&
+  Object.hasOwn(languages,requested)?requested:null;
+const languageQuery=()=>entryLanguage?'&lang='+entryLanguage:'';
+if(target)document.querySelector('#entry a[data-t="2"]').setAttribute('href','?guest=1&tool='+encodeURIComponent(tool)+languageQuery()+sharedRiven);
 let words,moveLabels,handles;
 function language(lang) {
   const key=Object.hasOwn(languages,lang)?lang:browserLanguage();
@@ -29,14 +35,23 @@ function language(lang) {
   for(const el of document.querySelectorAll('[data-handle]'))el.textContent=handles[el.dataset.handle];
   if(!$('publicProfile').hidden)renderHandle();
 }
-language();
+function resumeLanguage(value){
+  if(entryLanguage){
+    entryLanguage=null;
+    const url=new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(history.state,'',url);
+  }
+  language(value);
+}
+language(entryLanguage);
 $('moveAccount').hidden=!onOld;
 let opening=window.codexOpening?.take();
 const channel=opening?.channel??(typeof BroadcastChannel==='function'?new BroadcastChannel('codex-accounts'):null);
 let busy=false,binding,base={},prefs={},revision,port,timer,pending,conflict=false;
 window.addEventListener('languagechange',()=>{
   const lang=prefs['riven-language-preference'];
-  if(!lang||lang==='auto')language();
+  if(!entryLanguage&&(!lang||lang==='auto'))language();
 });
 const rejected=new Set();
 let signingOut=false,active=false,expired=null,owner,recovering=null;
@@ -672,8 +687,12 @@ function mount(route=target,retry=false,preparing=false) {
         if(data.view!=='home'&&supportPort===source)supportDialog.close();
         // Keep only an already validated parent fragment, never a URL from the frame.
         if(data.view!=='riven')sharedRiven='';
-        history.replaceState(history.state,'','./?tool='+data.view+sharedRiven);
+        history.replaceState(history.state,'','./?tool='+data.view+languageQuery()+sharedRiven);
         inboxViewChanged(data.view);
+        return;
+      }
+      if(data.resumeLanguage===true&&entryLanguage&&Object.keys(data).length===1&&!ports.length){
+        resumeLanguage(prefs['riven-language-preference']);
         return;
       }
       if(data.ready){
@@ -717,7 +736,7 @@ function mount(route=target,retry=false,preparing=false) {
       prefs=next;rejected.delete(key);
       if(key==='rc-pal')window.codexChromePalette?.(value);
       if(conflict){clearTimeout(timer);status(9,true);return}
-      if(key==='riven-language-preference')language(value);
+      if(key==='riven-language-preference')resumeLanguage(value);
       schedule();
     };
     // Only a verified handoff knows the account language. Start this public
@@ -730,6 +749,7 @@ function mount(route=target,retry=false,preparing=false) {
     // the base scripts. Leave hidden-tool decisions to the normal router.
     const hints={};
     if(initialTool)hints.initialTool=initialTool;
+    if(entryLanguage)hints.entryLanguage=entryLanguage;
     if(preparing&&!cachedAssets&&event.data.stage===true){
       const id=route?tool:prefs['codex-hidden-tools-v1']?null:prefs['codex-tools-default-page-v1']||'dashboard';
       hints.startupFiles=Object.hasOwn(launchFiles,id)?[...launchFiles[id]]:[];
@@ -761,11 +781,11 @@ function start(data,recovered,releaseFrame,login=false) {
   entryReady();
   $('moveHelp').hidden=$('moveRetry').hidden=true;
   remember(true);
-  history.replaceState(history.state,'','./'+target+sharedRiven);
+  history.replaceState(history.state,'','./'+target+languageQuery()+sharedRiven);
   owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
   prefs=recovered?.prefs||{...base};
   collide(...(recovered?.conflicts||[]));
-  language(prefs['riven-language-preference']);
+  language(entryLanguage||prefs['riven-language-preference']);
   window.codexChromePalette?.(prefs['rc-pal']===''&&prefs['rc-pal-manual']!=='1'?undefined:prefs['rc-pal']);
   $('entry').hidden=true;$('desk').hidden=false;active=true;
   scheduleRenewal(data.renewAfter);
@@ -810,7 +830,7 @@ function adopt(r,snapshot=base,next=r.prefs){
     if(liveKeys.has(key))patch.push({key,value,previous:snapshot[key]??null});
     else stale.add(key);
     if(value===null)delete prefs[key];else prefs[key]=value;
-    if(key==='riven-language-preference')language(value);
+    if(key==='riven-language-preference')resumeLanguage(value);
   }
   if(patch.length)port?.postMessage({patch});
   base=r.prefs;revision=r.revision;

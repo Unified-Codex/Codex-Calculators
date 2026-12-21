@@ -51,8 +51,9 @@ import {keys,tools,valid} from './preferences.mjs';
       for(const [path,bytes] of assets)staged.set(path,decode(path,bytes));
       return;
     }
-    const {desktop,cachedAssets,startupFiles,initialTool,frameBottom,firstVisit,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
+    const {desktop,cachedAssets,startupFiles,initialTool,entryLanguage,frameBottom,firstVisit,portauSocialEnabled,publicName,sharedRiven,...settings}=event.data;
     if(typeof cachedAssets!=='boolean'||typeof firstVisit!=='boolean'||!valid(settings))return;
+    if(entryLanguage!==undefined&&(entryLanguage==='auto'||!valid({'riven-language-preference':entryLanguage})))return;
     if(initialTool!==undefined){
       if(!stage||destination!==null||!tools.has(initialTool))return;
       history.replaceState(null,'','#tool='+encodeURIComponent(initialTool));
@@ -166,6 +167,7 @@ import {keys,tools,valid} from './preferences.mjs';
     function write(key,value) {
       const previous=data.get(key)??null;
       if(previous===value){
+        if(entryLanguage&&key==='riven-language-preference')port1.postMessage({resumeLanguage:true});
         // Undo can restore the last accepted value without a new save.
         if(invalid.delete(key))port1.postMessage({restored:key,value});
         return;
@@ -186,6 +188,7 @@ import {keys,tools,valid} from './preferences.mjs';
     window.codexAccountText=()=>storageLabels(window.codexResolvedLanguage?.()||'en');
     window.codexRemount=id=>port1.postMessage({remount:id});
     window.codexMemory=Object.freeze({
+      entryLanguage,
       firstVisit:firstVisit===true&&data.size===0,
       getItem:key=>data.get(key)??null,
       setItem:(key,value)=>write(key,String(value)),removeItem:key=>write(key,null)

@@ -1,6 +1,7 @@
 import vm from 'node:vm';
+import {languages} from './languages.mjs';
 
-export const languages='ar es pt fr ru de it pl zh ja ko tr uk th zh-Hant'.split(' ');
+export {languages};
 export const localeFile=lang=>'i18n/generated-'+lang+'.js';
 // Home and the default dashboard used to ship all of these dictionaries
 // before the first render. Keep English in home, and attach each translation

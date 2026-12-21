@@ -22,7 +22,8 @@
     try{localStorage.setItem(tour,'seen')}catch{try{sessionStorage.setItem(tour,'seen')}catch{}}
   }
   window.codexStart={preferred,tour,pending:()=>pending,seen};
-  const link=new URL(location.href).searchParams.get('tool')??
+  const query=new URL(location.href).searchParams;
+  const link=query.get('tool')??
     (window.codexMemory?new URLSearchParams(location.hash.slice(1)).get('tool'):null);
   const view=known(link)?link:/(?:^|[#&])setup=/.test(location.hash)?'riven':
     link!==null?'home':pending?'dashboard':preferred();
@@ -54,13 +55,19 @@
   // store. Never guess an account language from the outer guest preferences.
   const supported=window.codexSupportedLanguages;
   const languageKey='riven-language-preference';
+  // The URL selects a language for this visit only. Keep the stored choice
+  // intact, including Auto, and never build an asset path from arbitrary input.
+  const requested=window.codexMemory?window.codexMemory.entryLanguage:
+    known(link)&&query.getAll('tool').length===1&&query.getAll('lang').length===1&&query.get('lang');
+  const entryLanguage=supported.includes(requested)?requested:null;
   function languageChoice(){
+    if(entryLanguage)return entryLanguage;
     let value;
     try{value=localStorage.getItem(languageKey)}catch{}
     return supported.includes(value)?value:'auto';
   }
   const resolveLanguage=value=>supported.includes(value)?value:window.codexBrowserLanguage(supported);
-  Object.assign(window.codexStart,{preload,hints,languageKey,languageChoice,resolveLanguage});
+  Object.assign(window.codexStart,{preload,hints,languageKey,languageChoice,resolveLanguage,entryLanguage});
   const lang=resolveLanguage(languageChoice());
   if(lang!=='en')preload('i18n/generated-'+lang+'.js');
   if(tool)for(const path of [...tool.scripts,...(tool.styles||[])])preload(path);

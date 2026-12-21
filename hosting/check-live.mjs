@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {confirm,manifest,verifyAccountPreflight} from './verify-live.mjs';
 import {handle} from '../accounts/routes.mjs';
 import site from './site.mjs';
+import {searchPage} from './search-routes.mjs';
 
 test('root forwards only public shell validators and returns the asset response',async()=>{
   const root='https://unified-tools.com/';
@@ -112,12 +113,17 @@ function fixture(target,changes={},type='text/plain'){
   async function get(url,options){
     assert(url.href.startsWith(base));
     assert.equal(options.redirect,'error');
-    assert.equal(url.search,'?check=fixture');
-    const file=url.href.slice(base.length).split('?')[0]||'index.html';
+    const tool=root&&searchPage(url.search);
+    if(!tool)assert.equal(url.search,'?check=fixture');
+    const file=tool||url.href.slice(base.length).split('?')[0]||'index.html';
     requests.push(file);
     const total='{"count":12,"time":12345}\n';
+    if(file==='robots.txt')return new Response(changes[file]??'# Managed policy\nSitemap: '+base+'sitemap.xml\n');
     if(file==='offline-shell.txt')return new Response(changes[file]??'index.html',{
       headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff'}
+    });
+    if(tool||file==='sitemap.xml')return new Response(changes[file]??file,{
+      headers:{'Content-Type':tool?'text/html':'application/xml','X-Robots-Tag':changes.robots||''}
     });
     return new Response(changes[file]??(['data/site-summary.json','data/visits.json'].includes(file)?total:file));
   }
@@ -127,7 +133,10 @@ function fixture(target,changes={},type='text/plain'){
 test('root promotion needs both current catalogs even when version.js is unchanged',async()=>{
   await fixture('root').run();
   await assert.rejects(fixture('root',{},'text/html').run(),/must be plain text/);
-  for(const file of ['index.html','offline-shell.txt','sw.js','data/drops.json','data/loadouts.json','data/riven-stats-and-weapons.js']){
+  await assert.rejects(fixture('root',{robots:'noindex'}).run(),/noindex/);
+  await assert.rejects(fixture('root',{'robots.txt':'# Managed policy'}).run(),/Missing sitemap/);
+  for(const file of ['index.html','offline-shell.txt','sw.js','data/drops.json','data/loadouts.json','data/riven-stats-and-weapons.js',
+    'sitemap.xml','_search/ar/riven.html','_search/en/dashboard.html','_search/zh-Hant/drops.html']){
     await assert.rejects(fixture('root',{[file]:'older bytes'}).run(),/differs from verified build/);
   }
   await assert.rejects(fixture('root',{'data/site-summary.json':'{}'}).run(),/snapshots differ/);

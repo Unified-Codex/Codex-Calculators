@@ -20,6 +20,7 @@ export const home=[
   "i18n/tools/nightwave.js",
   "tools/nightwave.js",
   "js/calculatorRouter.js",
+  "js/search-entry.js",
   "js/homeToolPersonalizationScript.js",
   "js/supportDialog.js",
   "js/channelSupport.js",

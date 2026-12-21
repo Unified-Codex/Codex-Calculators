@@ -1,10 +1,15 @@
-// Keep explicit .html filenames and return index.html at / without a redirect.
+import {searchPage} from './search-routes.mjs';
+
+// Keep explicit .html filenames and serve public pages without a redirect.
 // All other static files are asset-first. No SPA fallback for an unknown path.
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
     if(url.origin!=='https://unified-tools.com'||!['/','/index.html'].includes(url.pathname)||!['GET','HEAD'].includes(request.method))
       return new Response(null,{status:404});
+    // One static read per request. Opaque frames, account transitions, shared
+    // sessions and unrecognized queries stay on the original verified shell.
+    let page=searchPage(url.search);
     // Revalidate the public shell without forwarding account queries or credentials.
     const ifNone=request.headers.get('If-None-Match');
     const since=request.headers.get('If-Modified-Since');
@@ -19,12 +24,26 @@ export default {
       headers.set('If-None-Match',ifNone);
       if(since!==null)headers.set('If-Modified-Since',since);
     }
-    const asset=await env.ASSETS.fetch(new Request(url.origin+'/index.html',{method:request.method,headers}));
+    const read=file=>env.ASSETS.fetch(new Request(url.origin+'/'+file,{method:request.method,headers}));
+    let asset=await read(page||'index.html');
+    if(page&&asset.status!==200&&asset.status!==304){
+      // An unavailable translation must not take the underlying tool down.
+      await asset.body?.cancel();
+      page=null;
+      asset=await read('index.html');
+    }
     const tag=asset.headers.get('X-Unified-Shell');
-    if(asset.status!==200||!/^\d+(?:\.\d+)+-[a-f0-9]{24}$/.test(tag||''))return asset;
+    if(!page&&(asset.status!==200||!/^\d+(?:\.\d+)+-[a-f0-9]{24}$/.test(tag||'')))return asset;
     const out=new Headers(asset.headers);
     out.delete('X-Unified-Shell');
-    const validator='"ut-'+tag+'"';
+    if(page){
+      out.delete('X-Robots-Tag');
+      out.set('Cache-Control','no-cache');
+      if(!modified||asset.status===304)return new Response(asset.body,{status:asset.status,headers:out});
+    }
+    // Keep translated documents distinct even when they share a deployment
+    // timestamp and the same public frame. Never reflect arbitrary input.
+    const validator='"ut-'+(page?created+'-'+page:tag)+'"';
     out.set('ETag','W/'+validator);
     if(modified)out.set('Last-Modified',modified);
     // Reuse only the public HTML of the exact deployed build in an iframe.

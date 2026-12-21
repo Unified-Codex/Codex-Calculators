@@ -219,6 +219,9 @@
     }
     for(const sheet of document.querySelectorAll('link[rel="stylesheet"]'))sheet.remove();
     document.head.append(account.querySelector('link'));
+    // The account wrapper can change views privately inside its opaque frame.
+    // Do not leave a stale public entry title or expose private navigation.
+    document.title='Unified Tools';
     // Keep the shared form inert until a signed-in user asks for it.
     const feedback=document.createElement('template');
     feedback.id='accountFeedback';

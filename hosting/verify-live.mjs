@@ -5,12 +5,17 @@ import {readFileSync} from 'node:fs';
 import {setTimeout as wait} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {toolQuery,toolPage} from './search-routes.mjs';
 
 const common=['version.js','index.html','sw.js'];
+// Prove the Worker actually serves the localized files, including RTL and
+// Chinese variants. The build checks every pair before producing hashes.
+const samples=new Map([['riven','ar'],['dashboard','en'],['drops','zh-Hant']]
+  .map(([id,lang])=>[toolQuery(id,lang),toolPage(id,lang)]));
 const targets={
   root:{
     base:'https://unified-tools.com/',dir:'dist',
-    files:[...common,'offline-shell.txt','data/riven-stats-and-weapons.js','data/drops.json','data/loadouts.json']
+    files:[...common,'offline-shell.txt','sitemap.xml',...samples.keys(),'data/riven-stats-and-weapons.js','data/drops.json','data/loadouts.json']
   },
   redirect:{
     base:'https://unified-codex.github.io/Codex-Calculators/',dir:'redirect-dist',
@@ -36,16 +41,20 @@ export async function verifyAccountPreflight(request=fetch){
 }
 export function manifest(target,read=readFileSync){
   const {dir,files}=targets[target];
-  return Object.fromEntries(files.map(file=>[file,digest(read(dir+'/'+file))]));
+  return Object.fromEntries(files.map(file=>[file,digest(read(dir+'/'+(samples.get(file)||file)))]));
 }
 
 export async function confirm(target,expected,attempt,request=fetch){
   const {base,files}=targets[target];
   const get=async file=>{
     const url=new URL(file==='index.html'?'./':file,base);
-    url.searchParams.set('check',attempt);
+    if(!samples.has(file))url.searchParams.set('check',attempt);
     const response=await request(url,{redirect:'error',signal:AbortSignal.timeout(20000)});
     assert.equal(response.status,200,file+' HTTP '+response.status);
+    if(samples.has(file)||file==='sitemap.xml'){
+      assert.doesNotMatch(response.headers.get('x-robots-tag')||'',/noindex|none/i);
+      assert.match(response.headers.get('content-type')||'',samples.has(file)?/^text\/html\b/i:/xml/i);
+    }
     if(file==='offline-shell.txt'){
       assert.match(response.headers.get('content-type')||'',/^text\/plain\b/i,'Recovery copy must be plain text');
       assert.equal(response.headers.get('x-content-type-options'),'nosniff');
@@ -58,6 +67,9 @@ export async function confirm(target,expected,attempt,request=fetch){
   }
   if(target==='root'){
     assert.equal(expected['offline-shell.txt'],expected['index.html'],'Recovery copy differs from the public shell');
+    // Cloudflare can prepend its managed directives to this file.
+    const robots=(await get('robots.txt')).toString('utf8').split(/\r?\n/);
+    assert(robots.includes('Sitemap: '+base+'sitemap.xml'),'Missing sitemap in robots.txt');
     // Workers Builds takes its own snapshot after CI. Its counter may already
     // have advanced, but the primary and fallback must be the same valid total.
     const visits=await get('data/visits.json');

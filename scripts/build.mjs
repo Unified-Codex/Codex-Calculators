@@ -4,6 +4,7 @@ import {home,notes,icons,legal} from './bundles.mjs';
 import {languages as accountWords} from '../accounts/words.mjs';
 import {inboxWords} from '../accounts/share-words.mjs';
 import {buildLocales,languages,localeFile,startupDictionaries} from './locales.mjs';
+import {searchCopy} from './search-copy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {shell} from './shell.mjs';
@@ -55,7 +56,20 @@ const views = ids.map(id=>fill(template(id),{back:back('<span>Back to calculator
 const registry = Object.fromEntries(ids.map(id=>[id,{pageTitle:tools[id].pageTitle,scripts:tools[id].scripts,styles:tools[id].styles}]));
 const bundle=(name,files)=>output('js/generated-'+name+'.js',files.map(read).join('\n;\n')+'\n');
 bundle('launch',['js/updates.js','js/alert-tools.js','js/alert-words.js','js/push.js','js/push-controls.js','js/desktop.js','js/launch.js']);
-const localeMaps=buildLocales(read,output);
+// An installed app can open a search link without the network. Use the
+// existing language packs, never a download of every localized document.
+const packs=new Map();
+const localeMaps=buildLocales(read,(path,source)=>packs.set(path,source));
+for(const lang of ['en',...languages]){
+  const path=localeFile(lang);
+  const entries=Object.fromEntries(ids.map(id=>{
+    const {title,description,guide}=searchCopy(id,lang,localeMaps);
+    const original=tools[id].description;
+    const summary=(lang==='en'?original:localeMaps[lang][original])===description?'':description;
+    return [id,[title,guide,summary]];
+  }));
+  output(path,packs.get(path)+'(window.codexToolEntries??={})['+JSON.stringify(lang)+']='+JSON.stringify(entries)+';\n');
+}
 const separateScript=file=>!startupDictionaries.has(file);
 bundle('home',[localeFile('en'),...home.filter(separateScript)]);
 for(const tool of Object.values(registry))tool.scripts=tool.scripts.filter(separateScript);

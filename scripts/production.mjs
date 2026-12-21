@@ -7,16 +7,20 @@ import {transformSync} from 'esbuild';
 import {shell} from './shell.mjs';
 import {packDrops} from './catalog.mjs';
 import {targetBytes} from '../hosting/targets.mjs';
+import {searchPages} from './search-pages.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const target=process.argv.includes('--preview')?'preview':process.argv.includes('--root')?'root':'pages';
 const {assets,files}=JSON.parse(fs.readFileSync('build-assets.json','utf8'));
+// Offset the offline guides in the existing bundles and tools. Keep esbuild
+// in classic-script mode so cross-file global names stay intact.
+const compactLocals=file=>file.startsWith('js/generated-')||file.startsWith('tools/');
 fs.rmSync('dist',{recursive:true,force:true});
 let before=0,after=0,shellTag;
 // Fail before writing a public artifact. Report a path only, never the matched value.
 function checkPublic(file,data){
   if(/(^|\/)(?:\.|accounts\/|scripts\/|portau-server\/)|\.(?:sql|pem|key|env|map|log|mjs)$/i.test(file))
     throw Error('Private path in Pages artifact: '+file);
-  if(!/\.(?:js|html|json|css|svg|webmanifest)$/i.test(file))return;
+  if(!/\.(?:js|html|json|css|svg|webmanifest|xml)$/i.test(file))return;
   const source=data.toString();
   const privateData=[
     /-----BEGIN (?:[\w ]+ )?PRIVATE KEY-----/,
@@ -71,9 +75,8 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
   if(file==='data/drops.json')data=Buffer.from(JSON.stringify(packDrops(JSON.parse(data))));
   const loader=path.extname(file).slice(1);
   if(['js','css'].includes(loader)&&file!=='version.js'){
-    // Cross-file classic scripts use global names. Avoid identifier mangling.
     data=Buffer.from(transformSync(data.toString(),{loader,minifyWhitespace:true,minifySyntax:false,
-      minifyIdentifiers:false,charset:'utf8',legalComments:'inline',target:'es2022'}).code);
+      minifyIdentifiers:compactLocals(file),charset:'utf8',legalComments:'inline',target:'es2022'}).code);
   }
   checkPublic(file,data);
   fs.writeFileSync(output,data);after+=data.length;
@@ -81,6 +84,17 @@ for(const file of [...assets,'sw.js','portau-link.html','tools/portau-link.js'])
 // The signed-in frame has an opaque origin. CSS masks need anonymous CORS
 // even for same-host artwork. Scope this to the published WebP icons only.
 if(target==='root'){
+  // These HTML responses reuse the app but never enter the offline precache.
+  let pages=0,bytes=0;
+  searchPages(fs.readFileSync('dist/index.html','utf8'),(file,content)=>{
+    const output=path.join('dist',file);
+    checkPublic(file,content);
+    fs.mkdirSync(path.dirname(output),{recursive:true});
+    fs.writeFileSync(output,content);
+    bytes+=Buffer.byteLength(content);
+    if(file.endsWith('.html'))pages++;
+  });
+  console.log(pages,'localized pages and sitemap',bytes,'bytes outside the app cache');
   // Same bytes as the final, hash-pinned document. Only the worker's
   // recovery path requests this inert copy after a failed integrity check.
   fs.copyFileSync('dist/index.html','dist/offline-shell.txt');
@@ -89,6 +103,7 @@ if(target==='root'){
     '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: same-origin\n  Cache-Control: no-cache\n'+
     '/index.html\n  X-Unified-Shell: '+shellTag+'\n'+
     '/offline-shell.txt\n  X-Robots-Tag: noindex\n'+
+    '/_search/*\n  X-Robots-Tag: noindex\n'+
     '/assets/icons/*.webp\n  Access-Control-Allow-Origin: *\n');
 }
 console.log(target,'production bytes',before,'=>',after);

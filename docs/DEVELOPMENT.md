@@ -20,8 +20,9 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: extend -->
 
 - For a new tool, add a stable ID, dependencies, template, icon, visibility styles, translated strings and browser assertions. Reuse the card and back controls. Register CSS in `templates/shell.html` and nonstandard offline assets in the build. Initialize once and handle later view, language and timezone changes. Keep Nightwave's early hub updates and the shared bundle order.
-- Cover every locale in the [source index](#source-index). English is the base language. `auto` detects the browser language. Keep `scripts/locales.mjs`, `templates/home.html`, startup detection, runtime support, signed-in validation and tests in sync when adding locales.
+- Cover every locale in the [source index](#source-index). English is the base language. `auto` detects the browser language. Keep `scripts/languages.mjs`, `scripts/locales.mjs`, `templates/home.html`, startup detection, runtime support, signed-in validation and tests in sync when adding locales.
 - Keep dictionary precedence in `scripts/locale-maps.js` and precache every locale in the worker. Update `tools.json` and `scripts/owners.mjs` for new tools and document entry points and checks.
+- Add one practical tip per tool and locale in `i18n/search-guides.json`. Hub translations supply the public titles and descriptions by default. Use `i18n/search-titles.json` or `i18n/search-descriptions.json` for complete sets of more specific wording. See [localized search pages](../README.md#localized-search-pages).
 
 ## Sign-in, preferences and sync
 <!-- for: accounts preferences sharing -->

@@ -37,6 +37,8 @@ function follow(from){
 for(const [from,to] of [
   ['',''],['index.html?tool=weekly&guest=1','index.html?tool=weekly&guest=1'],
   ['?tool=drops&account=1&_codex_update=10.0.1','?tool=drops&account=1'],
+  ['?tool=riven&lang=ar&code=drop#finish=discard','?tool=riven&lang=ar'],
+  ['?tool=weekly&lang=../en','?tool=weekly'],
   ['account.html?tool=fissures&code=discard&state=discard#finish=discard','?account=1&tool=fissures'],
   ['?guest=1&tool=riven#setup=YWI+%2F%3D&token=discard','?tool=riven&guest=1#setup=YWI%2B%2F%3D'],
   ['?next=https://example.invalid/#access_token=discard',''],
