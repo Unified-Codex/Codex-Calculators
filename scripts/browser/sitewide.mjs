@@ -138,6 +138,59 @@ async function checkChannelSupport(page,app,requests,releasePanel){
   await tip.waitFor({state:'detached'});
   await status.waitFor({state:'detached'});
   await app.locator('#supportOpen:focus').waitFor();
+
+  // A delayed open must reuse the exact frame. A closed dialog cannot share
+  // its opt-in with the opaque calculator or turn a hover into a modal.
+  const early=dialog.locator('#supportEarly');
+  const moveAway=()=>page.mouse.move(1,1);
+  async function hover(){
+    await moveAway();
+    await trigger.evaluate(el=>{
+      el.scrollIntoView({block:'center',behavior:'instant'});
+      return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+    });
+    const b=await trigger.boundingBox();
+    // The first move into a cross-site calculator can report zero motion.
+    await page.mouse.move(b.x+b.width/2-5,b.y+b.height/2);
+    await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+  }
+  await hover();
+  await page.mouse.down();
+  await page.waitForTimeout(300);
+  assert.equal(requests.length,2,'No speculative traffic by default');
+  assert.equal(await tip.count(),0);
+  await page.mouse.up();
+  await fixture.waitFor();
+  assert(!await early.isChecked());
+  await early.check();
+  await page.locator('#supportClose').click();
+  await app.locator('#supportOpen:focus').waitFor();
+  await hover();
+  const prepared=page.frameLocator('#kofiframe').locator('button');
+  await prepared.waitFor({state:'attached'});
+  assert(!await dialog.isVisible());
+  if(app!==page)assert.equal(await app.locator('#supportEarly,#kofiframe').count(),0);
+  await moveAway();
+  await tip.waitFor({state:'detached'});
+  assert.equal(requests.length,4,'Leaving cancels a prepared panel');
+  await hover();
+  await page.mouse.down();
+  await prepared.waitFor({state:'attached'});
+  assert(!await dialog.isVisible());
+  await tip.evaluate(el=>el.dataset.fixture='same');
+  await page.mouse.up();
+  await dialog.waitFor();
+  await fixture.waitFor();
+  assert.equal(await tip.getAttribute('data-fixture'),'same');
+  assert.equal(requests.length,5,'Only one navigation for the press and click');
+  assert(requests.every(([url,type,ref])=>url===requests[0][0]&&type==='document'&&!ref));
+  await early.uncheck();
+  await page.keyboard.press('Escape');
+  await app.locator('#supportOpen:focus').waitFor();
+  await hover();
+  await page.waitForTimeout(300);
+  await moveAway();
+  assert.equal(requests.length,5,'Opting out stops early loading');
 }
 
 // Shared coverage for the real guest shell and the opaque signed-in frame.
@@ -191,7 +244,7 @@ export default async function sitewide(ctx,url,account=false){
   await home.route('https://ko-fi.com/**',async route=>{
     const req=route.request();
     tipRequests.push([req.url(),req.resourceType(),req.headers().referer||'']);
-    if(tipRequests.length>1)return route.abort();
+    if(tipRequests.length===2)return route.abort();
     await panel.promise;
     return route.fulfill({contentType:'text/html',body:'<!doctype html><button>Fixture</button>'});
   });

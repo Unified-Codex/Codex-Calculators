@@ -1410,6 +1410,23 @@
     "th": "ไปที่ Ko-fi",
     "zh-Hant": "前往 Ko-fi"
   },
+  "Until I reload this page, preload Ko-fi when I hover over or press the support button": {
+      "es": "Hasta que recargue esta página, precargar Ko-fi al pasar el cursor sobre el botón de apoyo o pulsarlo",
+      "pt": "Até eu recarregar esta página, pré-carregar o Ko-fi ao passar o cursor sobre o botão de apoio ou pressioná-lo",
+      "fr": "Jusqu’au rechargement de cette page, précharger Ko-fi au survol ou à l’appui sur le bouton de soutien",
+      "de": "Bis zum Neuladen dieser Seite Ko-fi vorladen, wenn ich mit der Maus über die Schaltfläche zum Unterstützen fahre oder sie drücke",
+      "it": "Fino al prossimo caricamento della pagina, precarica Ko-fi quando passo il puntatore sul pulsante di supporto o lo premo",
+      "pl": "Do czasu odświeżenia strony wczytuj Ko-fi z wyprzedzeniem, gdy najadę na przycisk wsparcia lub go nacisnę",
+      "ru": "До перезагрузки страницы загружать Ko-fi заранее при наведении на кнопку поддержки или её нажатии",
+      "zh": "在重新加载此页面之前，将鼠标悬停在支持按钮上或按下该按钮时预加载 Ko-fi",
+      "ja": "このページを再読み込みするまで、支援ボタンにカーソルを合わせるかボタンを押したときに Ko-fi を先読みする",
+      "ar": "تحميل Ko-fi مسبقًا عند تمرير المؤشر فوق زر الدعم أو الضغط عليه، إلى أن أعيد تحميل هذه الصفحة",
+      "ko": "이 페이지를 새로고침할 때까지 후원 버튼에 마우스를 올리거나 버튼을 누르면 Ko-fi 미리 불러오기",
+      "tr": "Sayfayı yenileyene kadar destek düğmesinin üzerine geldiğimde veya düğmeye bastığımda Ko-fi’yi önceden yükle",
+      "uk": "До перезавантаження сторінки завантажувати Ko-fi заздалегідь, коли я наводжу вказівник на кнопку підтримки або натискаю її",
+      "th": "โหลด Ko-fi ล่วงหน้าเมื่อฉันเลื่อนเมาส์ไปเหนือหรือกดปุ่มสนับสนุน จนกว่าจะโหลดหน้านี้ใหม่",
+      "zh-Hant": "在重新載入此頁面之前，將滑鼠游標停在支持按鈕上或按下該按鈕時預先載入 Ko-fi"
+    },
   "Loading Ko-fi…": {
     "es": "Cargando Ko-fi…",
     "pt": "Carregando o Ko-fi…",

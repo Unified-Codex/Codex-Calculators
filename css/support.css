@@ -45,6 +45,8 @@ html:has(#supportDialog[open]){overflow:hidden}
 .support-links .support-twitch{background:#9146ff}
 .support-links img{width:2rem;height:2rem;justify-self:center;border-radius:50%}
 .support-links svg{width:1.5rem;height:1.5rem;fill:currentColor}
+.support-early{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:10px;cursor:pointer;font-size:.9rem;line-height:1.4;overflow-wrap:anywhere}
+.support-early input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--acc)}
 .support-links a::after{
  content:"";width:12px;height:12px;opacity:.9;border-top:2px solid;border-right:2px solid;
  background:linear-gradient(135deg,transparent 42%,currentColor 43% 57%,transparent 58%)

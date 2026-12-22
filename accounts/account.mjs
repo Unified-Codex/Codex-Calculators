@@ -66,7 +66,7 @@ const peerChecks=new Set();
 const challenge=opening?.challenge??crypto.randomUUID(),stale=new Set();
 let desktop,lastFrameInset,discardFrame=()=>{};
 let supportPort;
-const supportDialog=codexSupportDialog(key=>supportLabels[document.documentElement.lang]?.[key]||key,()=>{
+const supportDialog=codexSupportDialog(key=>supportLabels[key]?.[document.documentElement.lang]||key,()=>{
   if(supportPort&&supportPort===port&&active&&!signingOut){
     $('surface').querySelector('iframe')?.focus({preventScroll:true});
     supportPort.postMessage({supportClosed:true});
@@ -595,10 +595,10 @@ function mount(route=target,retry=false,preparing=false) {
   // Load only the public shell while sign-in is checked. Its bridge remains
   // paused: no settings or calculator scripts run before the verified reply.
   let waiting,released=!preparing,firstVisit=false;
-  let feedback;
+  let feedback,viewingHome=false;
   discardFrame=()=>{
     activeReview=null;
-    supportPort=null;supportDialog.close();
+    supportPort=null;supportDialog.reset();
     feedback?.dispose();feedback=null;
     $('desk').inert=false;
     window.removeEventListener('message',connected);
@@ -651,6 +651,14 @@ function mount(route=target,retry=false,preparing=false) {
           void openSend(data.kind,data.payload,data.title);
         return;
       }
+      if(typeof data.prepareSupport==='boolean'){
+        // Only prepare the fixed panel. The outer dialog owns consent and
+        // opening it still requires the independent user activation below.
+        if(source!==port||ports.length||Object.keys(data).length!==1||Array.isArray(data))return;
+        if(!data.prepareSupport||(viewingHome&&!$('desk').hidden&&!$('desk').inert))
+          supportDialog.prepare(data.prepareSupport);
+        return;
+      }
       if(data.support===true){
         // Keep the calculator sandbox unchanged. Only an explicit click can
         // open the fixed public tip panel, never a frame-supplied destination.
@@ -683,8 +691,9 @@ function mount(route=target,retry=false,preparing=false) {
       }
       if(data.asset&&ports.length===1){void asset(data.asset,ports[0]);return}
       if(data.catalog&&ports.length===1){void publicCatalog(data.catalog,data.force===true,ports[0]);return}
-      if(tools.has(data.view)){
-        if(data.view!=='home'&&supportPort===source)supportDialog.close();
+      if(tools.has(data.view)&&source===port&&!ports.length&&Object.keys(data).length===1){
+        viewingHome=data.view==='home';
+        if(!viewingHome)supportDialog.close();
         // Keep only an already validated parent fragment, never a URL from the frame.
         if(data.view!=='riven')sharedRiven='';
         history.replaceState(history.state,'','./?tool='+data.view+languageQuery()+sharedRiven);

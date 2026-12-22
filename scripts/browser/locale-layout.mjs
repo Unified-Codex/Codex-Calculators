@@ -137,6 +137,9 @@ export async function auditLayout({browser,setup,open,destination}){
         assert.deepEqual((await dialog.locator('h2,a').allTextContents()).map(s=>s.trim()),links,label+' support links');
         assert.equal(await dialog.locator('#supportClose').getAttribute('aria-label'),close,label+' close');
         assert.equal(await dialog.locator('#kofiframe').getAttribute('title'),'Ko-fi · '+donation,label+' tip panel');
+        const consent=await body.evaluate((_,key)=>window.rivenLongTranslate(key),'Until I reload this page, preload Ko-fi when I hover over or press the support button');
+        assert.equal(await dialog.locator('label.support-early span').textContent(),consent,label+' early loading');
+        assert(!await dialog.locator('#supportEarly').isChecked(),label+' default opt-in');
         await dialog.locator('#supportClose').click();
         await app.locator('#supportOpen:focus').waitFor();
         for(const view of views){

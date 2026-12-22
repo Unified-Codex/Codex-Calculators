@@ -30,7 +30,7 @@ Account information lets us verify your sign-in, load and save your settings, pr
 
 Google or Discord authenticates you. Supabase manages sign-in records and stores synced settings. Cloudflare hosts Unified Tools and handles sessions, feedback, abuse prevention and multiplayer connections. The site uses GoatCounter for visit statistics when you use the tools without signing in. The site may load Google Fonts. Live tools request game data from services including browse.wf and WarframeStat.us.
 
-Opening Support the Channel loads a tip panel from Ko-fi when you are online. Ko-fi and its payment providers handle any information you enter there. Unified Tools does not send them your account details or saved settings.
+When you are online, opening Support the Channel loads a tip panel from Ko-fi. If you choose to preload it, hovering over or pressing the support button can connect to Ko-fi even if you do not open the panel. You can switch this off in the panel. Reloading the page or signing out clears your choice. Ko-fi and its payment providers handle any information you enter there. Unified Tools does not send them your account details or saved settings.
 
 When your browser connects to a service, that service may process network information such as your IP address, browser type and request time. Each provider also applies its own privacy practices.
 

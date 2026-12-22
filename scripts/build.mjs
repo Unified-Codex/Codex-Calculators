@@ -131,11 +131,12 @@ const feedbackLabels=Object.fromEntries(['Complete spam verification before subm
   .map(key=>[key,ui[key]]));
 // Keep the account shell independent of the calculator's selected language pack.
 const supportKeys=['Support the Channel','One Time Donation','Loading Ko-fi…','Visit Ko-fi','Become a YouTube Member',
-  'Become a Patreon Supporter','Follow on Twitch!','Close'];
-const supportLabels=Object.fromEntries(languages.map(lang=>[lang,Object.fromEntries(supportKeys.map(key=>{
+  'Become a Patreon Supporter','Follow on Twitch!','Close',
+  'Until I reload this page, preload Ko-fi when I hover over or press the support button'];
+const supportLabels=Object.fromEntries(supportKeys.map(key=>[key,Object.fromEntries(languages.map(lang=>{
   const label=localeMaps[lang][key];
   assert(label?.trim(),'Missing '+lang+' support label '+key);
-  return [key,label];
+  return [lang,label];
 }))]));
 const launchFiles=Object.fromEntries(ids.map(id=>[id,[...registry[id].scripts,...(registry[id].styles||[])]]));
 controller('profile',['share-protocol.js','move-text.mjs','share-words.mjs','account.mjs','shares.mjs'],legalCode+read('js/supportDialog.js')+

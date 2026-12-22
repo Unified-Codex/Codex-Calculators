@@ -323,6 +323,12 @@ import {keys,tools,valid} from './preferences.mjs';
     });
     try{await window.codexPrograms()}catch{port1.postMessage({error:true});return}
     finally{staged.clear()}
+    // Keep the channel private. Older cached home bundles can still open
+    // support on click while an update is waiting.
+    window.codexWatchSupport?.(document.getElementById('supportOpen'),start=>{
+      if(typeof start==='boolean'&&(!start||current==='home'))
+        port1.postMessage({prepareSupport:start});
+    });
     port1.postMessage({ready:true});
   };
 })();
