@@ -10,14 +10,12 @@ function codexSupportDialog(translate, onClose) {
     for (const [el, english] of labels) el.textContent = translate(english);
     closeButton.title = translate('Close');
     closeButton.setAttribute('aria-label', closeButton.title);
-    if (embed.firstElementChild) embed.firstElementChild.title = panelTitle();
+    const frame = embed.querySelector('iframe');
+    if (frame) frame.title = panelTitle();
+    const status = embed.querySelector('[role="status"]');
+    if (status) status.textContent = translate('Loading Ko-fi…');
   }
-  function show() {
-    if (dialog.open) return;
-    localize();
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    if (navigator.onLine === false) return;
+  function loadPanel() {
     // An iframe load event cannot confirm that the provider allowed an
     // embed. Keep the direct link available even when the frame is blocked.
     const frame = document.createElement('iframe');
@@ -26,8 +24,21 @@ function codexSupportDialog(translate, onClose) {
     frame.referrerPolicy = 'no-referrer';
     frame.sandbox = 'allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox';
     frame.src = 'https://ko-fi.com/unified_codex/?hidefeed=true&widget=true&embed=true&preview=true';
-    embed.hidden = false;
-    embed.replaceChildren(frame);
+    // Keep the loading hint behind the frame. Its form can be usable long
+    // before the last image loads. A late event only removes its own hint.
+    const status = document.createElement('div');
+    status.setAttribute('role', 'status');
+    status.textContent = translate('Loading Ko-fi…');
+    frame.addEventListener('load', () => status.remove(), {once:true});
+    embed.replaceChildren(status, frame);
+  }
+  function show() {
+    if (dialog.open) return;
+    localize();
+    embed.hidden = navigator.onLine === false;
+    dialog.showModal();
+    if (!embed.hidden) loadPanel();
+    dialog.scrollTop = 0;
   }
   function unload() {
     embed.replaceChildren();

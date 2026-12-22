@@ -80,7 +80,11 @@ export async function auditLayout({browser,setup,open,destination}){
     const mode=signed?'account':'guest';
     try{
       await installFeeds(context);
-      await context.route('https://ko-fi.com/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+      let panel;
+      await context.route('https://ko-fi.com/**',async route=>{
+        await panel.promise;
+        await route.fulfill({contentType:'text/html',body:'<!doctype html>'});
+      });
       let page,app;
       if(signed)({page,frame:app}=await open(context,randomUUID(),'google','?tool=home',destination));
       else{
@@ -116,12 +120,19 @@ export async function auditLayout({browser,setup,open,destination}){
         },lang),label+' latest patch translation');
         // The signed-in shell hosts support outside the opaque calculator.
         const trigger=app.locator('#supportOpen'),dialog=page.locator('#supportDialog');
-        const [close,donation,...links]=await body.evaluate((_,keys)=>keys.map(key=>window.rivenLongTranslate(key)),
-          ['Close','One Time Donation','Support the Channel','Visit Ko-fi','Become a YouTube Member',
+        const [close,donation,loading,...links]=await body.evaluate((_,keys)=>keys.map(key=>window.rivenLongTranslate(key)),
+          ['Close','One Time Donation','Loading Ko-fi…','Support the Channel','Visit Ko-fi','Become a YouTube Member',
             'Become a Patreon Supporter','Follow on Twitch!']);
         assert.equal((await trigger.textContent()).trim(),links[0],label+' support trigger');
+        panel=Promise.withResolvers();
         await trigger.click();
         await dialog.waitFor();
+        const status=dialog.locator('#supportEmbed [role=status]');
+        try{
+          assert.equal(await status.innerText(),loading,label+' loading status');
+          assert(await status.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1),label+' loading size');
+        }finally{panel.resolve()}
+        await status.waitFor({state:'detached'});
         assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),label+' support width');
         assert.deepEqual((await dialog.locator('h2,a').allTextContents()).map(s=>s.trim()),links,label+' support links');
         assert.equal(await dialog.locator('#supportClose').getAttribute('aria-label'),close,label+' close');

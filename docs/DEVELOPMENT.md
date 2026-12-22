@@ -44,7 +44,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: hub -->
 
 - Default to Live Dashboard. Keep first-visit guest tips ending with account then support. Preserve tour markers, explicit routes, legacy Riven fragments, shared setups, later defaults, saved builds and `codex-tool-order-v2`.
-- Load Ko-fi outside the signed-in sandbox only while Support the Channel is open. Keep a direct fallback link. Test with a local fixture only.
+- Load Ko-fi outside the signed-in sandbox only while Support the Channel is open. Keep the direct link visible and the localized loading message behind the frame so a usable form never waits on images. Test with a local fixture only.
 
 ## Feedback
 <!-- for: feedback -->

@@ -130,7 +130,7 @@ function controller(name,files,shared='') {
 const feedbackLabels=Object.fromEntries(['Complete spam verification before submitting.','Submit anonymously','Send as {name}']
   .map(key=>[key,ui[key]]));
 // Keep the account shell independent of the calculator's selected language pack.
-const supportKeys=['Support the Channel','One Time Donation','Visit Ko-fi','Become a YouTube Member',
+const supportKeys=['Support the Channel','One Time Donation','Loading Ko-fi…','Visit Ko-fi','Become a YouTube Member',
   'Become a Patreon Supporter','Follow on Twitch!','Close'];
 const supportLabels=Object.fromEntries(languages.map(lang=>[lang,Object.fromEntries(supportKeys.map(key=>{
   const label=localeMaps[lang][key];

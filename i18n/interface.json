@@ -1410,6 +1410,23 @@
     "th": "ไปที่ Ko-fi",
     "zh-Hant": "前往 Ko-fi"
   },
+  "Loading Ko-fi…": {
+    "es": "Cargando Ko-fi…",
+    "pt": "Carregando o Ko-fi…",
+    "fr": "Chargement de Ko-fi…",
+    "de": "Ko-fi wird geladen…",
+    "it": "Caricamento di Ko-fi…",
+    "pl": "Ładowanie Ko-fi…",
+    "ru": "Загрузка Ko-fi…",
+    "zh": "正在加载 Ko-fi…",
+    "ja": "Ko-fi を読み込んでいます…",
+    "ar": "جارٍ تحميل Ko-fi…",
+    "ko": "Ko-fi 불러오는 중…",
+    "tr": "Ko-fi yükleniyor…",
+    "uk": "Завантаження Ko-fi…",
+    "th": "กำลังโหลด Ko-fi…",
+    "zh-Hant": "正在載入 Ko-fi…"
+  },
   "One Time Donation": {
     "es": "Donación única",
     "pt": "Doação única",

@@ -74,7 +74,7 @@ async function checkLobbyCopy(page,root){
   console.log('Portau copied only the join code, recovered from blocked writes and offered manual copy.');
 }
 
-async function checkChannelSupport(page,app,requests){
+async function checkChannelSupport(page,app,requests,releasePanel){
   const trigger=app.locator('#supportOpen'),dialog=page.locator('#supportDialog');
   const tip=dialog.locator('#kofiframe');
   assert.deepEqual(requests,[],'Opening the site and its introduction must not contact Ko-fi');
@@ -85,12 +85,21 @@ async function checkChannelSupport(page,app,requests){
   await trigger.press('Enter');
   await dialog.waitFor();
   assert(await dialog.evaluate(el=>el.matches(':modal')&&el.scrollWidth<=el.clientWidth));
+  const status=dialog.locator('#supportEmbed [role=status]'),links=dialog.locator('a');
+  const pendingLink=await links.first().boundingBox();
+  try{
+    assert.equal(await status.innerText(),'Loading Ko-fi…');
+    assert(pendingLink&&pendingLink.y+pendingLink.height<=page.viewportSize().height);
+    assert(await status.evaluate(el=>getComputedStyle(el).pointerEvents==='none'&&
+      (!matchMedia('(prefers-reduced-motion:reduce)').matches||getComputedStyle(el,'::before').animationName==='none')));
+  }finally{releasePanel()}
   const fixture=page.frameLocator('#kofiframe').getByRole('button',{name:'Fixture'});
   await fixture.waitFor();
+  await status.waitFor({state:'detached'});
+  assert.deepEqual(await links.first().boundingBox(),pendingLink,'Keep the fallback link still when the form loads');
   assert.deepEqual(requests,[['https://ko-fi.com/unified_codex/?hidefeed=true&widget=true&embed=true&preview=true','document','']]);
   assert(await tip.evaluate(el=>el.title==='Ko-fi · One Time Donation'&&new URL(el.src).origin!==location.origin&&
     el.referrerPolicy==='no-referrer'&&el.sandbox.contains('allow-forms')&&!el.sandbox.contains('allow-top-navigation')));
-  const links=dialog.locator('a');
   assert(await links.first().evaluate(link=>{
     const frame=document.getElementById('kofiframe').getBoundingClientRect(),direct=link.getBoundingClientRect();
     return frame.bottom<=direct.top&&direct.bottom<=innerHeight&&frame.width>0;
@@ -127,6 +136,7 @@ async function checkChannelSupport(page,app,requests){
   await links.first().waitFor();
   await page.locator('#supportClose').click();
   await tip.waitFor({state:'detached'});
+  await status.waitFor({state:'detached'});
   await app.locator('#supportOpen:focus').waitFor();
 }
 
@@ -177,11 +187,12 @@ export default async function sitewide(ctx,url,account=false){
     id:expiry+'CetusSyndicate',expiry:new Date(expiry).toISOString(),jobs:[{
       id:'CaptureBountyCapTwo'+expiry,type:'Spy Catcher',enemyLevels:[5,15],standingStages:[500,500]}]
   }]));
-  const home=await ctx.newPage(),tipRequests=[];
-  await home.route('https://ko-fi.com/**',route=>{
+  const home=await ctx.newPage(),tipRequests=[],panel=Promise.withResolvers();
+  await home.route('https://ko-fi.com/**',async route=>{
     const req=route.request();
     tipRequests.push([req.url(),req.resourceType(),req.headers().referer||'']);
     if(tipRequests.length>1)return route.abort();
+    await panel.promise;
     return route.fulfill({contentType:'text/html',body:'<!doctype html><button>Fixture</button>'});
   });
   await home.goto(url+'?tool=home');
@@ -189,7 +200,7 @@ export default async function sitewide(ctx,url,account=false){
   if(account)await home.locator('iframe[title="Unified Tools"]:not([aria-busy])').waitFor();
   await at(home,'#calculatorHome').waitFor();
   await closeIntro(home);
-  await checkChannelSupport(home,root(home),tipRequests);
+  await checkChannelSupport(home,root(home),tipRequests,panel.resolve);
   async function open(tool,options){
     const [p]=await Promise.all([ctx.waitForEvent('page'),at(home,'[data-open-calculator="'+tool+'"]').click(options)]);
     await p.waitForURL(u=>u.searchParams.get('tool')===tool,{waitUntil:'domcontentloaded'});

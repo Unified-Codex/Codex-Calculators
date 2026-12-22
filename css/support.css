@@ -13,8 +13,19 @@ html:has(#supportDialog[open]){overflow:hidden}
 #supportClose{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);cursor:pointer}
 #supportClose svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 /* Reserve room for the direct link, even when Ko-fi won't allow an embed. */
-#supportEmbed{height:min(650px,max(160px,calc(var(--room) - 11rem)));margin-bottom:10px;background:#f9f9f9;border-radius:12px;overflow:hidden}
-#supportEmbed iframe{display:block;width:100%;height:100%;border:0;color-scheme:light}
+#supportEmbed{position:relative;height:min(650px,max(160px,calc(var(--room) - 11rem)));margin-bottom:10px;background:#f9f9f9;border-radius:12px;overflow:hidden;color-scheme:light}
+#supportEmbed [role=status]{
+ position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:12px;pointer-events:none;
+ background:var(--panel2);color:var(--text);font-weight:600;text-align:center
+}
+#supportEmbed [role=status]::before{
+ content:"";width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%
+}
+@media(prefers-reduced-motion:no-preference){
+ #supportEmbed [role=status]::before{animation:support-turn .85s linear infinite}
+}
+@keyframes support-turn{to{transform:rotate(1turn)}}
+#supportEmbed iframe{position:relative;display:block;width:100%;height:100%;border:0}
 #supportEmbed iframe:focus-visible{outline-offset:-3px}
 .support-links{display:grid;gap:10px}
 .support-links a{
