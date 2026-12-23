@@ -23,7 +23,7 @@ export const additional={
   ehp:['scripts/check-ehp.mjs'],
   portau:['accounts/portau-connection.js','portau-link.html','tools/portau-link.js','portau-server/worker.mjs','portau-server/wrangler.jsonc','portau-server/social.mjs','scripts/check-portau.mjs','scripts/check-portau-social.mjs','scripts/portau-fixture.mjs','scripts/check-portau-runtime.mjs','portau-server/runtime-test.mjs'],
   riven:['tools/riven.js',...['stats','grades','render','options','picker','saved','dialog','codes','restore','export','tables'].map(k=>'tools/riven/'+k+'.js'),'scripts/check-riven.mjs','scripts/check-kuva.mjs'],
-  nightwave:['tools/nightwave.js'],loadout:['scripts/build_loadout_catalog.py'],drops:['scripts/build_drop_database.py','scripts/catalog.mjs'],
+  nightwave:['tools/nightwave.js','i18n/tools/dashboard.js','js/rotations.js','scripts/browser/feeds.mjs'],loadout:['scripts/build_loadout_catalog.py'],drops:['scripts/build_drop_database.py','scripts/catalog.mjs'],
 };
 // A text anchor resolves at runtime so edits cannot silently invalidate a stored line number.
 export const focus={
@@ -89,7 +89,8 @@ export const focus={
   relic:{odds:['js/calculator-math.js#const odds','tools/relic.js#function update(','scripts/browser/relic.mjs']},
   gunco:{search:['tools/gunco.js#function render()','scripts/browser/gunco.mjs']},
   teshin:{alerts:['tools/teshin.js#function observeWeek(','js/alert-tools.js','js/alerts.js','js/push-controls.js','push/missions.mjs','scripts/browser/teshin.mjs'],rotation:['tools/weekly-rotations.js#const stateAt','scripts/browser/teshin.mjs']},
-  nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs']},
+  nightwave:{forecast:['tools/nightwave.js#function calculate()','scripts/browser/nightwave.mjs'],
+    challenges:['tools/nightwave-acts.js','scripts/browser/nightwave.mjs']},
   offline:{
     startup:['js/account-hints.js','js/launch.js#function frameFiles','accounts/account.mjs#function boot','accounts/account.mjs#function scheduleRenewal','accounts/identity.mjs#function session','accounts/routes.mjs#Server-Timing','accounts/routes.mjs#function object','accounts/account.mjs#function scheduleProfile','accounts/account.mjs#function mount','accounts/bridge.js#const staged','accounts/browser.mjs#function checkInstalledLinks','accounts/browser.mjs#function checkEarlyReturn','accounts/runtime-test.mjs','scripts/audit-account-startup.mjs','scripts/account-placement.mjs','scripts/check-offline.mjs#function accountHints','templates/sw.js#function servePage','templates/sw.js#function exactPage','js/updates.js#function check(','scripts/production.mjs#offline-shell.txt','hosting/site.mjs','hosting/verify-live.mjs#function verifyAccountPreflight'],
     catalogs:['templates/sw.js#function catalogResponse','js/catalog-validation.js','scripts/check-offline.mjs'],

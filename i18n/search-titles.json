@@ -142,5 +142,23 @@
     "uk": "Калькулятор ефективного здоров’я (EHP)",
     "th": "เครื่องคำนวณพลังชีวิตสุทธิ (EHP)",
     "zh-Hant": "有效生命值計算器（EHP）"
+  },
+  "nightwave": {
+    "en": "Nightwave",
+    "ar": "نايت ويف",
+    "es": "Onda Nocturna",
+    "pt": "Nightwave – Desafios e rank",
+    "fr": "Ondes Nocturnes",
+    "ru": "Ночная Волна",
+    "de": "Nightwave – Aufgaben und Rang",
+    "it": "Nightwave – Sfide e grado",
+    "pl": "Gwiezdny Szlak",
+    "zh": "午夜电波",
+    "ja": "Nightwaveの課題とランク計算",
+    "ko": "나이트웨이브",
+    "tr": "Nightwave görevleri ve rütbe hesabı",
+    "uk": "Нічна хвиля",
+    "th": "ภารกิจและการคำนวณแรงก์ Nightwave",
+    "zh-Hant": "午夜電波"
   }
 }

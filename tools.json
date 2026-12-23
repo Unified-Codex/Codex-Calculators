@@ -191,10 +191,12 @@
     ]
   },
   "nightwave": {
-    "title": "Nightwave Rank ETA",
-    "description": "Estimate when you'll reach your target Nightwave rank.",
-    "pageTitle": "Nightwave Rank ETA | Unified Tools",
-    "scripts": []
+    "title": "Nightwave",
+    "description": "See this week’s challenges and Standing rewards, and estimate when you’ll reach your target rank.",
+    "pageTitle": "Nightwave | Unified Tools",
+    "scripts": [
+      "tools/nightwave-acts.js"
+    ]
   },
   "loadout": {
     "title": "Loadout Randomizer",

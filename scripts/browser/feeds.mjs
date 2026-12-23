@@ -1,4 +1,29 @@
 // Synthetic feeds only. The browser suite never depends on the current game rotation.
+export function nightwaveFeed(now=Date.now()){
+  const date=offset=>new Date(now+offset).toISOString();
+  const active={activation:date(-60000),expiry:date(3600000)};
+  const weekly={...active,reputation:4500};
+  const daily={...active,isDaily:true,reputation:1000};
+  const elite={...active,isElite:true,reputation:7000};
+  return {activation:date(-86400000),expiry:date(7200000),activeChallenges:[
+    {...elite,title:'Expert',desc:'Complete 3 Sorties.'},
+    {...daily,title:'Melee',desc:'Defeat 150 enemies with a Melee weapon.',expiry:date(1800000)},
+    {...weekly,title:'Permanent',isPermanent:true,desc:'Complete 15 missions.'},
+    {...weekly,title:'Season Weekly Bow Offense',desc:'[PH] Season Weekly Bow Offense Desc'},
+    {...weekly,title:'Test <b>act</b>',desc:'With a squad of 4, complete 3 separate missions without letting the defense target fall below 80% health.'},
+    {...weekly,title:'Patrol',desc:'Defeat 500 enemies.'},
+    {...weekly,title:'Eximus',desc:'Defeat 30 Eximus units.'},
+    {...elite,title:'Kill Shot',desc:'Defeat 1,500 enemies.'},
+    {...daily,title:'Visit',desc:'Visit a Featured Dojo.',expiry:date(600000)},
+    {...daily,title:'Mods',desc:'Pick up 8 Mods.',expiry:date(1200000)},
+    {...weekly,title:'Expired',expiry:date(0)},
+    {...weekly,title:'Future',activation:date(120000)},
+    {...weekly,title:'Invalid',expiry:'unknown'},
+    {...weekly,title:'Bad Standing',reputation:-1234},
+    null
+  ]};
+}
+
 export async function installFeeds(ctx,arbitrationTime=Date.now){
   // Explicit outage by default. Individual recovery tests supply a fresh backup.
   await ctx.route('https://codex-accounts.unified-codex.workers.dev/api/rotations',route=>
@@ -34,6 +59,8 @@ export async function installFeeds(ctx,arbitrationTime=Date.now){
     body:Math.floor(Date.now()/86400000)*86400+';SettlementNode14,SolNode36,SolNode710,SolNode25,ClanNode14,TauNode155',
     headers:{'access-control-allow-origin':'*'}
   }));
+  await ctx.route('https://api.warframestat.us/pc/nightwave',route=>
+    route.fulfill({json:nightwaveFeed(),headers:{'access-control-allow-origin':'*'}}));
   await ctx.route('https://api.warframestat.us/pc',route=>{
     const date=offset=>new Date(Date.now()+offset).toISOString();
     const active={activation:date(-60000),expiry:date(1800000)};

@@ -70,7 +70,6 @@
   }
 
   main#relicApp { max-width: 62rem; }
-  main#nightwaveApp { max-width: 50rem; }
   main#duplicateApp { max-width: 44rem; }
   main#coinApp { max-width: 56rem; }
   #coinApp .coin-press { width: min(28rem, 42vh); height: min(28rem, 42vh); }

@@ -212,9 +212,7 @@ window.codexPacks.zh = {
     "Circuit Calendar": "无尽回廊轮换日历",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "查看无尽回廊普通和钢铁之路模式的当前与后续轮换，保存奖励愿望清单。",
     "Coin Toss": "抛硬币",
-    "Lotus or Natah. Flip once or ten times.": "莲花或娜塔。抛一次或连续抛十次。",
-    "Nightwave Rank ETA": "午夜电波等级预测",
-    "Estimate when you'll reach your target Nightwave rank.": "估算达到目标午夜电波等级的时间。"
+    "Lotus or Natah. Flip once or ten times.": "莲花或娜塔。抛一次或连续抛十次。"
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "随机配装",

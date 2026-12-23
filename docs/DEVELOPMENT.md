@@ -61,6 +61,12 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 
 - Live Dashboard polls only while visible. Use `tools/dashboard-{data,panels,details,layout}.js` and `tools/dashboard.js`. Reuse tracker models and local preferences. For public recovery see `js/rotations.js`, `accounts/{rotations,rotation-recovery}.mjs` and `push/missions.mjs`. Preserve each section's source time and expiry. Test partial feeds, delayed responses, outages and both loading orders with `scripts/browser/{feeds,recovery}.mjs`.
 
+## Nightwave
+<!-- for: nightwave -->
+
+- Keep the hub strings and manual rank forecast in the startup bundle. Load `tools/nightwave-acts.js` only for Nightwave. It reads the [public Nightwave feed](https://api.warframestat.us/pc/nightwave) without credentials or a referrer. The existing dashboard snapshot and public rotation backup can supply still-active acts during an outage.
+- Use the feed's Standing values and full objectives. For missing descriptions check [Warframe's Nightwave page](https://www.warframe.com/en/nightwave) and [Update 43.5](https://forums.warframe.com/topic/1519693-psn-update-435-amirs-shockwave/). Keep replacements independent of the current rotation. Check both act and season deadlines, including after a suspended tab resumes. Exercise the fixtures in `scripts/browser/{nightwave,feeds,recovery}.mjs`.
+
 ## Tracker alerts and audio
 <!-- for: fissures bounties arbitrations teshin offline -->
 

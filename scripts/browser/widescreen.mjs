@@ -67,7 +67,13 @@ async function checkLayout(page,id,width){
     assert(metrics.width>=1550,'The table is constrained by the generic main width');
     assert(await page.locator('.gunco-table-wrap').first().evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   }
-  if(['duplicate','coin','relic','nightwave'].includes(id))assert(metrics.width/metrics.font<=63);
+  if(['duplicate','coin','relic'].includes(id))assert(metrics.width/metrics.font<=63);
+  if(id==='nightwave'){
+    const calc=await page.locator('.nw-calculator').boundingBox();
+    const acts=await page.locator('#nwChallenges').boundingBox();
+    assert(calc.width/metrics.font<=40&&calc.x+calc.width<acts.x&&Math.abs(calc.y-acts.y)<2,
+      'Nightwave keeps the calculator compact beside the weekly acts');
+  }
   if(id==='bounties'){
     const columns=await boardLayout(page);
     if(width===3840){

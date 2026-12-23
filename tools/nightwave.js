@@ -1,13 +1,21 @@
 
 (()=>{'use strict';
-const fields={title:'nightwaveTitle',sub:'nwSubtitle',progressTitle:'nwProgressTitle',rank:'nwCurrentRankLabel',rankHint:'nwCurrentRankHint',progress:'nwProgressLabel',progressHint:'nwProgressHint',target:'nwTargetRankLabel',weekTitle:'nwWeekTitle',daily:'nwDailiesLabel',weekly:'nwWeekliesLabel',weeklyHint:'nwWeekliesHint',elite:'nwElitesLabel',calculate:'nwCalculate',card:'nightwaveCardDescription'};
+const fields={title:'nightwaveTitle',sub:'nwSubtitle',progressTitle:'nwProgressTitle',rank:'nwCurrentRankLabel',rankHint:'nwCurrentRankHint',progress:'nwProgressLabel',progressHint:'nwProgressHint',target:'nwTargetRankLabel',weekTitle:'nwWeekTitle',daily:'nwDailiesLabel',weekly:'nwWeekliesLabel',weeklyHint:'nwWeekliesHint',elite:'nwElitesLabel',calculate:'nwCalculate'};
 const { EN, changes, reset:resetNotice } = window.codex_nightwave_strings;
 
 const root=document.getElementById('nightwaveApp');if(!root)return;
 const result=document.getElementById('nwResult');let lastCalculated=false;
 function lang(){return window.codexResolvedLanguage?.()||'en';}
 function l(k){return changes[lang()]?.[k]??EN[k];}
-function translate(){for(const [key,id] of Object.entries(fields)){const node=document.getElementById(id);if(node)node.textContent=l(key);}refreshResult();}
+function translate(){
+ for(const [key,id] of Object.entries(fields))document.getElementById(id).textContent=l(key);
+ const words=window.codex_nightwave_strings.acts[lang()]||window.codex_nightwave_strings.acts.en;
+ document.getElementById('nwCalculatorTitle').textContent=words.calculator;
+ document.getElementById('nwChallengesTitle').textContent=words.challenges;
+ document.getElementById('nwJumpLabel').textContent=words.challenges;
+ document.querySelector('#nwRefresh span').textContent=(window.dashboardWords[lang()]||window.dashboardWords.en).refresh;
+ refreshResult();
+}
 function num(id,min,max){const v=document.getElementById(id).value.trim();if(!/^\d+$/.test(v))throw Error('invalid');const n=Number(v);if(!Number.isSafeInteger(n)||n<min||n>max)throw Error('invalid');return n;}
 const MS_DAY=86400000;
 function nextDaily(){const now=Date.now();return new Date(Math.floor(now/MS_DAY)*MS_DAY+MS_DAY)}
@@ -49,6 +57,10 @@ root.addEventListener('input',()=>{
   result.replaceChildren();
 });
 document.getElementById('nwCalculate').addEventListener('click',calculate);
+document.getElementById('nwJump').addEventListener('click',()=>{
+  document.getElementById('nwChallengesTitle').focus({preventScroll:true});
+  document.getElementById('nwChallenges').scrollIntoView();
+});
 document.addEventListener('codex-language-changed',translate);document.addEventListener('codex-timezone-change',refreshResult);
 document.addEventListener('visibilitychange',checkReset);
 document.addEventListener('calculator-view-change',e=>{if(e.detail.view==='nightwave')translate();else clearTimeout(resetTimer);});

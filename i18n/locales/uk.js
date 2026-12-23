@@ -449,8 +449,6 @@ window.codexPacks["uk"] = {
     "Timezone": "Часовий пояс",
     "Coin Toss": "Підкидання монети",
     "Lotus or Natah. Flip once or ten times.": "Лотос чи Ната? Підкиньте монету один або десять разів.",
-    "Nightwave Rank ETA": "Прогноз рангу «Нічної хвилі»",
-    "Estimate when you'll reach your target Nightwave rank.": "Дізнайтеся, коли орієнтовно досягнете бажаного рангу «Нічної хвилі».",
     "Steel Path Honors": "Нагороди «Шляху сталі»",
     "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.": "Стежте за поточними й майбутніми щотижневими нагородами Тешина, їхньою вартістю в есенції сталі й часом оновлення.",
     "Void Fissures": "Розриви Порожнечі",

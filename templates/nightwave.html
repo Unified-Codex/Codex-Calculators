@@ -1,19 +1,38 @@
 <main id="nightwaveApp" aria-labelledby="nightwaveTitle">
   <div class="nightwave-top">{{back}}</div>
-  <h1 id="nightwaveTitle">Nightwave Rank ETA</h1>
-  <p class="nw-subtitle" id="nwSubtitle">Earliest estimated target date when completing all available Nightwave acts.</p>
-  <div class="nightwave-grid">
-   <section class="nightwave-card"><h2 id="nwProgressTitle">Rank Progress</h2>
+  <div class="nw-heading">
+    <h1 id="nightwaveTitle">Nightwave</h1>
+    <button type="button" id="nwJump" aria-controls="nwChallenges"><span id="nwJumpLabel">This week’s challenges</span> ↓</button>
+  </div>
+  <div class="nw-layout" data-localized>
+   <section class="nw-calculator" aria-labelledby="nwCalculatorTitle">
+    <h2 id="nwCalculatorTitle">Rank calculator</h2>
+    <p class="nw-subtitle" id="nwSubtitle">Earliest estimated date assuming every available act is completed.</p>
+    <div class="nightwave-grid">
+     <section class="nightwave-card"><h3 id="nwProgressTitle">Rank Progress</h3>
      <label><span id="nwCurrentRankLabel">Current Rank</span><small id="nwCurrentRankHint">0 = new season</small><input type="number" id="nwCurrentRank" value="0" min="0" max="30" step="1"></label>
      <label><span id="nwProgressLabel">Progress to Next Rank</span><small id="nwProgressHint">Standing: 0–9999</small><input type="number" id="nwProgress" value="0" min="0" max="9999" step="1"></label>
      <label><span id="nwTargetRankLabel">Target Rank</span><input type="number" id="nwTargetRank" value="30" min="0" max="30" step="1"></label>
-   </section>
-   <section class="nightwave-card"><h2 id="nwWeekTitle">Current Week</h2>
+     </section>
+     <section class="nightwave-card"><h3 id="nwWeekTitle">Current Week</h3>
      <label><span id="nwDailiesLabel">Daily Acts Left</span><input type="number" id="nwDailies" value="0" min="0" max="3" step="1"></label>
      <label><span id="nwWeekliesLabel">Weeklies Left</span><small id="nwWeekliesHint">Uncompleted standard acts</small><input type="number" id="nwWeeklies" value="5" min="0" max="10" step="1"></label>
      <label><span id="nwElitesLabel">Elite Weeklies Left</span><input type="number" id="nwElites" value="2" min="0" max="5" step="1"></label>
+     </section>
+    </div>
+    <button type="button" class="nw-calculate" id="nwCalculate">Calculate ETA</button>
+    <div id="nwResult" role="status" aria-live="polite" hidden></div>
+   </section>
+   <section id="nwChallenges" aria-labelledby="nwChallengesTitle">
+    <div class="nw-heading">
+      <h2 id="nwChallengesTitle" tabindex="-1">This week’s challenges</h2>
+      <button type="button" id="nwRefresh" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1.6 7M20 4v6h-6"/></svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+    <div class="nw-summary" role="status"><strong id="nwTotal"></strong><span id="nwStatus"></span></div>
+    <div id="nwActs"></div>
    </section>
   </div>
-  <button type="button" class="nw-calculate" id="nwCalculate">Calculate ETA</button>
-  <div id="nwResult" role="status" aria-live="polite" hidden></div>
 </main>

@@ -129,6 +129,13 @@ assert.equal(registry.invigorations.title,context.window.invigorationsWords.en.t
 checkMessages(context.window.dashboardWords);
 assert.equal(registry.dashboard.description,context.window.dashboardWords.en.about);
 assert.equal(registry.dashboard.title,context.window.dashboardWords.en.title);
+const nightwave=context.window.codex_nightwave_strings;
+checkMessages(nightwave.acts);
+checkMessages({en:nightwave.EN,...nightwave.changes});
+assert.equal(registry.nightwave.title,nightwave.EN.title);
+assert.equal(registry.nightwave.description,nightwave.EN.card);
+for(const [lang,words] of Object.entries({en:nightwave.EN,...nightwave.changes}))
+  assert.equal(words.title,context.window.dashboardWords[lang].nightwave);
 for(const dict of [{en:relic.BASE,...relic.I18N},...Object.values(weekly),circuit.STRINGS,coin.labels])checkMessages(dict);
 run('js/alert-words.js');
 for(const lang of languages){

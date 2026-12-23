@@ -212,9 +212,7 @@ window.codexPacks.pl = {
     "Circuit Calendar": "Kalendarz Obwodu",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "Sprawdź obecne i nadchodzące rotacje Obwodu w trybie zwykłym i na Ścieżce Stali. Zapisz wybrane nagrody na liście życzeń.",
     "Coin Toss": "Rzut monetą",
-    "Lotus or Natah. Flip once or ten times.": "Lotus czy Natah? Rzuć monetą raz lub dziesięć razy.",
-    "Nightwave Rank ETA": "Prognoza rangi Gwiezdnego Szlaku",
-    "Estimate when you'll reach your target Nightwave rank.": "Sprawdź, kiedy osiągniesz wybraną rangę Nightwave."
+    "Lotus or Natah. Flip once or ten times.": "Lotus czy Natah? Rzuć monetą raz lub dziesięć razy."
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "Losowy zestaw wyposażenia",

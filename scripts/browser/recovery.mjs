@@ -81,6 +81,37 @@ export default async function recovery(browser,url,viewport){
     assert.equal(await page.locator('#btBoards [data-board=z] article').count(),5);
     assert.match(await page.locator('#btBoards [data-board=e]').innerText(),/Spy Catcher/);
 
+    // The Nightwave view can open directly without starting the dashboard.
+    // A fresh envelope must not revive an expired season or date an old field.
+    const season={activeChallenges:[{title:'Backup act',desc:'Complete 2 missions.',
+      reputation:4500,expiry:new Date(expiry).toISOString()}]};
+    const backup=time=>({time:Date.now(),fissures:[],syndicateMissions:[],
+      dashboard:{nightwave:{time,value:season}}});
+    await page.route('**/pc/nightwave',r=>r.abort(),{times:3});
+    await page.route('**/api/rotations',r=>reply(r,backup(Date.now()-660000)),{times:2});
+    await open('nightwave');
+    await page.waitForFunction(()=>!nwRefresh.disabled&&nwStatus.textContent==='Unavailable');
+    assert.equal(await page.locator('#nwActs li').count(),0);
+    await page.click('#nwCalculate');
+    assert(await page.locator('#nwResult').isVisible());
+    await page.evaluate(nightwave=>{
+      localStorage['codex-live-data-v1']=JSON.stringify({time:Date.now(),world:{nightwave}});
+    },{...season,activeChallenges:[{...season.activeChallenges[0],title:'Dashboard act'}]});
+    await open('nightwave');
+    await page.waitForFunction(()=>!nwRefresh.disabled&&nwStatus.textContent==='Last known data');
+    assert.match(await page.locator('#nwActs').innerText(),/Dashboard act/);
+    await page.evaluate(()=>{
+      const data=JSON.parse(localStorage['codex-live-data-v1']);
+      data.world.nightwave.expiry=new Date(Date.now()-1000).toISOString();
+      localStorage['codex-live-data-v1']=JSON.stringify(data);
+    });
+    await page.route('**/api/rotations',r=>reply(r,backup(Date.now()-10000)),{times:1});
+    await open('nightwave');
+    await page.waitForFunction(()=>!nwRefresh.disabled&&nwActs.textContent.includes('Backup act'));
+    assert.doesNotMatch(await page.locator('#nwActs').innerText(),/Dashboard act/);
+    await page.click('#nwRefresh');
+    await page.waitForFunction(()=>!nwRefresh.disabled&&nwActs.querySelectorAll('li').length===10);
+
     // Test the real guest backup request in a separate, service-worker-free context.
     const expired={id:'old',node:'Old (Earth)',tier:'Lith',missionType:'Capture',isStorm:false,isHard:false,
       activation:new Date(Date.now()-120000).toISOString(),expiry:new Date(Date.now()-60000).toISOString()};

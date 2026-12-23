@@ -212,9 +212,7 @@ window.codexPacks.ar = {
     "Circuit Calendar": "تقويم الحلبة",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "اطّلع على الدورات الحالية والقادمة للحلبة العادية وحلبة المسار الفولاذي واحفظ قائمة المكافآت المطلوبة.",
     "Coin Toss": "رمي العملة",
-    "Lotus or Natah. Flip once or ten times.": "لوتس أم ناتاه؟ ارمِ العملة مرة واحدة أو عشر مرات.",
-    "Nightwave Rank ETA": "توقع رتبة نايت ويف",
-    "Estimate when you'll reach your target Nightwave rank.": "قدّر موعد وصولك إلى رتبة نايت ويف المستهدفة."
+    "Lotus or Natah. Flip once or ten times.": "لوتس أم ناتاه؟ ارمِ العملة مرة واحدة أو عشر مرات."
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "اختيار تجهيزات عشوائية",

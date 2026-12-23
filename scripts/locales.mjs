@@ -64,6 +64,8 @@ export function buildLocales(read,output){
     for(const words of [context.window.dashboardWords,context.window.ehpWords,context.window.invigorationsWords,context.window.portauWords]){
       for(const k of ['title','about'])map[words.en[k]]=words[lang][k];
     }
+    const nightwave=context.window.codex_nightwave_strings;
+    for(const k of ['title','card'])map[nightwave.EN[k]]=nightwave.changes[lang][k];
     for(const [key,translations] of Object.entries(controls)){
       const text=translations[lang];
       if(!text?.trim())throw Error('Missing '+lang+' label '+key);

@@ -212,9 +212,7 @@ window.codexPacks.fr = {
     "Circuit Calendar": "Calendrier du Circuit",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "Consultez les rotations actuelles et à venir du Circuit en mode normal et sur la Route de l’Acier. Enregistrez vos récompenses souhaitées.",
     "Coin Toss": "Pile ou face",
-    "Lotus or Natah. Flip once or ten times.": "Lotus ou Natah. Lancez la pièce une fois ou dix fois.",
-    "Nightwave Rank ETA": "Prévision de rang des Ondes Nocturnes",
-    "Estimate when you'll reach your target Nightwave rank.": "Estimez la date à laquelle vous atteindrez le rang souhaité des Ondes Nocturnes."
+    "Lotus or Natah. Flip once or ten times.": "Lotus ou Natah. Lancez la pièce une fois ou dix fois."
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "Générateur d'équipement aléatoire",

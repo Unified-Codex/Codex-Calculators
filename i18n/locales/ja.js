@@ -212,9 +212,7 @@ window.codexPacks.ja = {
     "Circuit Calendar": "サーキットカレンダー",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "通常と鋼の道のりのサーキットローテーションを確認し、希望報酬を保存します。",
     "Coin Toss": "コイントス",
-    "Lotus or Natah. Flip once or ten times.": "LotusかNatah。1回または10回コインを投げます。",
-    "Nightwave Rank ETA": "Nightwaveランク到達予測",
-    "Estimate when you'll reach your target Nightwave rank.": "目標のNightwaveランクに到達する時期を予測します。"
+    "Lotus or Natah. Flip once or ten times.": "LotusかNatah。1回または10回コインを投げます。"
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "ロードアウトランダマイザー",

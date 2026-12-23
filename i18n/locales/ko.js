@@ -449,8 +449,6 @@ window.codexPacks["ko"] = {
     "Timezone": "시간대",
     "Coin Toss": "동전 던지기",
     "Lotus or Natah. Flip once or ten times.": "로터스 또는 나타. 동전을 한 번 또는 열 번 던집니다.",
-    "Nightwave Rank ETA": "나이트웨이브 랭크 달성 예상일",
-    "Estimate when you'll reach your target Nightwave rank.": "나이트웨이브 목표 랭크에 도달할 시기를 예상합니다.",
     "Steel Path Honors": "강철의 길 훈장",
     "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.": "테신의 이번 주 및 향후 주간 보상과 필요한 스틸 에센스, 초기화 시점을 확인하세요.",
     "Void Fissures": "보이드 균열",

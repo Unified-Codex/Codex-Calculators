@@ -449,8 +449,6 @@ window.codexPacks["zh-Hant"] = {
     "Timezone": "時區",
     "Coin Toss": "擲硬幣",
     "Lotus or Natah. Flip once or ten times.": "Lotus 或 Natah。擲一次或連擲十次。",
-    "Nightwave Rank ETA": "午夜電波等級預估",
-    "Estimate when you'll reach your target Nightwave rank.": "預估何時能達到目標午夜電波等級。",
     "Steel Path Honors": "鋼韌之道榮譽獎勵",
     "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.": "追蹤 Teshin 本週及後續的獎勵、所需鋼韌精華及重置時間。",
     "Void Fissures": "虛空裂縫",

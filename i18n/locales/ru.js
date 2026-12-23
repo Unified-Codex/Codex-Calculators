@@ -212,9 +212,7 @@ window.codexPacks.ru = {
     "Circuit Calendar": "Календарь Цепи",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "Проверяйте текущие и будущие ротации Цепи в обычном режиме и на Стальном Пути. Добавляйте награды в список желаний.",
     "Coin Toss": "Подбросить монету",
-    "Lotus or Natah. Flip once or ten times.": "Лотос или Натах. Подбросьте монету один или десять раз.",
-    "Nightwave Rank ETA": "Прогноз ранга Ночной волны",
-    "Estimate when you'll reach your target Nightwave rank.": "Узнайте, когда достигнете нужного ранга Ночной волны."
+    "Lotus or Natah. Flip once or ten times.": "Лотос или Натах. Подбросьте монету один или десять раз."
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "Генератор случайного снаряжения",

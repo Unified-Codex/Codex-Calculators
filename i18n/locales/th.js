@@ -449,8 +449,6 @@ window.codexPacks["th"] = {
     "Timezone": "เขตเวลา",
     "Coin Toss": "โยนเหรียญ",
     "Lotus or Natah. Flip once or ten times.": "Lotus หรือ Natah โยนครั้งเดียวหรือสิบครั้ง",
-    "Nightwave Rank ETA": "คาดการณ์เวลาขึ้นแรงก์ Nightwave",
-    "Estimate when you'll reach your target Nightwave rank.": "ประเมินว่าจะถึงแรงก์ Nightwave ที่ตั้งเป้าไว้เมื่อใด",
     "Steel Path Honors": "รางวัล Steel Path Honors",
     "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.": "ดูรางวัลรายสัปดาห์ของ Teshin ทั้งปัจจุบันและที่กำลังจะมา ราคาเป็น Steel Essence และเวลารีเซ็ต",
     "Void Fissures": "รอยแยกวอยด์",

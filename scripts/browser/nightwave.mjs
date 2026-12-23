@@ -1,11 +1,69 @@
 import assert from 'node:assert/strict';
 
-export default async function nightwave({$,page,wait}){
+export default async function nightwave({$,page,wait,width,overflow}){
+  assert.equal(await $('#nightwaveTitle').textContent(),'Nightwave');
+  assert.equal(await $('#calcChoiceTitle-nightwave').textContent(),'Nightwave');
+  assert.match(await $('#nightwaveCardDescription').textContent(),/challenges/);
+  await wait(()=>!nwRefresh.disabled&&nwActs.children.length===3);
+  assert.deepEqual(await $('#nwActs h3').allTextContents(),['Weekly','Elite Weekly','Daily']);
+  assert.deepEqual(await $('#nwActs strong').allTextContents(),[
+    'Permanent','Bow Offense','Test <b>act</b>','Patrol','Eximus','Expert','Kill Shot','Visit','Mods','Melee'
+  ]);
+  assert.equal(await $('#nwActs b').count(),0,'Live text is never markup');
+  assert.equal(await $('#nwActs p').nth(1).textContent(),'Kill 150 enemies with a Primary Bow.');
+  assert.match(await $('#nwActs p').nth(2).textContent(),/below 80% health\.$/);
+  assert.deepEqual(await $('.nw-standing').allTextContents(),[
+    ...Array(5).fill('4,500 Standing'),...Array(2).fill('7,000 Standing'),...Array(3).fill('1,000 Standing')
+  ]);
+  assert.equal(await $('#nwTotal').textContent(),'39,500 Standing');
+  assert.equal(await $('#nwActs time').count(),5,'Two shared deadlines and three distinct dailies');
+  assert(await overflow()<=3);
+  if(width===393){
+    await $('#nwJump').focus();await page.keyboard.press('Enter');
+    assert(await page.evaluate(()=>document.activeElement===nwChallengesTitle&&nwChallengesTitle.getBoundingClientRect().top<80));
+  }else assert(await $('#nwJump').isHidden());
+  const clock=await $('#codexClockFormat').inputValue();
+  await $('#codexClockFormat').selectOption('h23',{force:true});
+  assert.doesNotMatch(await $('#nwActs time').first().textContent(),/\b[AP]M\b/);
+  await $('#codexClockFormat').selectOption('h12',{force:true});
+  assert.match(await $('#nwActs time').first().textContent(),/\b[AP]M\b/);
+  await $('#codexClockFormat').selectOption(clock,{force:true});
+  await $('#rivenLanguage').selectOption('ar',{force:true});
+  await wait(()=>document.documentElement.lang==='ar');
+  assert(await page.evaluate(()=>getComputedStyle(nwChallenges).direction==='rtl'&&
+    nwActs.querySelector('h3').textContent===dashboardWords.ar.actWeekly&&
+    nwChallengesTitle.textContent===codex_nightwave_strings.acts.ar.challenges));
+  assert(await overflow()<=3);
+  await $('#rivenLanguage').selectOption('auto',{force:true});
+  await wait(()=>document.documentElement.lang==='en');
   assert.equal(await $('#nwTargetRank').inputValue(),'30');
   for(const [id,value] of Object.entries({nwCurrentRank:29,nwProgress:9000,nwWeeklies:0,nwElites:0,nwDailies:1})){
     await $('#'+id).fill(String(value));
   }
   await $('#nwCalculate').click();
+  assert.match(await $('#nwResult').innerText(),/Target reachable today/);
+  const endpoint='**/pc/nightwave';
+  const serve=json=>page.route(endpoint,route=>route.fulfill({json,headers:{'access-control-allow-origin':'*'}}),{times:1});
+  async function refresh(){
+    await $('#nwRefresh').click();
+    await wait(()=>!nwRefresh.disabled);
+  }
+  await serve({activeChallenges:null});
+  await refresh();
+  assert.equal(await $('#nwStatus').textContent(),'Last known data');
+  assert.equal(await $('#nwActs li').count(),10);
+  await serve({activeChallenges:[]});
+  await refresh();
+  assert.equal(await $('#nwStatus').textContent(),'Nothing active');
+  assert.equal(await $('#nwTotal').textContent(),'');
+  assert.equal(await $('#nwActs li').count(),0);
+  const expires=new Date(Date.now()+300000).toISOString();
+  await serve({expiry:expires,activeChallenges:[{title:'Short season',desc:'Do one thing.',
+    reputation:12500,expiry:new Date(Date.now()+600000).toISOString()}]});
+  await refresh();
+  assert.equal(await $('#nwActs time').getAttribute('datetime'),expires);
+  assert.equal(await $('#nwTotal').textContent(),'12,500 Standing');
+  assert.equal(await $('#nwCurrentRank').inputValue(),'29');
   assert.match(await $('#nwResult').innerText(),/Target reachable today/);
   await $('#nwDailies').fill('0');
   await $('#nwCalculate').click();
@@ -28,7 +86,8 @@ export default async function nightwave({$,page,wait}){
       });
     }finally{Date.now=now;window.codexTime.format=fmt}
   });
-  // Simulate an uninterrupted tab returning after the weekly reset.
+  // Simulate a suspended tab returning after the weekly reset. Expired
+  // challenges must disappear even while the replacement feed is loading.
   const reset=await page.evaluate(()=>{
     const now=Date.now;
     try{
@@ -36,10 +95,12 @@ export default async function nightwave({$,page,wait}){
       Date.now=()=>Date.UTC(2030,0,7);
       document.dispatchEvent(new Event('visibilitychange'));
       document.dispatchEvent(new Event('codex-timezone-change'));
-      return nwResult.textContent;
+      return {message:nwResult.textContent,acts:nwActs.textContent};
     }finally{Date.now=now}
   });
-  assert.match(reset,/reset has passed/);
+  assert.match(reset.message,/reset has passed/);
+  assert.equal(reset.acts,'');
+  await wait(()=>!nwRefresh.disabled&&nwActs.querySelectorAll('li').length===10);
   await $('#nwTargetRank').fill('0');
   assert(await $('#nwResult').isHidden());
   assert.equal(await $('#nwResult').textContent(),'');

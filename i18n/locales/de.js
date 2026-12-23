@@ -212,9 +212,7 @@ window.codexPacks.de = {
     "Circuit Calendar": "Rundkurs-Kalender",
     "See current and upcoming Normal and Steel Path Circuit rotations, and save a reward wishlist.": "Sieh dir aktuelle und kommende Rundkurs-Rotationen im normalen Modus und auf dem Stählernen Pfad an und speichere deine Wunschliste.",
     "Coin Toss": "Münzwurf",
-    "Lotus or Natah. Flip once or ten times.": "Lotus oder Natah. Wirf die Münze einmal oder zehnmal.",
-    "Nightwave Rank ETA": "Nightwave-Rangprognose",
-    "Estimate when you'll reach your target Nightwave rank.": "Schätze, wann du deinen gewünschten Nightwave-Rang erreichst."
+    "Lotus or Natah. Flip once or ten times.": "Lotus oder Natah. Wirf die Münze einmal oder zehnmal."
   },
   "CODEX_NEW_TOOL_I18N": {
     "Loadout Randomizer": "Zufällige Ausrüstung",

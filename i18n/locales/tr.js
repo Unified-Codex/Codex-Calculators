@@ -449,8 +449,6 @@ window.codexPacks["tr"] = {
     "Timezone": "Saat dilimi",
     "Coin Toss": "Yazı tura",
     "Lotus or Natah. Flip once or ten times.": "Lotus mu, Natah mı? Parayı bir veya on kez atın.",
-    "Nightwave Rank ETA": "Nightwave rütbe tahmini",
-    "Estimate when you'll reach your target Nightwave rank.": "Hedeflediğiniz Nightwave rütbesine ne zaman ulaşacağınızı hesaplayın.",
     "Steel Path Honors": "Çelik Yol Nişanları",
     "Track Teshin’s current and upcoming weekly rewards, Steel Essence costs, and resets.": "Teshin’in bu hafta ve gelecek haftalarda sunduğu ödülleri, Çelik Özü maliyetlerini ve yenilenme zamanlarını izleyin.",
     "Void Fissures": "Void Çatlakları",

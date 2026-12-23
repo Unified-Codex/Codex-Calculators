@@ -1,18 +1,65 @@
-
-#nightwaveApp{max-width:780px;min-height:100vh;margin:0 auto;padding:22px 18px 70px;color:var(--text)}
-.nightwave-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-#nightwaveApp h1{font-size:clamp(1.6rem,4vw,2.25rem);margin:25px 0 7px;color:var(--text)}
-.nw-subtitle{color:var(--mute);margin:0 0 22px;font-size:.95rem}
-.nightwave-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.nightwave-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
-.nightwave-card h2{font-size:1rem;margin:0 0 18px;color:var(--acc)}
-.nightwave-card label{display:flex;flex-direction:column;gap:5px;font-size:.9rem;margin:0 0 16px}
-.nightwave-card small{color:var(--mute);font-size:.75rem}
-.nightwave-card input{width:100%;max-width:190px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
-.nightwave-card input:focus-visible,.nw-calculate:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.nw-calculate{display:block;margin:18px 0;width:100%;padding:13px 18px;border:1px solid var(--acc);border-radius:10px;background:var(--acc);color:var(--bg);font:inherit;font-weight:800;cursor:pointer}
-#nwResult{padding:20px;border:1px solid var(--acc);border-radius:14px;background:var(--panel);line-height:1.6}
-#nwResult[hidden]{display:none!important}#nwResult h2{margin:0 0 9px;font-size:1.1rem;color:var(--acc)}
-#nwResult .nw-big{font-size:clamp(1.2rem,4vw,1.55rem);font-weight:800;margin-bottom:8px}
-#nwResult .nw-details{font-size:.88rem;color:var(--mute);margin-top:7px}
-@media(max-width:600px){#nightwaveApp{padding:12px 14px 32px}.nightwave-grid{grid-template-columns:1fr}.nightwave-card{padding:15px}#nightwaveApp h1{margin-top:18px}}
+#nightwaveApp{max-width:80rem;min-height:100vh;margin:0 auto;padding:1.4rem 1.25rem 4rem;color:var(--text);overflow-wrap:anywhere}
+html[dir="rtl"] #nightwaveApp{direction:rtl}
+.nightwave-top,.nw-heading,.nw-summary,.nw-group-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1rem}
+#nightwaveApp h1{display:flex;align-items:center;gap:.38em;padding:0;font-size:clamp(1.65rem,4vw,2.25rem);margin:0;color:var(--text)}
+#nightwaveApp h1::before{content:"";width:1.15em;height:1.15em;background:var(--acc);mask:url("../assets/icons/nightwave.webp") center/contain no-repeat}
+#nightwaveApp>.nw-heading{margin:1.35rem 0}
+.nw-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:1.75rem;align-items:start}
+.nw-layout h2{font-size:1.22rem;line-height:1.35;margin:0}
+.nw-layout h3{font-size:1rem;color:var(--acc);margin:0}
+.nw-calculator>h2,#nwChallenges>.nw-heading{min-height:2.5rem;display:flex;align-items:center}
+.nw-subtitle,.nw-summary{color:var(--mute);margin:.45rem 0 1rem;font-size:.91rem;min-height:1.5rem}
+.nightwave-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.nightwave-card,.nw-group{background:var(--panel);border:1px solid var(--line);border-radius:.9rem}
+.nightwave-card{padding:1.1rem;display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:1rem}
+.nightwave-card label{display:flex;flex-direction:column;justify-content:flex-end;gap:.22rem;font-size:.92rem}
+.nightwave-card small{color:var(--mute);font-size:.8rem}
+.nightwave-card input{width:100%;min-width:0;min-height:2.65rem;margin-top:.15rem;font:inherit;font-size:1rem;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;padding:.5rem .7rem}
+#nwRefresh,#nwJump,.nw-calculate{font:inherit;cursor:pointer;border-radius:.6rem}
+.nw-calculate{display:block;margin:1rem 0;width:100%;padding:.8rem 1rem;border:1px solid var(--acc);background:var(--acc);color:var(--bg);font-weight:800}
+.nw-calculate:hover{filter:brightness(1.08)}
+#nwResult{padding:1.2rem;border:1px solid var(--acc);border-radius:.9rem;background:var(--panel);line-height:1.6}
+#nwResult[hidden]{display:none!important}
+#nwResult h2{margin:0 0 .6rem;font-size:1.1rem;color:var(--acc)}
+#nwResult .nw-big{font-size:clamp(1.2rem,4vw,1.55rem);font-weight:800;margin-bottom:.45rem}
+#nwResult .nw-details{font-size:.9rem;color:var(--mute);margin-top:.45rem}
+#nwRefresh,#nwJump{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:2.5rem;padding:.45rem .75rem;font-size:.9rem;color:var(--text);background:var(--panel);border:1px solid var(--line)}
+#nwJump{display:none}
+#nwRefresh svg{width:1.15em;height:1.15em;flex:none;color:var(--acc)}
+#nwRefresh:disabled{cursor:wait;opacity:.65}
+#nwJump:hover,#nwRefresh:enabled:hover{border-color:var(--acc);color:var(--acc)}
+#nwChallenges{scroll-margin-block-start:1rem}
+#nwTotal{color:var(--text);font-size:1rem}
+#nwTotal:empty{display:none}
+#nwStatus,.nw-group time{color:var(--mute);font-size:.82rem}
+.nw-group+.nw-group{margin-top:.9rem}
+.nw-group-head{padding:.7rem 1rem;background:color-mix(in srgb,var(--acc) 7%,var(--panel));border-radius:.9rem .9rem 0 0}
+.nw-group ul{list-style:none;padding:0;margin:0}
+.nw-act{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem .9rem;align-items:baseline;margin:0 1rem;padding:.72rem 0}
+.nw-act+.nw-act{border-top:1px solid var(--line)}
+.nw-objective strong{display:block;font-size:.96rem}
+.nw-objective p{margin:.15rem 0 0;color:var(--mute);font-size:.9rem}
+.nw-objective time{display:block;margin-top:.35rem}
+.nw-standing{font-size:.88rem;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+@media(max-width:64em){
+  #nightwaveApp{max-width:47rem}
+  .nw-layout{grid-template-columns:minmax(0,1fr);gap:1rem}
+  #nwJump{display:inline-flex}
+}
+@media(max-width:36em){
+  #nightwaveApp{padding:.9rem .85rem 2.5rem}
+  #nightwaveApp>.nw-heading{margin:1.1rem 0 .9rem}
+  .nightwave-grid{grid-template-columns:minmax(0,1fr);gap:.7rem}
+  .nightwave-card{display:block;grid-row:auto;padding:.9rem}
+  .nightwave-card label{display:grid;grid-template-columns:minmax(0,1fr) 6rem;column-gap:.6rem;align-items:center;margin-top:.65rem}
+  .nightwave-card input{grid-column:2;grid-row:1 / span 2;margin:0}
+  .nightwave-card span:nth-last-child(2){grid-row:span 2}
+  .nightwave-card small{grid-column:1}
+  .nw-group-head{padding:.65rem .8rem;gap:.15rem .45rem}
+  .nw-act{margin:0 .8rem;column-gap:.45rem}
+  .nw-standing{font-size:.8rem;max-width:8rem;text-align:end}
+}
+@media(max-width:23em){
+  .nw-act{grid-template-columns:minmax(0,1fr)}
+  .nw-standing{max-width:none;text-align:start}
+}
