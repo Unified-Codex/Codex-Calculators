@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 
 export default async function loadout({$,page,wait}){
   const saved=()=>page.evaluate(()=>localStorage.getItem('codex-loadout-settings-v1'));
+  const reroll=$('#lrSurprise');
+  const checkName=async()=>{
+    const visible=(await reroll.textContent()).trim();
+    assert(visible&&await reroll.getAttribute('title'));
+    assert.equal(await page.getByRole('button',{name:visible,exact:true}).and(reroll).count(),1);
+    return visible;
+  };
+  const english=await checkName();
   // A daily refresh must not write an empty setup or overwrite another tab.
   await $('#lrRefresh:enabled').waitFor();
   await page.evaluate(()=>{
@@ -72,7 +80,29 @@ export default async function loadout({$,page,wait}){
   assert.deepEqual(JSON.parse(await saved()),after);
   assert(await $('#lrDeletePreset').isHidden());
   assert.match(await $('#lrPreset option[value="'+id+'"]').getAttribute('title'),/@Test_Tenno/);
+  const holdImport=async()=>{
+    await page.evaluate(()=>{
+      const text=File.prototype.text;
+      File.prototype.text=async function(){
+        File.prototype.text=text;
+        const value=await text.call(this);
+        await new Promise(resolve=>{window.resumeImport=resolve});
+        return value;
+      };
+    });
+    await $('#lrImport').setInputFiles({name:'delayed.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({version:2,excluded:['warframe|ash','warframe|mag']}))});
+    await wait(()=>!!window.resumeImport);
+  };
+  const finishImport=async(canceled=true)=>{
+    const before=await saved();
+    await page.evaluate(()=>{window.resumeImport();delete window.resumeImport});
+    if(canceled)assert.match(await $('#lrDataStatus').textContent(),/Import canceled/);
+    assert.equal(await saved(),before,'A stale file must not change any preset');
+  };
+  await holdImport();
   await $('#lrPreset').selectOption(id);
+  await finishImport();
   assert.match(await $('#lrPreset').getAttribute('title'),/@Test_Tenno/);
   assert.equal(await $('#lrEnableCompanion').isChecked(),false);
   assert(await $('[name="lrOnly"][value="secondary"]').isChecked());
@@ -90,14 +120,18 @@ export default async function loadout({$,page,wait}){
   assert.equal(await saved(),selectedCopy);
   await $('#lrDeletePreset').click();
   // Simulate a newer write before this tab receives its storage event.
+  await holdImport();
   const changed=await page.evaluate(()=>{
     const key='codex-loadout-settings-v1',value=JSON.parse(localStorage.getItem(key));
     value.archgun=!value.archgun;
     localStorage.setItem(key,JSON.stringify(value));return value;
   });
   await $('#lrDeleteConfirm').click();
+  await finishImport();
   assert.deepEqual(JSON.parse(await saved()),changed);
+  await holdImport();
   await $('#lrDeletePreset').click();await $('#lrDeleteConfirm').click();
+  await finishImport();
   assert(await $('#lrPresetField').isHidden());
   assert.deepEqual(JSON.parse(await saved()),changed.presets.find(p=>p.id==='own').value);
   assert.deepEqual(JSON.parse(await saved()).excluded,mine.excluded);
@@ -111,8 +145,11 @@ export default async function loadout({$,page,wait}){
   await $('#lrImport').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":2,"excluded":[],"genesis":{}}')});
   await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Invalid'));
   assert.equal(await saved(),prior);
+  await holdImport();
   await $('#lrImport').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from('{"version":1,"excluded":[]}')});
   await wait(()=>document.querySelector('#lrDataStatus').textContent.includes('Imported'));
+  await finishImport(false);
+  assert.match(await $('#lrDataStatus').textContent(),/Imported/);
   assert.deepEqual(JSON.parse(await saved()).excluded,[]);
   await wait(()=>!!localStorage.getItem('codex-loadout-catalog-v2')&&!lrRefresh.disabled);
   const items=await page.evaluate(()=>JSON.parse(localStorage.getItem('codex-loadout-catalog-v2')).categories.primary);
@@ -147,6 +184,7 @@ export default async function loadout({$,page,wait}){
   await only([]);
   await $('#rivenLanguage').selectOption('ru',{force:true});
   await wait(()=>document.documentElement.lang==='ru');
+  assert.notEqual(await checkName(),english);
   await $('#lrExcludeCategory').selectOption('primary');
   const search=$('#lrExcludeSearch'),choice=$('#lrExcludeList input');
   const first=await choice.first().elementHandle(),shown=await choice.count();

@@ -5,6 +5,23 @@ import {handle} from './routes.mjs';
 import assert from 'node:assert/strict';
 import {setTimeout as wait} from 'node:timers/promises';
 
+// Realistic UTF-8 names plus ASCII padding to exercise exact byte boundaries.
+export function sizedSetups(prefs,bytes){
+  const key='riven-calculator-saved-setups-v1';
+  const rows=Array.from({length:540},(_,i)=>({name:'Preset '+(i+1)+' '+'裝備'.repeat(33),
+    rank:8,w:0,weaponCategory:'Rifle',c:0,d:1,sel:[-1,-1],bow:false,weaponName:'Torid',savedAt:1800000000000}));
+  const size=()=>Buffer.byteLength(JSON.stringify({...prefs,[key]:JSON.stringify(rows)}));
+  while(size()>bytes&&rows.length)rows.pop();
+  let remaining=bytes-size();
+  for(const row of rows){
+    if(!remaining)break;
+    const n=Math.min(80-row.name.length,remaining);
+    row.name+='Z'.repeat(n);remaining-=n;
+  }
+  assert.equal(size(),bytes);
+  return JSON.stringify(rows);
+}
+
 function memory(){
   const data=new Map();
   return {get:k=>data.get(k),put:(k,v)=>data.set(k,v),deleteAll:()=>data.clear(),

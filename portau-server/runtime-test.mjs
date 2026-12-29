@@ -28,7 +28,7 @@ export default {async test(_controller,env){
     const {webSocket:socket}=await events(ticket);
     check(socket,'missing event socket');
     const messages=[];
-    socket.addEventListener('message',e=>messages.push(e.data));
+    socket.addEventListener('message',e=>{messages.push(e.data)});
     socket.accept();
     check((await events(ticket)).status===403,'ticket replay');
     return {socket,messages};

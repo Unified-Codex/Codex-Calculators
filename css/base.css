@@ -1,8 +1,8 @@
 
 :root{box-sizing:border-box;--codex-device-top:env(safe-area-inset-top,0px);--codex-device-bottom:env(safe-area-inset-bottom,0px);--codex-safe-top:var(--codex-device-top);--codex-safe-bottom:var(--codex-device-bottom);padding-top:var(--codex-safe-top);padding-bottom:var(--codex-safe-bottom);
 --bg:#12111c;--panel:#1b1a29;--panel2:#242238;--line:#34314d;--text:#ece9f7;--mute:#9a96b8;--acc:#b39cff;--pos:#5fe0c0;--neg:#ff7a8a;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#6b4fd8;--pos:#0b8f74;--neg:#c93a4e;color-scheme:light}}
-:root[data-theme="light"]{--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#6b4fd8;--pos:#0b8f74;--neg:#c93a4e;color-scheme:light}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#5d40c3;--pos:#08715c;--neg:#c93a4e;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#5d40c3;--pos:#08715c;--neg:#c93a4e;color-scheme:light}
 *,*::before,*::after{box-sizing:inherit}
 html{scroll-padding-top:var(--codex-safe-top);scroll-padding-bottom:var(--codex-safe-bottom)}
 /* The account header already clears the notch. Paint behind the bottom safe

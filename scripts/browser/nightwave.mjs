@@ -57,9 +57,12 @@ export default async function nightwave({$,page,wait,width,overflow}){
   assert.equal(await $('#nwStatus').textContent(),'Nothing active');
   assert.equal(await $('#nwTotal').textContent(),'');
   assert.equal(await $('#nwActs li').count(),0);
-  const expires=new Date(Date.now()+300000).toISOString();
+  const noon=Date.UTC(2027,0,1,12),midnight=Date.UTC(2027,0,2);
+  await page.evaluate(t=>{window.realNightwaveNow=Date.now;Date.now=()=>t},noon);
+  await $('#nwCalculate').click();
+  const expires=new Date(noon+300000).toISOString();
   await serve({expiry:expires,activeChallenges:[{title:'Short season',desc:'Do one thing.',
-    reputation:12500,expiry:new Date(Date.now()+600000).toISOString()}]});
+    reputation:12500,expiry:new Date(noon+600000).toISOString()}]});
   await refresh();
   assert.equal(await $('#nwActs time').getAttribute('datetime'),expires);
   assert.equal(await $('#nwTotal').textContent(),'12,500 Standing');
@@ -67,6 +70,25 @@ export default async function nightwave({$,page,wait,width,overflow}){
   assert.match(await $('#nwResult').innerText(),/Target reachable today/);
   await $('#nwDailies').fill('0');
   await $('#nwCalculate').click();
+  assert.match(await $('#nwResult').innerText(),/before the season ends/);
+  // Keep the same manual inputs and result while the feed refines the
+  // deadline. The next reset counts only when strictly before expiry.
+  for(const offset of [1,0,-1]){
+    await serve({expiry:new Date(midnight+offset).toISOString(),activeChallenges:[]});
+    await refresh();
+    assert.match(await $('#nwResult').innerText(),offset>0?/Daily resets: 1/:/before the season ends/);
+    assert.equal(await $('#nwProgress').inputValue(),'9000');
+  }
+  await serve({expiry:expires,activeChallenges:[]});
+  await refresh();
+  await page.evaluate(t=>{Date.now=()=>t;document.dispatchEvent(new Event('visibilitychange'))},noon+300000);
+  assert.match(await $('#nwResult').innerText(),/season ended/i);
+  await wait(()=>!nwRefresh.disabled);
+  await page.evaluate(()=>{Date.now=window.realNightwaveNow;delete window.realNightwaveNow});
+  await serve({activeChallenges:[]});
+  await refresh();
+  await $('#nwCalculate').click();
+  assert.match(await $('#nwResult').innerText(),/Season end unknown/);
   assert.match(await $('#nwResult').innerText(),/Daily resets: 1/);
   await $('#nwDailies').fill('4');
   await $('#nwCalculate').click();

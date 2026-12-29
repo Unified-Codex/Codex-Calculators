@@ -20,7 +20,11 @@ function restoreOrder(){
 }
 restoreHidden();restoreOrder();
 for(const [key,restore] of [[KEYS.hidden,restoreHidden],[KEYS.order,restoreOrder]]){
- watch(key,()=>{if(drag)endDrag(true);restore();render()});
+ watch(key,()=>{
+  if(drag)endDrag(true);
+  restore();render();
+  if(key===KEYS.hidden)document.dispatchEvent(new Event('codex-hidden-change'));
+ });
 }
 function name(id){return cards.get(id)?.querySelector('.choice-title')?.textContent?.trim()||id;}
 function syncLabels(){
@@ -42,14 +46,18 @@ function syncLabels(){
  }
 }
 document.addEventListener('codex-language-changed',syncLabels);
-function resetDefaultIfHidden(){
+function commitHidden(next){
+ if(!save(KEYS.hidden,next))return false;
+ hidden=next;
+ if(!hidden.length)expanded=false;
  try{
-  if(hidden.includes(localStorage.getItem(KEYS.default)))localStorage.setItem(KEYS.default,'home');
- }catch{}
+  if(hidden.includes(localStorage.getItem(KEYS.default)))window.codexPreferences.write(KEYS.default,'home');
+ }catch{window.codexPreferences.warn()}
+ render();
  document.dispatchEvent(new Event('codex-hidden-change'));
+ return true;
 }
 function render(){
- resetDefaultIfHidden();
  order.forEach(id=>{const card=cards.get(id);if(!card)return;card.hidden=hidden.includes(id);grid.appendChild(card);});
  section.hidden=hidden.length===0;count.textContent=String(hidden.length);
  list.hidden=!expanded;toggle.setAttribute('aria-expanded',String(expanded));document.getElementById('hiddenToolsChevron').textContent=expanded?'▴':'▾';
@@ -59,19 +67,26 @@ function render(){
   const label=document.createElement('span'),show=document.createElement('button');
   show.type='button';show.textContent='Show Tool';
   show.addEventListener('click',event=>{
-   restoreHidden();hidden=hidden.filter(x=>x!==id);save(KEYS.hidden,hidden);render();
+   restoreHidden();
+   if(!commitHidden(hidden.filter(x=>x!==id)))return;
    if(!event.detail)cards.get(id).querySelector('[data-open-calculator]').focus();
   });
   row.append(label,show);items.append(row);
  });
  syncLabels();
 }
-function setOrderFromVisible(){const visible=[...grid.querySelectorAll('.calc-choice-item:not([hidden])')].map(e=>e.querySelector('[data-open-calculator]').dataset.openCalculator);let i=0;order=order.map(id=>hidden.includes(id)?id:visible[i++]);save(KEYS.order,order);syncLabels();}
+function setOrderFromVisible(){
+ const visible=shownCards().map(e=>e.querySelector('[data-open-calculator]').dataset.openCalculator);
+ let i=0;
+ const next=order.map(id=>hidden.includes(id)?id:visible[i++]);
+ if(!save(KEYS.order,next)){restoreOrder();render();return}
+ order=next;syncLabels();
+}
 for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListener('click',event=>{
  const id=btn.dataset.hideTool;restoreHidden();
  if(!hidden.includes(id)){
   const index=shownCards().indexOf(cards.get(id));
-  hidden.push(id);save(KEYS.hidden,hidden);render();
+  if(!commitHidden([...hidden,id]))return;
   if(!event.detail){
    const visible=shownCards();
    (visible[Math.min(index,visible.length-1)]?.querySelector('[data-open-calculator]')||toggle).focus();
@@ -81,7 +96,7 @@ for(const btn of document.querySelectorAll('[data-hide-tool]'))btn.addEventListe
 toggle.addEventListener('click',()=>{expanded=!expanded;render();});
 document.getElementById('showAllTools').addEventListener('click',event=>{
  const first=order.find(id=>hidden.includes(id));
- hidden=[];save(KEYS.hidden,hidden);expanded=false;render();
+ if(!commitHidden([]))return;
  if(!event.detail)cards.get(first)?.querySelector('[data-open-calculator]').focus();
 });
 let drag=null, frame=0, autoScroll=0;

@@ -58,6 +58,26 @@
 <link rel="stylesheet" href="./css/wide-layout.css">
 </head>
 <body hidden>
+<template id="launchRecovery">
+  <button type="button" id="launchReload" style="display:block;margin:15vh auto;padding:1em;max-width:90%;font:1rem system-ui">
+    <span lang="en">Unified Tools couldn’t start. Reload the page</span>
+    <span lang="es">No se pudo iniciar Unified Tools. Volver a cargar la página</span>
+    <span lang="pt">Não foi possível iniciar o Unified Tools. Recarregar a página</span>
+    <span lang="fr">Impossible de démarrer Unified Tools. Recharger la page</span>
+    <span lang="ru">Не удалось запустить Unified Tools. Перезагрузить страницу</span>
+    <span lang="de">Unified Tools konnte nicht gestartet werden. Seite neu laden</span>
+    <span lang="it">Impossibile avviare Unified Tools. Ricarica la pagina</span>
+    <span lang="pl">Nie udało się uruchomić Unified Tools. Odśwież stronę</span>
+    <span lang="zh">无法启动 Unified Tools。重新加载页面</span>
+    <span lang="ja">Unified Tools を起動できませんでした。ページを再読み込み</span>
+    <span lang="ar" dir="rtl">تعذّر تشغيل Unified Tools. أعد تحميل الصفحة</span>
+    <span lang="uk">Не вдалося запустити Unified Tools. Перезавантажити сторінку</span>
+    <span lang="tr">Unified Tools başlatılamadı. Sayfayı yeniden yükle</span>
+    <span lang="ko">Unified Tools를 시작할 수 없습니다. 페이지 새로고침</span>
+    <span lang="th">เริ่ม Unified Tools ไม่ได้ โหลดหน้าเว็บอีกครั้ง</span>
+    <span lang="zh-Hant">無法啟動 Unified Tools。重新載入頁面</span>
+  </button>
+</template>
 {{view:home}}
 <div id="legalDialogs" data-localized>
   <dialog id="disclaimersDialog" class="legal-dialog" aria-labelledby="disclaimersTitle">
@@ -181,7 +201,6 @@
 <script src="./js/registry.js"></script>
 <script id="rivenShareVisitGuard" src="./js/rivenShareVisitGuard.js"></script>
 <script id="calculatorRouteBoot" src="./js/calculatorRouteBoot.js"></script>
-<script id="goatcounterConfig" src="./js/goatcounterConfig.js"></script>
 <script data-goatcounter="https://unified-codex.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <script src="./js/generated-home.js"></script>
 </template>

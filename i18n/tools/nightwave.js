@@ -41,6 +41,24 @@ Object.assign(window.codex_nightwave_strings.reset,{
   "zh-Hant": "已完成每日重置。請核對等級和剩餘任務，然後重新計算。"
 });
 
+window.codex_nightwave_strings.forecast={
+  "en": {"limited":"These acts and the remaining resets won’t give you enough Standing before the season ends.","unknown":"Season end unknown. This estimate assumes resets continue.","ended":"The season ended. Check your rank and remaining acts before recalculating."},
+  "es": {"limited":"Los desafíos indicados y los reinicios restantes no darán suficiente Reputación antes del fin de la temporada.","unknown":"Se desconoce cuándo termina la temporada. La estimación supone que los reinicios continuarán.","ended":"La temporada terminó. Revisa tu rango y los desafíos pendientes antes de volver a calcular."},
+  "pt": {"limited":"Os Atos informados e as reinicializações restantes não darão Reputação suficiente antes do fim da temporada.","unknown":"A data de término da temporada é desconhecida. A estimativa pressupõe que as reinicializações continuarão.","ended":"A temporada terminou. Confira seu Rank e os Atos restantes antes de recalcular."},
+  "fr": {"limited":"Les défis indiqués et les réinitialisations restantes ne donneront pas assez de Réputation avant la fin de la saison.","unknown":"La date de fin de la saison est inconnue. Cette estimation suppose que les réinitialisations se poursuivent.","ended":"La saison est terminée. Vérifiez votre rang et les défis restants avant de refaire le calcul."},
+  "ru": {"limited":"Указанных заданий и оставшихся сбросов не хватит, чтобы набрать нужную репутацию до конца сезона.","unknown":"Дата окончания сезона неизвестна. Расчёт предполагает, что сбросы продолжатся.","ended":"Сезон завершён. Перед новым расчётом проверьте ранг и оставшиеся задания."},
+  "de": {"limited":"Mit diesen Aufgaben und den verbleibenden Zurücksetzungen erreichst du vor Saisonende nicht genug Ansehen.","unknown":"Das Saisonende ist unbekannt. Die Schätzung geht von weiteren Zurücksetzungen aus.","ended":"Die Saison ist vorbei. Prüfe vor der Neuberechnung deinen Rang und die übrigen Aufgaben."},
+  "it": {"limited":"Gli atti indicati e i ripristini rimanenti non daranno abbastanza Reputazione prima della fine della stagione.","unknown":"La data di fine stagione non è nota. La stima presume che i ripristini continuino.","ended":"La stagione è terminata. Controlla il grado e gli atti rimasti prima di rifare il calcolo."},
+  "pl": {"limited":"Podane zadania i pozostałe resety nie zapewnią wystarczającej Reputacji przed końcem sezonu.","unknown":"Termin zakończenia sezonu jest nieznany. Szacunek zakłada dalsze resety.","ended":"Sezon się skończył. Przed ponownym obliczeniem sprawdź rangę i pozostałe zadania."},
+  "zh": {"limited":"按所填挑战和剩余重置次数计算，赛季结束前无法获得足够声望。","unknown":"赛季结束时间未知。此估算假定重置会继续。","ended":"赛季已结束。请核对等级和剩余挑战后重新计算。"},
+  "ja": {"limited":"入力したアクトと残りのリセットだけでは、シーズン終了までに必要な地位を獲得できません。","unknown":"シーズン終了日は不明です。リセットが続くと仮定した予測です。","ended":"シーズンが終了しました。ランクと残りのアクトを確認して再計算してください。"},
+  "ar": {"limited":"لن تمنحك المهام التي أدخلتها وعمليات إعادة الضبط المتبقية ما يكفي من السمعة قبل نهاية الموسم.","unknown":"موعد نهاية الموسم غير معروف. يفترض التقدير استمرار عمليات إعادة الضبط.","ended":"انتهى الموسم. تحقّق من رتبتك والمهام المتبقية قبل إعادة الحساب."},
+  "uk": {"limited":"Вказаних завдань і решти оновлень не вистачить, щоб здобути потрібну репутацію до кінця сезону.","unknown":"Дата завершення сезону невідома. Прогноз передбачає подальші оновлення.","ended":"Сезон завершився. Перевірте ранг і решту завдань перед новим розрахунком."},
+  "tr": {"limited":"Girdiğin görevler ve kalan sıfırlamalar sezon bitmeden yeterli Mevki puanı kazandırmayacak.","unknown":"Sezonun bitişi bilinmiyor. Tahmin, sıfırlamaların süreceğini varsayar.","ended":"Sezon bitti. Yeniden hesaplamadan önce rütbeni ve kalan görevleri kontrol et."},
+  "ko": {"limited":"입력한 행동과 남은 초기화만으로는 시즌 종료 전에 필요한 평판을 얻을 수 없습니다.","unknown":"시즌 종료일을 알 수 없습니다. 초기화가 계속된다고 가정한 예상치입니다.","ended":"시즌이 종료되었습니다. 랭크와 남은 행동을 확인한 뒤 다시 계산하세요."},
+  "th": {"limited":"ภารกิจที่ระบุและการรีเซ็ตที่เหลือจะให้ค่าชื่อเสียงไม่พอก่อนจบฤดูกาล","unknown":"ยังไม่ทราบวันสิ้นสุดฤดูกาล การประมาณนี้ถือว่าจะมีการรีเซ็ตต่อไป","ended":"ฤดูกาลสิ้นสุดแล้ว ตรวจสอบแรงก์และภารกิจที่เหลือก่อนคำนวณใหม่"},
+  "zh-Hant": {"limited":"依照填入的挑戰和剩餘重置次數，賽季結束前無法獲得足夠聲望。","unknown":"賽季結束時間未知。此估算假設重置會繼續。","ended":"賽季已結束。請核對等級和剩餘挑戰後再重新計算。"}
+};
 window.codex_nightwave_strings.acts={
   "en": {"calculator":"Rank calculator","challenges":"This week’s challenges","standing":"{n} Standing","missing":"Objective unavailable"},
   "ar": {"calculator":"حاسبة الرتبة","challenges":"تحديات هذا الأسبوع","standing":"{n} نقطة سمعة","missing":"تفاصيل المهمة غير متاحة"},

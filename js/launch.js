@@ -85,7 +85,7 @@
   const controls=document.getElementById('accountControls');
   const account=document.getElementById('accountScripts').content;
   const programs=[...document.getElementById('calculatorScripts').content.querySelectorAll('script')];
-  const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard'&&s.id!=='goatcounterConfig');
+  const frameScripts=programs.filter(s=>!s.hasAttribute('async')&&s.id!=='rivenShareVisitGuard');
   const homeScript=frameScripts.find(s=>s.getAttribute('src').startsWith('./js/generated-home.js'));
   // Hints only. The private bridge still starts the scripts in order, after
   // version and session checks. Never speculate about a saved tool or language.
@@ -238,6 +238,8 @@
     // the private handoff before any guest or third-party script can run.
     window.codexOpening?.cancel();
     if(parent===window)window.codexGuestDesktop();
-    void window.codexPrograms().catch(visible);
+    // Set the existing aggregate path before starting the optional counter.
+    window.goatcounter={path:'/riven-calculator'};
+    void window.codexPrograms().catch(window.codexLaunchFailed||visible);
   }
 })();

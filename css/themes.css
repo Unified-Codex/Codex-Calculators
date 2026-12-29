@@ -1,12 +1,13 @@
 :root{--accfg:#14102a;--gold:#f2c75c}
+:root[data-theme="light"]:not([data-pal]){--accfg:#fff;--gold:#946a00}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]):not([data-pal]){--accfg:#fff;--gold:#946a00}}
 :root[data-pal="gold"]{--bg:#14110a;--panel:#1d1910;--panel2:#282216;--line:#4a3d1c;--text:#f6eed6;--mute:#b6a77c;--acc:#e6b94a;--pos:#f2d27a;--neg:#ff7a5c;--accfg:#1a1403;--gold:#ffd66b;color-scheme:dark}
-:root[data-pal="red"]{--bg:#120708;--panel:#1c0d0f;--panel2:#281316;--line:#4d2024;--text:#f6e6e6;--mute:#b58f92;--acc:#e0364a;--pos:#ffb347;--neg:#ff5d6e;--accfg:#fff;--gold:#f2c75c;color-scheme:dark}
+:root[data-pal="red"]{--bg:#120708;--panel:#1c0d0f;--panel2:#281316;--line:#4d2024;--text:#f6e6e6;--mute:#b58f92;--acc:#ff6270;--pos:#ffb347;--neg:#ff5d6e;--accfg:#19090b;--gold:#f2c75c;color-scheme:dark}
 :root[data-pal="corpus"]{--bg:#07111a;--panel:#0d1b28;--panel2:#13283a;--line:#1f4560;--text:#e3f1fb;--mute:#7fa6c0;--acc:#3fb4ff;--pos:#4fe6d2;--neg:#ff7a8a;--accfg:#04121c;--gold:#f2c75c;color-scheme:dark}
-:root[data-pal="grineer"]{--bg:#13110a;--panel:#1d1a0f;--panel2:#292518;--line:#4a4126;--text:#eee8d4;--mute:#a69d7a;--acc:#d4812e;--pos:#a6d65a;--neg:#e5533d;--accfg:#1a1006;--gold:#f2c75c;color-scheme:dark}
+:root[data-pal="grineer"]{--bg:#13110a;--panel:#1d1a0f;--panel2:#292518;--line:#4a4126;--text:#eee8d4;--mute:#a69d7a;--acc:#e49038;--pos:#a6d65a;--neg:#e5533d;--accfg:#1a1006;--gold:#f2c75c;color-scheme:dark}
 :root[data-pal="infested"]{--bg:#0c130b;--panel:#131e11;--panel2:#1b2a18;--line:#2f4a2a;--text:#e6f0dc;--mute:#8aa683;--acc:#8fd14f;--pos:#c3f27a;--neg:#ff8a5c;--accfg:#0d1805;--gold:#f2c75c;color-scheme:dark}
 :root[data-pal="sentient"]{--bg:#0a0c16;--panel:#11142a;--panel2:#191e3c;--line:#2b3366;--text:#e4e8ff;--mute:#8a93c9;--acc:#7fd6ff;--pos:#9cf2c8;--neg:#ffa06b;--accfg:#06121c;--gold:#f2c75c;color-scheme:dark}
-:root[data-pal="lotus"]{--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#6b4fd8;--pos:#0b8f74;--neg:#c93a4e;--accfg:#fff;--gold:#946a00;color-scheme:light}
+:root[data-pal="lotus"]{--bg:#f3f1fa;--panel:#fff;--panel2:#ece9f8;--line:#d4cfea;--text:#1d1a30;--mute:#6a6588;--acc:#5d40c3;--pos:#08715c;--neg:#c93a4e;--accfg:#fff;--gold:#946a00;color-scheme:light}
 /* Low-glare neutral palette: charcoal surfaces and restrained accent contrast. */
 :root[data-pal="wally"]{--bg:#090b0e;--panel:#13161b;--panel2:#1d2229;--line:#353b44;--text:#e4e7eb;--mute:#adb4bf;--acc:#bbc5d2;--pos:#8bcfb6;--neg:#e89da5;--accfg:#101318;--gold:#dbc38b;color-scheme:dark}
 .seg button[aria-pressed="true"],.cl li:hover,.cl li.act{color:var(--accfg)}

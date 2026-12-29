@@ -15,7 +15,9 @@ const { MESSAGES, HIDE_TRANSLATIONS, FOOTER_TRANSLATIONS } = window.codex_weekly
   let filter = 'all';
   let hidden = new Set();
   let state = {week:'',friday:'',counts:{}};
-  let dirty = false;
+  // Unsaved actions belong to this tab and reset period only. Never write a
+  // stale whole week over a peer's progress when storage becomes available.
+  let pending = [];
   const valid = Object.fromEntries(TASKS.map(t=>[t.id,t]));
   const value = task => Math.min(task.max||1,Math.max(0,Number(state.counts[task.id])||0));
   const pulses = () => TASKS.reduce((sum,task)=>sum+(task.cost||0)*value(task),0);
@@ -38,45 +40,42 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     const days=(d.getUTCDay()-target+7)%7;
     return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-days);
   }
-  function save(){
-    try{localStorage.setItem(KEY,JSON.stringify(state));dirty=false}catch(e){if(!dirty)window.codexPreferences.warn();dirty=true}
-  }
-  let hiddenDirty=false;
+  const period=task=>task.period==='friday'?state.friday:state.week;
+  const clear=Symbol('weekly clear');
+  const pendingHidden=new Map();
   function restoreHidden(){
-    try {
-      const saved=JSON.parse(localStorage.getItem(HIDDEN_KEY)||'[]');
+    let raw,readable=false;
+    try{
+      raw=localStorage.getItem(HIDDEN_KEY);readable=true;
+      const saved=JSON.parse(raw);
       hidden=new Set(Array.isArray(saved)?saved.filter(id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(valid,id)):[]);
-    }catch(e){hidden=new Set()}
+    }catch{if(readable)hidden=new Set()}
+    for(const [id,hide] of pendingHidden)if(hide)hidden.add(id);else hidden.delete(id);
+    return readable;
   }
   function setHidden(id,hide){
     if(!Object.prototype.hasOwnProperty.call(valid,id))return;
     window.codexPreferences.edit(HIDDEN_KEY,()=>{
-      if(!hiddenDirty)restoreHidden();
-      if(hide)hidden.add(id);else hidden.delete(id);
-      hiddenDirty=!window.codexPreferences.writeJSON(HIDDEN_KEY,[...hidden]);
+      pendingHidden.set(id,hide);
+      if(!restoreHidden())window.codexPreferences.warn();
+      else if(window.codexPreferences.writeJSON(HIDDEN_KEY,[...hidden]))pendingHidden.clear();
       render();
     });
   }
   function restore(){
     // Removing the saved entry must also clear the previous tab's in-memory copy.
-    let restored=false;
-    try{
-      const saved=JSON.parse(localStorage.getItem(KEY)||'null');
-      if(saved&&saved.counts&&typeof saved.counts==='object'&&!Array.isArray(saved.counts)){
-        restored=true;
-        state={week:typeof saved.week==='string'?saved.week:'',friday:typeof saved.friday==='string'?saved.friday:'',counts:{}};
-        for(const [id,v] of Object.entries(saved.counts))if(valid[id]&&Number.isInteger(v)&&v>=0&&v<=(valid[id].max||1))state.counts[id]=v;
-      }
-    }catch(e){if(dirty)return}
-    if(!restored){
-      const now=Date.now();
-      state={week:String(periodStart(now,'weekly')),friday:String(periodStart(now,'friday')),counts:{}};
-      dirty=false;
-      return;
+    let raw,saved;
+    try{raw=localStorage.getItem(KEY)}catch{validatePeriods();return false}
+    try{saved=JSON.parse(raw)}catch{}
+    state={week:saved?.week,friday:saved?.friday,counts:{}};
+    if(saved?.counts&&typeof saved.counts==='object'&&!Array.isArray(saved.counts)){
+      for(const [id,v] of Object.entries(saved.counts))if(Object.hasOwn(valid,id)&&Number.isInteger(v)&&v>=0&&v<=(valid[id].max||1))state.counts[id]=v;
     }
     validatePeriods();
     // No unchecked assumption: clean corrupted counts that exceed the shared five.
     if(pulses()>5)delete state.counts.netracells;
+    for(const edit of pending)apply(edit.id,edit.action);
+    return true;
   }
   function validatePeriods(){
     const now=Date.now();
@@ -85,59 +84,53 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     let changed=false;
     if(state.week!==week){for(const t of TASKS)if(t.period!=='friday')delete state.counts[t.id];state.week=week;changed=true}
     if(state.friday!==friday){for(const t of TASKS)if(t.period==='friday')delete state.counts[t.id];state.friday=friday;changed=true}
+    // A peer may already have written the new period while this tab slept.
+    // Filter by the action's date even when the stored dates are current.
+    if(pending.length)pending=pending.filter(edit=>edit.period===period(valid[edit.id]));
     return changed;
   }
   function inform(text){message.textContent=tr(text)}
-  // Older browsers can serialize the same read/modify/write with an IndexedDB writer.
-  let lockDatabase;
-  function withDatabaseLock(run){
-    if(!window.indexedDB)return Promise.resolve(run());
-    lockDatabase??=new Promise((resolve,reject)=>{
-      const request=indexedDB.open('codex-weekly-lock',1);
-      request.onupgradeneeded=()=>request.result.createObjectStore('writes');
-      request.onsuccess=()=>resolve(request.result);
-      request.onerror=()=>reject(request.error);
-    });
-    return lockDatabase.then(db=>new Promise((resolve,reject)=>{
-      const tx=db.transaction('writes','readwrite');
-      let result;
-      tx.objectStore('writes').get(KEY).onsuccess=()=>{result=run()};
-      tx.oncomplete=()=>resolve(result);
-      tx.onabort=()=>reject(tx.error);
-    }),()=>run());
-  }
-  function transact(action){
-    const run=()=>{
-      if(!dirty)restore();
-      validatePeriods();
+  async function transact(action){
+    // Keep the same lock as older tabs, including the IndexedDB fallback.
+    return window.codexPreferences.edit(KEY,()=>{
       inform('');
+      const readable=restore();
       action();
-      save();
+      if(!readable)window.codexPreferences.warn();
+      else if(window.codexPreferences.writeJSON(KEY,state))pending=[];
       render();
       // The dashboard also reads this tab's state when storage is unavailable.
       window.dispatchEvent(new Event(KEY));
       return message.textContent;
-    };
-    if(window.codexMemory)return Promise.resolve(run());
-    if(!navigator.locks)return withDatabaseLock(run);
-    return navigator.locks.request(KEY,run).catch(error=>{
-      if(error.name==='SecurityError')return withDatabaseLock(run);
-      throw error;
-    });
+    },'codex-weekly-lock');
   }
-  function update(id,action){return transact(()=>apply(id,action))}
+  function record(id,action){
+    const task=valid[id];
+    if(action==='max')action=!complete(task);
+    if(apply(id,action))pending.push({id,action,period:period(task)});
+  }
+  function update(id,action){return transact(()=>record(id,action))}
   function apply(id,action){
     const task=valid[id];if(!task)return;
+    if(action===clear){
+      if(!value(task))return;
+      delete state.counts[id];
+      return true;
+    }
     // Never interpret a Netracell action as "use all" or "clear all".
     if(id==='netracells'&&![1,-1,'1','-1'].includes(action))return;
     const limit=allowance(task);
     // Resolve the action only after rolling over the old period.
-    const amount=action==='max'?(complete(task)?0:limit):typeof action==='boolean'?(action?limit:0):value(task)+Number(action);
+    const amount=typeof action==='boolean'?(action?limit:0):value(task)+Number(action);
     const next=Math.max(0,Math.min(limit,amount));
-    if(next===value(task))return;
+    if(next===value(task)){
+      if(id==='netracells'&&Number(action)>0&&pulses()>=5)inform('Search Pulse limit reached. Undo another activity to free pulses.');
+      return;
+    }
     const nextPulse=pulses()+(next-value(task))*(task.cost||0);
     if(nextPulse>5){inform('Search Pulse limit reached. Undo another activity to free pulses.');return}
     state.counts[id]=next;
+    return true;
   }
   function markup(task){
     const val=value(task),max=allowance(task),done=complete(task);
@@ -160,7 +153,9 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
   }
   function render(){
     if(document.documentElement.dataset.calculatorView!=='weekly')return;
-    const focus=document.activeElement,taskId=focus.dataset?.wId;
+    const focus=document.activeElement,taskId=focus.dataset?.wId||focus.dataset?.wHide;
+    const showing=focus.dataset?.wShow;
+    const hiddenIndex=showing?[...$('weeklyHiddenList').children].indexOf(focus.closest('[data-hidden-id]')):-1;
     const prior=taskId?[...list.querySelectorAll('.weekly-task')].findIndex(row=>row.dataset.weeklyId===taskId):-1;
     const active=TASKS.filter(task=>!hidden.has(task.id));
     const done=active.filter(complete).length;
@@ -192,8 +187,13 @@ const { ICEBIND_NOTE_TRANSLATIONS } = window.codex_weekly_strings;
     if(prior>=0){
       const rows=list.querySelectorAll('.weekly-task');
       const row=[...rows].find(r=>r.dataset.weeklyId===taskId)||rows[Math.min(prior,rows.length-1)];
-      const step=focus.dataset.wChange&&row?.querySelector('[data-w-change="'+focus.dataset.wChange+'"]:enabled');
+      const step=focus.dataset.wHide?row?.querySelector('[data-w-hide]'):
+        focus.dataset.wChange&&row?.querySelector('[data-w-change="'+focus.dataset.wChange+'"]:enabled');
       (step||row?.querySelector('.weekly-check,.weekly-step:enabled')||wrap.querySelector('[data-weekly-filter][aria-pressed="true"]'))?.focus({preventScroll:true});
+    }else if(hiddenIndex>=0){
+      const buttons=$('weeklyHiddenList').querySelectorAll('[data-w-show]');
+      const next=[...buttons].find(btn=>btn.dataset.wShow===showing)||buttons[Math.min(hiddenIndex,buttons.length-1)];
+      (next||list.querySelector('[data-w-hide="'+showing+'"]')||$('weeklyHiddenPanel').querySelector('summary')).focus();
     }
   }
 const CODEX_TIME_NOTE={
@@ -236,7 +236,7 @@ const CODEX_TIME_NOTE={
   wrap.querySelectorAll('[data-weekly-filter]').forEach(button=>button.addEventListener('click',()=>{filter=button.dataset.weeklyFilter;render()}));
   $('weeklyClear').addEventListener('click',()=>{
     if(!confirm(tr('Clear all checks for the current week?')))return;
-    void transact(()=>{for(const t of TASKS)if(t.period!=='friday')delete state.counts[t.id]});
+    void transact(()=>{for(const t of TASKS)if(t.period!=='friday')record(t.id,clear)});
   });
   function tick(){const reset=validatePeriods();if(reset){inform('');render()}else tickClock()}
   restore();restoreHidden();
@@ -249,8 +249,8 @@ const CODEX_TIME_NOTE={
   document.addEventListener('visibilitychange',watchWeek);
   document.addEventListener('calculator-view-change',watchWeek);
   document.addEventListener('codex-language-changed',()=>{inform('');render()});document.addEventListener('codex-timezone-change',tickClock);
-  window.codexPreferences.watch(KEY,()=>{if(!dirty)restore();inform('');render()});
-  window.codexPreferences.watch(HIDDEN_KEY,()=>{hiddenDirty=false;restoreHidden();render()});
+  window.codexPreferences.watch(KEY,()=>{inform('');restore();render()});
+  window.codexPreferences.watch(HIDDEN_KEY,()=>{restoreHidden();render()});
   // The dashboard edits the same validated weekly state, including Friday resets.
   window.codexWeeklies={
     summary(){

@@ -1,5 +1,5 @@
 // Resolve the palette before styles load so browser defaults cannot flash over a saved choice.
-const PAL=[['','Tenno Void','#b39cff'],['gold','Orokin Gold','#e6b94a'],['red','Stalker Red','#e0364a'],['corpus','Corpus Blue','#3fb4ff'],['grineer','Grineer Rust','#d4812e'],['infested','Infested','#8fd14f'],['sentient','Sentient','#7fd6ff'],['lotus','Lotus Light','#6b4fd8'],['wally','Wallys Domain','#888e98']];
+const PAL=[['','Tenno Void','#b39cff'],['gold','Orokin Gold','#e6b94a'],['red','Stalker Red','#ff6270'],['corpus','Corpus Blue','#3fb4ff'],['grineer','Grineer Rust','#e49038'],['infested','Infested','#8fd14f'],['sentient','Sentient','#7fd6ff'],['lotus','Lotus Light','#5d40c3'],['wally','Wallys Domain','#888e98']];
 function applyPalette(k){
   const root=document.documentElement;
   root.dataset.theme=k==='lotus'?'light':'dark';

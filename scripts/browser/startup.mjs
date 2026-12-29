@@ -219,6 +219,35 @@ export default async function startup(browser,url,width){
     await $('#calculatorHome').waitFor();
     assert.deepEqual(await cards(),[...previous,'ehp']);
     assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tool-order-v2')),JSON.stringify(previous));
+    if(width===1440){
+      // Intercept both analytics URLs locally. Even the old configuration
+      // URL being blocked must not interfere with a fresh guest launch.
+      let requested=false;
+      await page.route('**/js/goatcounterConfig.js*',r=>{requested=true;return r.abort()});
+      await page.route('https://gc.zgo.at/**',r=>r.fulfill({contentType:'application/javascript',
+        body:'window.counterAtExecution=window.goatcounter?.path'}));
+      await page.goto(url+'?tool=relic');
+      await page.waitForFunction(()=>window.codexLaunchReady&&window.counterAtExecution);
+      assert.equal(await page.evaluate(()=>window.counterAtExecution),'/riven-calculator');
+      assert.equal(requested,false);
+      await page.route('https://gc.zgo.at/**',r=>r.abort('blockedbyclient'));
+      for(const file of ['generated-launch','generated-home']){
+        const route='**/js/'+file+'.js*',destination=url+'?tool=nightwave&lang=es#retry';
+        await page.goto('about:blank');
+        await page.route(route,r=>r.abort());
+        await page.goto(destination);
+        await $('#launchReload').waitFor();
+        assert.match(await $('#launchReload').textContent(),/Volver a cargar/);
+        assert.equal(await $('#nwCalculate:visible').count(),0);
+        await page.unroute(route);
+        await $('#launchReload').click();
+        await page.waitForFunction(()=>window.codexLaunchReady);
+        assert.equal(page.url(),destination);
+        await $('#nwCalculate').click();
+        await $('#nwResult').waitFor();
+        assert.equal(await page.evaluate(()=>localStorage.getItem('codex-tool-order-v2')),JSON.stringify(previous));
+      }
+    }
     assert.deepEqual(errors,[]);
   }finally{await ctx.close()}
 }

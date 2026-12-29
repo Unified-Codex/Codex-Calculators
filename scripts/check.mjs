@@ -23,6 +23,7 @@ const source=all.map(read).join('\n');
 // Guest tools still run locally. Retired transfer code must stay out of both builds.
 assert.doesNotMatch(html+'\n'+source,/\b(?:moveToUnified|moveGuest|codexMoveStore|codex-guest-move-v1)\b|\.\/move\.html/);
 const {assets}=JSON.parse(read('build-assets.json'));
+assert(!assets.includes('js/goatcounterConfig.js'),'Analytics must not be an offline dependency');
 for(const name of assets)
   assert(!['move.html','js/move-store.js','js/move.js','css/move.css'].includes(name),'Retired guest transfer asset: '+name);
 // The account picker starts before calculator translations are mounted.
@@ -86,6 +87,8 @@ for(const [name,words] of Object.entries(originalWords))
   assert.deepEqual(structuredClone(context.window[name]),structuredClone(words),name+' language packs');
 const packs=context.window.codexPacks;
 const languages=[...localeIds].sort();
+const recovery=html.match(/<template id="launchRecovery">([\s\S]*?)<\/template>/)[1];
+assert.deepEqual([...recovery.matchAll(/<span lang="([^"]+)"[^>]*>[^<]+<\/span>/g)].map(m=>m[1]).sort(),['en',...languages].sort());
 assert.deepEqual(Object.keys(packs).sort(),languages);
 for(const group of ['CODEX_NEW_TOOL_I18N','CODEX_CHALLENGE_TRANSLATIONS']){
   const keys=Object.keys(packs.es[group]).sort();assert(keys.length);
@@ -131,6 +134,7 @@ assert.equal(registry.dashboard.description,context.window.dashboardWords.en.abo
 assert.equal(registry.dashboard.title,context.window.dashboardWords.en.title);
 const nightwave=context.window.codex_nightwave_strings;
 checkMessages(nightwave.acts);
+checkMessages(nightwave.forecast);
 checkMessages({en:nightwave.EN,...nightwave.changes});
 assert.equal(registry.nightwave.title,nightwave.EN.title);
 assert.equal(registry.nightwave.description,nightwave.EN.card);

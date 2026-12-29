@@ -25,19 +25,11 @@
     'Spider Hunt':'Finish an Isleweaver mission in Duviri.',
     'Treasure from the Past':'Complete a Netracell.'
   };
-  const clean=value=>typeof value==='string'?value.replace(/\[PH\]\s*/gi,'').trim():'';
   function challenge(act,seasonEnd){
-    const start=act?.activation==null?0:Date.parse(act.activation);
-    const end=Math.min(seasonEnd,Date.parse(act?.expiry));
-    const raw=clean(act?.title),title=raw.replace(/^Season (?:Daily|Weekly(?: Hard)?|Elite Weekly) /i,'');
-    if(!title||!(end>start))return null;
-    const tier=act.isDaily===true?'actDaily':act.isElite===true?'actElite':'actWeekly';
-    const value=act.reputation;
-    if(!Number.isSafeInteger(value)||value<=0)return null;
-    const text=clean(act.desc)||clean(act.description);
-    const stub=!text||text===raw||text===title||/\[ph\]/i.test(act.desc)&&/\bdesc(?:ription)?[.!]?$/i.test(text);
-    const desc=stub?(Object.hasOwn(objectives,title)?objectives[title]:''):text;
-    return {start,end,title,desc,tier,value};
+    const row=window.codexNightwave.challenge(act,seasonEnd);
+    if(!row?.value)return null;
+    if(!row.desc&&Object.hasOwn(objectives,row.title))row.desc=objectives[row.title];
+    return row;
   }
   function parse(season,now){
     const end=season?.expiry==null?Infinity:Date.parse(season.expiry);
@@ -69,6 +61,7 @@
       return node;
     }
     const current=snapshot?.end>now?snapshot:null;
+    window.codexNightwave.setDeadline(current?.end??Infinity);
     const rows=current?.acts.filter(a=>a.start<=now&&now<a.end).sort((a,b)=>a.end-b.end)||[];
     refresh.disabled=!!pending;
     total.textContent=rows.length?reward(rows.reduce((sum,a)=>sum+a.value,0)):'';
@@ -104,6 +97,7 @@
   function schedule(){
     const now=Date.now();
     due=Math.min(now+(failed||!snapshot?.acts.length?1:15)*minute,Math.floor(now/day)*day+day);
+    if(snapshot?.end>now)due=Math.min(due,snapshot.end);
     for(const act of snapshot?.acts||[]){
       if(act.start>now)due=Math.min(due,act.start);
       if(act.end>now)due=Math.min(due,act.end);

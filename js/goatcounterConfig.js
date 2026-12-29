@@ -1,1 +1,0 @@
-window.goatcounter={path:'/riven-calculator'};

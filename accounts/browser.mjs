@@ -10,7 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {waitForCatalogs,waitForCheck} from '../scripts/browser/wait.mjs';
 import {installFeeds} from '../scripts/browser/feeds.mjs';
 import {chromium} from 'playwright';
-import {fake} from './fixture.mjs';
+import {fake,sizedSetups} from './fixture.mjs';
 import {shell} from '../scripts/shell.mjs';
 import {handle} from './routes.mjs';
 import assert from 'node:assert/strict';
@@ -223,6 +223,7 @@ async function open(context,id,provider='google',route='',base=pages){
   assert.equal(await page.evaluate(()=>document.cookie==='' && Object.keys(localStorage).every(k=>['codex-account-enabled-v1','riven-calculator-public-views-v1'].includes(k)) && localStorage.getItem('codex-account-enabled-v1')==='1' && !sessionStorage.getItem('codex-sign-in-proof')),true);
   assert.equal(await page.evaluate(()=>document.querySelector('iframe').contentDocument===null),true);
   const frame=page.frameLocator('iframe[title="Unified Tools"]');
+  assert(await frame.locator('body').evaluate(()=>!window.goatcounter&&!document.querySelector('script[data-goatcounter]')));
   assert.equal(await frame.locator('body').evaluate(async()=>{
     try{
       const res=await fetch(window.codexApiOrigin+'/api/load',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Codex':'1'},body:'{}'});
@@ -2640,6 +2641,53 @@ async function checkFriends(){
     console.log('Live Portau friend requests, acceptance, collapsed invites, reconnects, cancellation, results and removal passed without refresh.');
   }finally{await desktop.close();await mobile.close()}
 }
+async function checkSyncCapacity(size){
+  const first=await setup(size),second=await setup(phone),id=random();
+  try{
+    const left=await open(first,id,'google','/?tool=home',destination);
+    const key='riven-calculator-saved-setups-v1',mode='codex-circuit-mode-v1',tool='codex-tools-default-page-v1';
+    const edit=({frame},k,v)=>frame.locator('body').evaluate((_,[k,v])=>codexMemory.setItem(k,v),[k,v]);
+    const save=r=>r.url()===origin+'/api/save'&&r.request().method()==='POST';
+    const saved=({page},k,v)=>page.waitForResponse(r=>save(r)&&r.ok()&&r.request().postDataJSON().prefs[k]===v);
+    const [initial]=await Promise.all([saved(left,key,'[]'),edit(left,key,'[]')]);
+    const setups=sizedSetups(initial.request().postDataJSON().prefs,199950);
+    await Promise.all([saved(left,key,setups),edit(left,key,setups)]);
+    const right=await open(second,id,'google','/?tool=home',destination);
+    await Promise.all([saved(left,mode,'normal'),edit(left,mode,'normal')]);
+    const {page,frame}=right,attempts=[];
+    page.on('response',r=>{if(save(r))attempts.push(r.status())});
+    await edit(right,tool,'nightwave');
+    const full=page.locator('#status').filter({hasText:'Sync storage full'});
+    await full.waitFor();
+    assert.deepEqual(attempts,[409],'Do not post a known oversized merge');
+    assert(await page.locator('#latest').isVisible());
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    page.once('dialog',dialog=>dialog.dismiss());
+    await page.locator('#latest').click();
+    assert.equal(await frame.locator('body').evaluate((_,key)=>codexMemory.getItem(key),tool),'nightwave');
+    const load=page.waitForResponse(r=>r.url()===origin+'/api/load'&&r.request().method()==='POST');
+    await Promise.all([load,page.locator('#retry').click()]);
+    await full.waitFor();
+    assert.deepEqual(attempts,[409],'Retry rechecks the latest cloud snapshot without repeating a rejected write');
+    const smaller=JSON.stringify(JSON.parse(setups).slice(1));
+    await edit(right,key,smaller);
+    const [ok]=await Promise.all([saved(right,key,smaller),page.locator('#retry').click()]);
+    const record=(await ok.json()).prefs;
+    assert.equal(record[tool],'nightwave');assert.equal(record[mode],'normal');
+    assert.deepEqual(attempts,[409,200]);
+    // Circuit mode is intentionally applied only after loading the new copy.
+    await page.locator('#status').filter({hasText:'New settings available'}).waitFor();
+    await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#latest').click()]);
+    await page.locator('#status').filter({hasText:'Synced'}).waitFor();
+    assert(await page.locator('#latest').isHidden());
+    await frame.locator('#nightwaveApp').waitFor();
+    assert.deepEqual(await frame.locator('body').evaluate((_,[mode,tool,key])=>
+      [codexMemory.getItem(mode),codexMemory.getItem(tool),JSON.parse(codexMemory.getItem(key)).length],[mode,tool,key]),
+      ['normal','nightwave',JSON.parse(smaller).length]);
+    assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.includes('saved-setups'))),false);
+    console.log('Oversized cross-device merge paused before submission and synced both edits after freeing space.');
+  }finally{await first.close();await second.close()}
+}
 const checks={
   friends:checkFriends,
   async feedback(size){
@@ -2649,6 +2697,7 @@ const checks={
   rewards:checkSignedRewards,
   move:checkMove,profiles:checkProfiles,restart:checkRestart,cached:checkCached,
   async sync(size){
+    if(size.width===desktopSize.width)await checkSyncCapacity(size);
     await checkDeviceReturn(size);
     console.log('Signed-in actions and tab sync',size);
     const actions=await setup(size);

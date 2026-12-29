@@ -55,6 +55,7 @@ iframe[aria-busy=true]{visibility:hidden}
 @media(max-width:610px){#bar strong{display:none}#bar{font-size:.8rem}#bar button{min-height:44px;padding:6px}#status{max-width:45vw}}
 @media(pointer:coarse){#bar button{min-height:44px}}
 @media(max-width:350px){#bar{gap:4px;padding-inline:6px}#bar button{padding-inline:6px}#status{max-width:40vw}}
+#bar #status[data-t="33"]{max-width:100%}
 @media(max-height:500px) and (orientation:landscape){#bar{padding-block:3px}}
 
 .legal,.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px}

@@ -144,5 +144,37 @@ export default async function weekly({$,page,wait,welcome,width}){
     return both;
   });
   assert.deepEqual(hidden,['eda','eta']);
+  await $('[data-w-hide=archon]').press('Enter');
+  await wait(()=>document.activeElement.dataset.wHide==='bird');
+  await $('#weeklyHiddenPanel summary').press('Enter');
+  await $('[data-w-show=archon]').press('Enter');
+  await wait(()=>document.activeElement.dataset.wHide==='archon');
+  const recovered=await page.evaluate(async()=>{
+    const now=Date.now,key='codex-calcs-weekly-tracker-v1',monday=Date.UTC(2030,0,7);
+    const denied={configurable:true,get(){throw new DOMException('Blocked','SecurityError')}};
+    const storage=Object.getOwnPropertyDescriptor(window,'localStorage');
+    const db=Object.getOwnPropertyDescriptor(window,'indexedDB');
+    try{
+      Date.now=()=>monday-1;
+      Object.defineProperty(navigator,'locks',{configurable:true,value:{request(){return Promise.reject(new DOMException('Blocked','SecurityError'))}}});
+      Object.defineProperty(window,'indexedDB',denied);
+      Object.defineProperty(window,'localStorage',denied);
+      await codexWeeklies.toggle('bird',true);
+      await codexWeeklies.toggle('conclave',true);
+      const active=document.querySelector('#weekly-check-bird').checked&&!document.querySelector('#storageWarning').hidden;
+      Object.defineProperty(window,'localStorage',storage);
+      Date.now=()=>monday;
+      // Another tab already saved the new week while this one was asleep.
+      localStorage.setItem(key,JSON.stringify({week:String(monday),friday:String(monday-3*86400000),counts:{natahgasa:1}}));
+      await codexWeeklies.toggle('archon',true);
+      return [active,JSON.parse(localStorage.getItem(key)).counts];
+    }finally{
+      Date.now=now;delete navigator.locks;
+      Object.defineProperty(window,'localStorage',storage);
+      Object.defineProperty(window,'indexedDB',db);
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  assert.deepEqual(recovered,[true,{archon:1,conclave:1,natahgasa:1}],'Unsaved changes respect the two different reset days');
   assert.equal(calls,0,'Repeated countdown updates reused the reset label');
 }

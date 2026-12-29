@@ -160,6 +160,43 @@ export default async function preferences(browser,url,viewport){
     // Require both tabs to converge, including the writer of the first value.
     await both(k=>JSON.parse(localStorage.getItem(k))?.counts?.netracells===2);
     assert.equal((await counts()).netracells,2);
+    // A runs out of space. B saves an unrelated checkbox and a run before
+    // A recovers. Its pending checkbox is intent, its run is an increment.
+    await clearWeek();
+    assert.deepEqual(await a.evaluate(async key=>{
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k===key)throw new DOMException('Full','QuotaExceededError');
+        return set.call(this,k,v);
+      };
+      try{
+        await codexWeeklies.toggle('archon',true);
+        await codexWeeklies.adjustNetracells(1);
+        return [!document.querySelector('#storageWarning').hidden,localStorage.getItem(key)];
+      }finally{Storage.prototype.setItem=set}
+    },weekly),[true,null]);
+    await b.evaluate(async()=>{
+      await codexWeeklies.toggle('bird',true);
+      await codexWeeklies.adjustNetracells(1);
+    });
+    await a.waitForFunction(()=>document.querySelector('#weekly-check-bird').checked&&
+      document.querySelector('#weekly-check-archon').checked&&codexWeeklies.summary().pulses===2);
+    await a.evaluate(()=>codexWeeklies.toggle('desc_normal',true));
+    await both(k=>JSON.parse(localStorage.getItem(k)).counts.desc_normal===1);
+    assert.deepEqual(await counts(),{archon:1,bird:1,desc_normal:1,netracells:2});
+    await b.evaluate(()=>codexWeeklies.toggle('archon',false));
+    await a.waitForFunction(()=>!document.querySelector('#weekly-check-archon').checked);
+    assert.deepEqual(await a.evaluate(async()=>{
+      const denied={configurable:true,get(){throw new DOMException('Blocked','SecurityError')}};
+      Object.defineProperty(window,'indexedDB',denied);
+      Object.defineProperty(navigator,'locks',denied);
+      try{
+        document.querySelector('#weekly-check-archon').click();
+        await codexWeeklies.adjustNetracells(1);
+        return [document.querySelector('#weekly-check-archon').checked,codexWeeklies.summary().pulses];
+      }finally{delete window.indexedDB;delete navigator.locks}
+    }),[true,3],'A blocked lock and database must not lose or double an action');
+    await clearWeek();
     await open(a,'relic');await open(b,'relic');
     // Browsers without Web Locks serialize edits via IndexedDB. A caller
     // awaiting the edit must receive its result and see the completed write.
@@ -190,6 +227,23 @@ export default async function preferences(browser,url,viewport){
     await b.locator('[data-open-calculator="relic"]').click();
     assert.equal(await a.evaluate(()=>JSON.parse(localStorage.getItem('codex-calcs-relic-settings-v1')).runs),17);
     for(const tab of tabs)await tab.locator('#relicApp [data-calc-back]').click();
+    assert.deepEqual(await a.evaluate(()=>{
+      const key='codex-tools-default-page-v1',before=localStorage.getItem(key);
+      localStorage.setItem(key,'nightwave');
+      const set=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k==='codex-hidden-tools-v1')throw new DOMException('Full','QuotaExceededError');
+        return set.call(this,k,v);
+      };
+      try{
+        const hide=document.querySelector('[data-hide-tool="nightwave"]');
+        hide.click();
+        return [localStorage.getItem(key),hide.closest('.calc-choice-item').hidden,document.querySelector('#storageWarning').hidden];
+      }finally{
+        Storage.prototype.setItem=set;
+        if(before===null)localStorage.removeItem(key);else localStorage.setItem(key,before);
+      }
+    }),['nightwave',false,false],'A failed hide must preserve the startup tool');
     await a.locator('[data-hide-tool="weekly"]').evaluate(el=>el.click());
     await b.waitForFunction(()=>document.querySelector('[data-open-calculator="weekly"]').closest('.calc-choice-item').hidden);
     await b.locator('[data-hide-tool="coin"]').evaluate(el=>el.click());

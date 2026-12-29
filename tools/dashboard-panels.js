@@ -205,11 +205,11 @@ window.dashboardPanels=(feed,lang,selection,now,hiddenPanels=[])=>{
   }
   const tiers=[w.actDaily,w.actWeekly,w.actElite];
   const challenges=current(ws.nightwave)?ws.nightwave.activeChallenges:null,seasonEnd=time(ws.nightwave);
-  const acts=rowsOf(challenges).map(x=>({
-    title:cleanText(x.title),desc:description(x.desc,cleanText(x.title)),tag:x.reputation?.toLocaleString(lang),
-    end:Number.isFinite(seasonEnd)?Math.min(seasonEnd,time(x)||seasonEnd):time(x),
-    tier:x.isDaily?0:x.isElite?2:1
-  })).sort((a,b)=>a.tier-b.tier||a.end-b.end);
+  const acts=array(challenges).map(x=>window.codexNightwave.challenge(x,Number.isFinite(seasonEnd)?seasonEnd:Infinity))
+    .filter(row=>row&&row.start<=now&&now<row.end)
+    .map(({title,desc,value,end,tier})=>({title,desc,tag:value?.toLocaleString(lang),end,
+      tier:tier==='actDaily'?0:tier==='actElite'?2:1}))
+    .sort((a,b)=>a.tier-b.tier||a.end-b.end);
   make('nightwave',acts,{tool:'nightwave',tiers,limit:acts.length,unknown:!Array.isArray(challenges)});
   // Dates are fixed days in 1999. Only the season reset belongs to the player's timezone.
   const days=new Map();

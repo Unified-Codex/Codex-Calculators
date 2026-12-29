@@ -378,8 +378,18 @@ accept.onclick=async()=>{
  }catch{$('lrReviewStatus').textContent=tr('failed')}
  finally{accept.disabled=$('lrClose').disabled=false}
 };
-async function importFile(file){if(!file||file.size>1024*1024){setStatus('fileSize');return;}
- const data=parseJSON(await file.text());
+let importSequence=0;
+async function importFile(file,request){
+ if(!file||file.size>1024*1024){setStatus('fileSize');return}
+ // An older read must never land on a different preset or supersede a newer file.
+ const target=activePreset,before=snapshot,original=settings;
+ const contents=await file.text();
+ if(request!==importSequence)return;
+ if(target!==activePreset||before!==snapshot||original!==settings||before!==saved(KEY)){
+   if(snapshot!==saved(KEY))restore();
+   setStatus('changedImport');return;
+ }
+ const data=parseJSON(contents);
  const validKeys=a=>Array.isArray(a)&&a.length<=5000&&a.every(k=>{
    if(typeof k!=='string'||k.length>255)return false;
    const sep=k.indexOf('|');
@@ -426,7 +436,11 @@ dom.more.addEventListener('click',event=>{
  if(keyboard)dom.excludeList.children[start]?.querySelector('input')?.focus();
 });
 dom.refresh.addEventListener('click',()=>{check(true);});
-$('lrImport').addEventListener('change',async e=>{try{await importFile(e.target.files[0]);}catch{setStatus('fileError');}e.target.value='';});
+$('lrImport').addEventListener('change',async e=>{
+ const file=e.target.files[0],request=++importSequence;
+ e.target.value='';
+ try{await importFile(file,request)}catch{if(request===importSequence)setStatus('fileError')}
+});
 $('lrResetExclusions').addEventListener('click',()=>{if(!settings.excluded.length)return;if(!confirm(window.rivenLongTranslate('Clear equipment exclusions?')+' ('+settings.excluded.length+')'))return;settings.excluded=[];save();renderExcluded();renderSlots();});
 // Load once on page initialization. The in-browser 24-hour window prevents repeated downloads.
 function readCatalog(){

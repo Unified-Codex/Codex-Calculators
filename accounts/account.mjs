@@ -56,7 +56,7 @@ window.addEventListener('languagechange',()=>{
 const rejected=new Set();
 let signingOut=false,active=false,expired=null,owner,recovering=null;
 let unconfirmed=new Set();
-let collisions=new Set(),manualRetry=false;
+let collisions=new Set(),manualRetry=false,capacity=false;
 function collide(...names){
   for(const key of names)collisions.add(key);
   conflict=collisions.size>0;
@@ -170,19 +170,29 @@ function claimAlert({claim,events,scope},source){
 function status(index,risk=false) {
   if(index===3||index===10){
     if(conflict){index=9;risk=true}
+    else if(capacity&&dirty()){index=6;risk=true}
     else if(rejected.size){index=11;risk=true}
     else if(manualRetry&&dirty()){index=6;risk=true}
     else if(dirty())index=5;
     else if(stale.size)index=10;
   }
+  if(capacity&&(index===6||index===9))index=33;
   $('status').dataset.t=String(index);
   $('status').textContent=words[index];$('status').toggleAttribute('data-risk',risk);
   // A failed sign-out does not resolve a save error or a conflict. Leave
   // the existing Retry or Load latest action available.
   if(index===13)return;
-  $('retry').hidden=index!==6;
-  $('latest').hidden=![9,10].includes(index);
+  $('retry').hidden=index!==6&&(index!==33||conflict);
+  $('latest').hidden=![9,10,33].includes(index);
   $('reviewEdits').hidden=!conflict;
+}
+// Separate valid documents can be too large together. Keep this tab's
+// valid draft and ancestor intact, including any unacknowledged changes.
+// Only Retry may re-read the cloud, merge and conditionally submit again.
+function pauseForSpace(){
+  clearTimeout(timer);
+  capacity=manualRetry=true;
+  status(conflict?9:6,true);
 }
 async function request(op,body={},started) {
   let res;
@@ -204,7 +214,7 @@ function reset() {
   closeReview();
   for(const cancel of peerChecks)cancel(true);
   collisions=new Set();
-  manualRetry=false;
+  manualRetry=capacity=false;
   cancelReturnRead();
   lastAlertRead=-Infinity;
   discardFrame();
@@ -237,7 +247,7 @@ function expire(retire=false){
   if(retire)desktop?.stop(true);
   // Keep unsent settings only in this tab's shell. Remove all visible personal
   // data before offering a separate sign-in, and never hand the draft to a new user.
-  expired={base,prefs,owner,unconfirmed,collisions,manualRetry};
+  expired={base,prefs,revision,owner,unconfirmed,collisions,manualRetry};
   reset();signingOut=false;
   $('desk').hidden=true;$('entry').hidden=false;$('oauth').hidden=true;
   $('notice').textContent=words[28];$('recovery').hidden=false;
@@ -260,6 +270,15 @@ async function recover(){
   $('logout').disabled=false;$('surface').inert=false;
   $('confirmDelete').disabled=$('cancelDelete').disabled=false;
   manualRetry=draft.manualRetry;
+  if(!valid(combined.prefs)){
+    // Do not send an oversized document to the private frame on re-login.
+    // The draft was validated before expiry and belongs to this same owner.
+    combined.prefs=draft.prefs;
+    combined.base=draft.base;
+    combined.revision=draft.revision;
+    unconfirmed=draft.unconfirmed;
+    capacity=manualRetry=true;
+  }
   start(data,combined);
 }
 $('resume').onclick=recover;
@@ -791,7 +810,9 @@ function start(data,recovered,releaseFrame,login=false) {
   $('moveHelp').hidden=$('moveRetry').hidden=true;
   remember(true);
   history.replaceState(history.state,'','./'+target+languageQuery()+sharedRiven);
-  owner=data.owner;binding=data.binding;revision=data.revision;base=data.prefs;
+  owner=data.owner;binding=data.binding;
+  revision=recovered?.base?recovered.revision:data.revision;
+  base=recovered?.base??data.prefs;
   prefs=recovered?.prefs||{...base};
   collide(...(recovered?.conflicts||[]));
   language(entryLanguage||prefs['riven-language-preference']);
@@ -828,7 +849,7 @@ const liveKeys=new Set([audioKey,'codex-fissure-favorites-v1','codex-bounties-v1
   'codex-calcs-relic-settings-v1','codex-loadout-settings-v1','riven-language-preference','codex-timezone-preference-v1']);
 function adopt(r,snapshot=base,next=r.prefs){
   scheduleRenewal(r.renewAfter);
-  const patch=[];
+  const patch=[],applied={...prefs},changed=[];
   for(const key of keys){
     if(snapshot[key]===next[key])continue;
     if(prefs[key]!==snapshot[key]){
@@ -836,9 +857,20 @@ function adopt(r,snapshot=base,next=r.prefs){
       continue;
     }
     const value=next[key]??null;
+    if(value===null)delete applied[key];else applied[key]=value;
+    changed.push(key);
+  }
+  // A new local edit can arrive during the conditional write. Check the
+  // complete result before changing either the wrapper or its frame.
+  if(changed.length&&!valid(applied)){
+    for(const key of keys)if(prefs[key]!==snapshot[key])unconfirmed.add(key);
+    pauseForSpace();return;
+  }
+  prefs=applied;
+  for(const key of changed){
+    const value=prefs[key]??null;
     if(liveKeys.has(key))patch.push({key,value,previous:snapshot[key]??null});
     else stale.add(key);
-    if(value===null)delete prefs[key];else prefs[key]=value;
     if(key==='riven-language-preference')resumeLanguage(value);
   }
   if(patch.length)port?.postMessage({patch});
@@ -854,13 +886,16 @@ async function save() {
     return {...prefs};
   }
   let snapshot=capture();
-  let r=await request('save',{binding,revision,prefs:snapshot});
+  // A size retry starts from a new read. Sending the same stale revision
+  // again can only cause another conflict and a rejected oversized save.
+  let r=capacity?null:await request('save',{binding,revision,prefs:snapshot});
   if(session!==binding)return;
-  if(r.error===409) {
+  if(!r||r.error===409) {
     const cloud=await request('load');
     if(session!==binding||!check(cloud))return;
     const combined=merge(base,prefs,cloud.prefs,unconfirmed);
-    if(combined.conflicts.length){collide(...combined.conflicts);status(9,true);return}
+    if(combined.conflicts.length){capacity=false;collide(...combined.conflicts);status(9,true);return}
+    if(!valid(combined.prefs)){pauseForSpace();return}
     // Reconcile only after the conditional save succeeds. Never acknowledge
     // a newer edit that arrived while the request was in flight.
     snapshot=capture();
@@ -868,6 +903,7 @@ async function save() {
   }
   if(session!==binding||!check(r))return;
   reading++;
+  capacity=false;
   unconfirmed.clear();
   adopt(r,snapshot);
   peers?.postMessage({type:'saved'});
@@ -1020,7 +1056,11 @@ $('keepEdits').onclick=async()=>{
   $('keepEdits').disabled=$('cancelEdit').disabled=true;
   const next={...cloud.prefs};
   for(const k of replace)if(local[k]===undefined)delete next[k];else next[k]=local[k];
-  if(!valid(next))return reviewFailed();
+  if(!valid(next)){
+    pauseForSpace();reviewFailed();
+    $('editStatus').textContent=words[33];
+    return;
+  }
   // Do not retry a stale write or adopt the freshly read cloud as our base
   // until confirmation. A lost response requires another explicit review.
   const writing=replace.length?request('save',{binding,revision:cloud.revision,prefs:next}):request('load',{challenge});
@@ -1041,6 +1081,7 @@ $('keepEdits').onclick=async()=>{
     else if(prefs[k]!==local[k])collide(k);
   }
   closeReview();
+  capacity=manualRetry=false;
   adopt(result,local,retained);
   if(dirty()&&!conflict){manualRetry=true;status(6,true)}
   if(replace.length)peers?.postMessage({type:'saved'});

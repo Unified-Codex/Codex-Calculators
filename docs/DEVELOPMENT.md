@@ -29,11 +29,14 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 
 - Use `js/preferences.js` across tabs. Validate both channel ends. Share only static caches. Request only public drops/loadouts catalogs. Never sync credentials, raw storage, feedback, custom audio, game sessions or live snapshots.
 - Keep revision checks. Test concurrent writes, stale tabs, retries, conflict review and sign-out. Preserve optional Portau usernames, mutual friends and authenticated inbox reads on change signals without idle polling.
+- Validate the combined settings against the 200,000-byte UTF-8 limit before retrying a conditional save. If they do not fit, keep the validated draft in memory. Retry reads the latest revision first. Load latest asks before discarding unsaved changes.
+- Weekly Tracker replays unsaved actions under the existing lock against fresh counts. Respect Monday and Friday reset periods separately and recheck the five shared Search Pulses. Test two tabs after a failed write and one click with storage blocked.
 
 ## Friends, inbox and shared setups
 <!-- for: sharing -->
 
 - Validate in Worker, channel and tool. Preserve titles. Preview Riven setups, Arbitration filters/plans, Loadout exclusions and Fissure/Bounty groups before applying. Accept after successful sync. Separate group saves from adding favorites. Confirm preset deletion.
+- Bind each Loadout file read to the selected preset and current settings. Switches, edits, deletions and newer imports must invalidate the old read.
 
 ## Portau
 <!-- for: portau -->
@@ -44,6 +47,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: hub -->
 
 - Default to Live Dashboard. Keep first-visit guest tips ending with account then support. Preserve tour markers, explicit routes, legacy Riven fragments, shared setups, later defaults, saved builds and `codex-tool-order-v2`.
+- Change the default only after the hidden tools list saves. A failed hide keeps the card visible and the startup choice intact.
 - Keep Ko-fi outside the signed-in sandbox. By default contact it only when opening Support the Channel. Early loading on deliberate hover or press requires the visitor’s opt-in in the outer dialog, expires on reload or sign-out and must never run on startup or during the introduction. Remove unused frames on cancellation or timeout. Keep the direct link visible and the localized loading message behind the frame so a usable form never waits on images. Test with a local fixture only.
 
 ## Feedback
@@ -65,6 +69,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: nightwave -->
 
 - Keep the hub strings and manual rank forecast in the startup bundle. Load `tools/nightwave-acts.js` only for Nightwave. It reads the [public Nightwave feed](https://api.warframestat.us/pc/nightwave) without credentials or a referrer. The existing dashboard snapshot and public rotation backup can supply still-active acts during an outage.
+- Share act names and dates with the Dashboard. The challenge view passes a validated season end to the calculator in memory. Only count resets strictly before that time. Recalculate when the deadline changes and label forecasts without a known season end.
 - Use the feed's Standing values and full objectives. For missing descriptions check [Warframe's Nightwave page](https://www.warframe.com/en/nightwave) and [Update 43.5](https://forums.warframe.com/topic/1519693-psn-update-435-amirs-shockwave/). Keep replacements independent of the current rotation. Check both act and season deadlines, including after a suspended tab resumes. Exercise the fixtures in `scripts/browser/{nightwave,feeds,recovery}.mjs`.
 
 ## Tracker alerts and audio
@@ -91,6 +96,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: drops loadout offline -->
 
 - Defer large catalogs until after startup. Share downloads via `js/offline.js` and `templates/sw.js`. Test first use offline after only visiting the hub and catalog updates without a site version bump.
+- When cache access fails, fetch the public index without query parameters and validate the response against the release. Keep checking each file on use. Only a completed audit can record its time on the build marker. Check the marker, clock and file list before skipping a scan for up to six hours.
 
 ## Site checks
 <!-- for: site -->
@@ -104,6 +110,7 @@ Start with [AGENTS.md](../AGENTS.md). Use [compact checks](../README.md#compact-
 <!-- for: startup -->
 
 - See `node scripts/context.mjs offline startup` and README for the startup benchmark. Vary identity, settings and token refresh independently. Keep one verified load on ordinary returns and discard pending replies on a guest transition or login change. Check the production handoff with the `upgrades` shard.
+- Set the guest aggregate counter path before starting the optional remote script. Keep it out of the account frame and offline requirements. The deferred version script can offer a localized reload even when the launcher fails. Keep reloads user-initiated.
 - See [account placement](../accounts/README.md#session-placement-and-regional-testing). Only new root sessions can receive a placement hint. Test quick reloads during installation and after a complete install. Use identical provider delays across local builds and report regional timing separately.
 - A first install waits for readiness or three seconds. Test a first-session disconnect, ordinary and forced reloads, deferred and accepted updates and same-version catalog changes. Only the exact public frame build gets a short browser cache lifetime. Check root and index validators in `hosting/check-runtime.sh`. The edge may strip HTML ETags. Verify that a browser without a service worker revalidates by deployment date and downloads the page again after a deployment or rollback.
 - Keep English in home and load one pack after resolving the guest or verified account language. Only a verified handoff can prepare that pack in the parent. Check the first frame, Auto, RTL and offline switches. A stalled pack gets up to 250 ms after the tool is ready before the English fallback opens. Edit the dictionaries listed in `scripts/locales.mjs`.

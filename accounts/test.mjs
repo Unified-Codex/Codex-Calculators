@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {publicRotations,rotations} from './rotations.mjs';
 import {fetchSnapshots,supplement} from './rotation-recovery.mjs';
-import {fake} from './fixture.mjs';
+import {fake,sizedSetups} from './fixture.mjs';
 import {handle} from './routes.mjs';
 import {keys,valid,validSnapshot,merge,audioKey,honorsKey,fissureKey,groupKey} from './preferences.mjs';
 import {digest,random,deviceLifetime,cleanPortau} from './identity.mjs';
@@ -864,6 +864,20 @@ test('signed-in clock and timezone edits merge independently without hiding conf
     assert.deepEqual(merge(pref('UTC'),pref(local),pref(remote),attempted),{prefs:pref(local),conflicts:[key]});
   }
 });
+test('merged preferences respect the inclusive 200,000 byte UTF-8 limit',()=>{
+  const key='riven-calculator-saved-setups-v1';
+  const exact={[key]:sizedSetups({},200000)},over={[key]:sizedSetups({},200001)};
+  assert(JSON.stringify(over).length<200000);
+  assert(valid(exact));assert(!valid(over));
+  const base={[key]:sizedSetups({},199950)};
+  const local={...base,'codex-tools-default-page-v1':'nightwave'},cloud={...base,'codex-circuit-mode-v1':'normal'};
+  const combined=merge(base,local,cloud);
+  assert.deepEqual([base,local,cloud,combined.prefs].map(x=>Buffer.byteLength(JSON.stringify(x))),[199950,199992,199983,200025]);
+  assert.deepEqual(combined.conflicts,[]);
+  assert(valid(local)&&valid(cloud)&&!valid(combined.prefs));
+  local[key]=JSON.stringify(JSON.parse(local[key]).slice(1));
+  assert(valid(merge(base,local,cloud).prefs));
+});
 test('reconcile an undone write whose acknowledgement was lost without replacing unrelated fields',()=>{
   const key='rc-pal',base={[key]:'gold'},other={'riven-language-preference':'ja'};
   const attempted=new Set([key]);
@@ -928,7 +942,7 @@ test('field policy, merge and translations',()=>{
   assert.deepEqual(merge(local,{},remote).conflicts,['rc-pal']);
   assert.deepEqual(merge(local,local,remote),{prefs:remote,conflicts:[]});
   for(const [lang,words] of Object.entries(languages)){
-    assert.equal(words.length,33);
+    assert.equal(words.length,34);
     assert(words.every(word=>typeof word==='string'&&word.trim()),lang);
     assert(Object.values(storageLabels(lang)).every(Boolean));
     assert(Object.values(handleLabels(lang)).every(word=>word?.trim()),lang);

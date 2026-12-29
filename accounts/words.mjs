@@ -67,7 +67,25 @@ const openingText={
   pl:'Otwieranie Unified Tools…',ru:'Открываем Unified Tools…',zh:'正在打开 Unified Tools…',
   ja:'Unified Tools を開いています…',ar:'جارٍ فتح Unified Tools…'
 };
-for(const key in languages)languages[key]=(languages[key]+'|'+accountText[key]+'|'+recoveryText[key]+'|'+openingText[key]).split('|');
+const capacityText={
+  "en": "Sync storage full. Remove saved items, then retry.",
+  "es": "Sin espacio para sincronizar. Elimina elementos guardados y vuelve a intentarlo.",
+  "pt": "Sem espaço para sincronizar. Remova itens salvos e tente de novo.",
+  "fr": "Espace de synchronisation plein. Supprimez des éléments enregistrés et réessayez.",
+  "ru": "Нет места для синхронизации. Удалите сохранённые данные и повторите попытку.",
+  "de": "Sync-Speicher voll. Lösche gespeicherte Einträge und versuche es erneut.",
+  "it": "Spazio di sincronizzazione esaurito. Elimina elementi salvati e riprova.",
+  "pl": "Brak miejsca na synchronizację. Usuń zapisane elementy i spróbuj ponownie.",
+  "zh": "同步空间已满。请删除一些已保存的项目后重试。",
+  "ja": "同期用の容量が足りません。保存した項目を減らして再試行してください。",
+  "ar": "مساحة المزامنة ممتلئة. احذف بعض العناصر المحفوظة ثم حاول مجددًا.",
+  "uk": "Місце для синхронізації вичерпано. Видаліть збережені елементи й спробуйте ще раз.",
+  "tr": "Eşitleme alanı dolu. Kayıtlı öğeleri silip yeniden dene.",
+  "ko": "동기화 공간이 부족합니다. 저장된 항목을 삭제하고 다시 시도하세요.",
+  "th": "พื้นที่ซิงค์เต็ม ลบรายการที่บันทึกไว้แล้วลองอีกครั้ง",
+  "zh-Hant": "同步空間已滿。請刪除部分已儲存的項目後重試。"
+};
+for(const key in languages)languages[key]=[languages[key],accountText[key],recoveryText[key],openingText[key],capacityText[key]].join('|').split('|');
 
 const handleText={
   "ko": "사용자 이름 선택|선택 사항입니다. 이 공개 이름은 Portau에서, 그리고 친구에게 설정이나 필터를 보낼 때 표시됩니다.|사용자 이름|영문자(A–Z), 숫자 또는 밑줄로 3~20자를 입력하세요. 대소문자는 구분하지 않습니다.|다음에 하기|사용자 이름 저장|이미 사용 중인 사용자 이름입니다. 다른 이름을 입력하세요.",

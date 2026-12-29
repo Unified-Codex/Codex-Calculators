@@ -83,7 +83,7 @@ async function precacheCore(){
   }));
   const failed=results.find(r=>r.status==='rejected');
   if(failed)throw failed.reason;
-  await cache.put(MARKER,new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Index-Hash':INDEX_HASH}}));
+  await cache.put(MARKER,buildMarker());
   // Share only an isolated reward refresh. Leave the running worker in control.
   const reward=REWARD_FILE;
   if(priorName?.startsWith('riven-calculator-shell-'+CACHE_VERSION+'-')&&
@@ -154,10 +154,12 @@ self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     await cleanShells(true).catch(()=>{});
     // When all tabs have closed, the new shell owns the current table.
-    const catalogs=await caches.open(CATALOG_CACHE);
-    for(const req of await catalogs.keys()){
-      if(new URL(req.url).pathname===new URL(rewardURL).pathname)await catalogs.delete(req);
-    }
+    try{
+      const catalogs=await caches.open(CATALOG_CACHE);
+      for(const req of await catalogs.keys()){
+        if(new URL(req.url).pathname===new URL(rewardURL).pathname)await catalogs.delete(req);
+      }
+    }catch{/* Online requests must still work without Cache Storage. */}
     await self.clients.claim();
   })());
 });
@@ -269,7 +271,13 @@ self.addEventListener('notificationclick',event=>{
 // Verify cache hits before use. All repairs are constrained to the build manifest.
 // Never replace an older tab's script with a different release served at the same path.
 const repairs=new Map();
+// Cache access is optional for a fetch. Installation and audits, in
+// contrast, must never report success without a complete durable copy.
+async function optionalCache(name){
+  try{return await caches.open(name)}catch{return null}
+}
 async function verified(cache,url,key,hash=REVISIONS[key]){
+  if(!cache)return;
   try{
     const hit=await cache.match(url);
     if(hit&&await matchesRevision(hit,key,hash))return hit;
@@ -280,12 +288,16 @@ async function coreAsset(cache,url,key,hash=REVISIONS[key],requireStored=false){
   if(saved)return saved;
   if(!repairs.has(url)){
     const job=(async()=>{
-      const res=await fetch(url,{cache:'reload',credentials:'omit',redirect:'error'});
-      if(!await matchesRevision(res,key,hash))throw Error('Invalid shell asset');
-      // An online request and an idle scan may share one transfer. Only
-      // the online request can use the response if the cache write fails.
-      try{await cache.put(url,res.clone())}catch{return {res,stored:false}}
-      return {res,stored:true};
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+      try{
+        const res=await fetch(url,{cache:'reload',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+        if(!await matchesRevision(res,key,hash))throw Error('Invalid shell asset');
+        // An online request and an idle scan may share one transfer. Only
+        // the online request can use the response if the cache write fails.
+        if(!cache)return {res,stored:false};
+        try{await cache.put(url,res.clone())}catch{return {res,stored:false}}
+        return {res,stored:true};
+      }finally{clearTimeout(timer)}
     })().finally(()=>repairs.delete(url));
     repairs.set(url,job);
   }
@@ -293,12 +305,33 @@ async function coreAsset(cache,url,key,hash=REVISIONS[key],requireStored=false){
   if(requireStored&&!stored)throw Error('Shell asset not cached');
   return res.clone();
 }
-let audit,lastAudit=0;
+function buildMarker(auditedAt){
+  const headers={'X-Codex-Index-Hash':INDEX_HASH};
+  if(auditedAt){
+    headers['X-Codex-Audit-Build']=BUILD_ID;
+    headers['X-Codex-Audited-At']=String(auditedAt);
+  }
+  return new Response(JSON.stringify(REVISIONS),{headers});
+}
+async function recentlyAudited(cache,files){
+  try{
+    const marker=await cache.match(MARKER);
+    if(!marker?.ok||marker.headers.get('X-Codex-Index-Hash')!==INDEX_HASH||
+       marker.headers.get('X-Codex-Audit-Build')!==BUILD_ID)return false;
+    const time=Number(marker.headers.get('X-Codex-Audited-At')),age=Date.now()-time;
+    if(!Number.isSafeInteger(time)||time<=0||age<0||age>=6*3600000||await marker.text()!==JSON.stringify(REVISIONS))return false;
+    // A browser may evict individual entries. Check names only. Every file
+    // is still verified against its digest before it can be served.
+    const stored=new Set((await cache.keys()).map(request=>request.url));
+    return files.every(([url])=>stored.has(url));
+  }catch{return false}
+}
+let audit;
 function repairShell(){
   if(audit)return audit;
-  if(Date.now()-lastAudit<6*3600000)return;
   audit=(async()=>{
     const cache=await caches.open(SHELL_CACHE),files=[...shellFiles,[APP_INDEX,null,INDEX_HASH]];
+    if(await recentlyAudited(cache,files))return;
     let complete=true;
     // Idle coverage for lazy tools. Bound memory usage on phones.
     async function scan(){
@@ -309,9 +342,7 @@ function repairShell(){
     }
     await Promise.all([scan(),scan(),scan()]);
     if(complete&&await verified(cache,APP_INDEX,null,INDEX_HASH)){
-      try{await cache.put(MARKER,new Response(JSON.stringify(REVISIONS),{headers:{'X-Codex-Index-Hash':INDEX_HASH}}))}
-      catch{return}
-      lastAudit=Date.now();
+      await cache.put(MARKER,buildMarker(Date.now())).catch(()=>{});
     }
   })().finally(()=>{audit=null});
   return audit;
@@ -350,7 +381,7 @@ async function pinnedFrame(version){
   }
 }
 async function servePage(request){
-  const cache=await caches.open(SHELL_CACHE);
+  const cache=await optionalCache(SHELL_CACHE);
   const active=await verified(cache,APP_INDEX,null,INDEX_HASH);
   const params=new URL(request.url).searchParams,accepted=params.get('_codex_update');
   const frameVersion=request.destination==='iframe'?params.get('_codex_frame'):null;
@@ -367,7 +398,7 @@ async function servePage(request){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
   try{
-    const result=await fetch(APP_INDEX,{cache:'no-cache',credentials:'omit',redirect:'error',signal:controller.signal});
+    const result=await fetch(APP_INDEX,{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
     // A valid newer page can load while its worker waits for activation.
     const version=await shellVersion(result);
     if(!version)throw new Error('Navigation unavailable');
@@ -376,9 +407,13 @@ async function servePage(request){
       if(active)return active;
       if(version!==self.CODEX_VERSION)throw Error('Invalid cached release');
       const page=await exactPage(result,controller.signal);
-      try{await cache.put(APP_INDEX,page.clone())}catch{}
+      try{await cache?.put(APP_INDEX,page.clone())}catch{}
+      // Repair the active release even when this request belongs to another
+      // wrapper, but never deliver a mismatched network response to its frame.
+      if(frameVersion&&version!==frameVersion)throw Error('Frame release unavailable');
       return page;
     }
+    if(frameVersion&&version!==frameVersion)throw Error('Frame release unavailable');
     return result;
   }catch(error){
     return active||new Response('Offline copy not ready. Reconnect and open the calculator once.',{
@@ -387,8 +422,11 @@ async function servePage(request){
   }finally{clearTimeout(timer);}
 }
 async function serveRewards(){
-  const ready=await (await caches.open(CATALOG_CACHE)).match(rewardURL);
-  return ready||serveShellAsset(new Request(rewardURL));
+  try{
+    const ready=await (await caches.open(CATALOG_CACHE)).match(rewardURL);
+    if(ready)return ready;
+  }catch{}
+  return serveShellAsset(new Request(rewardURL));
 }
 // A new launch can already be using the published HTML while existing tabs
 // still own the old worker. The installer writes its manifest last. Read only
@@ -413,13 +451,13 @@ async function serveShellAsset(request,clientId){
   // with the calculators, including when the player has only visited the hub.
   if(['data/riven-stats-and-weapons.js','data/weekly.js'].some(name=>url===self.registration.scope+name))
     url+='?v='+self.CODEX_VERSION;
-  const cache=await caches.open(SHELL_CACHE);
   if(shellFiles.has(url)){
+    const cache=await optionalCache(SHELL_CACHE);
     try{return await coreAsset(cache,url,shellFiles.get(url))}catch{return Response.error()}
   }
   const staged=await stagedAsset(request).catch(()=>null);
   if(staged)return staged;
-  const cached=await retiredAsset(request,clientId);
+  const cached=await retiredAsset(request,clientId).catch(()=>null);
   if(cached)return cached;
   // Unlisted query strings may belong to a newer release. Never pin them here.
   try{return await fetch(request)}catch{return Response.error()}
@@ -428,7 +466,7 @@ async function serveShellAsset(request,clientId){
 const catalogs=['drops','loadouts'].map(name=>new URL('./data/'+name+'.json',self.registration.scope).href);
 const catalogRequests=new Map();
 async function catalogResponse(url,force=false,background=false){
-  const cache=await caches.open(CATALOG_CACHE).catch(()=>null);
+  const cache=await optionalCache(CATALOG_CACHE);
   let saved=await cache?.match(url).catch(()=>null);
   if(saved)try{
     const digest=saved.headers.get('X-Codex-Hash');
@@ -474,13 +512,13 @@ async function updateCatalog(url,cache,background){
   }finally{clearTimeout(timer)}
 }
 async function serveGoogleFont(request){
-  const cache=await caches.open(FONT_CACHE);
-  const cached=await cache.match(request);
+  const cache=await optionalCache(FONT_CACHE);
+  const cached=await cache?.match(request).catch(()=>null);
   if(cached)return cached;
   try{
     const response=await fetch(request);
     if(response.ok||response.type==='opaque'){
-      try{await cache.put(request,response.clone());}catch(e){}
+      try{await cache?.put(request,response.clone());}catch(e){}
     }
     return response;
   }catch(error){return Response.error();}

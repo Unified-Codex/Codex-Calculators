@@ -225,6 +225,103 @@ const tagged=(id,text='')=>markup('7.0',text).replace('content="7.0"','content="
 assert.equal(comparable(tagged('a')),comparable(tagged('b')));
 assert.notEqual(comparable(tagged('a')),comparable(tagged('b','different')));
 const html=body=>new Response(body,{headers:{'Content-Type':'text/html'}});
+// A restarted worker sees the same durable cache but has no shared JS state.
+// Use the production manifest generator and local bytes only.
+{
+  const index=markup('7.0'),script=scope+'tools/nightwave-acts.js?v=7.0';
+  const rewards=scope+'data/bounty-rewards.js?v=7.0',marker=scope+'__revisions__';
+  const paths=[script,rewards].map(url=>'./'+url.slice(scope.length));
+  const bytes=name=>name==='index.html'?index:name==='data/bounty-rewards.js'?'rewards':'acts';
+  const code=shell(read('templates/sw.js'),paths,bytes);
+  let blocked='',offline=false,wrong=false,clock=Date.now(),digests=0;
+  const entries=new Map(),requests=[];
+  const storage={
+    keys:async()=>[],
+    async open(){
+      if(blocked==='open')throw Error('Cache unavailable');
+      return {
+        keys:async()=>[...entries.keys()].map(url=>new Request(url)),
+        async match(url){
+          if(blocked==='read')throw Error('Cannot read');
+          return entries.get(url)?.clone();
+        },
+        async put(url,response){
+          if(blocked==='write')throw Error('Full');
+          entries.set(url,response);
+        }
+      };
+    }
+  };
+  function restart(){
+    const worker=vm.createContext({
+      self:{registration:{scope},CODEX_VERSION:'7.0',addEventListener(){}},caches:storage,
+      importScripts(){},URL,Request,Response,Headers,AbortController,setTimeout,clearTimeout,
+      Date:class extends Date{static now(){return clock}},
+      crypto:{subtle:{digest(...args){digests++;return webcrypto.subtle.digest(...args)}}},
+      async fetch(input,init){
+        const req=new Request(input,init);
+        requests.push(req);
+        if(offline)throw Error('Offline');
+        if(req.url===home)return html(wrong?markup('7.1'):index);
+        return new Response(wrong?'wrong':bytes(new URL(req.url).pathname.split('/').slice(-2).join('/')));
+      }
+    });
+    vm.runInContext(code,worker);
+    return command=>vm.runInContext(command,worker);
+  }
+  const run=restart(),visit="servePage({url:APP_INDEX+'?account=private',destination:'document'})";
+  const frame="servePage({url:APP_INDEX+'?_codex_frame=7.0',destination:'iframe'})";
+  const acts="serveShellAsset(new Request('"+script+"'))";
+  for(blocked of ['open','read','write']){
+    entries.clear();requests.length=0;
+    for(const [command,body] of [[visit,index],[frame,index],[acts,'acts'],['serveRewards()','rewards']])
+      assert.equal(await (await run(command)).text(),body,blocked+' '+command);
+    assert(requests.length>=3);
+    for(const req of requests){
+      assert([home,script,rewards].includes(req.url),'Only the canonical public URLs can be fetched');
+      assert.equal(req.credentials,'omit');assert.equal(req.redirect,'error');
+      assert.equal(req.referrerPolicy,'no-referrer');
+    }
+    entries.clear();wrong=true;
+    assert.equal((await run(frame)).status,503,'The frame must stay on its requested release');
+    assert.equal((await run(acts)).type,'error');
+    assert.equal((await run('serveRewards()')).type,'error');
+    wrong=false;offline=true;
+    assert.equal((await run(visit)).status,503);
+    assert.equal((await run(acts)).type,'error');
+    assert.equal((await run('serveRewards()')).type,'error');
+    offline=false;
+  }
+  blocked='';requests.length=0;
+  await run('repairShell()');
+  assert.equal(entries.size,4);
+  assert.equal(requests.length,3);
+  digests=0;requests.length=0;
+  await run('repairShell()');await restart()('repairShell()');
+  assert.equal(digests,0,'Recent audit survives a worker restart');
+  assert.equal(requests.length,0);
+  entries.set(script,new Response('corrupt'));
+  assert.equal(await (await restart()(acts)).text(),'acts','Per-read verification is never throttled');
+  assert.deepEqual(requests.map(r=>r.url),[script]);
+  entries.delete(script);blocked='write';
+  await restart()('repairShell()');
+  assert(!entries.has(script));
+  blocked='';await restart()('repairShell()');
+  assert(entries.has(script),'An evicted file forces a new audit even inside six hours');
+  for(const change of ['six hours','clock rollback','wrong build','broken revisions','missing marker']){
+    if(change==='six hours')clock+=6*3600000;
+    if(change==='clock rollback')clock--;
+    if(change==='wrong build')entries.get(marker).headers.set('X-Codex-Audit-Build','old');
+    if(change==='broken revisions')entries.set(marker,new Response('{}',{headers:entries.get(marker).headers}));
+    if(change==='missing marker')entries.delete(marker);
+    digests=0;requests.length=0;
+    await restart()('repairShell()');
+    assert(digests>=3&&requests.length===0,change+' requires a full local audit');
+    digests=0;
+    await restart()('repairShell()');
+    assert.equal(digests,0,change+' repaired marker');
+  }
+}
 assert.equal(await (await navigate(home)).text(),'known good');
 for(const body of ['<html>Maintenance</html>',markup('7.0').slice(0,-9)]){
   network=()=>html(body);

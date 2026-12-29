@@ -70,7 +70,9 @@ export default async function({$,page,wait,overflow,width}){
       world:{cetusCycle:cached.world.cetusCycle,...sections}},'en',{},now,['arb','favorites']).cards;
     const missing=render({});
     const empty=render({news:[],invasions:[],nightwave:{activeChallenges:[]}});
-    const activeChallenges=[{title:'Valid',expiry:at(120000)},{title:'Expired',expiry:at(0)}];
+    const activeChallenges=[{title:'Valid',expiry:at(120000)},{title:'Expired',expiry:at(0)},
+      {title:'Season Weekly Bow Offense',desc:'[PH] Season Weekly Bow Offense Desc',expiry:at(120000),reputation:4500},
+      {title:'Unavailable',expiry:at(120000),reputation:-100},{title:'Future',activation:at(5000),expiry:at(120000)}];
     const old=render({nightwave:{expiry:at(0),activeChallenges},kinepage:{message:'Later',timestamp:at(1000)}});
     const live=render({nightwave:{expiry:at(60000),activeChallenges},kinepage:{translations:{en:'Hello'},timestamp:at(-1)}});
     return {
@@ -80,7 +82,7 @@ export default async function({$,page,wait,overflow,width}){
       acts:live.nightwave.rows.map(row=>[row.title,row.end-now]),message:live.kine.rows[0]?.title
     };
   });
-  assert.deepEqual(partial,{missing:true,empty:true,stale:0,acts:[['Valid',60000]],message:'Hello'});
+  assert.deepEqual(partial,{missing:true,empty:true,stale:0,acts:[['Valid',60000],['Bow Offense',60000]],message:'Hello'});
   assert.equal(await card('incursions').locator('.dash-row').count(),6);
   assert.match(await card('incursions').innerText(),/Shklovsky \(Phobos\)/);
   assert.match(await card('incursions').innerText(),/Coral \(Perita\)/);

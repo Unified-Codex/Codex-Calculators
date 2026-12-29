@@ -239,6 +239,10 @@ export default async function riven({$,page,wait,width}){
   await $('#rollClear').click();
   await $('#rollLayout').selectOption('3/1');
   const slots=$('#rollSlots .roll-slot');
+  assert(await slots.locator('.roll-slot-options label').evaluateAll(labels=>labels.length>0&&labels.every(label=>{
+    const box=label.getBoundingClientRect();
+    return box.height>=24&&box.width>=24;
+  })),'Each stat choice has a touch target of at least 24 × 24 CSS pixels');
   const selectStat=(index,name)=>slots.nth(index).getByText(name,{exact:true}).click();
   const chance=slots.first().getByRole('checkbox',{name:'Critical Chance',exact:true});
   await chance.focus();

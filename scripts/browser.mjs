@@ -147,6 +147,17 @@ async function checkTools(viewports=plan.functional){
       await $('#tb').click();await $('#tl [data-k="'+id+'"]').click();
       const selected=await paletteState();
       assert.equal(selected[0],id);assert.equal(selected[1],scheme);assert.equal(selected[4],id);
+      const contrast=await page.evaluate(()=>{
+        const style=getComputedStyle(document.documentElement);
+        function luminance(token){
+          const [r,g,b]=style.getPropertyValue('--'+token).trim().slice(1).replace(/^(.)(.)(.)$/,'$1$1$2$2$3$3')
+            .match(/../g).map(hex=>Number.parseInt(hex,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+          return .2126*r+.7152*g+.0722*b+.05;
+        }
+        const ratio=(a,b)=>Math.max(luminance(a)/luminance(b),luminance(b)/luminance(a));
+        return Math.min(ratio('acc','panel2'),ratio('acc','accfg'),ratio('pos','panel'));
+      });
+      assert(contrast>=4.5,(id||'Tenno Void')+' text contrast '+contrast);
       if(id==='')assert.equal(selected[2],'#12111c');
       await page.emulateMedia({colorScheme:scheme==='dark'?'light':'dark'});
       assert.deepEqual(await paletteState(),selected,'System override for '+(id||'Tenno Void'));
@@ -480,6 +491,7 @@ async function checkTools(viewports=plan.functional){
     if (!values.tool) {
     stage = 'routing and offline reload';
     await page.goto(url+'?tool=invalid&keep=1#test');
+    await wait(()=>window.codexLaunchReady);
     await welcome();
     assert.equal(new URL(page.url()).search,'?keep=1');
     assert.equal(new URL(page.url()).hash,'#test');
