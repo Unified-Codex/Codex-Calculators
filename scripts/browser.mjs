@@ -158,6 +158,26 @@ async function checkTools(viewports=plan.functional){
         return Math.min(ratio('acc','panel2'),ratio('acc','accfg'),ratio('pos','panel'));
       });
       assert(contrast>=4.5,(id||'Tenno Void')+' text contrast '+contrast);
+      if(id==='lotus'){
+        // Until the theme script runs, CSS alone supplies the system palette.
+        const [lotus,automatic,light]=await page.evaluate(()=>{
+          const {dataset}=document.documentElement,{theme,pal}=dataset;
+          const style=getComputedStyle(document.documentElement);
+          const colors=()=>['bg','panel','panel2','pos','acc','accfg'].map(key=>style.getPropertyValue('--'+key).trim());
+          const selected=colors();
+          try{
+            delete dataset.pal;delete dataset.theme;
+            const automatic=colors();
+            dataset.theme='light';
+            return [selected,automatic,colors()];
+          }finally{
+            dataset.pal=pal;
+            if(theme===undefined)delete dataset.theme;else dataset.theme=theme;
+          }
+        });
+        assert.deepEqual(automatic,lotus,'System light palette');
+        assert.deepEqual(light,lotus,'Light palette without a saved swatch');
+      }
       if(id==='')assert.equal(selected[2],'#12111c');
       await page.emulateMedia({colorScheme:scheme==='dark'?'light':'dark'});
       assert.deepEqual(await paletteState(),selected,'System override for '+(id||'Tenno Void'));

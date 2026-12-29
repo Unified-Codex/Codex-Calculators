@@ -248,6 +248,14 @@ async function exercise(ctx,sites,viewport,prior,recovery){
   const snapshot=await page.evaluate(()=>setupSnapshot());
   const fragment='#setup='+Buffer.from(JSON.stringify(snapshot)).toString('base64url');
   const previous=await read(page);
+  // The first document predates its controller. Exercise a returning install
+  // so Chromium has served a navigation with the old worker before replacing it.
+  const reopened=await page.reload();
+  assert(reopened.ok()&&reopened.fromServiceWorker(),'The pinned worker must serve the saved profile before upgrade');
+  assert.equal(await page.locator('meta[name="riven-version"]').getAttribute('content'),version(prior));
+  await waitForCatalogs(page);
+  await rank(page).waitFor();
+  assert.deepEqual(await read(page),previous);
   await update(page,legacy,legacy.build);
   assert.deepEqual(await read(page),previous);
   // First visit to the root is only the hub. No other tool is used before
