@@ -149,13 +149,21 @@ async function checkTools(viewports=plan.functional){
       assert.equal(selected[0],id);assert.equal(selected[1],scheme);assert.equal(selected[4],id);
       const contrast=await page.evaluate(()=>{
         const style=getComputedStyle(document.documentElement);
-        function luminance(token){
-          const [r,g,b]=style.getPropertyValue('--'+token).trim().slice(1).replace(/^(.)(.)(.)$/,'$1$1$2$2$3$3')
-            .match(/../g).map(hex=>Number.parseInt(hex,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+        // The selected filter mixes its accent into the panel. Read the
+        // browser's actual sRGB colors, including color-mix() and short hex.
+        const filter=getComputedStyle(document.querySelector('#weeklyApp .weekly-filter[aria-pressed=true]'));
+        const pixel=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+        function luminance(color){
+          pixel.fillStyle=color;pixel.fillRect(0,0,1,1);
+          const [r,g,b]=Array.from(pixel.getImageData(0,0,1,1).data,v=>v/255)
+            .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
           return .2126*r+.7152*g+.0722*b+.05;
         }
-        const ratio=(a,b)=>Math.max(luminance(a)/luminance(b),luminance(b)/luminance(a));
-        return Math.min(ratio('acc','panel2'),ratio('acc','accfg'),ratio('pos','panel'));
+        const token=key=>luminance(style.getPropertyValue('--'+key).trim());
+        const ratio=(a,b)=>Math.max(a/b,b/a);
+        const accent=token('acc');
+        return Math.min(ratio(accent,token('panel2')),ratio(accent,token('accfg')),ratio(token('pos'),token('panel')),
+          ratio(luminance(filter.color),luminance(filter.backgroundColor)));
       });
       assert(contrast>=4.5,(id||'Tenno Void')+' text contrast '+contrast);
       if(id==='lotus'){

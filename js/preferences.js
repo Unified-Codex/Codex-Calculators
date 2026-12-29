@@ -61,15 +61,21 @@ window.codexPreferences=(()=>{
         request.onsuccess=()=>resolve(request.result);
         request.onerror=()=>reject(request.error);
       }));
-      // The request only schedules the edit. Its callers need the actual
-      // result (e.g. whether to close a dialog) after the writer runs.
-      return databases.get(name).then(db=>new Promise((resolve,reject)=>{
+      // Run the edit while the transaction owns the lock. Report its result
+      // only after both the callback and the transaction have completed.
+      return databases.get(name).then(db=>{
         const tx=db.transaction('writes','readwrite');
-        tx.objectStore('writes').get(key).onsuccess=()=>{
-          try{resolve(run())}catch(error){reject(error)}
-        };
-        tx.onabort=()=>reject(tx.error);
-      })).catch(()=>{
+        const committed=new Promise((resolve,reject)=>{
+          tx.oncomplete=()=>resolve();
+          tx.onabort=()=>reject(tx.error);
+        });
+        const result=new Promise((resolve,reject)=>{
+          tx.objectStore('writes').get(key).onsuccess=()=>{
+            try{resolve(run())}catch(error){reject(error)}
+          };
+        });
+        return Promise.all([result,committed]).then(([value])=>value);
+      }).catch(()=>{
         if(!started)return run();
         warn();return false;
       });

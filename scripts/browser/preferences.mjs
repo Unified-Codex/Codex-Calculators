@@ -188,14 +188,30 @@ export default async function preferences(browser,url,viewport){
     await a.waitForFunction(()=>!document.querySelector('#weekly-check-archon').checked);
     assert.deepEqual(await a.evaluate(async()=>{
       const denied={configurable:true,get(){throw new DOMException('Blocked','SecurityError')}};
+      const db=Object.getOwnPropertyDescriptor(window,'indexedDB');
       Object.defineProperty(window,'indexedDB',denied);
       Object.defineProperty(navigator,'locks',denied);
       try{
         document.querySelector('#weekly-check-archon').click();
         await codexWeeklies.adjustNetracells(1);
         return [document.querySelector('#weekly-check-archon').checked,codexWeeklies.summary().pulses];
-      }finally{delete window.indexedDB;delete navigator.locks}
+      }finally{Object.defineProperty(window,'indexedDB',db);delete navigator.locks}
     }),[true,3],'A blocked lock and database must not lose or double an action');
+    assert.deepEqual(await a.evaluate(async()=>{
+      const transaction=IDBDatabase.prototype.transaction;
+      const events=[];
+      Object.defineProperty(navigator,'locks',{value:undefined,configurable:true});
+      IDBDatabase.prototype.transaction=function(...args){
+        const tx=transaction.apply(this,args);
+        if(this.name==='codex-weekly-lock')tx.addEventListener('complete',()=>events.push('complete'));
+        return tx;
+      };
+      try{
+        await codexWeeklies.adjustNetracells(1);
+        events.push('returned');
+        return [events,codexWeeklies.summary().pulses];
+      }finally{IDBDatabase.prototype.transaction=transaction;delete navigator.locks}
+    }),[['complete','returned'],4],'The fallback must finish its write transaction before reporting success');
     await clearWeek();
     await open(a,'relic');await open(b,'relic');
     // Browsers without Web Locks serialize edits via IndexedDB. A caller
